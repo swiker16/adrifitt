@@ -4,6 +4,8 @@ import com.adrifit.backend.client.domain.Client;
 import com.adrifit.backend.client.repository.ClientRepository;
 import com.adrifit.backend.email.service.EmailTemplates;
 import com.adrifit.backend.notification.dto.PushDtos.PushMessage;
+import com.adrifit.backend.notification.event.NotificationEvents.ClientNotice;
+import com.adrifit.backend.notification.event.NotificationEvents.TransferNotified;
 import com.adrifit.backend.notification.event.NotificationEvents.LeadReceived;
 import com.adrifit.backend.notification.event.NotificationEvents.MessageSent;
 import com.adrifit.backend.notification.event.NotificationEvents.QuestionnaireCompleted;
@@ -60,7 +62,7 @@ public class NotificationDispatcher {
     @TransactionalEventListener(fallbackExecution = true)
     public void onPaymentDue(PaymentDue e) {
         safely(() -> push.sendToClient(e.clientId(), new PushMessage("💳 Nuevo pago pendiente",
-                EmailTemplates.money(e.amount()) + " · " + e.concept() + ". Puedes pagar con tarjeta o Bizum.",
+                EmailTemplates.money(e.amount()) + " · " + e.concept() + ". Puedes pagar por transferencia desde la app.",
                 "/client/subscription", "payment")));
     }
 
@@ -141,6 +143,20 @@ public class NotificationDispatcher {
         safely(() -> push.sendToTrainers(new PushMessage("📋 " + e.name() + " ha completado el cuestionario",
                 e.healthFlag() ? "Indica lesiones o condiciones médicas: revísalo con atención." : "Ya puedes revisarlo y decidir.",
                 "/trainer/leads?id=" + e.leadId(), "lead-" + e.leadId())));
+    }
+
+    @Async
+    @TransactionalEventListener(fallbackExecution = true)
+    public void onClientNotice(ClientNotice e) {
+        safely(() -> push.sendToClient(e.clientId(), new PushMessage(e.title(), e.body(), e.url(), e.tag())));
+    }
+
+    @Async
+    @TransactionalEventListener(fallbackExecution = true)
+    public void onTransferNotified(TransferNotified e) {
+        safely(() -> push.sendToTrainers(new PushMessage("🏦 " + name(e.clientId()) + " ha hecho una transferencia",
+                EmailTemplates.money(e.amount()) + " · " + e.concept() + ". Confírmala cuando llegue a tu cuenta.",
+                "/trainer/payments?clientId=" + e.clientId(), "transfer-" + e.paymentId())));
     }
 
     private String name(Long clientId) {

@@ -51,8 +51,9 @@ class PaymentIT extends AbstractIntegrationTest {
         assertThat(response.getBody().get("method")).isEqualTo("CARD");
         assertThat(response.getBody().get("cardLast4")).isEqualTo("4242");
         assertThat((String) response.getBody().get("providerReference")).startsWith("test_card_");
+        // Clients are only emailed about their account: the receipt is a push notification.
         assertThat(count("SELECT COUNT(*) FROM email_messages WHERE client_id = ? AND type = 'PAYMENT_RECEIPT'", clientId))
-                .isEqualTo(1);
+                .isZero();
 
         ResponseEntity<Map<String, Object>> again = post("/api/payments/me/" + paymentId + "/card",
                 card("4242424242424242"), client);

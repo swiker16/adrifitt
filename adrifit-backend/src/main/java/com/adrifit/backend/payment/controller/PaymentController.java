@@ -24,9 +24,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class PaymentController {
 
     private final PaymentService paymentService;
+    private final com.adrifit.backend.payment.service.BankDetailsService bankDetails;
 
-    public PaymentController(PaymentService paymentService) {
+    public PaymentController(PaymentService paymentService,
+                             com.adrifit.backend.payment.service.BankDetailsService bankDetails) {
         this.paymentService = paymentService;
+        this.bankDetails = bankDetails;
     }
 
     // ── Trainer ─────────────────────────────────────────────────────────────
@@ -48,6 +51,35 @@ public class PaymentController {
     @PreAuthorize("hasRole('TRAINER')")
     public ResponseEntity<PaymentResponse> create(@Valid @RequestBody CreatePaymentRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(paymentService.create(request));
+    }
+
+    /** Where clients pay by bank transfer (the trainer's account). */
+    @GetMapping("/api/payments/bank-details")
+    @PreAuthorize("hasAnyRole('TRAINER','CLIENT')")
+    public ResponseEntity<com.adrifit.backend.payment.service.BankDetailsService.BankDetails> bankDetails() {
+        return ResponseEntity.ok(bankDetails.get());
+    }
+
+    @org.springframework.web.bind.annotation.PutMapping("/api/payments/bank-details")
+    @PreAuthorize("hasRole('TRAINER')")
+    public ResponseEntity<com.adrifit.backend.payment.service.BankDetailsService.BankDetails> updateBankDetails(
+            @Valid @RequestBody com.adrifit.backend.payment.service.BankDetailsService.BankDetailsRequest request) {
+        return ResponseEntity.ok(bankDetails.update(request));
+    }
+
+    /** The trainer confirms a bank transfer has arrived. */
+    @PostMapping("/api/payments/{id}/transfer")
+    @PreAuthorize("hasRole('TRAINER')")
+    public ResponseEntity<PaymentResponse> markTransferPaid(@PathVariable Long id,
+                                                            @Valid @RequestBody(required = false) TrainerNoteRequest request) {
+        return ResponseEntity.ok(paymentService.markTransferPaid(id, request != null ? request.notes() : null));
+    }
+
+    /** The client says it has made the transfer. */
+    @PostMapping("/api/payments/me/{id}/transfer-sent")
+    @PreAuthorize("hasRole('CLIENT')")
+    public ResponseEntity<PaymentResponse> notifyTransfer(@PathVariable Long id) {
+        return ResponseEntity.ok(paymentService.notifyMyTransfer(id));
     }
 
     @PostMapping("/api/payments/{id}/cash")

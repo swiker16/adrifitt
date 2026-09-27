@@ -40,12 +40,15 @@ public class DailyJobs {
 
     public DailyJobResult run(LocalDate today) {
         int renewals = subscriptionService.processRenewals(today);
+        int reviewReminders = taskService.remindUpcomingReviews(today);
         int reviews = taskService.generateReviewTasks(today);
         int reminders = paymentService.remindOverdue(today);
-        log.info("Daily jobs done: {} renewals, {} review tasks, {} payment reminders", renewals, reviews, reminders);
-        return new DailyJobResult(renewals, reviews, reminders);
+        log.info("Daily jobs done: {} renewals, {} review tasks, {} review reminders, {} payment reminders",
+                renewals, reviews, reviewReminders, reminders);
+        return new DailyJobResult(renewals, reviews, reminders, reviewReminders);
     }
 
-    public record DailyJobResult(int subscriptionsProcessed, int reviewTasksCreated, int paymentRemindersSent) {
+    public record DailyJobResult(int subscriptionsProcessed, int reviewTasksCreated, int paymentRemindersSent,
+                                 int reviewRemindersSent) {
     }
 }

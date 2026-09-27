@@ -57,6 +57,8 @@ export class TrainerPayments {
   // Cash modal
   readonly cashTarget = signal<Payment | null>(null);
   readonly cashNotes = signal('');
+  /** Clients pay by bank transfer; cash is still possible. */
+  readonly cashMethod = signal<'TRANSFER' | 'CASH'>('TRANSFER');
 
   // New payment modal
   readonly showCreate = signal(false);
@@ -155,6 +157,7 @@ export class TrainerPayments {
   // ── Cash ──────────────────────────────────────────────────────────────
   openCash(p: Payment): void {
     this.cashNotes.set('');
+    this.cashMethod.set('TRANSFER');
     this.cashTarget.set(p);
   }
 
@@ -162,12 +165,16 @@ export class TrainerPayments {
     const p = this.cashTarget();
     if (!p) return;
     this.busyId.set(p.id);
-    this.paymentService.markCashPaid(p.id, this.cashNotes().trim()).subscribe({
+    const transfer = this.cashMethod() === 'TRANSFER';
+    const request$ = transfer
+      ? this.paymentService.markTransferPaid(p.id, this.cashNotes().trim())
+      : this.paymentService.markCashPaid(p.id, this.cashNotes().trim());
+    request$.subscribe({
       next: (updated) => {
         this.replace(updated);
         this.busyId.set(null);
         this.cashTarget.set(null);
-        this.notify.success('Cobro en efectivo registrado');
+        this.notify.success(transfer ? 'Transferencia confirmada' : 'Cobro en efectivo registrado');
       },
       error: (err) => {
         this.busyId.set(null);

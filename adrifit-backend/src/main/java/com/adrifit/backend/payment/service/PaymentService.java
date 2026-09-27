@@ -158,6 +158,17 @@ public class PaymentService {
     }
 
     /** Cash is handed to the trainer, so only the trainer can register it. */
+    /** The trainer confirms that the client's bank transfer has arrived. */
+    @Transactional
+    public PaymentResponse markTransferPaid(Long id, String notes) {
+        Payment payment = getOrThrow(id);
+        requireStatus(payment, PaymentStatus.PENDING, "Solo se pueden cobrar pagos pendientes");
+        payment.setMethod(PaymentMethod.TRANSFER);
+        payment.setTrainerNotes(notes);
+        markPaid(payment, null);
+        return toResponse(payment);
+    }
+
     @Transactional
     public PaymentResponse markCashPaid(Long id, String notes) {
         Payment payment = getOrThrow(id);
@@ -180,7 +191,8 @@ public class PaymentService {
     public PaymentResponse refund(Long id) {
         Payment payment = getOrThrow(id);
         requireStatus(payment, PaymentStatus.PAID, "Solo se pueden devolver pagos cobrados");
-        if (payment.getMethod() != PaymentMethod.CASH) {
+        // Cash and transfers are returned by the trainer outside the app: only card / Bizum go through the gateway.
+        if (payment.getMethod() != PaymentMethod.CASH && payment.getMethod() != PaymentMethod.TRANSFER) {
             GatewayResult result = gateway.refund(payment.getProviderReference(), payment.getAmount(), payment.getCurrency());
             if (!result.success()) {
                 throw new PaymentFailedException("No se pudo realizar la devolución: " + result.failureReason());
@@ -219,6 +231,19 @@ public class PaymentService {
         Client client = clientService.assertCanAccess(clientId);
         return paymentRepository.findByClientIdOrderByDueDateDescIdDesc(clientId).stream()
                 .map(p -> toResponse(p, client)).toList();
+    }
+
+    /** The client says it has made the bank transfer: the trainer is notified to confirm it. */
+    @Transactional
+    public PaymentResponse notifyMyTransfer(Long id) {
+        Payment payment = getMinePending(id);
+        if (payment.getTransferNotifiedAt() == null) {
+            payment.setTransferNotifiedAt(Instant.now());
+            paymentRepository.save(payment);
+            events.publishEvent(new com.adrifit.backend.notification.event.NotificationEvents.TransferNotified(
+                    payment.getClientId(), payment.getId(), payment.getAmount(), payment.getConcept()));
+        }
+        return toResponse(payment);
     }
 
     @Transactional(noRollbackFor = PaymentFailedException.class)
@@ -264,16 +289,15 @@ public class PaymentService {
         payment.setPaidAt(Instant.now());
         payment.setProviderReference(reference);
         paymentRepository.save(payment);
-        Client client = clientRepository.findById(payment.getClientId()).orElse(null);
-        if (client != null) {
-            emailService.sendToClient(client.getId(), EmailType.PAYMENT_RECEIPT, "Recibo de tu pago",
-                    emailTemplates.paymentReceipt(client.getFirstName(), payment.getConcept(), payment.getAmount(),
-                            methodLabel(payment.getMethod()), reference));
-        }
+        events.publishEvent(new com.adrifit.backend.notification.event.NotificationEvents.ClientNotice(
+                payment.getClientId(), "✅ Pago recibido",
+                EmailTemplates.money(payment.getAmount()) + " · " + payment.getConcept() + ". ¡Gracias!",
+                "/client/subscription", "payment"));
     }
 
     /**
-     * Daily reminder for unpaid charges 1, 3, 7 and 14 days after their due date.
+     * Daily payment reminders (push): 2 days before the due date, on the day, and 1, 3, 7 and 14 days
+     * after it while unpaid. Not sent once the client said it has made the transfer.
      *
      * @return reminders sent
      */
@@ -281,8 +305,18 @@ public class PaymentService {
     public int remindOverdue(LocalDate today) {
         int sent = 0;
         for (Payment p : paymentRepository.findByStatus(PaymentStatus.PENDING)) {
+            if (p.getTransferNotifiedAt() != null) {
+                continue;
+            }
             long days = java.time.temporal.ChronoUnit.DAYS.between(p.getDueDate(), today);
-            if (days == 1 || days == 3 || days == 7 || days == 14) {
+            if (days == -2 || days == 0) {
+                String when = days == 0 ? "Hoy" : "En 2 días";
+                events.publishEvent(new com.adrifit.backend.notification.event.NotificationEvents.ClientNotice(p.getClientId(),
+                        "💳 " + when + " vence tu pago",
+                        EmailTemplates.money(p.getAmount()) + " · " + p.getConcept() + ". Puedes pagar por transferencia desde la app.",
+                        "/client/subscription", "payment"));
+                sent++;
+            } else if (days == 1 || days == 3 || days == 7 || days == 14) {
                 events.publishEvent(new com.adrifit.backend.notification.event.NotificationEvents.PaymentOverdue(
                         p.getClientId(), p.getAmount(), days));
                 sent++;
@@ -294,10 +328,6 @@ public class PaymentService {
     private void notifyDue(Payment payment) {
         events.publishEvent(new com.adrifit.backend.notification.event.NotificationEvents.PaymentDue(
                 payment.getClientId(), payment.getAmount(), payment.getConcept(), payment.getDueDate()));
-        clientRepository.findById(payment.getClientId()).ifPresent(client ->
-                emailService.sendToClient(client.getId(), EmailType.PAYMENT_DUE, "Nuevo pago pendiente",
-                        emailTemplates.paymentDue(client.getFirstName(), payment.getConcept(), payment.getAmount(),
-                                payment.getDueDate())));
     }
 
     private Payment getMinePending(Long id) {
@@ -332,6 +362,7 @@ public class PaymentService {
             case CARD -> "Tarjeta";
             case BIZUM -> "Bizum";
             case CASH -> "Efectivo";
+            case TRANSFER -> "Transferencia";
         };
     }
 
@@ -354,6 +385,7 @@ public class PaymentService {
                 p.getSubscriptionId(), p.getConcept(), p.getAmount(), p.getCurrency(), p.getStatus(), p.getMethod(),
                 p.getDueDate(), p.getPeriodStart(), p.getPeriodEnd(), p.getPaidAt(), p.getRefundedAt(),
                 p.getProviderReference(), p.getCardBrand(), p.getCardLast4(), p.getBizumPhone(),
-                p.getFailedAttempts(), p.getLastFailureReason(), p.getTrainerNotes(), overdue, p.getCreatedAt());
+                p.getFailedAttempts(), p.getLastFailureReason(), p.getTrainerNotes(), overdue, p.getCreatedAt(),
+                p.getTransferNotifiedAt());
     }
 }

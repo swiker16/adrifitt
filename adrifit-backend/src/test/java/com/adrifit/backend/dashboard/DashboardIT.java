@@ -79,7 +79,7 @@ class DashboardIT extends AbstractIntegrationTest {
         assertThat((String) sent.getBody().get(0).get("htmlBody")).contains("Hola &lt;b&gt;equipo&lt;/b&gt;");
 
         List<Map<String, Object>> outbox = getList("/api/emails?clientId=" + clientId, trainer).getBody();
-        assertThat(outbox).extracting(m -> m.get("type")).contains("WELCOME", "PAYMENT_DUE", "CUSTOM");
+        assertThat(outbox).extracting(m -> m.get("type")).contains("WELCOME", "CUSTOM").doesNotContain("PAYMENT_DUE");
         assertThat(outbox).allMatch(m -> m.get("status").equals("TEST_CAPTURED"));
     }
 }

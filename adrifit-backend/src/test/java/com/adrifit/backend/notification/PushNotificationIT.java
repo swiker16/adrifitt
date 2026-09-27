@@ -202,7 +202,9 @@ class PushNotificationIT extends AbstractIntegrationTest {
         jdbc.update("UPDATE subscriptions SET start_date = ? WHERE client_id = ?", LocalDate.now().minusDays(8), clientId);
         jdbc.update("DELETE FROM weekly_reports WHERE client_id = ?", clientId);
         dailyJobs.run(LocalDate.now());
-        assertThat(waitFor("https://push.example/client-phone", 2).stream().map(Sent::payload))
+        // Client phone: new charge, payment received (a push now, not an email) and the review reminder.
+        assertThat(waitFor("https://push.example/client-phone", 3).stream().map(Sent::payload))
+                .anyMatch(p -> p.contains("Pago recibido"))
                 .anyMatch(p -> p.contains("Toca revisión"));
     }
 

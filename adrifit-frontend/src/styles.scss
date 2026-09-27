@@ -473,8 +473,23 @@ input[type='checkbox'], input[type='radio'], input[type='range'] { accent-color:
 
 /* Snackbar */
 .mat-mdc-snack-bar-container .mdc-snackbar__surface { border-radius: 14px !important; box-shadow: var(--shadow-lg) !important; }
-.snack-success .mdc-snackbar__surface { background: #0f3d24 !important; }
-.snack-error .mdc-snackbar__surface { background: #5c1417 !important; }
+/* Success / error toasts: fixed colours in both themes. Material inverts the snackbar text colour in
+   dark mode (dark text), which was unreadable on the green / red background. */
+.snack-success, .snack-error {
+  --mat-snack-bar-supporting-text-color: #fff;
+  --mdc-snackbar-supporting-text-color: #fff;
+  --mat-snack-bar-button-color: #fff;
+}
+.snack-success { --mat-snack-bar-container-color: #166534; --mdc-snackbar-container-color: #166534; }
+.snack-error { --mat-snack-bar-container-color: #991b1b; --mdc-snackbar-container-color: #991b1b; }
+.snack-success .mdc-snackbar__surface { background: #166534 !important; }
+.snack-error .mdc-snackbar__surface { background: #991b1b !important; }
+.snack-success .mdc-snackbar__label, .snack-error .mdc-snackbar__label,
+.snack-success .mat-mdc-snack-bar-label, .snack-error .mat-mdc-snack-bar-label { color: #fff !important; font-weight: 500; }
+.snack-success .mat-mdc-snack-bar-action, .snack-error .mat-mdc-snack-bar-action,
+.snack-success .mat-mdc-snack-bar-actions button, .snack-error .mat-mdc-snack-bar-actions button {
+  color: #fff !important; font-weight: 700;
+}
 
 /* Test-mode pill */
 .test-mode {

@@ -164,11 +164,10 @@ public class SubscriptionService {
         }
         // Special conditions are agreed with the trainer for a given plan: a self-service change drops them.
         Subscription created = startNewSubscription(client, plan, period, null, null);
-        emailService.sendToClient(client.getId(), EmailType.SUBSCRIPTION, "Tu plan ha cambiado",
-                emailTemplates.subscriptionChanged(client.getFirstName(), "Tu nuevo plan: " + plan.getName(),
-                        "Tu suscripción al plan " + plan.getName() + " está activa desde hoy. "
-                                + "Modalidad " + period.label() + ". Se renovará el "
-                                + created.getRenewalDate().format(DATE) + "."));
+        events.publishEvent(new com.adrifit.backend.notification.event.NotificationEvents.ClientNotice(client.getId(),
+                "🔄 Tu nuevo plan: " + plan.getName(),
+                "Activo desde hoy (" + period.label() + "). Se renovará el " + created.getRenewalDate().format(DATE) + ".",
+                "/client/subscription", "subscription"));
         return subscriptionMapper.toResponse(created);
     }
 
@@ -183,10 +182,10 @@ public class SubscriptionService {
         sub.setCancelAtPeriodEnd(true);
         sub.setCancelledAt(Instant.now());
         Subscription saved = subscriptionRepository.save(sub);
-        emailService.sendToClient(client.getId(), EmailType.SUBSCRIPTION, "Cancelación confirmada",
-                emailTemplates.subscriptionChanged(client.getFirstName(), "Hemos cancelado tu suscripción",
-                        "Seguirás teniendo acceso hasta el " + sub.getRenewalDate().format(DATE)
-                                + ". No se realizarán más cobros. Puedes reactivarla cuando quieras."));
+        events.publishEvent(new com.adrifit.backend.notification.event.NotificationEvents.ClientNotice(client.getId(),
+                "Suscripción cancelada",
+                "Tienes acceso hasta el " + sub.getRenewalDate().format(DATE) + ". No habrá más cobros; puedes reactivarla cuando quieras.",
+                "/client/subscription", "subscription"));
         return subscriptionMapper.toResponse(saved);
     }
 
@@ -251,10 +250,10 @@ public class SubscriptionService {
             if (sub.isCancelAtPeriodEnd()) {
                 close(sub, sub.getRenewalDate());
                 subscriptionRepository.save(sub);
-                Client client = clientService.getEntityById(sub.getClientId());
-                emailService.sendToClient(client.getId(), EmailType.SUBSCRIPTION, "Tu suscripción ha finalizado",
-                        emailTemplates.subscriptionChanged(client.getFirstName(), "Tu suscripción ha finalizado",
-                                "Tu plan " + sub.getPlan().getName() + " ha terminado. ¡Te esperamos de vuelta cuando quieras!"));
+                events.publishEvent(new com.adrifit.backend.notification.event.NotificationEvents.ClientNotice(sub.getClientId(),
+                        "Tu suscripción ha finalizado",
+                        "Tu plan " + sub.getPlan().getName() + " ha terminado. ¡Te esperamos de vuelta cuando quieras!",
+                        "/client/subscription", "subscription"));
                 continue;
             }
             int renewals = 0;

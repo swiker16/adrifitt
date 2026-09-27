@@ -52,9 +52,6 @@
         }
       </div>
       <div class="filters-right">
-        @if (summary()?.gatewayMode === 'test') {
-          <span class="test-mode"><mat-icon>science</mat-icon> Pasarela en modo test</span>
-        }
         <div class="select-wrap">
           <mat-icon>person_search</mat-icon>
           <select aria-label="Filtrar por cliente" [ngModel]="clientFilter() ?? ''" (ngModelChange)="setClient($event)">
@@ -123,6 +120,7 @@
                 <td>
                   <div class="nowrap">{{ p.dueDate | date: 'dd/MM/yyyy' }}</div>
                   @if (p.overdue) { <span class="badge red">Vencido</span> }
+                  @if (p.transferNotifiedAt && p.status === 'PENDING') { <span class="badge blue">Transferencia avisada</span> }
                 </td>
                 <td><span class="badge" [class]="statusClass(p.status)">{{ statusLabel[p.status] }}</span></td>
                 <td>
@@ -162,6 +160,7 @@
             <div class="pay-card-meta">
               <span class="badge" [class]="statusClass(p.status)">{{ statusLabel[p.status] }}</span>
               @if (p.overdue) { <span class="badge red">Vencido</span> }
+              @if (p.transferNotifiedAt && p.status === 'PENDING') { <span class="badge blue">Transferencia avisada {{ p.transferNotifiedAt | date: 'dd/MM' }}</span> }
               <span class="meta"><mat-icon>event</mat-icon>Vence {{ p.dueDate | date: 'dd/MM/yyyy' }}</span>
               @if (p.method) {
                 <span class="meta"><mat-icon>credit_card</mat-icon>{{ methodLabel[p.method] }} @if (methodDetail(p)) { · {{ methodDetail(p) }} }</span>
@@ -186,7 +185,8 @@
 <ng-template #rowActions let-p>
   @if (p.status === 'PENDING') {
     <button class="btn btn-success btn-sm" type="button" [disabled]="busyId() === p.id" (click)="openCash(p)">
-      <mat-icon>payments</mat-icon> Cobrar en efectivo
+      <mat-icon>{{ p.transferNotifiedAt ? 'account_balance' : 'payments' }}</mat-icon>
+      {{ p.transferNotifiedAt ? 'Confirmar transferencia' : 'Registrar cobro' }}
     </button>
     <button class="btn btn-outline btn-sm" type="button" [disabled]="busyId() === p.id" (click)="cancel(p)">
       Anular
@@ -203,7 +203,7 @@
   <div class="modal-backdrop" (click)="cashTarget.set(null)">
     <div class="modal" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
       <div class="modal-head">
-        <h2>Cobrar en efectivo</h2>
+        <h2>Registrar cobro</h2>
         <button class="modal-close" type="button" aria-label="Cerrar" (click)="cashTarget.set(null)"><mat-icon>close</mat-icon></button>
       </div>
       <div class="modal-body">
@@ -215,9 +215,19 @@
           </div>
           <span class="amount">{{ p.amount | number: '1.2-2' }} €</span>
         </div>
+        @if (p.transferNotifiedAt) {
+          <div class="alert info"><mat-icon>account_balance</mat-icon><span>El cliente avisó de la transferencia el {{ p.transferNotifiedAt | date: 'dd/MM/yyyy HH:mm' }}. Confírmala cuando la veas en tu cuenta.</span></div>
+        }
+        <div class="field">
+          <label>Forma de pago</label>
+          <div class="segmented">
+            <button type="button" [class.active]="cashMethod() === 'TRANSFER'" (click)="cashMethod.set('TRANSFER')"><mat-icon>account_balance</mat-icon> Transferencia</button>
+            <button type="button" [class.active]="cashMethod() === 'CASH'" (click)="cashMethod.set('CASH')"><mat-icon>payments</mat-icon> Efectivo</button>
+          </div>
+        </div>
         <div class="field">
           <label for="cash-notes">Notas (opcional)</label>
-          <textarea id="cash-notes" rows="3" placeholder="Ej.: entregado en mano en la sesión del lunes"
+          <textarea id="cash-notes" rows="3" [placeholder]="cashMethod() === 'TRANSFER' ? 'Ej.: recibida el lunes' : 'Ej.: entregado en mano en la sesión del lunes'"
                     [ngModel]="cashNotes()" (ngModelChange)="cashNotes.set($event)"></textarea>
         </div>
       </div>

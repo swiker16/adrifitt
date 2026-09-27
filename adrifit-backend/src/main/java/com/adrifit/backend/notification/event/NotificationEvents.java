@@ -7,10 +7,21 @@ import java.time.LocalDate;
 /**
  * Domain events that produce a push notification. Published by their owner modules inside the
  * business transaction; notifications are sent only after it commits.
+ *
+ * <p>Clients are only emailed about their account (activation, welcome, new password); everything
+ * else reaches them as a push notification.
  */
 public final class NotificationEvents {
 
     private NotificationEvents() {
+    }
+
+    /** Generic notice for a client (payment confirmed, plan changes...). */
+    public record ClientNotice(Long clientId, String title, String body, String url, String tag) {
+    }
+
+    /** The client says it has made the bank transfer of a charge. */
+    public record TransferNotified(Long clientId, Long paymentId, BigDecimal amount, String concept) {
     }
 
     /** A chat message was sent in the conversation of {@code clientId}. */

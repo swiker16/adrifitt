@@ -41,7 +41,9 @@ public final class PaymentDtos {
             String lastFailureReason,
             String trainerNotes,
             boolean overdue,
-            Instant createdAt
+            Instant createdAt,
+            /** The client said it made the transfer (still pending until the trainer confirms). */
+            Instant transferNotifiedAt
     ) {
     }
 

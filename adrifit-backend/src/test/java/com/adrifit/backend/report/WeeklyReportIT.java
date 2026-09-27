@@ -183,8 +183,9 @@ class WeeklyReportIT extends AbstractIntegrationTest {
         rest.exchange("/api/reports/" + reportId + "/feedback", HttpMethod.PATCH,
                 entity(Map.of("coachFeedback", "Perfecto"), trainer), Map.class);
 
+        // Feedback is a push notification, not an email.
         assertThat(count("SELECT COUNT(*) FROM email_messages WHERE client_id = ? AND type = 'REPORT_FEEDBACK'", clientId))
-                .isEqualTo(1);
+                .isZero();
         assertThat(count("SELECT COUNT(*) FROM trainer_tasks WHERE client_id = ? AND status = 'DONE'", clientId))
                 .isEqualTo(1);
 
