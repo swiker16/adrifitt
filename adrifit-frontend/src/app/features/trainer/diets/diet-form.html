@@ -54,31 +54,12 @@
               <div><h2>Días ({{ days.length }})</h2><p>Cada día agrupa sus comidas y alimentos.</p></div>
             </div>
             <div class="head-actions">
-              @if (days.length > 0) {
-                <button type="button" class="btn btn-light btn-sm" [disabled]="calculating()" (click)="calculateAll()"
-                  title="Rellena kcal y macros con la base de alimentos según la cantidad">
-                  <mat-icon>calculate</mat-icon> {{ calculating() ? 'Calculando…' : 'Calcular macros' }}
-                </button>
-              }
               <button type="button" class="btn btn-outline btn-sm" (click)="addDay()">
                 <mat-icon>add</mat-icon> Añadir día
               </button>
             </div>
           </div>
 
-          @if (calcSummary(); as cs) {
-            <div class="alert calc-summary" [class.success]="!cs.missing.length" [class.info]="cs.missing.length > 0">
-              <mat-icon>{{ cs.missing.length ? 'info' : 'check_circle' }}</mat-icon>
-              <div>
-                <strong>Macros calculados en {{ cs.calculated }} de {{ cs.total }} alimentos.</strong>
-                @if (cs.missing.length) {
-                  <span> Sin calcular: {{ cs.missing.join(', ') }}. Puedes añadirlos en <a routerLink="/trainer/foods">Alimentos</a> o escribir los macros a mano.</span>
-                }
-                <span class="muted"> Revisa y pulsa «Guardar dieta».</span>
-              </div>
-              <button type="button" class="icon-btn sm" title="Cerrar" (click)="calcSummary.set(null)"><mat-icon>close</mat-icon></button>
-            </div>
-          }
 
           @if (days.length === 0) {
             <div class="empty">
@@ -181,19 +162,23 @@
                               <div class="c c-name">
                                 <label>Alimento *</label>
                                 <div class="ac">
-                                  <input type="text" formControlName="foodName" placeholder="Busca un alimento…" autocomplete="off"
+                                  <input type="text" formControlName="foodName" placeholder="Busca en USDA (en inglés)…" autocomplete="off"
                                     role="combobox" [attr.aria-expanded]="suggestFor() === foodCtrl && suggestions().length > 0"
                                     (input)="onFoodInput(foodCtrl, $event)" (keydown)="onFoodKeydown(foodCtrl, $event)" (blur)="onFoodBlur()" />
-                                  @if (refOf(foodCtrl); as ref) {
-                                    <mat-icon class="ref-ok" [title]="ref.name + ' · ' + (ref.kcal | number:'1.0-0') + ' kcal / 100 g'">check_circle</mat-icon>
+                                  @if (hasRef(foodCtrl)) {
+                                    <mat-icon class="ref-ok" title="Los macros se recalculan al cambiar la cantidad">check_circle</mat-icon>
+                                  }
+                                  @if (suggestFor() === foodCtrl && searchError()) {
+                                    <div class="ac-list ac-msg" role="status">{{ searchError() }}</div>
                                   }
                                   @if (suggestFor() === foodCtrl && suggestions().length) {
                                     <ul class="ac-list" role="listbox">
-                                      @for (s of suggestions(); track s.id; let si = $index) {
+                                      <li class="ac-src" aria-hidden="true">USDA FoodData Central · por 100 g</li>
+                                      @for (s of suggestions(); track s.fdcId; let si = $index) {
                                         <li role="option" [class.active]="suggestIndex() === si" [attr.aria-selected]="suggestIndex() === si"
                                           (mousedown)="$event.preventDefault()" (click)="chooseFood(foodCtrl, s)">
-                                          <span class="ac-name">{{ s.name }}@if (s.brand) { <small> · {{ s.brand }}</small> }</span>
-                                          <span class="ac-macros">{{ s.kcal | number:'1.0-0' }} kcal · P {{ s.protein | number:'1.0-1' }} · HC {{ s.carbs | number:'1.0-1' }} · G {{ s.fat | number:'1.0-1' }}<small> /100 g</small></span>
+                                          <span class="ac-name">{{ s.name }}@if (s.category) { <small> · {{ s.category }}</small> }</span>
+                                          <span class="ac-macros">{{ s.kcal | number:'1.0-0' }} kcal · P {{ s.protein | number:'1.0-1' }} · HC {{ s.carbs | number:'1.0-1' }} · G {{ s.fat | number:'1.0-1' }}</span>
                                         </li>
                                       }
                                     </ul>

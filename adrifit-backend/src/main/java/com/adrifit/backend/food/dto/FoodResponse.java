@@ -1,28 +1,21 @@
 package com.adrifit.backend.food.dto;
 
-import com.adrifit.backend.food.domain.Food;
-import com.adrifit.backend.food.domain.FoodSource;
 import java.math.BigDecimal;
 
-/** A catalog food (id set) or an external result (USDA / Open Food Facts) not imported yet (id null). */
+/**
+ * A food from USDA FoodData Central, values per 100 g. Nothing is stored: the diet form copies the
+ * macros for the chosen quantity into the diet food.
+ */
 public record FoodResponse(
-        Long id,
+        /** FoodData Central id. */
+        String fdcId,
+        /** Name as USDA writes it (in English). */
         String name,
-        String brand,
         String category,
         BigDecimal kcal,
         BigDecimal protein,
+        /** Available carbohydrates (USDA carbs "by difference" minus fibre), as on EU labels. */
         BigDecimal carbs,
         BigDecimal fat,
-        BigDecimal fiber,
-        BigDecimal unitGrams,
-        String barcode,
-        FoodSource source,
-        /** Id in the external database (USDA fdcId, Open Food Facts barcode); used to import a result. */
-        String externalId
-) {
-    public static FoodResponse of(Food f) {
-        return new FoodResponse(f.getId(), f.getName(), f.getBrand(), f.getCategory(), f.getKcal(), f.getProtein(),
-                f.getCarbs(), f.getFat(), f.getFiber(), f.getUnitGrams(), f.getBarcode(), f.getSource(), f.getExternalId());
-    }
-}
+        BigDecimal fiber
+) {}

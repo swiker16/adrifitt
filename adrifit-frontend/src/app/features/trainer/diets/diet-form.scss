@@ -83,10 +83,11 @@
 .ac-macros { font-size: 0.76rem; color: var(--text-muted); small { color: var(--text-subtle); } }
 
 .head-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
-.calc-summary { margin: 14px 22px 0; align-items: flex-start; }
-.calc-summary > div { flex: 1; min-width: 0; }
-.calc-summary .muted { color: var(--text-muted); }
-.calc-summary a { color: var(--brand-600); font-weight: 600; text-decoration: underline; }
+.ac-list li.ac-src {
+  cursor: default; padding: 4px 10px 6px; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.06em;
+  text-transform: uppercase; color: var(--text-subtle); &:hover { background: none; }
+}
+.ac-msg { padding: 10px 12px; font-size: 0.82rem; color: var(--danger); }
 
 .day-totals {
   display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 16px; padding: 10px 12px;

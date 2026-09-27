@@ -22,19 +22,11 @@ import com.adrifit.backend.diet.dto.DietSummaryResponse;
 import com.adrifit.backend.diet.mapper.DietMapper;
 import com.adrifit.backend.diet.repository.ClientDietRepository;
 import com.adrifit.backend.diet.repository.DietRepository;
-import com.adrifit.backend.diet.dto.DietMacrosResponse;
-import com.adrifit.backend.food.domain.Food;
-import com.adrifit.backend.food.service.FoodNames;
-import com.adrifit.backend.food.service.MacroCalculator;
-import com.adrifit.backend.food.service.FoodService;
 import com.adrifit.backend.user.service.UserService;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -48,15 +40,12 @@ public class DietService {
     private final DietMapper dietMapper;
     private final ClientService clientService;
     private final UserService userService;
-    private final FoodService foodService;
 
     public DietService(DietRepository dietRepository,
                        ClientDietRepository clientDietRepository,
                        DietMapper dietMapper,
                        ClientService clientService,
-                       UserService userService,
-                       FoodService foodService) {
-        this.foodService = foodService;
+                       UserService userService) {
         this.dietRepository = dietRepository;
         this.clientDietRepository = clientDietRepository;
         this.dietMapper = dietMapper;
@@ -166,48 +155,6 @@ public class DietService {
             copy.getDays().add(newDay);
         }
         return dietMapper.toResponse(dietRepository.save(copy));
-    }
-
-    /**
-     * Fills each food's kcal and macros from the food catalog (matched by name) for its quantity.
-     * Foods that already have macros are kept unless {@code overwrite}.
-     */
-    @Transactional
-    public DietMacrosResponse calculateMacros(Long id, boolean overwrite) {
-        Diet diet = getOrThrow(id);
-        List<DietFood> foods = diet.getDays().stream().flatMap(d -> d.getMeals().stream())
-                .flatMap(m -> m.getFoods().stream()).toList();
-        Map<String, Food> catalog = foodService.resolveByNames(foods.stream().map(DietFood::getFoodName).toList());
-        int calculated = 0;
-        Set<String> missing = new LinkedHashSet<>();
-        for (DietFood f : foods) {
-            boolean hasMacros = f.getCalories() != null || f.getProteinGrams() != null
-                    || f.getCarbsGrams() != null || f.getFatGrams() != null;
-            if (hasMacros && !overwrite) {
-                calculated++;
-                continue;
-            }
-            Food food = catalog.get(FoodNames.normalize(f.getFoodName()));
-            if (food == null) {
-                missing.add(f.getFoodName() + " (no está en la base de alimentos)");
-                continue;
-            }
-            if (f.getQuantity() == null || f.getQuantity().signum() <= 0) {
-                missing.add(f.getFoodName() + " (sin cantidad)");
-                continue;
-            }
-            var macros = MacroCalculator.calculate(food, f.getQuantity(), f.getUnit());
-            if (macros.isEmpty()) {
-                missing.add(f.getFoodName() + " (unidad \"" + f.getUnit() + "\" sin equivalencia en gramos)");
-                continue;
-            }
-            f.setCalories(macros.get().calories());
-            f.setProteinGrams(macros.get().protein());
-            f.setCarbsGrams(macros.get().carbs());
-            f.setFatGrams(macros.get().fat());
-            calculated++;
-        }
-        return new DietMacrosResponse(dietMapper.toResponse(diet), calculated, foods.size(), List.copyOf(missing));
     }
 
     @Transactional

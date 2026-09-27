@@ -144,11 +144,3 @@ export interface AssignDietRequest {
   startDate?: string;
   trainerNotes?: string;
 }
-
-/** Result of filling a diet's macros from the food catalog. */
-export interface DietMacrosResult {
-  diet: Diet;
-  calculated: number;
-  total: number;
-  missing: string[];
-}

@@ -86,17 +86,13 @@ adrifit:
     # Password of the demo clients (without it a random one is printed in the log).
     demo-password: ${DEMO_PASSWORD:}
   foods:
-    # USDA FoodData Central (https://fdc.nal.usda.gov): nutrient database of generic foods, values
-    # per 100 g. Free key at https://api.data.gov/signup (DEMO_KEY only allows a few requests/hour).
+    # USDA FoodData Central (https://fdc.nal.usda.gov): the diet form searches foods there and
+    # copies their macros (per 100 g); nothing is stored. Free key at https://api.data.gov/signup
+    # (DEMO_KEY only allows a few requests per hour).
     usda:
       enabled: ${USDA_ENABLED:true}
       base-url: ${USDA_URL:https://api.nal.usda.gov/fdc}
       api-key: ${USDA_API_KEY:DEMO_KEY}
-    # Open Food Facts: free open database of packaged food (no API key). Used by the trainer to
-    # find the macros of a specific product by name or barcode.
-    open-food-facts:
-      enabled: ${OPEN_FOOD_FACTS_ENABLED:true}
-      base-url: ${OPEN_FOOD_FACTS_URL:https://world.openfoodfacts.org}
   push:
     # Web Push (PWA notifications). VAPID keys are generated once and stored in the DB
     # unless provided here (they must never change or existing subscriptions break).

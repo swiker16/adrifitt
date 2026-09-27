@@ -1,7 +1,6 @@
 package com.adrifit.backend.food.service;
 
 import com.adrifit.backend.common.exception.ExternalServiceException;
-import com.adrifit.backend.food.domain.FoodSource;
 import com.adrifit.backend.food.dto.FoodResponse;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -11,7 +10,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -81,19 +79,6 @@ public class UsdaFoodDataClient {
         return foods.stream().map(UsdaFoodDataClient::toFood).filter(Objects::nonNull).limit(limit).toList();
     }
 
-    /** One food by its FoodData Central id. */
-    public Optional<FoodResponse> findById(String fdcId) {
-        try {
-            Map<String, Object> body = call(() -> http.get()
-                    .uri(u -> u.path("/v1/food/{id}").queryParam("api_key", apiKey).build(fdcId))
-                    .retrieve()
-                    .body(JSON));
-            return Optional.ofNullable(body).map(UsdaFoodDataClient::toFood);
-        } catch (NotFound e) {
-            return Optional.empty();
-        }
-    }
-
     private Map<String, Object> call(java.util.function.Supplier<Map<String, Object>> request) {
         if (!enabled) {
             throw new ExternalServiceException("La búsqueda en USDA FoodData Central está desactivada.");
@@ -101,9 +86,6 @@ public class UsdaFoodDataClient {
         try {
             return request.get();
         } catch (RestClientResponseException e) {
-            if (e.getStatusCode().isSameCodeAs(HttpStatus.NOT_FOUND)) {
-                throw new NotFound();
-            }
             if (e.getStatusCode().isSameCodeAs(HttpStatus.TOO_MANY_REQUESTS)) {
                 throw new ExternalServiceException("Se ha alcanzado el límite de consultas a USDA. Configura una clave propia "
                         + "(USDA_API_KEY, gratis en api.data.gov) o inténtalo dentro de un rato.");
@@ -120,8 +102,8 @@ public class UsdaFoodDataClient {
     }
 
     /**
-     * Search results carry {@code foodNutrients[{nutrientNumber, value, unitName}]}; the detail endpoint
-     * {@code foodNutrients[{nutrient{number, unitName}, amount}]}. Both are handled.
+     * Search results carry {@code foodNutrients[{nutrientNumber, value, unitName}]} (the detail endpoint
+     * uses {@code nutrient{number, unitName}, amount}; both shapes are read).
      */
     @SuppressWarnings("unchecked")
     static FoodResponse toFood(Map<String, Object> f) {
@@ -163,11 +145,10 @@ public class UsdaFoodDataClient {
         if (over100(protein) || over100(fat) || over100(available)) {
             return null;
         }
-        String brand = f.get("brandOwner") instanceof String b && !b.isBlank() ? cut(b.trim(), 120) : null;
         String category = f.get("foodCategory") instanceof String c ? cut(c, 60)
                 : f.get("foodCategory") instanceof Map<?, ?> c && c.get("description") instanceof String d ? cut(d, 60) : null;
-        return new FoodResponse(null, cut(name, 200), brand, category, round(kcal), round(protein), round(available), round(fat),
-                fiber == null || over100(fiber) ? null : round(fiber), null, null, FoodSource.USDA, id.toString());
+        return new FoodResponse(id.toString(), cut(name, 200), category, round(kcal), round(protein), round(available), round(fat),
+                fiber == null || over100(fiber) ? null : round(fiber));
     }
 
     private static BigDecimal first(Map<String, BigDecimal> values, String... numbers) {
@@ -201,11 +182,5 @@ public class UsdaFoodDataClient {
             return v.signum() < 0 ? null : v;
         }
         return null;
-    }
-
-    private static final class NotFound extends RuntimeException {
-        NotFound() {
-            super(null, null, false, false);
-        }
     }
 }
