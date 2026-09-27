@@ -50,19 +50,25 @@
       </div>
     </div>
 
-    <div class="kpi-row">
-      <div class="kpi accent"><div class="v">{{ diet()!.totalCalories | number:'1.0-0' }}<small>kcal</small></div><div class="l">Calorías</div></div>
-      <div class="kpi"><div class="v">{{ diet()!.totalProtein | number:'1.0-1' }}<small>g</small></div><div class="l">Proteína</div></div>
-      <div class="kpi"><div class="v">{{ diet()!.totalCarbs | number:'1.0-1' }}<small>g</small></div><div class="l">Hidratos</div></div>
-      <div class="kpi"><div class="v">{{ diet()!.totalFat | number:'1.0-1' }}<small>g</small></div><div class="l">Grasas</div></div>
-      <div class="kpi"><div class="v">{{ diet()!.dayCount }}</div><div class="l">Días</div></div>
-    </div>
+    @if (diet()!.totalCalories || diet()!.totalProtein || diet()!.totalCarbs || diet()!.totalFat) {
+      <div class="kpi-row">
+        <div class="kpi accent"><div class="v">{{ diet()!.totalCalories | number:'1.0-0' }}<small>kcal</small></div><div class="l">Calorías</div></div>
+        <div class="kpi"><div class="v">{{ diet()!.totalProtein | number:'1.0-1' }}<small>g</small></div><div class="l">Proteína</div></div>
+        <div class="kpi"><div class="v">{{ diet()!.totalCarbs | number:'1.0-1' }}<small>g</small></div><div class="l">Hidratos</div></div>
+        <div class="kpi"><div class="v">{{ diet()!.totalFat | number:'1.0-1' }}<small>g</small></div><div class="l">Grasas</div></div>
+        <div class="kpi"><div class="v">{{ diet()!.dayCount }}</div><div class="l">Días</div></div>
+      </div>
+    } @else {
+      <div class="alert info no-macros"><mat-icon>info</mat-icon>
+        <span>Esta dieta solo tiene alimentos y cantidades. Si añades las kcal y macros de cada alimento (en «Editar»), aquí verás los totales por día y por comida.</span>
+      </div>
+    }
 
     @if (diet()!.days.length) {
       <div class="day-tabs" role="tablist">
         @for (day of diet()!.days; track day.id; let i = $index) {
           <button class="day-tab" role="tab" [class.active]="activeDayIndex() === i" [attr.aria-selected]="activeDayIndex() === i" (click)="activeDayIndex.set(i)">
-            <span class="dt-num">Día {{ day.dayNumber ?? (i + 1) }}</span>
+            @if (!day.name.startsWith('Día')) { <span class="dt-num">Día {{ day.dayNumber ?? (i + 1) }}</span> }
             <span class="dt-name">{{ day.name }}</span>
           </button>
         }
@@ -75,12 +81,14 @@
               <h2>{{ day.name }}</h2>
               @if (day.notes) { <p class="day-note">{{ day.notes }}</p> }
             </div>
+            @if (day.totalCalories) {
             <div class="macro-pills">
               <span class="mp kcal"><mat-icon>local_fire_department</mat-icon>{{ day.totalCalories | number:'1.0-0' }} kcal</span>
               <span class="mp">P {{ day.totalProtein | number:'1.0-1' }}g</span>
               <span class="mp">HC {{ day.totalCarbs | number:'1.0-1' }}g</span>
               <span class="mp">G {{ day.totalFat | number:'1.0-1' }}g</span>
             </div>
+            }
           </div>
 
           @for (meal of day.meals; track meal.id) {
@@ -88,9 +96,11 @@
               <div class="meal-head">
                 @if (meal.time) { <span class="meal-time"><mat-icon>schedule</mat-icon>{{ meal.time }}</span> }
                 <span class="meal-name">{{ meal.name }}</span>
-                <span class="meal-macros">
-                  {{ meal.totalCalories | number:'1.0-0' }} kcal · P {{ meal.totalProtein | number:'1.0-1' }}g · HC {{ meal.totalCarbs | number:'1.0-1' }}g · G {{ meal.totalFat | number:'1.0-1' }}g
-                </span>
+                @if (meal.totalCalories) {
+                  <span class="meal-macros">
+                    {{ meal.totalCalories | number:'1.0-0' }} kcal · P {{ meal.totalProtein | number:'1.0-1' }}g · HC {{ meal.totalCarbs | number:'1.0-1' }}g · G {{ meal.totalFat | number:'1.0-1' }}g
+                  </span>
+                }
               </div>
               @if (meal.notes) { <p class="meal-note">{{ meal.notes }}</p> }
 
@@ -115,12 +125,14 @@
                         </div>
                       }
                     </div>
+                    @if (food.calories || food.proteinGrams || food.carbsGrams || food.fatGrams) {
                     <div class="food-macros">
                       <span><b>{{ food.calories ? (food.calories | number:'1.0-0') : '—' }}</b>kcal</span>
                       <span><b>{{ food.proteinGrams ? (food.proteinGrams | number:'1.0-1') + 'g' : '—' }}</b>Prot.</span>
                       <span><b>{{ food.carbsGrams ? (food.carbsGrams | number:'1.0-1') + 'g' : '—' }}</b>HC</span>
                       <span><b>{{ food.fatGrams ? (food.fatGrams | number:'1.0-1') + 'g' : '—' }}</b>Grasas</span>
                     </div>
+                    }
                   </div>
                 }
               </div>

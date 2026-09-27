@@ -427,7 +427,7 @@ input[type='checkbox'], input[type='radio'], input[type='range'] { accent-color:
 .modal {
   background: var(--surface);
   border-radius: 24px;
-  width: 100%; max-width: 560px; max-height: calc(100vh - 32px);
+  width: 100%; max-width: 560px; max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px);
   overflow-y: auto;
   box-shadow: var(--shadow-lg);
   animation: modalIn 0.28s var(--ease);
@@ -447,7 +447,10 @@ input[type='checkbox'], input[type='radio'], input[type='range'] { accent-color:
 @media (max-width: 640px) {
   .modal-backdrop { place-items: end center; padding: 0; }
   .modal, .modal.wide {
+    /* dvh = the really visible height (iPhone toolbars/keyboard); never under the clock/notch */
     max-width: 100%; border-radius: 24px 24px 0 0; max-height: 92vh;
+    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 12px);
+    overscroll-behavior: contain;
     padding-bottom: env(safe-area-inset-bottom, 0);
     animation: sheetIn 0.32s var(--ease);
   }
@@ -485,3 +488,31 @@ input[type='checkbox'], input[type='radio'], input[type='range'] { accent-color:
   background-size: 200% 100%; animation: shimmer 1.4s infinite; border-radius: 12px;
 }
 @keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   Phones and the installed app (PWA)
+   ═══════════════════════════════════════════════════════════════════════ */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+/* Installed app: no rubber-band bounce that drags the whole app and shows the background. */
+@media (display-mode: standalone) {
+  html, body { overscroll-behavior: none; }
+}
+/* iPhone zooms the page when a field with text < 16 px gets focus, and in the installed app the zoom
+   stays ("se come la pantalla"). 16 px on touch screens avoids it without blocking pinch-zoom. */
+@media (pointer: coarse) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not(.in), select, textarea { font-size: 16px; }
+}
+/* No 300 ms double-tap delay / accidental zoom on buttons. */
+button, a, label, [role='button'] { touch-action: manipulation; }
+/* Nothing may widen the page sideways on a phone. */
+@media (max-width: 640px) {
+  html, body { overflow-x: hidden; }
+}
+/* While typing on a phone the keyboard lifts the fixed bottom menu over the field being edited: hide
+   it until the field loses focus. (Save/send buttons are NOT moved: a tap blurs the field first and a
+   jumping button would miss the tap.) */
+@media (max-width: 900px) {
+  body:has(:is(input:not([type='checkbox']):not([type='radio']):not([type='file']), textarea, select):focus) .bottom-nav {
+    transform: translateY(160%); pointer-events: none;
+  }
+}

@@ -7,8 +7,7 @@ import { SecureImg } from '../../../shared/components/secure-img';
 import { apiErrorMessage, isoDate } from '../../../shared/utils/download';
 import { POSE_LABEL, PhotoPose, ProgressPhoto } from '../../../shared/models/photo.model';
 
-const MAX_BYTES = 10 * 1024 * 1024;
-const ACCEPTED = ['image/jpeg', 'image/png', 'image/webp'];
+import { compressImage, MAX_UPLOAD_BYTES, UnsupportedImageError } from '../../../shared/utils/image-compress';
 
 /** Pose filter, or 'REPORT' = photos sent with a check-in (seguimiento). */
 type PhotoFilter = PhotoPose | 'ALL' | 'REPORT';
@@ -139,26 +138,36 @@ export class ClientPhotos implements OnDestroy {
     this.resetForm();
   }
 
-  onFile(event: Event): void {
+  /** The phone photo is resized/converted (JPEG, max 1920 px) before previewing and uploading. */
+  readonly preparing = signal(false);
+
+  async onFile(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
-    const f = input.files?.[0] ?? null;
+    const original = input.files?.[0] ?? null;
+    input.value = '';
     this.fileError.set(null);
     this.uploadError.set(null);
     this.clearPreview();
     this.file.set(null);
-    if (!f) return;
-    if (!ACCEPTED.includes(f.type)) {
-      this.fileError.set('Formato no admitido. Usa JPG, PNG o WEBP.');
-      input.value = '';
+    if (!original) return;
+    if (original.type && !original.type.startsWith('image/')) {
+      this.fileError.set('Ese archivo no es una imagen.');
       return;
     }
-    if (f.size > MAX_BYTES) {
-      this.fileError.set(`La foto pesa ${(f.size / 1024 / 1024).toFixed(1)} MB. El máximo es 10 MB.`);
-      input.value = '';
-      return;
+    this.preparing.set(true);
+    try {
+      const f = await compressImage(original);
+      if (f.size > MAX_UPLOAD_BYTES) {
+        this.fileError.set('La foto sigue pesando demasiado (máx. 10 MB).');
+        return;
+      }
+      this.file.set(f);
+      this.previewUrl.set(URL.createObjectURL(f));
+    } catch (e) {
+      this.fileError.set(e instanceof UnsupportedImageError ? e.message : 'No se pudo preparar la foto.');
+    } finally {
+      this.preparing.set(false);
     }
-    this.file.set(f);
-    this.previewUrl.set(URL.createObjectURL(f));
   }
 
   onDate(event: Event): void {

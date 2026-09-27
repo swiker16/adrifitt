@@ -111,3 +111,6 @@
 }
 .tech-btn:hover { background: var(--brand-100); }
 .tech-btn mat-icon { font-size: 18px; width: 18px; height: 18px; }
+
+/* Multi-line explanations (RIR, drop set, FST-7…) keep their line breaks */
+.description { white-space: pre-line; }

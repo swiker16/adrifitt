@@ -26,7 +26,7 @@
 .ex-editor { padding: 10px 20px 20px; display: flex; flex-direction: column; gap: 8px; }
 .ex-grid {
   display: grid; align-items: start; gap: 8px;
-  grid-template-columns: 28px minmax(150px, 2fr) minmax(100px, 1.1fr) minmax(80px, 0.9fr) 70px 70px minmax(150px, 2fr) auto;
+  grid-template-columns: 28px minmax(150px, 2fr) minmax(100px, 1.1fr) minmax(80px, 0.9fr) 64px 64px 56px 74px minmax(150px, 2fr) auto;
 }
 .ex-header {
   padding: 4px 8px 2px; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
@@ -78,3 +78,6 @@
   .ex-editor { padding: 10px 12px 14px; }
   .ex-actions .icon-btn { width: 40px; height: 40px; }
 }
+
+/* Notes grow with long technique indications */
+.c-notes textarea { min-height: 42px; resize: vertical; field-sizing: content; max-height: 160px; }

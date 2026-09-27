@@ -1,6 +1,6 @@
 :host { display: block; }
 
-.auth { min-height: 100vh; min-height: 100dvh; display: grid; grid-template-columns: minmax(420px, 1fr) minmax(0, 1.1fr); background: var(--canvas); }
+.auth { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); min-height: 100vh; min-height: 100dvh; display: grid; grid-template-columns: minmax(420px, 1fr) minmax(0, 1.1fr); background: var(--canvas); }
 
 /* Brand */
 .brand {
@@ -119,7 +119,7 @@ form { display: grid; gap: 18px; }
 
 /* Theme switch (top-right of the form panel) */
 .form-panel { position: relative; }
-.theme-corner { position: absolute; top: 16px; right: 16px; z-index: 2; }
+.theme-corner { position: absolute; top: calc(16px + env(safe-area-inset-top, 0px)); right: 16px; z-index: 2; }
 
 /* Download the PWA */
 .get-app { margin-top: 12px; }
