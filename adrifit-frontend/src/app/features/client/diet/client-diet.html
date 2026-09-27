@@ -41,6 +41,7 @@
           }
         </div>
       </div>
+      @if (cd.diet.totalCalories || cd.diet.totalProtein || cd.diet.totalCarbs || cd.diet.totalFat) {
       <div class="dh-macros">
         <div class="macro kcal">
           <span>Kcal totales</span>
@@ -59,6 +60,7 @@
           <strong>{{ cd.diet.totalFat | number:'1.0-1' }}<small>g</small></strong>
         </div>
       </div>
+      }
       @if (cd.trainerNotes) {
         <div class="trainer-note">
           <mat-icon>rate_review</mat-icon>
@@ -73,7 +75,7 @@
         @for (day of cd.diet.days; track day.id; let i = $index) {
           <button type="button" role="tab" class="day-btn" [class.active]="activeDayIndex() === i"
                   [attr.aria-selected]="activeDayIndex() === i" (click)="activeDayIndex.set(i)">
-            <span class="day-num">Día {{ day.dayNumber ?? (i + 1) }}</span>
+            @if (!day.name.startsWith('Día')) { <span class="day-num">Día {{ day.dayNumber ?? (i + 1) }}</span> }
             <span class="day-label">{{ day.name }}</span>
           </button>
         }
@@ -86,12 +88,14 @@
             <h3>{{ day.name }}</h3>
             @if (day.notes) { <p class="day-note">{{ day.notes }}</p> }
           </div>
+          @if (day.totalCalories) {
           <div class="day-totals">
             <span class="mchip kcal"><mat-icon>local_fire_department</mat-icon>{{ day.totalCalories | number:'1.0-0' }} kcal</span>
             <span class="mchip p">P {{ day.totalProtein | number:'1.0-1' }}g</span>
             <span class="mchip c">HC {{ day.totalCarbs | number:'1.0-1' }}g</span>
             <span class="mchip f">G {{ day.totalFat | number:'1.0-1' }}g</span>
           </div>
+          }
         </div>
 
         <div class="meals">
@@ -102,7 +106,7 @@
                   <span class="meal-time"><mat-icon>schedule</mat-icon>{{ meal.time }}</span>
                 }
                 <span class="meal-name">{{ meal.name }}</span>
-                <span class="meal-kcal">{{ meal.totalCalories | number:'1.0-0' }} <small>kcal</small></span>
+                @if (meal.totalCalories) { <span class="meal-kcal">{{ meal.totalCalories | number:'1.0-0' }} <small>kcal</small></span> }
               </div>
               @if (meal.notes) { <p class="meal-note">{{ meal.notes }}</p> }
 

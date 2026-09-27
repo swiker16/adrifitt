@@ -68,7 +68,9 @@
                 <span title="Rango de repeticiones objetivo, ej: 8-10">Reps aprox.</span>
                 <span title="Número de series efectivas">Series</span>
                 <span title="Repeticiones por serie">Reps</span>
-                <span title="Indicaciones de RIR, descanso, técnica...">Notas</span>
+                <span title="Repeticiones en recámara (0 = al fallo)">RIR</span>
+                <span title="Descanso entre series, en segundos">Desc. (s)</span>
+                <span title="Técnica, tempo, drop sets, series por serie...">Notas</span>
                 <span></span>
               </div>
               @for (exCtrl of dayExercises(di).controls; track $index; let ei = $index) {
@@ -86,7 +88,9 @@
                   <div class="cell"><label>Reps aprox.</label><input formControlName="approxReps" placeholder="Ej. 8-10"></div>
                   <div class="cell"><label>Series</label><input type="number" formControlName="sets" min="1" class="num"></div>
                   <div class="cell"><label>Reps</label><input type="number" formControlName="reps" min="1" placeholder="—" class="num"></div>
-                  <div class="cell c-notes"><label>Notas</label><input formControlName="notes" placeholder="Ej. S1:RIR3 S2:RIR1 S3:RIR0 · 90s descanso"></div>
+                  <div class="cell"><label>RIR</label><input type="number" formControlName="rir" min="0" max="10" placeholder="—" class="num" aria-label="RIR"></div>
+                  <div class="cell"><label>Desc. (s)</label><input type="number" formControlName="restSeconds" min="0" max="900" step="15" placeholder="—" class="num" aria-label="Descanso en segundos"></div>
+                  <div class="cell c-notes"><label>Notas</label><textarea formControlName="notes" rows="1" placeholder="Ej. RIR 1, 1, 0 · explosiva · negativa 4″"></textarea></div>
                   <div class="ex-actions">
                     <button type="button" class="icon-btn sm" [disabled]="ei === 0" (click)="moveUp(di, ei)" title="Subir"><mat-icon>arrow_upward</mat-icon></button>
                     <button type="button" class="icon-btn sm" [disabled]="ei === dayExercises(di).length - 1" (click)="moveDown(di, ei)" title="Bajar"><mat-icon>arrow_downward</mat-icon></button>

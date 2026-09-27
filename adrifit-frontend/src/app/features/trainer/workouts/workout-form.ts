@@ -68,7 +68,7 @@ export class WorkoutForm {
           const sorted = Array.from(grouped.entries()).sort((a, b) => a[0] - b[0]);
           for (const [dayNum, exs] of sorted) {
             const dayName = exs[0].dayName ?? `Día ${dayNum}`;
-            const dayGroup = this.buildDayGroup(dayName);
+            const dayGroup = this.buildDayGroup(dayName, dayNum);
             const exArray = dayGroup.get('exercises') as FormArray;
             exs.forEach(e => exArray.push(this.buildExerciseGroup(e)));
             this.days.push(dayGroup);
@@ -82,9 +82,11 @@ export class WorkoutForm {
     });
   }
 
-  private buildDayGroup(dayName = ''): FormGroup {
+  /** dayNumber is kept as loaded (e.g. days 1, 2, 3, 5, 6 with day 4 off); new days get the next free number. */
+  private buildDayGroup(dayName = '', dayNumber: number | null = null): FormGroup {
     return this.fb.group({
       dayName: [dayName, Validators.required],
+      dayNumber: [dayNumber],
       exercises: this.fb.array([]),
     });
   }
@@ -96,6 +98,8 @@ export class WorkoutForm {
       approxReps:   [data?.approxReps ?? ''],
       sets:         [data?.sets ?? 3, [Validators.required, Validators.min(1)]],
       reps:         [data?.reps ?? null],
+      rir:          [data?.rir ?? null, [Validators.min(0), Validators.max(10)]],
+      restSeconds:  [data?.restSeconds ?? null, [Validators.min(0), Validators.max(900)]],
       notes:        [data?.notes ?? ''],
       orderIndex:   [0],
     });
@@ -143,13 +147,26 @@ export class WorkoutForm {
     // Flatten days → exercises with dayNumber + dayName
     const exercises: WorkoutExercise[] = [];
     let globalOrder = 0;
-    raw.days.forEach((day: { dayName: string; exercises: Partial<WorkoutExercise>[] }, dayIdx: number) => {
+    const blank = (v: unknown) => (typeof v === 'string' && v.trim() === '' ? null : v);
+    const num = (v: unknown) => (v === '' || v === null || v === undefined ? null : Number(v));
+    // Keep the loaded day numbers; new days take the next free number.
+    const used = new Set<number>();
+    let next = Math.max(0, ...raw.days.map((d: { dayNumber: number | null }) => d.dayNumber ?? 0)) + 1;
+    raw.days.forEach((day: { dayName: string; dayNumber: number | null; exercises: Partial<WorkoutExercise>[] }) => {
+      let dayNumber = day.dayNumber;
+      if (dayNumber == null || used.has(dayNumber)) dayNumber = next++;
+      used.add(dayNumber);
       day.exercises.forEach((ex: Partial<WorkoutExercise>) => {
         exercises.push({
           ...ex,
-          rir: null,
-          restSeconds: null,
-          dayNumber: dayIdx + 1,
+          exerciseName: (ex.exerciseName ?? '').trim(),
+          warmUpSets: blank(ex.warmUpSets),
+          approxReps: blank(ex.approxReps),
+          notes: blank(ex.notes),
+          reps: num(ex.reps),
+          rir: num(ex.rir),
+          restSeconds: num(ex.restSeconds),
+          dayNumber,
           dayName: day.dayName,
           orderIndex: globalOrder++,
         } as WorkoutExercise);
