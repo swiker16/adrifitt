@@ -86,13 +86,15 @@ adrifit:
     # Password of the demo clients (without it a random one is printed in the log).
     demo-password: ${DEMO_PASSWORD:}
   foods:
-    # USDA FoodData Central (https://fdc.nal.usda.gov): the diet form searches foods there and
-    # copies their macros (per 100 g); nothing is stored. Free key at https://api.data.gov/signup
-    # (DEMO_KEY only allows a few requests per hour).
-    usda:
-      enabled: ${USDA_ENABLED:true}
-      base-url: ${USDA_URL:https://api.nal.usda.gov/fdc}
-      api-key: ${USDA_API_KEY:DEMO_KEY}
+    # Open Food Facts (https://world.openfoodfacts.org): the diet takes each food's macros from the
+    # product labels there; nothing is stored. No API key, but every request must identify the app
+    # with a contact email (User-Agent). Searches are limited per minute by Open Food Facts.
+    open-food-facts:
+      enabled: ${OPEN_FOOD_FACTS_ENABLED:true}
+      search-url: ${OPEN_FOOD_FACTS_SEARCH_URL:https://search.openfoodfacts.org}
+      contact-email: ${OPEN_FOOD_FACTS_CONTACT_EMAIL:hola@adrifitt.app}
+      # Only products sold in this country (Open Food Facts country tag); empty = all countries.
+      country: ${OPEN_FOOD_FACTS_COUNTRY:en:spain}
   push:
     # Web Push (PWA notifications). VAPID keys are generated once and stored in the DB
     # unless provided here (they must never change or existing subscriptions break).

@@ -145,7 +145,7 @@ export interface AssignDietRequest {
   trainerNotes?: string;
 }
 
-/** Result of filling a diet's macros from USDA. */
+/** Result of filling a diet's macros from Open Food Facts. */
 export interface DietMacrosResult {
   diet: Diet;
   calculated: number;

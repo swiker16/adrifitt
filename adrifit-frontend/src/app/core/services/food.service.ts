@@ -3,23 +3,23 @@ import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_BASE_URL } from '../config/api.config';
 
-/** Food from USDA FoodData Central, values per 100 g (names in English). */
-export interface UsdaFood {
-  fdcId: string;
+/** Product from Open Food Facts with its label values per 100 g. */
+export interface OffFood {
+  /** Barcode. */
+  code: string | null;
   name: string;
-  category?: string | null;
+  brand?: string | null;
   kcal: number;
   protein: number;
-  /** Available carbohydrates (without fibre), like EU labels. */
   carbs: number;
   fat: number;
   fiber?: number | null;
 }
 
-export interface UsdaMacrosItem {
+export interface FoodMacrosItem {
   index: number;
   status: 'OK' | 'NOT_FOUND' | 'NO_QUANTITY' | 'UNIT';
-  food: UsdaFood | null;
+  food: OffFood | null;
   unitGrams: number | null;
   calories: number | null;
   protein: number | null;
@@ -27,18 +27,19 @@ export interface UsdaMacrosItem {
   fat: number | null;
 }
 
-/** Food data from USDA FoodData Central through the backend (which keeps the API key). */
+/** Food data from Open Food Facts through the backend (nothing is stored). */
 @Injectable({ providedIn: 'root' })
 export class FoodService {
   private readonly http = inject(HttpClient);
 
-  search(q: string, limit = 8): Observable<UsdaFood[]> {
+  /** Explicit search (Open Food Facts asks not to search while typing: it is rate limited). */
+  search(q: string, limit = 8): Observable<OffFood[]> {
     const params = new HttpParams().set('q', q).set('limit', limit);
-    return this.http.get<UsdaFood[]>(`${API_BASE_URL}/foods/search`, { params });
+    return this.http.get<OffFood[]>(`${API_BASE_URL}/foods/search`, { params });
   }
 
-  /** Macros from USDA for diet foods written in Spanish (name + quantity + unit). */
-  macros(items: { foodName: string; quantity: number | null; unit: string | null }[]): Observable<{ items: UsdaMacrosItem[]; calculated: number }> {
-    return this.http.post<{ items: UsdaMacrosItem[]; calculated: number }>(`${API_BASE_URL}/foods/macros`, { items });
+  /** Macros from Open Food Facts for diet foods (name + quantity + unit). */
+  macros(items: { foodName: string; quantity: number | null; unit: string | null }[]): Observable<{ items: FoodMacrosItem[]; calculated: number }> {
+    return this.http.post<{ items: FoodMacrosItem[]; calculated: number }>(`${API_BASE_URL}/foods/macros`, { items });
   }
 }

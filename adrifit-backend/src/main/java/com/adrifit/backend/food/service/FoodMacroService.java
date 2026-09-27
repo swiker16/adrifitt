@@ -19,19 +19,24 @@ import java.util.concurrent.Semaphore;
 import org.springframework.stereotype.Service;
 
 /**
- * Finds each diet food in USDA FoodData Central (Spanish name → English search term) and
- * calculates kcal and macros for its quantity. Nothing is stored: the caller writes the macros
- * into the diet food.
+ * Finds each diet food in Open Food Facts and calculates kcal and macros for its quantity. Nothing
+ * is stored: the caller writes the macros into the diet food.
+ *
+ * <p>Open Food Facts has many products per food and some labels are loaded wrong, so the values
+ * are chosen carefully: only products whose name starts with the searched food (or, failing that,
+ * contains all its words), and of the first five of those the median of each value.
  */
 @Service
-public class UsdaMacroService {
+public class FoodMacroService {
 
-    /** USDA answers in ~0.3-1 s; a few requests at a time keeps a 50-food diet fast. */
-    private static final int PARALLEL_REQUESTS = 5;
+    /** Open Food Facts limits searches per minute: only two at a time. */
+    private static final int PARALLEL_REQUESTS = 2;
+    private static final int PAGE_SIZE = 15;
+    private static final int CANDIDATES = 5;
 
     public enum Status { OK, NOT_FOUND, NO_QUANTITY, UNIT }
 
-    /** The USDA food used for a diet food name, plus the weight of one unit when known. */
+    /** The product used for a diet food name, plus the weight of one unit when known. */
     public record Match(FoodResponse food, BigDecimal unitGrams) {
     }
 
@@ -41,15 +46,15 @@ public class UsdaMacroService {
     public record Result(Status status, Match match, Macros macros) {
     }
 
-    private final UsdaFoodDataClient usda;
+    private final OpenFoodFactsClient off;
 
-    public UsdaMacroService(UsdaFoodDataClient usda) {
-        this.usda = usda;
+    public FoodMacroService(OpenFoodFactsClient off) {
+        this.off = off;
     }
 
     /**
-     * USDA food for each distinct name (key = the name as given). Names USDA can't match are absent.
-     * If USDA itself fails (key, limit, network) the error is thrown so the trainer sees why.
+     * Product for each distinct name (key = the name as given). Names without a product are absent.
+     * If Open Food Facts itself fails the error is thrown so the trainer sees why.
      */
     public Map<String, Match> resolve(Collection<String> names) {
         List<String> distinct = names.stream().filter(Objects::nonNull).map(String::trim)
@@ -107,27 +112,49 @@ public class UsdaMacroService {
     }
 
     private Optional<Match> lookup(String name) {
-        Optional<FoodTranslations.Entry> t = FoodTranslations.find(name);
-        if (t.isPresent()) {
-            return usda.search(t.get().query(), 1).stream().findFirst().map(f -> new Match(f, t.get().unitGrams()));
-        }
-        // No translation: the name may already be a USDA name (chosen in the form). Only accept a
-        // result that contains every word of it, never a loose guess.
-        List<String> words = Arrays.stream(FoodTranslations.normalize(name).split(" ")).filter(w -> w.length() > 1).toList();
-        if (words.isEmpty()) {
+        FoodSearchTerms.Term term = FoodSearchTerms.forFood(name);
+        return pick(term.query(), off.search(term.query(), PAGE_SIZE)).map(f -> new Match(f, term.unitGrams()));
+    }
+
+    /** The product that best represents the searched food (see class comment). */
+    static Optional<FoodResponse> pick(String query, List<FoodResponse> products) {
+        String q = FoodSearchTerms.normalize(query);
+        if (q.isEmpty()) {
             return Optional.empty();
         }
-        return usda.search(name, 3).stream()
-                .filter(f -> {
-                    String d = " " + FoodTranslations.normalize(f.name()) + " ";
-                    return words.stream().allMatch(w -> d.contains(" " + w + " "));
-                })
-                .findFirst().map(f -> new Match(f, null));
+        List<String> words = Arrays.stream(q.split(" ")).filter(w -> w.length() > 1).toList();
+        List<FoodResponse> startsWith = products.stream().filter(p -> {
+            String n = FoodSearchTerms.normalize(p.name());
+            return n.equals(q) || n.startsWith(q + " ");
+        }).toList();
+        List<FoodResponse> candidates = !startsWith.isEmpty() ? startsWith : products.stream().filter(p -> {
+            String n = " " + FoodSearchTerms.normalize(p.name());
+            return words.stream().allMatch(w -> n.contains(" " + w));
+        }).toList();
+        if (candidates.isEmpty()) {
+            return Optional.empty();
+        }
+        List<FoodResponse> top = candidates.stream().limit(CANDIDATES).toList();
+        if (top.size() == 1) {
+            return Optional.of(top.get(0));
+        }
+        // Median of each value: a wrongly loaded label (or a cooked / fried variant) among the
+        // first products does not move the result.
+        return Optional.of(new FoodResponse(null, top.get(0).name(), "Mediana de " + top.size() + " productos",
+                median(top, FoodResponse::kcal), median(top, FoodResponse::protein),
+                median(top, FoodResponse::carbs), median(top, FoodResponse::fat), null));
+    }
+
+    private static BigDecimal median(List<FoodResponse> products, java.util.function.Function<FoodResponse, BigDecimal> value) {
+        List<BigDecimal> v = products.stream().map(value).sorted().toList();
+        int n = v.size();
+        BigDecimal m = n % 2 == 1 ? v.get(n / 2) : v.get(n / 2 - 1).add(v.get(n / 2)).divide(BigDecimal.valueOf(2), 2, RoundingMode.HALF_UP);
+        return m.setScale(2, RoundingMode.HALF_UP);
     }
 
     /** Grams for the quantity, or null when the unit can't be converted. */
     static BigDecimal toGrams(BigDecimal quantity, String unit, BigDecimal unitGrams) {
-        String u = FoodTranslations.normalize(unit).replace(" ", "");
+        String u = FoodSearchTerms.normalize(unit).replace(" ", "");
         BigDecimal factor = switch (u) {
             case "", "g", "gr", "grs", "gramo", "gramos", "ml", "mililitros" -> BigDecimal.ONE;
             case "kg", "kilo", "kilos", "l", "litro", "litros" -> BigDecimal.valueOf(1000);

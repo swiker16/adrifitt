@@ -31,5 +31,5 @@ adrifit:
     demo-data: false
   foods:
     # Never call the real service from tests (FoodIT points it to a local stub).
-    usda:
+    open-food-facts:
       enabled: false

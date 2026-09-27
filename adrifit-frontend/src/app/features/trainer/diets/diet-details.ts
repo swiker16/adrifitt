@@ -38,16 +38,16 @@ export class DietDetails {
       .filter((f) => !f.calories && !f.proteinGrams && !f.carbsGrams && !f.fatGrams).length;
   }
 
-  /** Fills kcal and macros from USDA; `overwrite` recalculates the ones already set too. */
-  fillFromUsda(overwrite = false): void {
+  /** Fills kcal and macros from Open Food Facts; `overwrite` recalculates the ones already set too. */
+  fillMacros(overwrite = false): void {
     const id = this.diet()?.id;
     if (!id) return;
-    if (overwrite && !confirm('Se volverán a calcular con USDA las kcal y macros de todos los alimentos, también los que escribiste a mano. ¿Continuar?')) return;
+    if (overwrite && !confirm('Se volverán a calcular con Open Food Facts las kcal y macros de todos los alimentos, también los que escribiste a mano. ¿Continuar?')) return;
     this.filling.set(true);
     this.fillError.set('');
-    this.dietService.fillMacrosFromUsda(id, overwrite).subscribe({
+    this.dietService.fillMacros(id, overwrite).subscribe({
       next: (r) => { this.diet.set(r.diet); this.fillResult.set(r); this.filling.set(false); },
-      error: (err) => { this.fillError.set(err?.error?.message ?? 'No se ha podido consultar USDA.'); this.filling.set(false); },
+      error: (err) => { this.fillError.set(err?.error?.message ?? 'No se ha podido consultar Open Food Facts.'); this.filling.set(false); },
     });
   }
 

@@ -2,13 +2,13 @@ import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DecimalPipe } from '@angular/common';
 import { merge, of, Subject } from 'rxjs';
-import { catchError, debounceTime, map, switchMap } from 'rxjs/operators';
+import { catchError, map, switchMap } from 'rxjs/operators';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AbstractControl, FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { DietService } from '../../../core/services/diet.service';
 import { CreateDietRequest } from '../../../shared/models/diet.model';
-import { FoodService, UsdaFood } from '../../../core/services/food.service';
+import { FoodService, OffFood } from '../../../core/services/food.service';
 import { calculateMacros, per100From, Per100 } from '../../../shared/utils/macros';
 
 interface DayTotals { calories: number; protein: number; carbs: number; fat: number; }
@@ -28,15 +28,15 @@ export class DietForm {
   private readonly destroyRef = inject(DestroyRef);
 
   /**
-   * Values per 100 g of each food row (from the USDA food chosen, or deduced from the macros it
+   * Values per 100 g of each food row (from the Open Food Facts product chosen, or deduced from the macros it
    * already had), only kept in the form to recalculate when the quantity changes.
    */
   private readonly refs = new WeakMap<FormGroup, Per100>();
   readonly refVersion = signal(0);
 
-  // USDA search while typing the food name
+  // Open Food Facts search for a food row (on Enter / magnifier, never while typing)
   readonly suggestFor = signal<FormGroup | null>(null);
-  readonly suggestions = signal<UsdaFood[]>([]);
+  readonly suggestions = signal<OffFood[]>([]);
   readonly suggestIndex = signal(-1);
   readonly searching = signal(false);
   readonly searchError = signal('');
@@ -72,15 +72,15 @@ export class DietForm {
   }
 
   constructor() {
-    // Waits for a pause in typing: every search is a call to the USDA API (limited per hour).
+    // Only explicit searches: Open Food Facts limits searches per minute and asks not to use them as
+    // autocomplete.
     this.foodQuery.pipe(
-      debounceTime(450),
       switchMap(({ fg, q }) => {
-        if (q.trim().length < 3) return of({ fg, foods: [] as UsdaFood[], error: '' });
+        if (q.trim().length < 2) return of({ fg, foods: [] as OffFood[], error: '' });
         this.searching.set(true);
         return this.foodService.search(q.trim(), 8).pipe(
-          map((foods) => ({ fg, foods, error: '' })),
-          catchError((err) => of({ fg, foods: [] as UsdaFood[], error: err?.error?.message ?? 'No se ha podido buscar en USDA.' })));
+          map((foods) => ({ fg, foods, error: foods.length ? '' : 'Open Food Facts no tiene productos con tabla nutricional para eso.' })),
+          catchError((err) => of({ fg, foods: [] as OffFood[], error: err?.error?.message ?? 'No se ha podido buscar en Open Food Facts.' })));
       }),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe(({ fg, foods, error }) => {
@@ -159,22 +159,29 @@ export class DietForm {
     this.getAlternatives(dayIndex, mealIndex, foodIndex).removeAt(altIndex);
   }
 
-  // ── Food search (USDA) / macros ───────────────────────────────────────
+  // ── Food search (Open Food Facts) / macros ───────────────────────────────────────
 
   hasRef(fg: AbstractControl): boolean {
     this.refVersion();
     return this.refs.has(fg as FormGroup);
   }
 
-  onFoodInput(fg: AbstractControl, event: Event): void {
-    const q = (event.target as HTMLInputElement).value;
+  /** Searches Open Food Facts for what is written in the row. */
+  searchFood(fg: AbstractControl): void {
+    const q = (fg.get('foodName')?.value ?? '').trim();
+    if (q.length < 2) return;
     this.suggestFor.set(fg as FormGroup);
+    this.suggestions.set([]);
     this.searchError.set('');
-    if (q.trim().length < 3) this.suggestions.set([]);
     this.foodQuery.next({ fg: fg as FormGroup, q });
   }
 
   onFoodKeydown(fg: AbstractControl, event: KeyboardEvent): void {
+    if (event.key === 'Enter' && (this.suggestFor() !== fg || !this.suggestions().length)) {
+      event.preventDefault();
+      this.searchFood(fg);
+      return;
+    }
     if (this.suggestFor() !== fg || !this.suggestions().length) return;
     const n = this.suggestions().length;
     if (event.key === 'ArrowDown') { event.preventDefault(); this.suggestIndex.update((i) => (i + 1) % n); }
@@ -197,8 +204,8 @@ export class DietForm {
     this.searchError.set('');
   }
 
-  /** Copies the USDA values into the row (name can be changed afterwards, e.g. to Spanish). */
-  chooseFood(fg: AbstractControl, food: UsdaFood): void {
+  /** Copies the product values into the row (its name can be changed afterwards). */
+  chooseFood(fg: AbstractControl, food: OffFood): void {
     const group = fg as FormGroup;
     this.refs.set(group, { kcal: food.kcal, protein: food.protein, carbs: food.carbs, fat: food.fat });
     this.refVersion.update((v) => v + 1);
@@ -219,10 +226,10 @@ export class DietForm {
   }
 
   /**
-   * Asks USDA for the macros of every food without them (or all with `overwrite`) and writes them in
-   * the form. `done` runs afterwards even if USDA fails (saving must not depend on it).
+   * Asks Open Food Facts for the macros of every food without them (or all with `overwrite`) and
+   * writes them in the form. `done` runs afterwards even if it fails (saving must not depend on it).
    */
-  fillFromUsda(overwrite = false, done?: () => void): void {
+  fillMacros(overwrite = false, done?: () => void): void {
     const groups = this.allFoodGroups().filter((g) => (g.value.foodName ?? '').trim() && (overwrite || !DietForm.hasMacros(g)));
     if (!groups.length) {
       if (!done) this.fillSummary.set({ calculated: this.allFoodGroups().length, total: this.allFoodGroups().length, missing: [] });
@@ -244,7 +251,7 @@ export class DietForm {
           if (r.food) this.refs.set(g, { kcal: r.food.kcal, protein: r.food.protein, carbs: r.food.carbs, fat: r.food.fat, unitGrams: r.unitGrams });
           if (r.status === 'OK') {
             g.patchValue({ calories: r.calories, proteinGrams: r.protein, carbsGrams: r.carbs, fatGrams: r.fat }, { emitEvent: false });
-          } else if (r.status === 'NOT_FOUND') missing.add(`${name} (no está en USDA)`);
+          } else if (r.status === 'NOT_FOUND') missing.add(`${name} (no está en Open Food Facts)`);
           else if (r.status === 'NO_QUANTITY') missing.add(`${name} (sin cantidad)`);
           else missing.add(`${name} (pon la cantidad en gramos)`);
         });
@@ -256,7 +263,7 @@ export class DietForm {
       },
       error: (err) => {
         this.filling.set(false);
-        if (!done) this.error.set(err?.error?.message ?? 'No se ha podido consultar USDA.');
+        if (!done) this.error.set(err?.error?.message ?? 'No se ha podido consultar Open Food Facts.');
         done?.();
       },
     });
@@ -291,12 +298,12 @@ export class DietForm {
     return any ? t : null;
   }
 
-  /** Saves after asking USDA for the foods still without macros. */
+  /** Saves after asking Open Food Facts for the foods still without macros. */
   save(): void {
     if (this.form.invalid) { this.form.markAllAsTouched(); return; }
     this.saving.set(true);
     this.error.set('');
-    this.fillFromUsda(false, () => this.persist());
+    this.fillMacros(false, () => this.persist());
   }
 
   private persist(): void {

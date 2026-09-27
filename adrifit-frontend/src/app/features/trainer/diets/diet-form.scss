@@ -65,9 +65,15 @@
 
 /* Food autocomplete (catalog) */
 .ac { position: relative; }
-.ac input { padding-right: 30px; }
+.ac input { padding-right: 58px; }
+.ac-search {
+  position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 30px; height: 30px;
+  display: grid; place-items: center; border: none; border-radius: 8px; background: transparent; cursor: pointer; color: var(--text-muted);
+  mat-icon { font-size: 19px; width: 19px; height: 19px; }
+  &:hover { background: var(--brand-50); color: var(--brand-600); }
+}
 .ref-ok {
-  position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+  position: absolute; right: 36px; top: 50%; transform: translateY(-50%);
   font-size: 17px; width: 17px; height: 17px; color: var(--success); pointer-events: auto;
 }
 .ac-list {

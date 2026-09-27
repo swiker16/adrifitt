@@ -7,8 +7,8 @@
   @if (diet()) {
     <div class="topbar-actions">
       @if (diet()!.totalCalories) {
-        <button class="btn btn-outline" [disabled]="filling()" (click)="fillFromUsda(true)" title="Vuelve a calcular todos los macros con USDA">
-          <mat-icon>calculate</mat-icon> Recalcular con USDA
+        <button class="btn btn-outline" [disabled]="filling()" (click)="fillMacros(true)" title="Vuelve a calcular todos los macros con Open Food Facts">
+          <mat-icon>calculate</mat-icon> Recalcular macros
         </button>
       }
       <button class="btn btn-outline" (click)="duplicate()"><mat-icon>content_copy</mat-icon> Duplicar</button>
@@ -67,9 +67,9 @@
     } @else {
       <div class="alert info no-macros"><mat-icon>info</mat-icon>
         <div class="nm-body">
-          <span>Esta dieta aún no tiene kcal ni macros. USDA los calcula para cada alimento según su cantidad.</span>
-          <button class="btn btn-primary btn-sm" [disabled]="filling()" (click)="fillFromUsda()">
-            <mat-icon>calculate</mat-icon> {{ filling() ? 'Consultando USDA…' : 'Rellenar macros con USDA' }}
+          <span>Esta dieta aún no tiene kcal ni macros. Se calculan con Open Food Facts para cada alimento según su cantidad.</span>
+          <button class="btn btn-primary btn-sm" [disabled]="filling()" (click)="fillMacros()">
+            <mat-icon>calculate</mat-icon> {{ filling() ? 'Consultando Open Food Facts…' : 'Rellenar macros' }}
           </button>
         </div>
       </div>
@@ -78,8 +78,8 @@
       <div class="alert info no-macros"><mat-icon>info</mat-icon>
         <div class="nm-body">
           <span>{{ missingMacros() }} alimentos aún no tienen macros.</span>
-          <button class="btn btn-light btn-sm" [disabled]="filling()" (click)="fillFromUsda()">
-            <mat-icon>calculate</mat-icon> {{ filling() ? 'Consultando USDA…' : 'Rellenar con USDA' }}
+          <button class="btn btn-light btn-sm" [disabled]="filling()" (click)="fillMacros()">
+            <mat-icon>calculate</mat-icon> {{ filling() ? 'Consultando Open Food Facts…' : 'Rellenar macros' }}
           </button>
         </div>
       </div>
@@ -87,7 +87,7 @@
     @if (fillResult(); as r) {
       <div class="alert no-macros" [class.success]="!r.missing.length" [class.info]="r.missing.length > 0">
         <mat-icon>{{ r.missing.length ? 'info' : 'check_circle' }}</mat-icon>
-        <div class="nm-body"><span><strong>{{ r.calculated }} de {{ r.total }} alimentos con macros de USDA.</strong>
+        <div class="nm-body"><span><strong>{{ r.calculated }} de {{ r.total }} alimentos con macros de Open Food Facts.</strong>
           @if (r.missing.length) { Sin calcular: {{ r.missing.join(', ') }}. }</span></div>
         <button type="button" class="icon-btn sm" title="Cerrar" (click)="fillResult.set(null)"><mat-icon>close</mat-icon></button>
       </div>

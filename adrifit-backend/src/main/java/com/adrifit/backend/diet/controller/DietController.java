@@ -8,7 +8,7 @@ import com.adrifit.backend.diet.dto.DietResponse;
 import com.adrifit.backend.diet.dto.DietSummaryResponse;
 import com.adrifit.backend.diet.service.DietPdfService;
 import com.adrifit.backend.diet.service.DietService;
-import com.adrifit.backend.food.service.UsdaMacroService;
+import com.adrifit.backend.food.service.FoodMacroService;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.List;
@@ -31,12 +31,12 @@ public class DietController {
 
     private final DietService dietService;
     private final DietPdfService dietPdfService;
-    private final UsdaMacroService usdaMacros;
+    private final FoodMacroService foodMacros;
 
-    public DietController(DietService dietService, DietPdfService dietPdfService, UsdaMacroService usdaMacros) {
+    public DietController(DietService dietService, DietPdfService dietPdfService, FoodMacroService foodMacros) {
         this.dietService = dietService;
         this.dietPdfService = dietPdfService;
-        this.usdaMacros = usdaMacros;
+        this.foodMacros = foodMacros;
     }
 
     // ── Trainer: CRUD diets ────────────────────────────────────────────────
@@ -88,15 +88,15 @@ public class DietController {
     }
 
     /**
-     * Fills the foods' kcal and macros from USDA FoodData Central. USDA is queried first, outside any
+     * Fills the foods' kcal and macros from Open Food Facts, queried first, outside any
      * transaction, and then the diet is updated.
      */
-    @PostMapping("/api/trainer/diets/{dietId}/usda-macros")
+    @PostMapping("/api/trainer/diets/{dietId}/macros")
     @PreAuthorize("hasRole('TRAINER')")
-    public ResponseEntity<DietMacrosResponse> fillMacrosFromUsda(@PathVariable Long dietId,
+    public ResponseEntity<DietMacrosResponse> fillMacros(@PathVariable Long dietId,
                                                                  @RequestParam(defaultValue = "false") boolean overwrite) {
-        var matches = usdaMacros.resolve(dietService.foodNamesToFill(dietId, overwrite));
-        return ResponseEntity.ok(dietService.applyUsdaMacros(dietId, overwrite, matches, usdaMacros));
+        var matches = foodMacros.resolve(dietService.foodNamesToFill(dietId, overwrite));
+        return ResponseEntity.ok(dietService.applyFoodMacros(dietId, overwrite, matches, foodMacros));
     }
 
     // ── Trainer: client-diet management ───────────────────────────────────

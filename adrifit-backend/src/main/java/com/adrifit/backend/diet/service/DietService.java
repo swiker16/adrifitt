@@ -17,7 +17,7 @@ import com.adrifit.backend.diet.dto.DietAlternativeRequest;
 import com.adrifit.backend.diet.dto.DietDayRequest;
 import com.adrifit.backend.diet.dto.DietFoodRequest;
 import com.adrifit.backend.diet.dto.DietMacrosResponse;
-import com.adrifit.backend.food.service.UsdaMacroService;
+import com.adrifit.backend.food.service.FoodMacroService;
 import com.adrifit.backend.diet.dto.DietMealRequest;
 import com.adrifit.backend.diet.dto.DietResponse;
 import com.adrifit.backend.diet.dto.DietSummaryResponse;
@@ -163,7 +163,7 @@ public class DietService {
     }
 
     /**
-     * Names to look up in USDA (outside any transaction): the foods without macros, or all of them
+     * Names to look up in Open Food Facts (outside any transaction): the foods without macros, or all of them
      * when {@code overwrite}.
      */
     public List<String> foodNamesToFill(Long id, boolean overwrite) {
@@ -174,12 +174,12 @@ public class DietService {
     }
 
     /**
-     * Writes kcal and macros from the USDA matches (by food name) for each food's quantity. Foods
+     * Writes kcal and macros from the Open Food Facts matches (by food name) for each food's quantity. Foods
      * that already have macros are kept unless {@code overwrite}.
      */
     @Transactional
-    public DietMacrosResponse applyUsdaMacros(Long id, boolean overwrite, Map<String, UsdaMacroService.Match> matches,
-                                              UsdaMacroService calculator) {
+    public DietMacrosResponse applyFoodMacros(Long id, boolean overwrite, Map<String, FoodMacroService.Match> matches,
+                                              FoodMacroService calculator) {
         Diet diet = getOrThrow(id);
         List<DietFood> foods = foodsOf(diet);
         int calculated = 0;
@@ -191,7 +191,7 @@ public class DietService {
                 calculated++;
                 continue;
             }
-            UsdaMacroService.Result r = calculator.calculate(matches.get(f.getFoodName().trim()), f.getQuantity(), f.getUnit());
+            FoodMacroService.Result r = calculator.calculate(matches.get(f.getFoodName().trim()), f.getQuantity(), f.getUnit());
             switch (r.status()) {
                 case OK -> {
                     f.setCalories(r.macros().calories());
@@ -200,7 +200,7 @@ public class DietService {
                     f.setFatGrams(r.macros().fat());
                     calculated++;
                 }
-                case NOT_FOUND -> missing.add(f.getFoodName() + " (no está en USDA)");
+                case NOT_FOUND -> missing.add(f.getFoodName() + " (no está en Open Food Facts)");
                 case NO_QUANTITY -> missing.add(f.getFoodName() + " (sin cantidad)");
                 case UNIT -> missing.add(f.getFoodName() + " (pon la cantidad en gramos)");
             }

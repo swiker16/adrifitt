@@ -35,9 +35,9 @@ export class DietService {
     return this.http.post<Diet>(`${this.base}/trainer/diets/${id}/duplicate`, {});
   }
 
-  /** Fills kcal and macros from USDA (keeps the ones already set unless overwrite). */
-  fillMacrosFromUsda(id: number, overwrite = false): Observable<DietMacrosResult> {
-    return this.http.post<DietMacrosResult>(`${this.base}/trainer/diets/${id}/usda-macros?overwrite=${overwrite}`, {});
+  /** Fills kcal and macros from Open Food Facts (keeps the ones already set unless overwrite). */
+  fillMacros(id: number, overwrite = false): Observable<DietMacrosResult> {
+    return this.http.post<DietMacrosResult>(`${this.base}/trainer/diets/${id}/macros?overwrite=${overwrite}`, {});
   }
 
   toggleStatus(id: number): Observable<Diet> {
