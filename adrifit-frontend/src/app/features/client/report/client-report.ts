@@ -10,9 +10,7 @@ import { ProgressPhoto } from '../../../shared/models/photo.model';
 import { apiErrorMessage } from '../../../shared/utils/download';
 import { PhotoLightbox } from './photo-lightbox';
 import { hasLegacyMetrics, parseDecimal, weightDeltas } from './report-utils';
-
-const MAX_BYTES = 10 * 1024 * 1024;
-const ACCEPTED = ['image/jpeg', 'image/png', 'image/webp'];
+import { compressImage, MAX_UPLOAD_BYTES, UnsupportedImageError } from '../../../shared/utils/image-compress';
 const MIN_WEIGHT = 20;
 const MAX_WEIGHT = 400;
 const MAX_COMMENT = 1000;
@@ -48,6 +46,8 @@ export class ClientReport implements OnDestroy {
   readonly weightTouched = signal(false);
   readonly saving = signal(false);
   readonly submitError = signal<string | null>(null);
+  /** Phone photos are being resized before they are added. */
+  readonly preparing = signal(false);
   readonly submitted = signal<WeeklyReport | null>(null);
   private nextKey = 1;
 
@@ -113,7 +113,7 @@ export class ClientReport implements OnDestroy {
 
   // ── Photos ──────────────────────────────────────────────────────────────
 
-  onFiles(event: Event): void {
+  async onFiles(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
     const files = Array.from(input.files ?? []);
     input.value = ''; // allow picking the same file again after removing it
@@ -122,14 +122,27 @@ export class ClientReport implements OnDestroy {
 
     const problems: string[] = [];
     const valid: File[] = [];
-    for (const f of files) {
-      if (!ACCEPTED.includes(f.type)) {
-        problems.push(`"${f.name}" no es JPG, PNG o WEBP.`);
-      } else if (f.size > MAX_BYTES) {
-        problems.push(`"${f.name}" pesa ${(f.size / 1024 / 1024).toFixed(1)} MB (máx. 10 MB).`);
-      } else {
-        valid.push(f);
+    this.preparing.set(true);
+    try {
+      // One at a time: decoding several 12-48 MP photos at once can run a phone out of memory.
+      for (const f of files.slice(0, Math.max(this.maxPhotos - this.picked().length, 0) + 2)) {
+        if (f.type && !f.type.startsWith('image/')) {
+          problems.push(`"${f.name}" no es una imagen.`);
+          continue;
+        }
+        try {
+          const optimized = await compressImage(f);
+          if (optimized.size > MAX_UPLOAD_BYTES) {
+            problems.push(`"${f.name}" sigue pesando demasiado (máx. 10 MB).`);
+          } else {
+            valid.push(optimized);
+          }
+        } catch (e) {
+          problems.push(e instanceof UnsupportedImageError ? e.message : `No se pudo preparar "${f.name}".`);
+        }
       }
+    } finally {
+      this.preparing.set(false);
     }
     const room = this.maxPhotos - this.picked().length;
     if (valid.length > room) {
@@ -190,7 +203,13 @@ export class ClientReport implements OnDestroy {
       },
       error: (err) => {
         this.saving.set(false);
-        this.submitError.set(apiErrorMessage(err, 'No se pudo enviar el seguimiento. Inténtalo de nuevo.'));
+        this.submitError.set(
+          err?.status === 0
+            ? 'Se ha cortado la conexión al enviar. Comprueba tu cobertura o wifi e inténtalo de nuevo: no se ha perdido nada.'
+            : err?.status === 413
+              ? 'Las fotos pesan demasiado para el servidor. Quita alguna o inténtalo con otras fotos.'
+              : apiErrorMessage(err, 'No se pudo enviar el seguimiento. Inténtalo de nuevo.'),
+        );
       },
     });
   }

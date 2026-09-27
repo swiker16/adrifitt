@@ -1,12 +1,15 @@
 package com.adrifit.backend.common.exception;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
@@ -18,6 +21,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
@@ -112,10 +116,44 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.CONFLICT, ex.getMessage(), request, null);
     }
 
+    /**
+     * The client went away while a file (photo, video, PDF) was being sent — very common on phones
+     * (scrolling, leaving the page, weak signal). Nothing can be written back, so it is not an error.
+     */
+    @ExceptionHandler(AsyncRequestNotUsableException.class)
+    public void handleClientGone(AsyncRequestNotUsableException ex, HttpServletRequest request) {
+        log.debug("Client disconnected during {} {}: {}", request.getMethod(), request.getRequestURI(), ex.getMessage());
+    }
+
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<ApiError> handleGeneric(Exception ex, HttpServletRequest request) {
+    public ResponseEntity<ApiError> handleGeneric(Exception ex, HttpServletRequest request, HttpServletResponse response) {
+        if (isClientAbort(ex)) {
+            log.debug("Client disconnected during {} {}", request.getMethod(), request.getRequestURI());
+            return null;
+        }
         log.error("Unexpected error on {} {}", request.getMethod(), request.getRequestURI(), ex);
-        return build(HttpStatus.INTERNAL_SERVER_ERROR, "Unexpected error", request, null);
+        if (response.isCommitted()) {
+            // Part of a file was already sent: an error body can't be added any more.
+            return null;
+        }
+        return build(HttpStatus.INTERNAL_SERVER_ERROR, "Ha ocurrido un error inesperado. Inténtalo de nuevo.", request, null);
+    }
+
+    /** Broken pipe / connection reset while streaming a response (Tomcat's ClientAbortException). */
+    private static boolean isClientAbort(Throwable ex) {
+        for (Throwable t = ex; t != null; t = t.getCause()) {
+            if (t.getClass().getSimpleName().equals("ClientAbortException")) {
+                return true;
+            }
+            if (t instanceof IOException && t.getMessage() != null) {
+                String m = t.getMessage().toLowerCase();
+                if (m.contains("broken pipe") || m.contains("connection reset") || m.contains("connection was aborted")
+                        || m.contains("conexión establecida fue anulada")) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private ResponseEntity<ApiError> build(HttpStatus status, String message, HttpServletRequest request,
@@ -128,6 +166,7 @@ public class GlobalExceptionHandler {
                 request.getRequestURI(),
                 fieldErrors
         );
-        return ResponseEntity.status(status).body(error);
+        // Explicit JSON: a file endpoint may already have set image/png or video/mp4 on the response.
+        return ResponseEntity.status(status).contentType(MediaType.APPLICATION_JSON).body(error);
     }
 }

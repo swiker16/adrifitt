@@ -46,17 +46,20 @@
           id="rp-files"
           class="sr-only"
           type="file"
-          accept="image/jpeg,image/png,image/webp"
+          accept="image/*"
           multiple
           (change)="onFiles($event)"
-          [disabled]="saving()"
+          [disabled]="saving() || preparing()"
         />
 
+        @if (preparing()) {
+          <div class="preparing" role="status"><span class="spinner" aria-hidden="true"></span> Preparando fotos…</div>
+        }
         @if (picked().length === 0) {
           <label for="rp-files" class="drop">
             <span class="tile orange lg"><mat-icon>add_a_photo</mat-icon></span>
             <strong>Añadir fotos</strong>
-            <span class="drop-hint">Hazlas ahora o elígelas de la galería · JPG, PNG o WEBP · máx. 10 MB cada una</span>
+            <span class="drop-hint">Hazlas ahora o elígelas de la galería · se optimizan solas para enviarlas rápido</span>
           </label>
         } @else {
           <div class="thumbs">
@@ -160,7 +163,7 @@
             {{ picked().length }}/{{ maxPhotos }} fotos · {{ weight() !== null ? (weight() | number: '1.0-1') + ' kg' : 'sin peso' }}
           </span>
         </div>
-        <button type="submit" class="btn btn-primary btn-lg" [disabled]="saving()">
+        <button type="submit" class="btn btn-primary btn-lg" [disabled]="saving() || preparing()">
           @if (saving()) {
             <span class="spinner" aria-hidden="true"></span> Subiendo {{ picked().length }} fotos…
           } @else {

@@ -107,14 +107,14 @@
       </div>
       <div class="modal-body">
         <label class="file-drop" [class.has-file]="!!previewUrl()">
-          <input type="file" accept="image/jpeg,image/png,image/webp" (change)="onFile($event)" />
+          <input type="file" accept="image/*" (change)="onFile($event)" [disabled]="preparing()" />
           @if (previewUrl()) {
             <img [src]="previewUrl()" alt="Vista previa" class="preview" />
             <span class="change">Cambiar foto</span>
           } @else {
             <mat-icon>add_photo_alternate</mat-icon>
             <strong>Elige una foto o hazla ahora</strong>
-            <span class="hint">JPG, PNG o WEBP · máx. 10 MB</span>
+            <span class="hint">{{ preparing() ? 'Preparando foto…' : 'Se optimiza sola para subirla rápido' }}</span>
           }
         </label>
         @if (fileError()) { <div class="err file-err">{{ fileError() }}</div> }

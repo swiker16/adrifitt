@@ -47,11 +47,11 @@ import { ThemeToggle } from '../../shared/components/theme-toggle';
   styles: `
     :host { display: block; min-height: 100dvh; background:
       radial-gradient(900px 480px at 50% -10%, rgba(255, 107, 26, 0.18), transparent 70%), var(--canvas); }
-    .top { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; max-width: 980px; margin: 0 auto; }
+    .top { display: flex; align-items: center; justify-content: space-between; padding: calc(16px + env(safe-area-inset-top, 0px)) 20px 16px; max-width: 980px; margin: 0 auto; }
     .brand { display: inline-flex; align-items: center; gap: 10px; font: 800 1.25rem 'Sora', sans-serif; letter-spacing: -.03em; color: var(--text); }
     .brand img { border-radius: 50%; }
     .dot, .accent { color: var(--brand); }
-    .wrap { max-width: 560px; margin: 0 auto; padding: 8px 20px 48px; display: grid; gap: 22px; }
+    .wrap { max-width: 560px; margin: 0 auto; padding: 8px 20px calc(48px + env(safe-area-inset-bottom, 0px)); display: grid; gap: 22px; }
     .hero { text-align: center; }
     .logo { border-radius: 50%; box-shadow: 0 20px 60px -20px rgba(255, 107, 26, .55); }
     h1 { font-size: clamp(2rem, 7vw, 2.6rem); font-weight: 800; letter-spacing: -.04em; margin: 18px 0 10px; }
