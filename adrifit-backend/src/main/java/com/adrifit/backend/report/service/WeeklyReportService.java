@@ -172,9 +172,6 @@ public class WeeklyReportService {
 
         Client client = report.getClient();
         events.publishEvent(new ReportReviewedEvent(client.getId(), saved.getId()));
-        emailService.sendToClient(client.getId(), EmailType.REPORT_FEEDBACK,
-                firstReview ? "Tienes nuevo feedback de tu entrenador" : "Tu entrenador ha actualizado su feedback",
-                emailTemplates.reportFeedback(client.getFirstName(), request.coachFeedback()));
         return withPhotos(List.of(saved)).get(0);
     }
 

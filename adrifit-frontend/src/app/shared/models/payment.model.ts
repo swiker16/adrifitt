@@ -1,5 +1,5 @@
 export type PaymentStatus = 'PENDING' | 'PAID' | 'REFUNDED' | 'CANCELLED';
-export type PaymentMethod = 'CARD' | 'BIZUM' | 'CASH';
+export type PaymentMethod = 'CARD' | 'BIZUM' | 'CASH' | 'TRANSFER';
 
 export interface Payment {
   id: number;
@@ -25,6 +25,16 @@ export interface Payment {
   trainerNotes: string | null;
   overdue: boolean;
   createdAt: string;
+  /** The client said it made the bank transfer (pending until the trainer confirms it). */
+  transferNotifiedAt: string | null;
+}
+
+/** Trainer's account where clients pay by transfer. `example` until the trainer sets a real one. */
+export interface BankDetails {
+  holder: string;
+  iban: string;
+  bankName: string | null;
+  example: boolean;
 }
 
 export interface PaymentSummary {
@@ -67,4 +77,5 @@ export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = {
   CARD: 'Tarjeta',
   BIZUM: 'Bizum',
   CASH: 'Efectivo',
+  TRANSFER: 'Transferencia',
 };

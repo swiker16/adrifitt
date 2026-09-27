@@ -8,6 +8,7 @@ import {
   Payment,
   PaymentStatus,
   PaymentSummary,
+  BankDetails,
 } from '../../shared/models/payment.model';
 import { API_BASE_URL } from '../config/api.config';
 
@@ -33,6 +34,20 @@ export class PaymentService {
     return this.http.post<Payment>(`${this.base}/payments`, request);
   }
 
+  /** Trainer's account where clients pay by bank transfer. */
+  bankDetails(): Observable<BankDetails> {
+    return this.http.get<BankDetails>(`${this.base}/payments/bank-details`);
+  }
+
+  updateBankDetails(details: { holder: string; iban: string; bankName?: string | null }): Observable<BankDetails> {
+    return this.http.put<BankDetails>(`${this.base}/payments/bank-details`, details);
+  }
+
+  /** The trainer confirms the client's transfer has arrived. */
+  markTransferPaid(id: number, notes?: string): Observable<Payment> {
+    return this.http.post<Payment>(`${this.base}/payments/${id}/transfer`, { notes: notes || null });
+  }
+
   markCashPaid(id: number, notes?: string): Observable<Payment> {
     return this.http.post<Payment>(`${this.base}/payments/${id}/cash`, { notes: notes || null });
   }
@@ -53,6 +68,11 @@ export class PaymentService {
 
   findMine(): Observable<Payment[]> {
     return this.http.get<Payment[]>(`${this.base}/payments/me`);
+  }
+
+  /** The client says it has made the bank transfer. */
+  notifyTransfer(id: number): Observable<Payment> {
+    return this.http.post<Payment>(`${this.base}/payments/me/${id}/transfer-sent`, {});
   }
 
   payWithCard(id: number, request: CardPaymentRequest): Observable<Payment> {

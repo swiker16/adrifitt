@@ -47,7 +47,7 @@ class TaskAndReviewIT extends AbstractIntegrationTest {
 
         assertThat(post("/api/jobs/daily/run", Map.of(), trainer).getBody().get("reviewTasksCreated")).isEqualTo(1);
         assertThat(post("/api/jobs/daily/run", Map.of(), trainer).getBody().get("reviewTasksCreated")).as("only once").isEqualTo(0);
-        assertThat(count("SELECT COUNT(*) FROM email_messages WHERE client_id = ? AND type = 'REVIEW_REMINDER'", clientId)).isEqualTo(1);
+        assertThat(count("SELECT COUNT(*) FROM email_messages WHERE client_id = ? AND type = 'REVIEW_REMINDER'", clientId)).isZero();
 
         // The client sends its check-in and the trainer reviews it: the task is closed and the schedule moves.
         String client = login("ana", "ana12345");

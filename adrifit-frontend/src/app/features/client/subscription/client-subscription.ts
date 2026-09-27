@@ -1,6 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { FormBuilder, ReactiveFormsModule, Validators, AbstractControl, ValidationErrors } from '@angular/forms';
+import { ReactiveFormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { SubscriptionService } from '../../../core/services/subscription.service';
 import { PlanService } from '../../../core/services/plan.service';
@@ -18,6 +18,7 @@ import {
 } from '../../../shared/models/plan.model';
 import { Subscription, SUBSCRIPTION_STATUS_LABEL } from '../../../shared/models/subscription.model';
 import {
+  BankDetails,
   Payment,
   PAYMENT_METHOD_LABEL,
   PAYMENT_STATUS_LABEL,
@@ -26,33 +27,6 @@ import {
 } from '../../../shared/models/payment.model';
 
 type LoadState = 'loading' | 'ok' | 'none' | 'error';
-type PayTab = 'card' | 'bizum';
-
-/** Card number: 13–19 digits (spaces ignored). */
-function cardNumberValidator(c: AbstractControl): ValidationErrors | null {
-  const digits = String(c.value ?? '').replace(/\D/g, '');
-  return digits.length >= 13 && digits.length <= 19 ? null : { cardNumber: true };
-}
-
-/** MM/AA, valid month and not expired. */
-function expiryValidator(c: AbstractControl): ValidationErrors | null {
-  const m = /^(\d{2})\/(\d{2})$/.exec(String(c.value ?? ''));
-  if (!m) return { expiry: true };
-  const month = Number(m[1]);
-  const year = 2000 + Number(m[2]);
-  if (month < 1 || month > 12) return { expiry: true };
-  const now = new Date();
-  if (year < now.getFullYear() || (year === now.getFullYear() && month < now.getMonth() + 1)) {
-    return { expired: true };
-  }
-  return null;
-}
-
-/** Spanish phone: 9 digits (optional +34 prefix). */
-function phoneValidator(c: AbstractControl): ValidationErrors | null {
-  const digits = String(c.value ?? '').replace(/\D/g, '').replace(/^34(?=\d{9}$)/, '');
-  return /^\d{9}$/.test(digits) ? null : { phone: true };
-}
 
 @Component({
   selector: 'app-client-subscription',
@@ -65,7 +39,6 @@ export class ClientSubscription {
   private readonly planService = inject(PlanService);
   private readonly paymentService = inject(PaymentService);
   private readonly notify = inject(NotifyService);
-  private readonly fb = inject(FormBuilder);
 
   readonly statusLabel = SUBSCRIPTION_STATUS_LABEL;
   readonly paymentStatusLabel = PAYMENT_STATUS_LABEL;
@@ -120,23 +93,15 @@ export class ClientSubscription {
   readonly cancelling = signal(false);
   readonly resuming = signal(false);
 
+  /** Payments are made by bank transfer to the trainer's account. */
+  readonly bank = signal<BankDetails | null>(null);
   readonly payTarget = signal<Payment | null>(null);
-  readonly payTab = signal<PayTab>('card');
-  readonly paying = signal(false);
+  readonly notifying = signal(false);
   readonly payError = signal<string | null>(null);
-
-  readonly cardForm = this.fb.nonNullable.group({
-    holderName: ['', [Validators.required, Validators.maxLength(100)]],
-    cardNumber: ['', [Validators.required, cardNumberValidator]],
-    expiry: ['', [Validators.required, expiryValidator]],
-    cvc: ['', [Validators.required, Validators.pattern(/^\d{3,4}$/)]],
-  });
-
-  readonly bizumForm = this.fb.nonNullable.group({
-    phone: ['', [Validators.required, phoneValidator]],
-  });
+  readonly copied = signal<string | null>(null);
 
   constructor() {
+    this.paymentService.bankDetails().subscribe({ next: (b) => this.bank.set(b), error: () => {} });
     this.loadSubscription();
     this.loadHistory();
     this.loadPayments();
@@ -299,97 +264,50 @@ export class ClientSubscription {
     });
   }
 
-  // ── Payments ─────────────────────────────────────────────────
+  // ── Payments (bank transfer) ─────────────────────────────────
   openPay(p: Payment): void {
-    this.cardForm.reset();
-    this.bizumForm.reset();
     this.payError.set(null);
-    this.payTab.set('card');
+    this.copied.set(null);
     this.payTarget.set(p);
   }
 
   closePay(): void {
-    if (this.paying()) return;
+    if (this.notifying()) return;
     this.payTarget.set(null);
-    // Never keep card data around.
-    this.cardForm.reset();
-    this.bizumForm.reset();
   }
 
-  setTab(tab: PayTab): void {
-    this.payTab.set(tab);
-    this.payError.set(null);
+  /** Concept to write in the transfer so the trainer knows who pays what. */
+  transferConcept(p: Payment): string {
+    const name = p.clientName ?? '';
+    return [name, p.concept].filter(Boolean).join(' · ').slice(0, 140);
   }
 
-  onCardNumberInput(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    const digits = input.value.replace(/\D/g, '').slice(0, 19);
-    const formatted = digits.replace(/(\d{4})(?=\d)/g, '$1 ');
-    input.value = formatted;
-    this.cardForm.controls.cardNumber.setValue(formatted, { emitEvent: false });
-  }
-
-  onExpiryInput(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    const digits = input.value.replace(/\D/g, '').slice(0, 4);
-    const formatted = digits.length > 2 ? `${digits.slice(0, 2)}/${digits.slice(2)}` : digits;
-    input.value = formatted;
-    this.cardForm.controls.expiry.setValue(formatted, { emitEvent: false });
-  }
-
-  onCvcInput(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    const digits = input.value.replace(/\D/g, '').slice(0, 4);
-    input.value = digits;
-    this.cardForm.controls.cvc.setValue(digits, { emitEvent: false });
-  }
-
-  submitPay(): void {
-    const target = this.payTarget();
-    if (!target || this.paying()) return;
-    this.payError.set(null);
-
-    let request$;
-    if (this.payTab() === 'card') {
-      if (this.cardForm.invalid) {
-        this.cardForm.markAllAsTouched();
-        return;
-      }
-      const v = this.cardForm.getRawValue();
-      const [mm, yy] = v.expiry.split('/');
-      request$ = this.paymentService.payWithCard(target.id, {
-        holderName: v.holderName.trim(),
-        cardNumber: v.cardNumber.replace(/\D/g, ''),
-        expMonth: Number(mm),
-        expYear: 2000 + Number(yy),
-        cvc: v.cvc,
-      });
+  copy(value: string, what: string): void {
+    const done = () => { this.copied.set(what); setTimeout(() => this.copied.set(null), 2000); };
+    const text = what === 'iban' ? value.replace(/\s/g, '') : value;
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(text).then(done, () => this.notify.error('No se ha podido copiar'));
     } else {
-      if (this.bizumForm.invalid) {
-        this.bizumForm.markAllAsTouched();
-        return;
-      }
-      const phone = this.bizumForm.getRawValue().phone.replace(/[^\d+]/g, '');
-      request$ = this.paymentService.payWithBizum(target.id, { phone });
+      this.notify.error('Tu navegador no permite copiar: selecciónalo y cópialo a mano');
     }
+  }
 
-    this.paying.set(true);
-    request$.subscribe({
-      next: (paid) => {
-        this.paying.set(false);
-        this.payments.update((list) => list.map((p) => (p.id === paid.id ? paid : p)));
+  /** The client says it has made the transfer; the trainer confirms it when it arrives. */
+  notifyTransfer(): void {
+    const target = this.payTarget();
+    if (!target || this.notifying()) return;
+    this.notifying.set(true);
+    this.payError.set(null);
+    this.paymentService.notifyTransfer(target.id).subscribe({
+      next: (updated) => {
+        this.notifying.set(false);
+        this.payments.update((list) => list.map((p) => (p.id === updated.id ? updated : p)));
         this.payTarget.set(null);
-        this.cardForm.reset();
-        this.bizumForm.reset();
-        this.notify.success('Pago realizado');
+        this.notify.success('Hemos avisado a tu entrenador. Lo confirmará cuando le llegue la transferencia.');
       },
       error: (err) => {
-        this.paying.set(false);
-        this.payError.set(
-          apiErrorMessage(err, err?.status === 402 ? 'El pago ha sido rechazado.' : 'No se pudo procesar el pago.')
-        );
-        // Refresh failed attempts / reasons
-        this.paymentService.findMine().subscribe({ next: (p) => this.payments.set(p), error: () => {} });
+        this.notifying.set(false);
+        this.payError.set(apiErrorMessage(err, 'No se ha podido avisar. Inténtalo de nuevo.'));
       },
     });
   }

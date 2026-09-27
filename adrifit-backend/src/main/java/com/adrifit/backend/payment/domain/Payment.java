@@ -106,6 +106,10 @@ public class Payment {
     @Column(name = "trainer_notes", length = 500)
     private String trainerNotes;
 
+    /** When the client said it made the bank transfer (pending the trainer's confirmation). */
+    @Column(name = "transfer_notified_at")
+    private Instant transferNotifiedAt;
+
     @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;

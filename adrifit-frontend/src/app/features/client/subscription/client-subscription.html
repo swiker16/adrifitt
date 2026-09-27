@@ -3,9 +3,6 @@
     <div class="page-title">Suscripción y pagos</div>
     <div class="subtitle">Tu plan, tus cobros y tu historial</div>
   </div>
-  <div class="topbar-actions">
-    <span class="test-mode"><mat-icon class="ic-sm">science</mat-icon> Modo prueba</span>
-  </div>
 </div>
 
 <div class="content">
@@ -104,6 +101,31 @@
     }
   }
 
+  <!-- ═══ How to pay: bank transfer ═══ -->
+  @if (bank(); as b) {
+    <section class="section">
+      <h2 class="section-title">Cómo pagar</h2>
+      <div class="bank-box">
+        <span class="bb-icon"><mat-icon>account_balance</mat-icon></span>
+        <div class="bb-main">
+          <p class="bb-intro">Los pagos se hacen por <strong>transferencia bancaria</strong> a la cuenta de tu entrenador. Cuando la hagas, avísale desde el pago pendiente.</p>
+          <dl class="bb-data">
+            <div><dt>Titular</dt><dd>{{ b.holder }}</dd></div>
+            <div class="iban-row"><dt>IBAN</dt>
+              <dd><span class="iban">{{ b.iban }}</span>
+                <button type="button" class="copy-btn" (click)="copy(b.iban, 'iban')" [attr.aria-label]="'Copiar IBAN'">
+                  <mat-icon>{{ copied() === 'iban' ? 'check' : 'content_copy' }}</mat-icon>{{ copied() === 'iban' ? 'Copiado' : 'Copiar' }}
+                </button>
+              </dd>
+            </div>
+            @if (b.bankName) { <div><dt>Banco</dt><dd>{{ b.bankName }}</dd></div> }
+          </dl>
+          @if (b.example) { <p class="bb-example"><mat-icon>info</mat-icon> Cuenta de ejemplo: tu entrenador aún no ha puesto la suya.</p> }
+        </div>
+      </div>
+    </section>
+  }
+
   <!-- ═══ Pending payments ═══ -->
   @if (!paymentsLoading() && pending().length > 0) {
     <section class="section">
@@ -115,7 +137,9 @@
             <div class="pc-info">
               <div class="pc-concept">{{ p.concept }}</div>
               <div class="pc-meta">
-                @if (p.overdue) {
+                @if (p.transferNotifiedAt) {
+                  <span class="badge blue">Transferencia avisada</span>
+                } @else if (p.overdue) {
                   <span class="badge red">Vencido</span>
                 } @else {
                   <span class="badge orange">Pendiente</span>
@@ -125,15 +149,19 @@
                   <span>· Periodo {{ p.periodStart | date: 'dd/MM' }}–{{ p.periodEnd | date: 'dd/MM/yyyy' }}</span>
                 }
               </div>
-              @if (p.lastFailureReason) {
-                <div class="pc-fail"><mat-icon>error_outline</mat-icon> Último intento rechazado: {{ p.lastFailureReason }}</div>
+              @if (p.transferNotifiedAt) {
+                <div class="pc-sent"><mat-icon>schedule</mat-icon> Avisaste el {{ p.transferNotifiedAt | date: 'dd/MM' }}. Tu entrenador lo confirmará cuando le llegue.</div>
               }
             </div>
             <div class="pc-right">
               <div class="pc-amount">{{ p.amount | number: '1.2-2' }} €</div>
-              <button class="btn btn-lg" [class.btn-danger]="p.overdue" [class.btn-primary]="!p.overdue" (click)="openPay(p)">
-                <mat-icon>lock</mat-icon> Pagar
-              </button>
+              @if (p.transferNotifiedAt) {
+                <button class="btn btn-outline" (click)="openPay(p)"><mat-icon>account_balance</mat-icon> Ver datos</button>
+              } @else {
+                <button class="btn btn-lg" [class.btn-danger]="p.overdue" [class.btn-primary]="!p.overdue" (click)="openPay(p)">
+                  <mat-icon>account_balance</mat-icon> Pagar
+                </button>
+              }
             </div>
           </article>
         }
@@ -363,120 +391,58 @@
   </div>
 }
 
-<!-- ═══ Modal: pay ═══ -->
+<!-- ═══ Modal: pay by bank transfer ═══ -->
 @if (payTarget(); as p) {
   <div class="modal-backdrop" (click)="closePay()">
-    <div class="modal" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
+    <div class="modal" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-labelledby="pay-title">
       <div class="modal-head">
-        <h2>Pagar {{ p.amount | number: '1.2-2' }} €</h2>
+        <h2 id="pay-title">Pagar {{ p.amount | number: '1.2-2' }} € por transferencia</h2>
         <button class="modal-close" (click)="closePay()" aria-label="Cerrar"><mat-icon>close</mat-icon></button>
       </div>
       <div class="modal-body">
         <div class="pay-concept">{{ p.concept }}</div>
+        <p class="pay-steps">Haz una transferencia desde la app de tu banco con estos datos y después pulsa «Ya he hecho la transferencia».</p>
 
-        <div class="pay-tabs">
-          <div class="segmented">
-            <button type="button" [class.active]="payTab() === 'card'" (click)="setTab('card')">
-              <mat-icon>credit_card</mat-icon> Tarjeta
-            </button>
-            <button type="button" [class.active]="payTab() === 'bizum'" (click)="setTab('bizum')">
-              <mat-icon>smartphone</mat-icon> Bizum
-            </button>
-          </div>
-          <span class="test-mode">Modo prueba</span>
-        </div>
-
-        <div class="test-data">
-          <strong>Datos de prueba (no se cobra dinero real):</strong>
-          @if (payTab() === 'card') {
-            <span>4242 4242 4242 4242 → aceptada</span>
-            <span>4000 0000 0000 0002 → rechazada</span>
-            <span>4000 0000 0000 9995 → fondos insuficientes</span>
-            <span>Cualquier caducidad futura y cualquier CVC.</span>
-          } @else {
-            <span>Cualquier móvil español → aceptado</span>
-            <span>600 000 000 → rechazado</span>
-          }
-        </div>
+        @if (bank(); as b) {
+          <dl class="transfer-data">
+            <div><dt>Importe</dt>
+              <dd><strong>{{ p.amount | number: '1.2-2' }} €</strong></dd></div>
+            <div><dt>Titular</dt><dd>{{ b.holder }}</dd></div>
+            <div><dt>IBAN</dt>
+              <dd><span class="iban">{{ b.iban }}</span>
+                <button type="button" class="copy-btn" (click)="copy(b.iban, 'iban')">
+                  <mat-icon>{{ copied() === 'iban' ? 'check' : 'content_copy' }}</mat-icon>{{ copied() === 'iban' ? 'Copiado' : 'Copiar' }}
+                </button>
+              </dd>
+            </div>
+            <div><dt>Concepto</dt>
+              <dd><span>{{ transferConcept(p) }}</span>
+                <button type="button" class="copy-btn" (click)="copy(transferConcept(p), 'concept')">
+                  <mat-icon>{{ copied() === 'concept' ? 'check' : 'content_copy' }}</mat-icon>{{ copied() === 'concept' ? 'Copiado' : 'Copiar' }}
+                </button>
+              </dd>
+            </div>
+          </dl>
+          @if (b.example) { <p class="bb-example"><mat-icon>info</mat-icon> Cuenta de ejemplo: tu entrenador aún no ha puesto la suya.</p> }
+        } @else {
+          <div class="skeleton" style="height: 160px"></div>
+        }
 
         @if (payError()) {
           <div class="alert error" role="alert"><mat-icon>error</mat-icon><span>{{ payError() }}</span></div>
         }
-
-        @if (payTab() === 'card') {
-          <div class="card-visual" aria-hidden="true">
-            <div class="cv-top">
-              <span class="cv-chip"></span>
-              <mat-icon>contactless</mat-icon>
-            </div>
-            <div class="cv-number">{{ cardForm.controls.cardNumber.value || '•••• •••• •••• ••••' }}</div>
-            <div class="cv-bottom">
-              <div class="cv-holder">
-                <span>Titular</span>
-                <strong>{{ cardForm.controls.holderName.value || 'Nombre Apellido' }}</strong>
-              </div>
-              <div>
-                <span>Caduca</span>
-                <strong>{{ cardForm.controls.expiry.value || 'MM/AA' }}</strong>
-              </div>
-            </div>
-          </div>
-          <form class="form-grid pay-form" [formGroup]="cardForm" (ngSubmit)="submitPay()" autocomplete="on" id="payForm">
-            <div class="field full">
-              <label for="cc-name">Titular</label>
-              <input id="cc-name" type="text" formControlName="holderName" autocomplete="cc-name" placeholder="Nombre como aparece en la tarjeta" />
-              @if (cardForm.controls.holderName.touched && cardForm.controls.holderName.invalid) {
-                <span class="err">Indica el titular de la tarjeta.</span>
-              }
-            </div>
-            <div class="field full">
-              <label for="cc-number">Número de tarjeta</label>
-              <input id="cc-number" type="text" inputmode="numeric" autocomplete="cc-number" maxlength="23"
-                     formControlName="cardNumber" placeholder="1234 5678 9012 3456" (input)="onCardNumberInput($event)" />
-              @if (cardForm.controls.cardNumber.touched && cardForm.controls.cardNumber.invalid) {
-                <span class="err">Número de tarjeta no válido.</span>
-              }
-            </div>
-            <div class="field">
-              <label for="cc-exp">Caducidad</label>
-              <input id="cc-exp" type="text" inputmode="numeric" autocomplete="cc-exp" maxlength="5"
-                     formControlName="expiry" placeholder="MM/AA" (input)="onExpiryInput($event)" />
-              @if (cardForm.controls.expiry.touched && cardForm.controls.expiry.hasError('expired')) {
-                <span class="err">La tarjeta está caducada.</span>
-              } @else if (cardForm.controls.expiry.touched && cardForm.controls.expiry.invalid) {
-                <span class="err">Formato MM/AA.</span>
-              }
-            </div>
-            <div class="field">
-              <label for="cc-csc">CVC</label>
-              <input id="cc-csc" type="text" inputmode="numeric" autocomplete="cc-csc" maxlength="4"
-                     formControlName="cvc" placeholder="123" (input)="onCvcInput($event)" />
-              @if (cardForm.controls.cvc.touched && cardForm.controls.cvc.invalid) {
-                <span class="err">3 o 4 dígitos.</span>
-              }
-            </div>
-          </form>
-        } @else {
-          <form class="form-grid pay-form" [formGroup]="bizumForm" (ngSubmit)="submitPay()" id="payForm">
-            <div class="field full">
-              <label for="bizum-phone">Teléfono asociado a Bizum</label>
-              <input id="bizum-phone" type="tel" inputmode="tel" autocomplete="tel" formControlName="phone" placeholder="600 123 456" />
-              @if (bizumForm.controls.phone.touched && bizumForm.controls.phone.invalid) {
-                <span class="err">Introduce un móvil de 9 dígitos.</span>
-              } @else {
-                <span class="hint">Recibirás la solicitud en la app de tu banco (simulado).</span>
-              }
-            </div>
-          </form>
+        @if (p.transferNotifiedAt) {
+          <div class="alert info"><mat-icon>schedule</mat-icon><span>Ya avisaste a tu entrenador el {{ p.transferNotifiedAt | date: 'dd/MM/yyyy' }}. Lo marcará como pagado cuando le llegue.</span></div>
         }
-        <p class="secure-note"><mat-icon>lock</mat-icon> No guardamos los datos de tu tarjeta.</p>
       </div>
       <div class="modal-foot">
-        <button type="button" class="btn btn-outline" (click)="closePay()" [disabled]="paying()">Cancelar</button>
-        <button type="submit" form="payForm" class="btn btn-primary" [disabled]="paying()">
-          <mat-icon>{{ paying() ? 'hourglass_empty' : 'lock' }}</mat-icon>
-          {{ paying() ? 'Procesando...' : 'Pagar ' + (p.amount | number: '1.2-2') + ' €' }}
-        </button>
+        <button type="button" class="btn btn-outline" (click)="closePay()" [disabled]="notifying()">Cerrar</button>
+        @if (!p.transferNotifiedAt) {
+          <button type="button" class="btn btn-primary" [disabled]="notifying()" (click)="notifyTransfer()">
+            <mat-icon>{{ notifying() ? 'hourglass_empty' : 'check_circle' }}</mat-icon>
+            {{ notifying() ? 'Avisando…' : 'Ya he hecho la transferencia' }}
+          </button>
+        }
       </div>
     </div>
   </div>

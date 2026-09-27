@@ -9,3 +9,4 @@
 .pw-body { padding: 18px 22px 22px; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px 16px; align-items: start; }
 .pw-body .alert, .pw-body .btn { grid-column: 1 / -1; }
 .pw-body .btn { justify-self: start; }
+.pw-body > .hint { grid-column: 1 / -1; margin: 0; }

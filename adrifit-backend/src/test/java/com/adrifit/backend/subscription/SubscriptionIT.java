@@ -89,8 +89,9 @@ class SubscriptionIT extends AbstractIntegrationTest {
                 .toLocalDate()).isEqualTo(today.plusMonths(1));
         assertThat(count("SELECT COUNT(*) FROM payments WHERE client_id = ? AND period_start = ?", clientId, today))
                 .isEqualTo(1);
+        // New charges are push notifications, not emails.
         assertThat(count("SELECT COUNT(*) FROM email_messages WHERE client_id = ? AND type = 'PAYMENT_DUE'", clientId))
-                .isEqualTo(2);
+                .isZero();
     }
 
     @Test
