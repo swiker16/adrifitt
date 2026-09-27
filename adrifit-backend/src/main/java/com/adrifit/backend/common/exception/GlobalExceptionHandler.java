@@ -47,6 +47,11 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.CONFLICT, ex.getMessage(), request, null);
     }
 
+    @ExceptionHandler(ExternalServiceException.class)
+    public ResponseEntity<ApiError> handleExternal(ExternalServiceException ex, HttpServletRequest request) {
+        return build(HttpStatus.BAD_GATEWAY, ex.getMessage(), request, null);
+    }
+
     @ExceptionHandler(PaymentFailedException.class)
     public ResponseEntity<ApiError> handlePaymentFailed(PaymentFailedException ex, HttpServletRequest request) {
         return build(HttpStatus.PAYMENT_REQUIRED, ex.getMessage(), request, null);

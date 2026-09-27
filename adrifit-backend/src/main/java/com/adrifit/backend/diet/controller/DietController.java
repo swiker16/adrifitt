@@ -3,10 +3,12 @@ package com.adrifit.backend.diet.controller;
 import com.adrifit.backend.diet.dto.AssignDietRequest;
 import com.adrifit.backend.diet.dto.ClientDietResponse;
 import com.adrifit.backend.diet.dto.CreateDietRequest;
+import com.adrifit.backend.diet.dto.DietMacrosResponse;
 import com.adrifit.backend.diet.dto.DietResponse;
 import com.adrifit.backend.diet.dto.DietSummaryResponse;
 import com.adrifit.backend.diet.service.DietPdfService;
 import com.adrifit.backend.diet.service.DietService;
+import com.adrifit.backend.food.service.FoodMacroService;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.List;
@@ -21,6 +23,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -28,10 +31,12 @@ public class DietController {
 
     private final DietService dietService;
     private final DietPdfService dietPdfService;
+    private final FoodMacroService foodMacros;
 
-    public DietController(DietService dietService, DietPdfService dietPdfService) {
+    public DietController(DietService dietService, DietPdfService dietPdfService, FoodMacroService foodMacros) {
         this.dietService = dietService;
         this.dietPdfService = dietPdfService;
+        this.foodMacros = foodMacros;
     }
 
     // ── Trainer: CRUD diets ────────────────────────────────────────────────
@@ -80,6 +85,18 @@ public class DietController {
     @PreAuthorize("hasRole('TRAINER')")
     public ResponseEntity<DietResponse> toggleStatus(@PathVariable Long dietId) {
         return ResponseEntity.ok(dietService.toggleStatus(dietId));
+    }
+
+    /**
+     * Fills the foods' kcal and macros from Open Food Facts, queried first, outside any
+     * transaction, and then the diet is updated.
+     */
+    @PostMapping("/api/trainer/diets/{dietId}/macros")
+    @PreAuthorize("hasRole('TRAINER')")
+    public ResponseEntity<DietMacrosResponse> fillMacros(@PathVariable Long dietId,
+                                                                 @RequestParam(defaultValue = "false") boolean overwrite) {
+        var matches = foodMacros.resolve(dietService.foodNamesToFill(dietId, overwrite));
+        return ResponseEntity.ok(dietService.applyFoodMacros(dietId, overwrite, matches, foodMacros));
     }
 
     // ── Trainer: client-diet management ───────────────────────────────────

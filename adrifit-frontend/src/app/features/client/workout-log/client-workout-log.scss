@@ -200,8 +200,10 @@ select.in {
 .log-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; flex-wrap: wrap; }
 .log-actions .btn { min-height: 40px; }
 
+/* Phones: .main already leaves room for the floating bottom menu (its padding-bottom) and sticky
+   offsets start at that padding, so a small gap is enough to sit right above the menu. */
 @media (max-width: 860px) {
-  .save-bar { bottom: calc(86px + env(safe-area-inset-bottom, 0px)); }
+  .save-bar { bottom: 0; }
 }
 
 @media (max-width: 640px) {
@@ -219,7 +221,9 @@ select.in {
   .in { height: 42px; font-size: 1rem; }
   .set-label { height: 42px; }
   .set-sub { padding-left: 56px; }
-  .save-bar { padding: 8px 8px 8px 14px; }
-  .save-actions { flex: 1; justify-content: flex-end; }
+  .save-bar { padding: 8px 8px 8px 14px; flex-wrap: nowrap; }
+  .save-info { white-space: nowrap; }
+  .save-actions { flex: 1; justify-content: flex-end; min-width: 0; }
+  .save-actions .btn { padding-left: 14px; padding-right: 14px; }
   .log-actions .btn { flex: 1; }
 }

@@ -144,3 +144,11 @@ export interface AssignDietRequest {
   startDate?: string;
   trainerNotes?: string;
 }
+
+/** Result of filling a diet's macros from Open Food Facts. */
+export interface DietMacrosResult {
+  diet: Diet;
+  calculated: number;
+  total: number;
+  missing: string[];
+}

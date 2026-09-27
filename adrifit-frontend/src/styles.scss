@@ -504,6 +504,20 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 }
 /* No 300 ms double-tap delay / accidental zoom on buttons. */
 button, a, label, [role='button'] { touch-action: manipulation; }
+/* Installed app: no pinch or double-tap zoom, it behaves like a native app (index.html also blocks
+   Safari's gesture events, which ignore user-scalable=no). */
+@media (display-mode: standalone) {
+  html { touch-action: pan-x pan-y; }
+}
+/* iPhone draws date/time fields with their own minimum width and ignores width: 100%, so they
+   stick out of their card. Reset the native look (iOS only) so they size like any other field. */
+@supports (-webkit-touch-callout: none) {
+  input[type='date'], input[type='time'], input[type='datetime-local'], input[type='month'] {
+    -webkit-appearance: none; appearance: none; display: block; min-width: 0; max-width: 100%;
+  }
+  input[type='date']::-webkit-date-and-time-value, input[type='time']::-webkit-date-and-time-value,
+  input[type='datetime-local']::-webkit-date-and-time-value { text-align: left; margin: 0; }
+}
 /* Nothing may widen the page sideways on a phone. */
 @media (max-width: 640px) {
   html, body { overflow-x: hidden; }

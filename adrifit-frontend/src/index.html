@@ -14,8 +14,17 @@
     })();
     // Keep the browser's install prompt (Android/desktop Chrome, Edge) for our own "Descargar la app" button.
     window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.__installPrompt = e; });
+    // Installed app: no pinch zoom. Safari ignores user-scalable=no, so its gesture events are cancelled.
+    (function () {
+      var standalone = window.navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+      if (!standalone) return;
+      ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (t) {
+        document.addEventListener(t, function (e) { e.preventDefault(); }, { passive: false });
+      });
+      document.addEventListener('touchmove', function (e) { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+    })();
   </script>
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="description" content="Entrenamiento personal online: rutina, dieta, seguimiento y chat con tu entrenador.">
   <meta name="theme-color" content="#080B0F">
   <meta name="mobile-web-app-capable" content="yes">

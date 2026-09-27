@@ -29,3 +29,7 @@ adrifit:
     daily-cron: "0 0 0 30 2 *"
   seed:
     demo-data: false
+  foods:
+    # Never call the real service from tests (FoodIT points it to a local stub).
+    open-food-facts:
+      enabled: false

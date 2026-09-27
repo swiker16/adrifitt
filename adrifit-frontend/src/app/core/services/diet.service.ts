@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
-import { AssignDietRequest, ClientDiet, CreateDietRequest, Diet, DietSummary } from '../../shared/models/diet.model';
+import { AssignDietRequest, ClientDiet, CreateDietRequest, Diet, DietMacrosResult, DietSummary } from '../../shared/models/diet.model';
 import { API_BASE_URL } from '../config/api.config';
 
 @Injectable({ providedIn: 'root' })
@@ -33,6 +33,11 @@ export class DietService {
 
   duplicate(id: number): Observable<Diet> {
     return this.http.post<Diet>(`${this.base}/trainer/diets/${id}/duplicate`, {});
+  }
+
+  /** Fills kcal and macros from Open Food Facts (keeps the ones already set unless overwrite). */
+  fillMacros(id: number, overwrite = false): Observable<DietMacrosResult> {
+    return this.http.post<DietMacrosResult>(`${this.base}/trainer/diets/${id}/macros?overwrite=${overwrite}`, {});
   }
 
   toggleStatus(id: number): Observable<Diet> {
