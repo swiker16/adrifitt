@@ -1,0 +1,203 @@
+<div class="topbar">
+  <div>
+    <div class="page-title">Alimentos</div>
+    <div class="subtitle">Base de alimentos con sus macros por 100 g para calcular las dietas</div>
+  </div>
+  <div class="topbar-actions">
+    <div class="segmented">
+      <button type="button" [class.active]="tab() === 'catalog'" (click)="tab.set('catalog')">Mi base ({{ foods().length }})</button>
+      <button type="button" [class.active]="tab() === 'external'" (click)="tab.set('external')">Buscar fuera</button>
+    </div>
+    <button type="button" class="btn btn-primary" (click)="openNew()"><mat-icon>add</mat-icon> Nuevo alimento</button>
+  </div>
+</div>
+
+<div class="content">
+  @if (tab() === 'catalog') {
+    <div class="filter-bar">
+      <div class="search">
+        <mat-icon>search</mat-icon>
+        <input type="text" placeholder="Buscar alimento o marca..." [value]="search()" (input)="search.set($any($event.target).value)" />
+      </div>
+      <select [value]="category()" (change)="category.set($any($event.target).value)" aria-label="Categoría">
+        <option value="">Todas las categorías</option>
+        @for (c of categories(); track c) { <option [value]="c">{{ c }}</option> }
+      </select>
+      <span class="filter-count">{{ filtered().length }} alimentos</span>
+    </div>
+
+    @if (loading()) {
+      <div class="skeleton" style="height: 420px"></div>
+    } @else if (loadError()) {
+      <div class="alert error"><mat-icon>error_outline</mat-icon><span class="grow">No se pudo cargar la base de alimentos.</span>
+        <button class="btn btn-sm btn-outline" (click)="load()">Reintentar</button></div>
+    } @else if (!filtered().length) {
+      <div class="panel"><div class="empty"><mat-icon>search_off</mat-icon>
+        <p>No hay alimentos con esa búsqueda.</p>
+        <button class="btn btn-outline empty-cta" (click)="tab.set('external'); setProvider('OPEN_FOOD_FACTS'); extQuery.set(search())"><mat-icon>travel_explore</mat-icon> Buscar «{{ search() }}» en productos del súper</button>
+      </div></div>
+    } @else {
+      <div class="panel food-table">
+        <div class="ft-row ft-head" aria-hidden="true">
+          <span>Alimento</span><span class="n">Kcal</span><span class="n">Prot.</span><span class="n">HC</span><span class="n">Grasa</span><span class="n">1 ud</span><span></span>
+        </div>
+        @for (f of filtered(); track f.id) {
+          <div class="ft-row">
+            <div class="ft-name">
+              <strong>{{ f.name }}</strong>
+              <span class="ft-meta">
+                @if (f.brand) { <span>{{ f.brand }}</span> }
+                @if (f.category) { <span>{{ f.category }}</span> }
+                <span class="src" [class.own]="f.source === 'CUSTOM'" [class.off]="f.source === 'OPEN_FOOD_FACTS'">{{ sourceLabel(f) }}</span>
+              </span>
+            </div>
+            <span class="n kc"><b>{{ f.kcal | number:'1.0-0' }}</b><small> kcal</small></span>
+            <span class="n"><em>P</em>{{ f.protein | number:'1.0-1' }}<small> g</small></span>
+            <span class="n"><em>HC</em>{{ f.carbs | number:'1.0-1' }}<small> g</small></span>
+            <span class="n"><em>G</em>{{ f.fat | number:'1.0-1' }}<small> g</small></span>
+            <span class="n ud">{{ f.unitGrams ? (f.unitGrams | number:'1.0-1') + ' g' : '—' }}</span>
+            <span class="ft-actions">
+              <button class="icon-btn sm" title="Editar" (click)="openEdit(f)"><mat-icon>edit</mat-icon></button>
+              <button class="icon-btn sm danger" title="Eliminar" (click)="remove(f)"><mat-icon>delete</mat-icon></button>
+            </span>
+          </div>
+        }
+      </div>
+      <p class="foot-note">Valores por 100 g (100 ml en bebidas), en crudo salvo que el nombre diga lo contrario, e hidratos sin fibra como en las etiquetas europeas. Los de «Referencia» son valores medios de tablas de composición; para otros alimentos búscalos en USDA o, si es un producto concreto, en Open Food Facts.</p>
+    }
+  } @else {
+    <div class="panel ext-panel">
+      <div class="provider-pick" role="radiogroup" aria-label="Base de datos">
+        <button type="button" role="radio" class="prov" [class.active]="provider() === 'USDA'" [attr.aria-checked]="provider() === 'USDA'" (click)="setProvider('USDA')">
+          <strong>USDA FoodData Central</strong><span>Alimentos genéricos: carnes, pescados, cereales, fruta… (en inglés)</span>
+        </button>
+        <button type="button" role="radio" class="prov" [class.active]="provider() === 'OPEN_FOOD_FACTS'" [attr.aria-checked]="provider() === 'OPEN_FOOD_FACTS'" (click)="setProvider('OPEN_FOOD_FACTS')">
+          <strong>Open Food Facts</strong><span>Productos del supermercado con su etiqueta o código de barras</span>
+        </button>
+      </div>
+      <div class="ext-forms" [class.single]="provider() === 'USDA'">
+        <form class="ext-form" (submit)="$event.preventDefault(); searchExternal()">
+          <label for="ext-q">{{ provider() === 'USDA' ? 'Buscar un alimento (en inglés)' : 'Buscar un producto por nombre o marca' }}</label>
+          <div class="ext-row">
+            <input id="ext-q" type="search" [placeholder]="provider() === 'USDA' ? 'Ej: chicken breast raw, oats, salmon...' : 'Ej: skyr natural, pan de molde integral...'"
+              [value]="extQuery()" (input)="extQuery.set($any($event.target).value)" />
+            <button type="submit" class="btn btn-primary" [disabled]="extLoading() || extQuery().trim().length < 2">
+              <mat-icon>search</mat-icon> {{ extLoading() ? 'Buscando…' : 'Buscar' }}
+            </button>
+          </div>
+        </form>
+        @if (provider() === 'OPEN_FOOD_FACTS') {
+        <form class="ext-form" (submit)="$event.preventDefault(); importBarcode()">
+          <label for="ext-code">O añádelo con el código de barras</label>
+          <div class="ext-row">
+            <input id="ext-code" type="text" inputmode="numeric" placeholder="8480000123456" [value]="barcode()" (input)="barcode.set($any($event.target).value)" />
+            <button type="submit" class="btn btn-outline" [disabled]="!!importing() || barcode().trim().length < 6"><mat-icon>qr_code_2</mat-icon> Añadir</button>
+          </div>
+        </form>
+        }
+      </div>
+      @if (provider() === 'USDA') {
+        <p class="ext-note"><mat-icon>info</mat-icon><span>Datos de <a href="https://fdc.nal.usda.gov" target="_blank" rel="noopener">USDA FoodData Central</a> (Departamento de Agricultura de EE. UU.). Busca en inglés y en crudo («raw»); al añadirlo podrás ponerle el nombre en español.</span></p>
+      } @else {
+        <p class="ext-note"><mat-icon>info</mat-icon><span>Datos de <a href="https://es.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a>, la base abierta de productos del supermercado con su etiqueta nutricional.</span></p>
+      }
+    </div>
+
+    @if (flash()) { <div class="alert success"><mat-icon>check_circle</mat-icon><span>{{ flash() }}</span></div> }
+    @if (extError()) { <div class="alert error"><mat-icon>error_outline</mat-icon><span>{{ extError() }}</span></div> }
+
+    @if (extLoading()) {
+      <div class="skeleton" style="height: 260px"></div>
+    } @else if (extResults(); as results) {
+      @if (!results.length) {
+        <div class="panel"><div class="empty"><mat-icon>search_off</mat-icon><p>{{ provider() === 'USDA' ? 'No hay alimentos con kcal y macros para esa búsqueda. Prueba en inglés, por ejemplo «rice white raw».' : 'No hay productos con tabla nutricional para esa búsqueda.' }}</p></div></div>
+      } @else {
+        <div class="panel food-table">
+          @for (r of results; track r.externalId ?? $index) {
+            <div class="ft-row ext">
+              <div class="ft-name">
+                <strong>{{ r.name }}</strong>
+                <span class="ft-meta">
+                  @if (r.brand) { <span>{{ r.brand }}</span> }
+                  @if (r.category) { <span>{{ r.category }}</span> }
+                  @if (r.barcode) { <span class="mono">{{ r.barcode }}</span> }
+                </span>
+              </div>
+              <span class="n kc"><b>{{ r.kcal | number:'1.0-0' }}</b><small> kcal</small></span>
+              <span class="n"><em>P</em>{{ r.protein | number:'1.0-1' }}<small> g</small></span>
+              <span class="n"><em>HC</em>{{ r.carbs | number:'1.0-1' }}<small> g</small></span>
+              <span class="n"><em>G</em>{{ r.fat | number:'1.0-1' }}<small> g</small></span>
+              <span class="ft-actions">
+                @if (r.id) {
+                  <span class="in-base"><mat-icon>check</mat-icon> En tu base</span>
+                } @else {
+                  <button class="btn btn-light btn-sm" [disabled]="!r.externalId || importing() === r.externalId" (click)="importFood(provider(), r.externalId)">
+                    <mat-icon>add</mat-icon> {{ importing() === r.externalId ? 'Añadiendo…' : 'Añadir' }}
+                  </button>
+                }
+              </span>
+            </div>
+          }
+        </div>
+      }
+    }
+  }
+</div>
+
+@if (editing(); as ed) {
+  <div class="modal-backdrop" (click)="close()">
+    <div class="modal" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-labelledby="food-modal-title">
+      <div class="modal-head">
+        <h2 id="food-modal-title">{{ ed === 'new' ? 'Nuevo alimento' : 'Editar alimento' }}</h2>
+        <button class="modal-close" (click)="close()" aria-label="Cerrar"><mat-icon>close</mat-icon></button>
+      </div>
+      <form class="modal-body" [formGroup]="form" (ngSubmit)="save()" (input)="updateKcalHint()">
+        @if (ed !== 'new' && ed.source === 'REFERENCE') {
+          <div class="alert info mb"><mat-icon>info</mat-icon><span>Es un valor de referencia. Al guardarlo pasará a ser tuyo.</span></div>
+        }
+        @if (ed !== 'new' && ed.source === 'USDA') {
+          <div class="alert info mb"><mat-icon>translate</mat-icon><span>Viene de USDA (en inglés). Ponle el nombre con el que lo escribes en las dietas, por ejemplo «Avena» o «Pechuga de pollo».</span></div>
+        }
+        <div class="form-grid">
+          <div class="field full">
+            <label for="f-name">Nombre *</label>
+            <input id="f-name" formControlName="name" placeholder="Ej: Pan de molde integral" />
+            @if (invalid('name')) { <span class="err">El nombre es obligatorio</span> }
+          </div>
+          <div class="field"><label for="f-brand">Marca</label><input id="f-brand" formControlName="brand" placeholder="Opcional" /></div>
+          <div class="field">
+            <label for="f-cat">Categoría</label>
+            <input id="f-cat" formControlName="category" list="food-cats" placeholder="Ej: Lácteos" />
+            <datalist id="food-cats">@for (c of categories(); track c) { <option [value]="c"></option> }</datalist>
+          </div>
+        </div>
+        <h3 class="per100">Por 100 g <small>(como en la etiqueta)</small></h3>
+        <div class="macro-grid">
+          <div class="field"><label for="f-kcal">Kcal *</label><input id="f-kcal" type="number" inputmode="decimal" step="any" formControlName="kcal" [class.invalid]="invalid('kcal')" /></div>
+          <div class="field"><label for="f-p">Proteína (g) *</label><input id="f-p" type="number" inputmode="decimal" step="any" formControlName="protein" [class.invalid]="invalid('protein')" /></div>
+          <div class="field"><label for="f-c">Hidratos (g) *</label><input id="f-c" type="number" inputmode="decimal" step="any" formControlName="carbs" [class.invalid]="invalid('carbs')" /></div>
+          <div class="field"><label for="f-f">Grasas (g) *</label><input id="f-f" type="number" inputmode="decimal" step="any" formControlName="fat" [class.invalid]="invalid('fat')" /></div>
+          <div class="field"><label for="f-fib">Fibra (g)</label><input id="f-fib" type="number" inputmode="decimal" step="any" formControlName="fiber" /></div>
+          <div class="field"><label for="f-ud">Peso de 1 unidad (g)</label><input id="f-ud" type="number" inputmode="decimal" step="any" formControlName="unitGrams" placeholder="Ej: 60" /></div>
+        </div>
+        @if (kcalFromMacros() !== null && form.value.kcal != null && (+form.value.kcal! - kcalFromMacros()! > 40 || kcalFromMacros()! - +form.value.kcal! > 40)) {
+          <p class="kcal-hint"><mat-icon>warning</mat-icon> Con esos macros saldrían unas {{ kcalFromMacros() }} kcal. Revisa que los valores sean por 100 g.</p>
+        }
+        <div class="form-grid">
+          <div class="field full">
+            <label for="f-code">Código de barras</label>
+            <input id="f-code" formControlName="barcode" inputmode="numeric" placeholder="Opcional" />
+            @if (invalid('barcode')) { <span class="err">Solo números (6 a 32 cifras)</span> }
+          </div>
+        </div>
+        <p class="hint-ud">«Peso de 1 unidad» permite poner cantidades en «ud» en la dieta (por ejemplo 2 ud de huevo = 120 g).</p>
+        @if (formError()) { <div class="alert error"><mat-icon>error_outline</mat-icon><span>{{ formError() }}</span></div> }
+        <button type="submit" hidden></button>
+      </form>
+      <div class="modal-foot">
+        <button class="btn btn-outline" (click)="close()">Cancelar</button>
+        <button class="btn btn-primary" [disabled]="saving()" (click)="save()">{{ saving() ? 'Guardando…' : 'Guardar' }}</button>
+      </div>
+    </div>
+  </div>
+}

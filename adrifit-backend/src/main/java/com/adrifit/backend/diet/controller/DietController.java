@@ -3,6 +3,7 @@ package com.adrifit.backend.diet.controller;
 import com.adrifit.backend.diet.dto.AssignDietRequest;
 import com.adrifit.backend.diet.dto.ClientDietResponse;
 import com.adrifit.backend.diet.dto.CreateDietRequest;
+import com.adrifit.backend.diet.dto.DietMacrosResponse;
 import com.adrifit.backend.diet.dto.DietResponse;
 import com.adrifit.backend.diet.dto.DietSummaryResponse;
 import com.adrifit.backend.diet.service.DietPdfService;
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -80,6 +82,14 @@ public class DietController {
     @PreAuthorize("hasRole('TRAINER')")
     public ResponseEntity<DietResponse> toggleStatus(@PathVariable Long dietId) {
         return ResponseEntity.ok(dietService.toggleStatus(dietId));
+    }
+
+    /** Fills the foods' kcal and macros from the food catalog. */
+    @PostMapping("/api/trainer/diets/{dietId}/calculate-macros")
+    @PreAuthorize("hasRole('TRAINER')")
+    public ResponseEntity<DietMacrosResponse> calculateMacros(@PathVariable Long dietId,
+                                                              @RequestParam(defaultValue = "false") boolean overwrite) {
+        return ResponseEntity.ok(dietService.calculateMacros(dietId, overwrite));
     }
 
     // ── Trainer: client-diet management ───────────────────────────────────

@@ -1,13 +1,23 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { DecimalPipe } from '@angular/common';
+import { merge, of, Subject } from 'rxjs';
+import { catchError, debounceTime, map, switchMap } from 'rxjs/operators';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AbstractControl, FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { DietService } from '../../../core/services/diet.service';
 import { CreateDietRequest } from '../../../shared/models/diet.model';
+import { FoodService } from '../../../core/services/food.service';
+import { Food, MacroCalcItem } from '../../../shared/models/food.model';
+import { calculateMacros, normalizeName } from '../../../shared/utils/macros';
+
+interface CalcSummary { calculated: number; total: number; missing: string[]; }
+interface DayTotals { calories: number; protein: number; carbs: number; fat: number; }
 
 @Component({
   selector: 'app-diet-form',
-  imports: [RouterLink, ReactiveFormsModule, MatIconModule],
+  imports: [RouterLink, ReactiveFormsModule, MatIconModule, DecimalPipe],
   templateUrl: './diet-form.html',
   styleUrl: './diet-form.scss',
 })
@@ -16,6 +26,21 @@ export class DietForm {
   private readonly dietService = inject(DietService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly foodService = inject(FoodService);
+  private readonly destroyRef = inject(DestroyRef);
+
+  /** Catalog food (values per 100 g) linked to each food row, to recalculate its macros. */
+  private readonly refs = new WeakMap<FormGroup, Food>();
+  readonly refVersion = signal(0);
+
+  // Autocomplete of the food name
+  readonly suggestFor = signal<FormGroup | null>(null);
+  readonly suggestions = signal<Food[]>([]);
+  readonly suggestIndex = signal(-1);
+  private readonly foodQuery = new Subject<{ fg: FormGroup; q: string }>();
+
+  readonly calculating = signal(false);
+  readonly calcSummary = signal<CalcSummary | null>(null);
 
   readonly editId = signal<number | null>(null);
   readonly loading = signal(false);
@@ -45,6 +70,20 @@ export class DietForm {
   }
 
   constructor() {
+    this.foodQuery.pipe(
+      debounceTime(180),
+      switchMap(({ fg, q }) => normalizeName(q).length < 2
+        ? of({ fg, foods: [] as Food[] })
+        : this.foodService.search(q, 8).pipe(
+            map((foods) => ({ fg, foods })),
+            catchError(() => of({ fg, foods: [] as Food[] })))),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe(({ fg, foods }) => {
+      if (this.suggestFor() !== fg) return;
+      this.suggestions.set(foods);
+      this.suggestIndex.set(foods.length ? 0 : -1);
+    });
+
     const id = this.route.snapshot.paramMap.get('id');
     if (id) {
       this.editId.set(+id);
@@ -72,6 +111,7 @@ export class DietForm {
             this.days.push(dayFg);
           });
           this.loading.set(false);
+          this.linkCatalogFoods();
         },
         error: () => { this.error.set('No se pudo cargar la dieta.'); this.loading.set(false); },
       });
@@ -111,6 +151,142 @@ export class DietForm {
 
   removeAlternative(dayIndex: number, mealIndex: number, foodIndex: number, altIndex: number): void {
     this.getAlternatives(dayIndex, mealIndex, foodIndex).removeAt(altIndex);
+  }
+
+  // ── Food catalog / macros ─────────────────────────────────────────────
+
+  refOf(fg: AbstractControl): Food | null {
+    this.refVersion();
+    return this.refs.get(fg as FormGroup) ?? null;
+  }
+
+  onFoodInput(fg: AbstractControl, event: Event): void {
+    const group = fg as FormGroup;
+    const q = (event.target as HTMLInputElement).value;
+    const ref = this.refs.get(group);
+    if (ref && normalizeName(ref.name) !== normalizeName(q)) {
+      this.refs.delete(group);
+      this.refVersion.update((v) => v + 1);
+    }
+    this.suggestFor.set(group);
+    if (normalizeName(q).length < 2) this.suggestions.set([]);
+    this.foodQuery.next({ fg: group, q });
+  }
+
+  onFoodKeydown(fg: AbstractControl, event: KeyboardEvent): void {
+    if (this.suggestFor() !== fg || !this.suggestions().length) return;
+    const n = this.suggestions().length;
+    if (event.key === 'ArrowDown') { event.preventDefault(); this.suggestIndex.update((i) => (i + 1) % n); }
+    else if (event.key === 'ArrowUp') { event.preventDefault(); this.suggestIndex.update((i) => (i - 1 + n) % n); }
+    else if (event.key === 'Enter') {
+      const food = this.suggestions()[this.suggestIndex()];
+      if (food) { event.preventDefault(); this.chooseFood(fg, food); }
+    } else if (event.key === 'Escape') { this.closeSuggestions(); }
+  }
+
+  onFoodBlur(): void {
+    // Let a tap on a suggestion land first.
+    setTimeout(() => this.closeSuggestions(), 200);
+  }
+
+  closeSuggestions(): void {
+    this.suggestFor.set(null);
+    this.suggestions.set([]);
+    this.suggestIndex.set(-1);
+  }
+
+  chooseFood(fg: AbstractControl, food: Food): void {
+    const group = fg as FormGroup;
+    this.refs.set(group, food);
+    this.refVersion.update((v) => v + 1);
+    const unit = (group.get('unit')?.value ?? '').trim();
+    group.patchValue({ foodName: food.name, unit: unit || (food.unitGrams ? 'ud' : 'g') }, { emitEvent: false });
+    this.recalc(group);
+    this.closeSuggestions();
+  }
+
+  /** Macros of the row from its catalog food and quantity (no-op when they can't be calculated). */
+  private recalc(fg: FormGroup): void {
+    const ref = this.refs.get(fg);
+    if (!ref) return;
+    const v = fg.getRawValue();
+    const m = calculateMacros(ref, v.quantity === '' ? null : v.quantity, v.unit);
+    if (m) {
+      fg.patchValue({ calories: m.calories, proteinGrams: m.protein, carbsGrams: m.carbs, fatGrams: m.fat }, { emitEvent: false });
+      this.refVersion.update((x) => x + 1);
+    }
+  }
+
+  private allFoodGroups(): FormGroup[] {
+    return this.days.controls.flatMap((d) => (d.get('meals') as FormArray).controls
+      .flatMap((m) => (m.get('foods') as FormArray).controls as FormGroup[]));
+  }
+
+  private calcItems(groups: FormGroup[]): MacroCalcItem[] {
+    return groups.map((g) => {
+      const v = g.getRawValue();
+      return { foodId: this.refs.get(g)?.id ?? null, foodName: v.foodName, quantity: v.quantity === '' ? null : v.quantity, unit: v.unit };
+    });
+  }
+
+  /** When editing: links each row to its catalog food by name, without touching the saved values. */
+  private linkCatalogFoods(): void {
+    const groups = this.allFoodGroups();
+    if (!groups.length) return;
+    this.foodService.calculate(this.calcItems(groups)).subscribe({
+      next: (res) => {
+        res.items.forEach((r) => { if (r.food) this.refs.set(groups[r.index], r.food); });
+        this.refVersion.update((v) => v + 1);
+      },
+      error: () => { /* the form works without the catalog */ },
+    });
+  }
+
+  /** Fills the kcal and macros of every food found in the catalog. */
+  calculateAll(): void {
+    const groups = this.allFoodGroups();
+    if (!groups.length) return;
+    this.calculating.set(true);
+    this.calcSummary.set(null);
+    this.foodService.calculate(this.calcItems(groups)).subscribe({
+      next: (res) => {
+        const missing = new Set<string>();
+        res.items.forEach((r) => {
+          const g = groups[r.index];
+          const name = (g.get('foodName')?.value ?? '').trim() || 'Sin nombre';
+          if (r.food) this.refs.set(g, r.food);
+          if (r.status === 'OK') {
+            g.patchValue({ calories: r.calories, proteinGrams: r.protein, carbsGrams: r.carbs, fatGrams: r.fat }, { emitEvent: false });
+          } else if (r.status === 'NOT_FOUND') missing.add(`${name} (no está en la base de alimentos)`);
+          else if (r.status === 'NO_QUANTITY') missing.add(`${name} (sin cantidad)`);
+          else missing.add(`${name} (unidad «${g.get('unit')?.value}» sin equivalencia en gramos)`);
+        });
+        this.refVersion.update((v) => v + 1);
+        this.calcSummary.set({ calculated: res.calculated, total: groups.length, missing: [...missing] });
+        this.calculating.set(false);
+      },
+      error: () => {
+        this.error.set('No se han podido calcular los macros. Inténtalo de nuevo.');
+        this.calculating.set(false);
+      },
+    });
+  }
+
+  dayTotals(di: number): DayTotals | null {
+    this.refVersion();
+    const t: DayTotals = { calories: 0, protein: 0, carbs: 0, fat: 0 };
+    let any = false;
+    for (const m of this.getMeals(di).controls) {
+      for (const f of (m.get('foods') as FormArray).controls) {
+        const v = f.value;
+        if (v.calories || v.proteinGrams || v.carbsGrams || v.fatGrams) any = true;
+        t.calories += +v.calories || 0;
+        t.protein += +v.proteinGrams || 0;
+        t.carbs += +v.carbsGrams || 0;
+        t.fat += +v.fatGrams || 0;
+      }
+    }
+    return any ? t : null;
   }
 
   save(): void {
@@ -192,7 +368,7 @@ export class DietForm {
     foodName = '', quantity?: number, unit?: string,
     calories?: number, proteinGrams?: number, carbsGrams?: number, fatGrams?: number, notes?: string
   ): FormGroup {
-    return this.fb.group({
+    const fg = this.fb.group({
       foodName: [foodName, [Validators.required, Validators.maxLength(200)]],
       quantity: [quantity ?? null],
       unit: [unit ?? ''],
@@ -203,6 +379,10 @@ export class DietForm {
       notes: [notes ?? ''],
       alternatives: this.fb.array([]),
     });
+    merge(fg.get('quantity')!.valueChanges, fg.get('unit')!.valueChanges)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.recalc(fg));
+    return fg;
   }
 
   private buildAlt(name = '', quantity?: number, unit?: string, notes?: string): FormGroup {

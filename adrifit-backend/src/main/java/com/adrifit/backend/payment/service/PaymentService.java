@@ -196,7 +196,10 @@ public class PaymentService {
         List<Payment> pending = paymentRepository.findByStatus(PaymentStatus.PENDING);
         List<Payment> overdue = pending.stream().filter(p -> p.getDueDate().isBefore(today)).toList();
         Instant monthStart = today.withDayOfMonth(1).atStartOfDay(ZoneId.systemDefault()).toInstant();
-        List<Payment> paidThisMonth = paymentRepository.findByStatusAndPaidAtBetween(PaymentStatus.PAID, monthStart, Instant.now());
+        // Up to the start of next month, not "now": a payment made a moment ago can be stored with a
+        // timestamp rounded a microsecond past this call's now() and would be left out.
+        Instant nextMonthStart = today.withDayOfMonth(1).plusMonths(1).atStartOfDay(ZoneId.systemDefault()).toInstant();
+        List<Payment> paidThisMonth = paymentRepository.findByStatusAndPaidAtBetween(PaymentStatus.PAID, monthStart, nextMonthStart);
         return new PaymentSummaryResponse(
                 pending.size(), sum(pending),
                 overdue.size(), sum(overdue),

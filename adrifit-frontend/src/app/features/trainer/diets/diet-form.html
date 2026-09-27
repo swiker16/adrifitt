@@ -53,10 +53,32 @@
               <span class="lib-tile"><mat-icon>calendar_month</mat-icon></span>
               <div><h2>Días ({{ days.length }})</h2><p>Cada día agrupa sus comidas y alimentos.</p></div>
             </div>
-            <button type="button" class="btn btn-outline btn-sm" (click)="addDay()">
-              <mat-icon>add</mat-icon> Añadir día
-            </button>
+            <div class="head-actions">
+              @if (days.length > 0) {
+                <button type="button" class="btn btn-light btn-sm" [disabled]="calculating()" (click)="calculateAll()"
+                  title="Rellena kcal y macros con la base de alimentos según la cantidad">
+                  <mat-icon>calculate</mat-icon> {{ calculating() ? 'Calculando…' : 'Calcular macros' }}
+                </button>
+              }
+              <button type="button" class="btn btn-outline btn-sm" (click)="addDay()">
+                <mat-icon>add</mat-icon> Añadir día
+              </button>
+            </div>
           </div>
+
+          @if (calcSummary(); as cs) {
+            <div class="alert calc-summary" [class.success]="!cs.missing.length" [class.info]="cs.missing.length > 0">
+              <mat-icon>{{ cs.missing.length ? 'info' : 'check_circle' }}</mat-icon>
+              <div>
+                <strong>Macros calculados en {{ cs.calculated }} de {{ cs.total }} alimentos.</strong>
+                @if (cs.missing.length) {
+                  <span> Sin calcular: {{ cs.missing.join(', ') }}. Puedes añadirlos en <a routerLink="/trainer/foods">Alimentos</a> o escribir los macros a mano.</span>
+                }
+                <span class="muted"> Revisa y pulsa «Guardar dieta».</span>
+              </div>
+              <button type="button" class="icon-btn sm" title="Cerrar" (click)="calcSummary.set(null)"><mat-icon>close</mat-icon></button>
+            </div>
+          }
 
           @if (days.length === 0) {
             <div class="empty">
@@ -98,6 +120,16 @@
                     <mat-icon>delete</mat-icon>
                   </button>
                 </div>
+
+                @if (dayTotals(di); as t) {
+                  <div class="day-totals" aria-label="Total del día">
+                    <span class="dtl">Total del día</span>
+                    <span class="mp kcal"><mat-icon>local_fire_department</mat-icon>{{ t.calories | number:'1.0-0' }} kcal</span>
+                    <span class="mp">P {{ t.protein | number:'1.0-1' }} g</span>
+                    <span class="mp">HC {{ t.carbs | number:'1.0-1' }} g</span>
+                    <span class="mp">G {{ t.fat | number:'1.0-1' }} g</span>
+                  </div>
+                }
 
                 <!-- Comidas -->
                 <div class="meals" formArrayName="meals">
@@ -146,7 +178,28 @@
                         @for (foodCtrl of getFoods(di, mi).controls; track fi; let fi = $index) {
                           <div class="food-item" [formGroupName]="fi">
                             <div class="food-grid">
-                              <div class="c c-name"><label>Alimento *</label><input type="text" formControlName="foodName" placeholder="Alimento *" /></div>
+                              <div class="c c-name">
+                                <label>Alimento *</label>
+                                <div class="ac">
+                                  <input type="text" formControlName="foodName" placeholder="Busca un alimento…" autocomplete="off"
+                                    role="combobox" [attr.aria-expanded]="suggestFor() === foodCtrl && suggestions().length > 0"
+                                    (input)="onFoodInput(foodCtrl, $event)" (keydown)="onFoodKeydown(foodCtrl, $event)" (blur)="onFoodBlur()" />
+                                  @if (refOf(foodCtrl); as ref) {
+                                    <mat-icon class="ref-ok" [title]="ref.name + ' · ' + (ref.kcal | number:'1.0-0') + ' kcal / 100 g'">check_circle</mat-icon>
+                                  }
+                                  @if (suggestFor() === foodCtrl && suggestions().length) {
+                                    <ul class="ac-list" role="listbox">
+                                      @for (s of suggestions(); track s.id; let si = $index) {
+                                        <li role="option" [class.active]="suggestIndex() === si" [attr.aria-selected]="suggestIndex() === si"
+                                          (mousedown)="$event.preventDefault()" (click)="chooseFood(foodCtrl, s)">
+                                          <span class="ac-name">{{ s.name }}@if (s.brand) { <small> · {{ s.brand }}</small> }</span>
+                                          <span class="ac-macros">{{ s.kcal | number:'1.0-0' }} kcal · P {{ s.protein | number:'1.0-1' }} · HC {{ s.carbs | number:'1.0-1' }} · G {{ s.fat | number:'1.0-1' }}<small> /100 g</small></span>
+                                        </li>
+                                      }
+                                    </ul>
+                                  }
+                                </div>
+                              </div>
                               <div class="c c-3"><label>Cant.</label><input type="number" formControlName="quantity" placeholder="Cant." min="0" step="0.1" /></div>
                               <div class="c c-3"><label>Unidad</label><input type="text" formControlName="unit" placeholder="Unidad" /></div>
                               <div class="c c-m"><label>Kcal</label><input type="number" formControlName="calories" placeholder="Kcal" min="0" step="0.1" /></div>

@@ -188,9 +188,9 @@
   z-index: 200;
   height: calc(58px + env(safe-area-inset-top, 0px));
   padding: env(safe-area-inset-top, 0px) 16px 0;
-  background: rgba(12, 15, 20, 0.86);
-  backdrop-filter: saturate(180%) blur(16px);
-  -webkit-backdrop-filter: saturate(180%) blur(16px);
+  /* Solid: a see-through blurred bar made the content scrolling under it (and the status bar area)
+     look smudged around the logo. */
+  background: #0C0F14;
   align-items: center;
   justify-content: space-between;
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);

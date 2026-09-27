@@ -54,6 +54,7 @@ public abstract class AbstractIntegrationTest {
         TABLES.forEach(t -> jdbc.execute("DELETE FROM " + t));
         jdbc.update("DELETE FROM users WHERE role <> 'TRAINER'");
         jdbc.update("DELETE FROM plans WHERE name NOT IN ('Básica', 'Premium')");
+        jdbc.update("DELETE FROM foods WHERE source <> 'REFERENCE'");
     }
 
     protected String login(String username, String password) {

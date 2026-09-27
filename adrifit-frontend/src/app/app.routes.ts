@@ -150,6 +150,11 @@ export const routes: Routes = [
           import('./features/trainer/diets/diet-details').then((m) => m.DietDetails),
       },
       {
+        path: 'foods',
+        loadComponent: () =>
+          import('./features/trainer/foods/trainer-foods').then((m) => m.TrainerFoods),
+      },
+      {
         path: 'workouts',
         loadComponent: () =>
           import('./features/trainer/workouts/workout-list').then((m) => m.WorkoutList),

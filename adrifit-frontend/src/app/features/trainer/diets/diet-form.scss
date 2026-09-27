@@ -63,6 +63,43 @@
 .c input:focus, .alt-row input:focus { border-color: var(--brand); box-shadow: var(--ring); }
 .c-del { margin-bottom: 2px; }
 
+/* Food autocomplete (catalog) */
+.ac { position: relative; }
+.ac input { padding-right: 30px; }
+.ref-ok {
+  position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+  font-size: 17px; width: 17px; height: 17px; color: var(--success); pointer-events: auto;
+}
+.ac-list {
+  position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; width: max(100%, 340px); max-width: min(460px, 86vw);
+  margin: 0; padding: 4px; list-style: none; max-height: 300px; overflow-y: auto;
+  background: var(--surface); border: 1px solid var(--border-strong); border-radius: 12px; box-shadow: var(--shadow-lg);
+}
+.ac-list li {
+  display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 8px; cursor: pointer;
+  &.active, &:hover { background: var(--brand-50); }
+}
+.ac-name { font-weight: 600; font-size: 0.88rem; color: var(--text); small { font-weight: 500; color: var(--text-muted); } }
+.ac-macros { font-size: 0.76rem; color: var(--text-muted); small { color: var(--text-subtle); } }
+
+.head-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.calc-summary { margin: 14px 22px 0; align-items: flex-start; }
+.calc-summary > div { flex: 1; min-width: 0; }
+.calc-summary .muted { color: var(--text-muted); }
+.calc-summary a { color: var(--brand-600); font-weight: 600; text-decoration: underline; }
+
+.day-totals {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 16px; padding: 10px 12px;
+  border-radius: 12px; background: var(--surface-2); border: 1px solid var(--ink-100);
+}
+.dtl { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-subtle); margin-right: 4px; }
+.mp {
+  display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px;
+  background: var(--surface); border: 1px solid var(--border); font-size: 0.8rem; font-weight: 600; color: var(--text);
+  mat-icon { font-size: 15px; width: 15px; height: 15px; color: var(--brand); }
+  &.kcal { background: var(--brand-50); border-color: var(--brand-100); color: var(--brand-600); }
+}
+
 /* Alternatives */
 .alts { display: flex; flex-direction: column; gap: 6px; padding: 8px 0 0 18px; margin-left: 6px; border-left: 2px solid var(--ink-100); }
 .alt-row { display: grid; grid-template-columns: 20px 2fr 1fr 1fr 2fr 36px; gap: 8px; align-items: center; }

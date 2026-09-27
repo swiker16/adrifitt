@@ -6,6 +6,11 @@
   </div>
   @if (diet()) {
     <div class="topbar-actions">
+      @if (diet()!.totalCalories) {
+        <button class="btn btn-outline" [disabled]="calculating()" (click)="calculateMacros(true)" title="Vuelve a calcular kcal y macros con la base de alimentos">
+          <mat-icon>calculate</mat-icon> Recalcular macros
+        </button>
+      }
       <button class="btn btn-outline" (click)="duplicate()"><mat-icon>content_copy</mat-icon> Duplicar</button>
       <button class="btn btn-outline" (click)="toggleStatus()">
         <mat-icon>{{ diet()!.active ? 'toggle_on' : 'toggle_off' }}</mat-icon>
@@ -52,16 +57,36 @@
 
     @if (diet()!.totalCalories || diet()!.totalProtein || diet()!.totalCarbs || diet()!.totalFat) {
       <div class="kpi-row">
-        <div class="kpi accent"><div class="v">{{ diet()!.totalCalories | number:'1.0-0' }}<small>kcal</small></div><div class="l">Calorías</div></div>
-        <div class="kpi"><div class="v">{{ diet()!.totalProtein | number:'1.0-1' }}<small>g</small></div><div class="l">Proteína</div></div>
-        <div class="kpi"><div class="v">{{ diet()!.totalCarbs | number:'1.0-1' }}<small>g</small></div><div class="l">Hidratos</div></div>
-        <div class="kpi"><div class="v">{{ diet()!.totalFat | number:'1.0-1' }}<small>g</small></div><div class="l">Grasas</div></div>
+        <!-- Each day is an alternative (ON / OFF...), so the summary is the average per day, not the sum. -->
+        <div class="kpi accent"><div class="v">{{ perDay(diet()!.totalCalories) | number:'1.0-0' }}<small>kcal</small></div><div class="l">Calorías / día (media)</div></div>
+        <div class="kpi"><div class="v">{{ perDay(diet()!.totalProtein) | number:'1.0-1' }}<small>g</small></div><div class="l">Proteína / día</div></div>
+        <div class="kpi"><div class="v">{{ perDay(diet()!.totalCarbs) | number:'1.0-1' }}<small>g</small></div><div class="l">Hidratos / día</div></div>
+        <div class="kpi"><div class="v">{{ perDay(diet()!.totalFat) | number:'1.0-1' }}<small>g</small></div><div class="l">Grasas / día</div></div>
         <div class="kpi"><div class="v">{{ diet()!.dayCount }}</div><div class="l">Días</div></div>
       </div>
     } @else {
       <div class="alert info no-macros"><mat-icon>info</mat-icon>
-        <span>Esta dieta solo tiene alimentos y cantidades. Si añades las kcal y macros de cada alimento (en «Editar»), aquí verás los totales por día y por comida.</span>
+        <div class="nm-body">
+          <span>Esta dieta solo tiene alimentos y cantidades. Calcula las kcal y macros con la base de alimentos y verás los totales por día y por comida.</span>
+          <button class="btn btn-primary btn-sm" [disabled]="calculating()" (click)="calculateMacros()">
+            <mat-icon>calculate</mat-icon> {{ calculating() ? 'Calculando…' : 'Calcular macros' }}
+          </button>
+        </div>
       </div>
+    }
+    @if (macrosResult(); as r) {
+      <div class="alert macros-result" [class.success]="!r.missing.length" [class.info]="r.missing.length > 0">
+        <mat-icon>{{ r.missing.length ? 'info' : 'check_circle' }}</mat-icon>
+        <div class="nm-body">
+          <span><strong>Macros calculados en {{ r.calculated }} de {{ r.total }} alimentos.</strong>
+            @if (r.missing.length) { Sin calcular: {{ r.missing.join(', ') }}. }
+          </span>
+        </div>
+        <button type="button" class="icon-btn sm" title="Cerrar" (click)="macrosResult.set(null)"><mat-icon>close</mat-icon></button>
+      </div>
+    }
+    @if (macrosError()) {
+      <div class="alert error macros-result"><mat-icon>error_outline</mat-icon><span>{{ macrosError() }}</span></div>
     }
 
     @if (diet()!.days.length) {

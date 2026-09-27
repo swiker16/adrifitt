@@ -3,7 +3,7 @@
   <!-- ── Topbar móvil ── -->
   <header class="mobile-topbar">
     <div class="brand">
-      <img class="logo-img" src="brand/logo-96.png" alt="" width="40" height="40" />
+      <img class="logo-img" src="brand/logo-192.png" alt="" width="40" height="40" />
       <span>Adri<span class="dot">Fitt</span></span>
     </div>
     <button class="hamburger" (click)="toggleMenu()" [attr.aria-expanded]="menuOpen()" aria-label="Menú">
@@ -18,7 +18,7 @@
 
   <aside class="sidebar" [class.open]="menuOpen()">
     <div class="brand desktop-only">
-      <img class="logo-img" src="brand/logo-96.png" alt="" width="40" height="40" />
+      <img class="logo-img" src="brand/logo-192.png" alt="" width="40" height="40" />
       <span>Adri<span class="dot">Fitt</span></span>
     </div>
 
@@ -65,6 +65,9 @@
       </a>
       <a routerLink="/trainer/diets" routerLinkActive="active" (click)="closeMenu()">
         <mat-icon>restaurant</mat-icon> <span>Dietas</span>
+      </a>
+      <a routerLink="/trainer/foods" routerLinkActive="active" (click)="closeMenu()">
+        <mat-icon>set_meal</mat-icon> <span>Alimentos</span>
       </a>
       <a routerLink="/trainer/plans" routerLinkActive="active" (click)="closeMenu()">
         <mat-icon>workspace_premium</mat-icon> <span>Planes</span>
