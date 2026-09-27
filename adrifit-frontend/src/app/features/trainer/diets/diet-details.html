@@ -6,6 +6,11 @@
   </div>
   @if (diet()) {
     <div class="topbar-actions">
+      @if (diet()!.totalCalories) {
+        <button class="btn btn-outline" [disabled]="filling()" (click)="fillFromUsda(true)" title="Vuelve a calcular todos los macros con USDA">
+          <mat-icon>calculate</mat-icon> Recalcular con USDA
+        </button>
+      }
       <button class="btn btn-outline" (click)="duplicate()"><mat-icon>content_copy</mat-icon> Duplicar</button>
       <button class="btn btn-outline" (click)="toggleStatus()">
         <mat-icon>{{ diet()!.active ? 'toggle_on' : 'toggle_off' }}</mat-icon>
@@ -61,8 +66,34 @@
       </div>
     } @else {
       <div class="alert info no-macros"><mat-icon>info</mat-icon>
-        <span>Esta dieta solo tiene alimentos y cantidades. En «Editar» puedes buscar cada alimento en USDA para rellenar sus kcal y macros, y aquí verás los totales por día y por comida.</span>
+        <div class="nm-body">
+          <span>Esta dieta aún no tiene kcal ni macros. USDA los calcula para cada alimento según su cantidad.</span>
+          <button class="btn btn-primary btn-sm" [disabled]="filling()" (click)="fillFromUsda()">
+            <mat-icon>calculate</mat-icon> {{ filling() ? 'Consultando USDA…' : 'Rellenar macros con USDA' }}
+          </button>
+        </div>
       </div>
+    }
+    @if (diet()!.totalCalories && missingMacros() > 0 && !fillResult()) {
+      <div class="alert info no-macros"><mat-icon>info</mat-icon>
+        <div class="nm-body">
+          <span>{{ missingMacros() }} alimentos aún no tienen macros.</span>
+          <button class="btn btn-light btn-sm" [disabled]="filling()" (click)="fillFromUsda()">
+            <mat-icon>calculate</mat-icon> {{ filling() ? 'Consultando USDA…' : 'Rellenar con USDA' }}
+          </button>
+        </div>
+      </div>
+    }
+    @if (fillResult(); as r) {
+      <div class="alert no-macros" [class.success]="!r.missing.length" [class.info]="r.missing.length > 0">
+        <mat-icon>{{ r.missing.length ? 'info' : 'check_circle' }}</mat-icon>
+        <div class="nm-body"><span><strong>{{ r.calculated }} de {{ r.total }} alimentos con macros de USDA.</strong>
+          @if (r.missing.length) { Sin calcular: {{ r.missing.join(', ') }}. }</span></div>
+        <button type="button" class="icon-btn sm" title="Cerrar" (click)="fillResult.set(null)"><mat-icon>close</mat-icon></button>
+      </div>
+    }
+    @if (fillError()) {
+      <div class="alert error no-macros"><mat-icon>error_outline</mat-icon><span>{{ fillError() }}</span></div>
     }
 
     @if (diet()!.days.length) {

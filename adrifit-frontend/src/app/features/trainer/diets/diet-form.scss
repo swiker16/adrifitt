@@ -82,6 +82,8 @@
 .ac-name { font-weight: 600; font-size: 0.88rem; color: var(--text); small { font-weight: 500; color: var(--text-muted); } }
 .ac-macros { font-size: 0.76rem; color: var(--text-muted); small { color: var(--text-subtle); } }
 
+.fill-summary { margin: 14px 22px 0; align-items: flex-start; }
+.fill-summary > div { flex: 1; min-width: 0; }
 .head-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .ac-list li.ac-src {
   cursor: default; padding: 4px 10px 6px; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.06em;

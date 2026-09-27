@@ -16,6 +16,8 @@ import com.adrifit.backend.diet.dto.CreateDietRequest;
 import com.adrifit.backend.diet.dto.DietAlternativeRequest;
 import com.adrifit.backend.diet.dto.DietDayRequest;
 import com.adrifit.backend.diet.dto.DietFoodRequest;
+import com.adrifit.backend.diet.dto.DietMacrosResponse;
+import com.adrifit.backend.food.service.UsdaMacroService;
 import com.adrifit.backend.diet.dto.DietMealRequest;
 import com.adrifit.backend.diet.dto.DietResponse;
 import com.adrifit.backend.diet.dto.DietSummaryResponse;
@@ -26,7 +28,10 @@ import com.adrifit.backend.user.service.UserService;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -155,6 +160,56 @@ public class DietService {
             copy.getDays().add(newDay);
         }
         return dietMapper.toResponse(dietRepository.save(copy));
+    }
+
+    /**
+     * Names to look up in USDA (outside any transaction): the foods without macros, or all of them
+     * when {@code overwrite}.
+     */
+    public List<String> foodNamesToFill(Long id, boolean overwrite) {
+        return foodsOf(getOrThrow(id)).stream()
+                .filter(f -> overwrite || (f.getCalories() == null && f.getProteinGrams() == null
+                        && f.getCarbsGrams() == null && f.getFatGrams() == null))
+                .map(DietFood::getFoodName).distinct().toList();
+    }
+
+    /**
+     * Writes kcal and macros from the USDA matches (by food name) for each food's quantity. Foods
+     * that already have macros are kept unless {@code overwrite}.
+     */
+    @Transactional
+    public DietMacrosResponse applyUsdaMacros(Long id, boolean overwrite, Map<String, UsdaMacroService.Match> matches,
+                                              UsdaMacroService calculator) {
+        Diet diet = getOrThrow(id);
+        List<DietFood> foods = foodsOf(diet);
+        int calculated = 0;
+        Set<String> missing = new LinkedHashSet<>();
+        for (DietFood f : foods) {
+            boolean hasMacros = f.getCalories() != null || f.getProteinGrams() != null
+                    || f.getCarbsGrams() != null || f.getFatGrams() != null;
+            if (hasMacros && !overwrite) {
+                calculated++;
+                continue;
+            }
+            UsdaMacroService.Result r = calculator.calculate(matches.get(f.getFoodName().trim()), f.getQuantity(), f.getUnit());
+            switch (r.status()) {
+                case OK -> {
+                    f.setCalories(r.macros().calories());
+                    f.setProteinGrams(r.macros().protein());
+                    f.setCarbsGrams(r.macros().carbs());
+                    f.setFatGrams(r.macros().fat());
+                    calculated++;
+                }
+                case NOT_FOUND -> missing.add(f.getFoodName() + " (no está en USDA)");
+                case NO_QUANTITY -> missing.add(f.getFoodName() + " (sin cantidad)");
+                case UNIT -> missing.add(f.getFoodName() + " (pon la cantidad en gramos)");
+            }
+        }
+        return new DietMacrosResponse(dietMapper.toResponse(diet), calculated, foods.size(), List.copyOf(missing));
+    }
+
+    private static List<DietFood> foodsOf(Diet diet) {
+        return diet.getDays().stream().flatMap(d -> d.getMeals().stream()).flatMap(m -> m.getFoods().stream()).toList();
     }
 
     @Transactional

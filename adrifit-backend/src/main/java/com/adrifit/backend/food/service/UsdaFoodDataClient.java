@@ -70,7 +70,7 @@ public class UsdaFoodDataClient {
                         .queryParam("api_key", apiKey)
                         .queryParam("query", query)
                         .queryParam("dataType", DATA_TYPES)
-                        .queryParam("pageSize", Math.min(50, limit * 2))
+                        .queryParam("pageSize", Math.min(50, Math.max(5, limit * 2)))
                         .build())
                 .retrieve()
                 .body(JSON));

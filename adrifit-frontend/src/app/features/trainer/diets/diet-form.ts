@@ -40,6 +40,8 @@ export class DietForm {
   readonly suggestIndex = signal(-1);
   readonly searching = signal(false);
   readonly searchError = signal('');
+  readonly filling = signal(false);
+  readonly fillSummary = signal<{ calculated: number; total: number; missing: string[] } | null>(null);
   private readonly foodQuery = new Subject<{ fg: FormGroup; q: string }>();
 
   readonly editId = signal<number | null>(null);
@@ -206,6 +208,60 @@ export class DietForm {
     this.closeSuggestions();
   }
 
+  private allFoodGroups(): FormGroup[] {
+    return this.days.controls.flatMap((d) => (d.get('meals') as FormArray).controls
+      .flatMap((m) => (m.get('foods') as FormArray).controls as FormGroup[]));
+  }
+
+  private static hasMacros(fg: FormGroup): boolean {
+    const v = fg.value;
+    return [v.calories, v.proteinGrams, v.carbsGrams, v.fatGrams].some((x) => x !== null && x !== '' && x !== undefined);
+  }
+
+  /**
+   * Asks USDA for the macros of every food without them (or all with `overwrite`) and writes them in
+   * the form. `done` runs afterwards even if USDA fails (saving must not depend on it).
+   */
+  fillFromUsda(overwrite = false, done?: () => void): void {
+    const groups = this.allFoodGroups().filter((g) => (g.value.foodName ?? '').trim() && (overwrite || !DietForm.hasMacros(g)));
+    if (!groups.length) {
+      if (!done) this.fillSummary.set({ calculated: this.allFoodGroups().length, total: this.allFoodGroups().length, missing: [] });
+      done?.();
+      return;
+    }
+    this.filling.set(true);
+    this.fillSummary.set(null);
+    const items = groups.map((g) => {
+      const v = g.getRawValue();
+      return { foodName: (v.foodName ?? '').trim(), quantity: v.quantity === '' || v.quantity == null ? null : +v.quantity, unit: v.unit || null };
+    });
+    this.foodService.macros(items).subscribe({
+      next: (res) => {
+        const missing = new Set<string>();
+        res.items.forEach((r) => {
+          const g = groups[r.index];
+          const name = items[r.index].foodName;
+          if (r.food) this.refs.set(g, { kcal: r.food.kcal, protein: r.food.protein, carbs: r.food.carbs, fat: r.food.fat, unitGrams: r.unitGrams });
+          if (r.status === 'OK') {
+            g.patchValue({ calories: r.calories, proteinGrams: r.protein, carbsGrams: r.carbs, fatGrams: r.fat }, { emitEvent: false });
+          } else if (r.status === 'NOT_FOUND') missing.add(`${name} (no está en USDA)`);
+          else if (r.status === 'NO_QUANTITY') missing.add(`${name} (sin cantidad)`);
+          else missing.add(`${name} (pon la cantidad en gramos)`);
+        });
+        this.refVersion.update((v) => v + 1);
+        const all = this.allFoodGroups();
+        this.fillSummary.set({ calculated: all.filter((g) => DietForm.hasMacros(g)).length, total: all.length, missing: [...missing] });
+        this.filling.set(false);
+        done?.();
+      },
+      error: (err) => {
+        this.filling.set(false);
+        if (!done) this.error.set(err?.error?.message ?? 'No se ha podido consultar USDA.');
+        done?.();
+      },
+    });
+  }
+
   /** Macros of the row for its quantity (no-op when the unit is not a weight/volume). */
   private recalc(fg: FormGroup): void {
     const ref = this.refs.get(fg);
@@ -235,10 +291,15 @@ export class DietForm {
     return any ? t : null;
   }
 
+  /** Saves after asking USDA for the foods still without macros. */
   save(): void {
     if (this.form.invalid) { this.form.markAllAsTouched(); return; }
     this.saving.set(true);
     this.error.set('');
+    this.fillFromUsda(false, () => this.persist());
+  }
+
+  private persist(): void {
     const request = this.buildRequest();
     const op = this.editId()
       ? this.dietService.update(this.editId()!, request)

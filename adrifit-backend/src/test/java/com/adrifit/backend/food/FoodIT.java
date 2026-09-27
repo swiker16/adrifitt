@@ -17,6 +17,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
+@SuppressWarnings("unchecked")
 class FoodIT extends AbstractIntegrationTest {
 
     /** Local stand-in for USDA FoodData Central, so the tests never depend on the internet. */
@@ -40,6 +41,23 @@ class FoodIT extends AbstractIntegrationTest {
                 respond(ex, 429, "{}");
                 return;
             }
+            String q = java.net.URLDecoder.decode(ex.getRequestURI().getRawQuery(), StandardCharsets.UTF_8);
+            if (q.contains("query=cereals oats")) {
+                respond(ex, 200, food(173904, "Cereals, oats, regular and quick, not fortified, dry", 379, 13.2, 67.7, 6.52, 10.1));
+                return;
+            }
+            if (q.contains("query=egg whole")) {
+                respond(ex, 200, food(171287, "Egg, whole, raw, fresh", 143, 12.6, 0.72, 9.51, 0));
+                return;
+            }
+            if (q.contains("query=bananas raw")) {
+                respond(ex, 200, food(173944, "Bananas, raw", 89, 1.09, 22.8, 0.33, 2.6));
+                return;
+            }
+            if (!q.contains("query=chicken")) {
+                respond(ex, 200, "{\"totalHits\": 0, \"foods\": []}");
+                return;
+            }
             respond(ex, 200, """
                     {"totalHits": 3, "foods": [
                       {"fdcId": 2646170, "description": "Chicken, breast, boneless, skinless, raw", "dataType": "Foundation",
@@ -61,6 +79,16 @@ class FoodIT extends AbstractIntegrationTest {
                     ]}""");
         });
         USDA.start();
+    }
+
+    private static String food(int id, String name, double kcal, double p, double c, double f, double fiber) {
+        return ("{\"foods\": [{\"fdcId\": %d, \"description\": \"%s\", \"foodNutrients\": ["
+                + "{\"nutrientNumber\": \"208\", \"unitName\": \"KCAL\", \"value\": %s},"
+                + "{\"nutrientNumber\": \"203\", \"unitName\": \"G\", \"value\": %s},"
+                + "{\"nutrientNumber\": \"205\", \"unitName\": \"G\", \"value\": %s},"
+                + "{\"nutrientNumber\": \"204\", \"unitName\": \"G\", \"value\": %s},"
+                + "{\"nutrientNumber\": \"291\", \"unitName\": \"G\", \"value\": %s}]}]}")
+                .formatted(id, name, kcal, p, c, f, fiber);
     }
 
     @DynamicPropertySource
@@ -116,8 +144,71 @@ class FoodIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void macros_translateSpanishNames_andConvertUnits() {
+        List<Map<String, Object>> items = List.of(
+                item("Pechuga de pollo", 150, "g"),
+                item("Huevo talla L", 2, "ud"),        // 2 x 58 g
+                item("Copos de avena", 70, "g"),
+                item("Vegetales", null, null),
+                item("M.A.P (EAA)", 5, "g"),
+                item("Plátano", 1, "taza"));
+        var res = post("/api/foods/macros", Map.of("items", items), trainerToken());
+        assertThat(res.getStatusCode()).isEqualTo(HttpStatus.OK);
+        List<Map<String, Object>> r = (List<Map<String, Object>>) res.getBody().get("items");
+        assertThat(r.get(0)).containsEntry("status", "OK");
+        assertThat(num(r.get(0), "calories")).isEqualTo(168.0);   // 112 x 1.5
+        assertThat(num(r.get(0), "protein")).isEqualTo(33.8);
+        assertThat(num(r.get(1), "calories")).isEqualTo(166.0);   // 143 x 1.16
+        assertThat(num(r.get(2), "carbs")).isEqualTo(40.3);       // (67.7 - 10.1) x 0.7
+        assertThat(r.get(3)).containsEntry("status", "NOT_FOUND"); // "vegetables mixed..." not in the stub
+        assertThat(r.get(4)).containsEntry("status", "NOT_FOUND"); // no translation, no exact USDA match
+        assertThat(r.get(5)).containsEntry("status", "UNIT");
+        assertThat(res.getBody()).containsEntry("calculated", 3);
+    }
+
+    @Test
+    void dietMacros_areFilledFromUsda() {
+        String trainer = trainerToken();
+        Map<String, Object> diet = Map.of("name", "Dieta USDA", "days", List.of(Map.of(
+                "name", "Día ON", "dayNumber", 1, "orderIndex", 0,
+                "meals", List.of(Map.of("name", "Comida 1", "orderIndex", 0, "foods", List.of(
+                        Map.of("foodName", "Copos de avena", "quantity", 70, "unit", "g", "orderIndex", 0),
+                        Map.of("foodName", "Plátano", "quantity", 1, "unit", "ud", "orderIndex", 1),
+                        Map.of("foodName", "Pechuga de pollo", "quantity", 100, "unit", "g", "calories", 999, "orderIndex", 2),
+                        Map.of("foodName", "Algo raro", "quantity", 50, "unit", "g", "orderIndex", 3)))))));
+        Long dietId = id(post("/api/trainer/diets", diet, trainer));
+
+        var res = post("/api/trainer/diets/" + dietId + "/usda-macros", null, trainer);
+        assertThat(res.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(res.getBody()).containsEntry("calculated", 3).containsEntry("total", 4);
+        assertThat((List<String>) res.getBody().get("missing")).containsExactly("Algo raro (no está en USDA)");
+        List<Map<String, Object>> foods = foodsOf(get("/api/trainer/diets/" + dietId, trainer).getBody());
+        assertThat(num(foods.get(0), "calories")).isEqualTo(265.0);   // 379 x 0.7
+        assertThat(num(foods.get(1), "calories")).isEqualTo(107.0);   // 1 banana = 120 g
+        assertThat(num(foods.get(2), "calories")).isEqualTo(999.0);   // already had macros: kept
+
+        post("/api/trainer/diets/" + dietId + "/usda-macros?overwrite=true", null, trainer);
+        assertThat(num(foodsOf(get("/api/trainer/diets/" + dietId, trainer).getBody()).get(2), "calories")).isEqualTo(112.0);
+    }
+
+    @Test
     void noFoodTableIsKept() {
         assertThat(count("SELECT COUNT(*) FROM information_schema.tables WHERE LOWER(table_name) = 'foods'")).isZero();
+    }
+
+    private static Map<String, Object> item(String name, Integer quantity, String unit) {
+        Map<String, Object> m = new java.util.HashMap<>();
+        m.put("foodName", name);
+        m.put("quantity", quantity);
+        m.put("unit", unit);
+        return m;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<Map<String, Object>> foodsOf(Map<String, Object> diet) {
+        Map<String, Object> day = ((List<Map<String, Object>>) diet.get("days")).get(0);
+        Map<String, Object> meal = ((List<Map<String, Object>>) day.get("meals")).get(0);
+        return (List<Map<String, Object>>) meal.get("foods");
     }
 
     private static double num(Map<String, Object> m, String key) {

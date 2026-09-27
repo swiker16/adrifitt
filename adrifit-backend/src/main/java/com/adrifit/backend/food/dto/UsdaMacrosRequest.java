@@ -1,0 +1,14 @@
+package com.adrifit.backend.food.dto;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import java.math.BigDecimal;
+import java.util.List;
+
+/** Diet foods (as written in the diet) to look up in USDA. */
+public record UsdaMacrosRequest(@NotNull @Size(max = 300) List<@Valid @NotNull Item> items) {
+
+    public record Item(@Size(max = 200) String foodName, BigDecimal quantity, @Size(max = 50) String unit) {
+    }
+}

@@ -54,11 +54,28 @@
               <div><h2>Días ({{ days.length }})</h2><p>Cada día agrupa sus comidas y alimentos.</p></div>
             </div>
             <div class="head-actions">
+              @if (days.length > 0) {
+                <button type="button" class="btn btn-light btn-sm" [disabled]="filling()" (click)="fillFromUsda()"
+                  title="Busca en USDA los alimentos sin macros y los calcula según la cantidad">
+                  <mat-icon>calculate</mat-icon> {{ filling() ? 'Consultando USDA…' : 'Rellenar con USDA' }}
+                </button>
+              }
               <button type="button" class="btn btn-outline btn-sm" (click)="addDay()">
                 <mat-icon>add</mat-icon> Añadir día
               </button>
             </div>
           </div>
+
+          @if (fillSummary(); as fs) {
+            <div class="alert fill-summary" [class.success]="!fs.missing.length" [class.info]="fs.missing.length > 0">
+              <mat-icon>{{ fs.missing.length ? 'info' : 'check_circle' }}</mat-icon>
+              <div>
+                <strong>{{ fs.calculated }} de {{ fs.total }} alimentos con macros de USDA.</strong>
+                @if (fs.missing.length) { <span> Sin calcular: {{ fs.missing.join(', ') }}.</span> }
+              </div>
+              <button type="button" class="icon-btn sm" title="Cerrar" (click)="fillSummary.set(null)"><mat-icon>close</mat-icon></button>
+            </div>
+          }
 
 
           @if (days.length === 0) {
@@ -238,7 +255,7 @@
         }
         <a routerLink="/trainer/diets" class="btn btn-outline">Cancelar</a>
         <button type="button" class="btn btn-primary" [disabled]="saving()" (click)="save()">
-          <mat-icon>save</mat-icon> {{ saving() ? 'Guardando...' : 'Guardar dieta' }}
+          <mat-icon>save</mat-icon> {{ filling() ? 'Calculando macros…' : saving() ? 'Guardando...' : 'Guardar dieta' }}
         </button>
       </div>
     </div>

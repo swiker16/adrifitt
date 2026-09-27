@@ -1,12 +1,12 @@
-/** Nutrients per 100 g of a food (from USDA, or deduced from a row that already has macros). */
-export interface Per100 { kcal: number; protein: number; carbs: number; fat: number; }
+/**
+ * Nutrients per 100 g of a food (from USDA, or deduced from a row that already has macros) and,
+ * when known, the weight of one unit so "ud" can be converted.
+ */
+export interface Per100 { kcal: number; protein: number; carbs: number; fat: number; unitGrams?: number | null; }
 export interface Macros { calories: number; protein: number; carbs: number; fat: number; }
 
-/**
- * Grams for a quantity in a weight/volume unit, or null when the unit is not one (e.g. "ud":
- * USDA gives values per 100 g, so units must be written in grams to be calculated).
- */
-export function toGrams(quantity: number | null | undefined, unit: string | null | undefined): number | null {
+/** Grams for a quantity, or null when the unit can't be converted ("ud" needs the unit weight). */
+export function toGrams(quantity: number | null | undefined, unit: string | null | undefined, unitGrams?: number | null): number | null {
   if (quantity == null || !(quantity > 0)) return null;
   const u = (unit ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\./g, '').trim();
   const factor: Record<string, number> = {
@@ -15,11 +15,13 @@ export function toGrams(quantity: number | null | undefined, unit: string | null
     cda: 15, cucharada: 15, cucharadas: 15, cdta: 5, cucharadita: 5, cucharaditas: 5,
     scoop: 30, scoops: 30, cacito: 30, cacitos: 30,
   };
-  return u in factor ? quantity * factor[u] : null;
+  if (u in factor) return quantity * factor[u];
+  const units = ['ud', 'uds', 'u', 'unidad', 'unidades', 'pieza', 'piezas', 'caps', 'capsula', 'capsulas', 'comprimido', 'comprimidos', 'rebanada', 'rebanadas'];
+  return units.includes(u) && unitGrams ? quantity * unitGrams : null;
 }
 
 export function calculateMacros(food: Per100, quantity: number | null | undefined, unit: string | null | undefined): Macros | null {
-  const grams = toGrams(quantity, unit);
+  const grams = toGrams(quantity, unit, food.unitGrams);
   if (grams == null) return null;
   const r = grams / 100;
   const round1 = (n: number) => Math.round(n * 10) / 10;
