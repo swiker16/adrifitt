@@ -373,10 +373,7 @@ body { padding-bottom: env(safe-area-inset-bottom, 0); }
    page: on iOS it clips everything to the (too short) viewport, see --app-vh. */
 body:has(app-client-layout, app-trainer-layout) { padding-bottom: 0; overscroll-behavior: none; }
 
-/* Full screen height. Installed app on iPhone (status bar over the app): iOS gives the page a viewport
-   shorter than the screen by the status-bar height (e.g. 812 of 874) but draws it from the top, so
-   dvh / fixed bottom:0 stop above an empty band (and 100vh isn't reliable there either). The real
-   height is set in px by core/ios-app-height.ts only when that happens; 100dvh everywhere else. */
+/* Height of the app window (see the status-bar meta in index.html for the installed iPhone app). */
 :root { --app-vh: 100dvh; }
 
 /* Forms */
