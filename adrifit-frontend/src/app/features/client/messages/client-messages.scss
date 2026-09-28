@@ -8,7 +8,7 @@
   box-shadow: var(--shadow-sm); overflow: hidden; max-width: 860px; margin: 0 auto;
   display: flex; flex-direction: column;
   height: calc(100vh - 140px);
-  height: calc(100dvh - 140px);
+  height: calc(var(--app-vh) - 140px);
   min-height: 340px;
 }
 
@@ -117,13 +117,13 @@
 @media (max-width: 860px) {
   .chat {
     height: calc(100vh - 270px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
-    height: calc(100dvh - 270px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    height: calc(var(--app-vh) - 270px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
   }
 }
 @media (max-width: 640px) {
   .chat-content { padding: 8px 12px 0; }
   .chat {
-    height: calc(100dvh - 252px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    height: calc(var(--app-vh) - 252px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
     border-radius: var(--radius);
   }
   .bubble-row { max-width: 86%; }

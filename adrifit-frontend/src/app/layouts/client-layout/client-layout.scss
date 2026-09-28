@@ -11,7 +11,8 @@
     grid-template-columns: repeat(5, 1fr);
     position: fixed;
     left: 12px; right: 12px;
-    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    /* From the top with --app-height, not bottom: 0 (see --app-vh in styles.scss). */
+    top: calc(var(--app-height) - 76px - env(safe-area-inset-bottom, 0px));
     z-index: 120;
     height: 66px;
     padding: 6px;

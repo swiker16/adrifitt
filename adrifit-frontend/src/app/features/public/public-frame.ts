@@ -17,7 +17,7 @@ import { ThemeToggle } from '../../shared/components/theme-toggle';
     <main class="wrap"><ng-content /></main>
   `,
   styles: `
-    :host { display: block; min-height: 100dvh; background:
+    :host { display: block; min-height: var(--app-vh); background:
       radial-gradient(900px 460px at 50% -12%, rgba(255, 107, 26, 0.16), transparent 70%), var(--canvas); }
     .top { display: flex; align-items: center; justify-content: space-between; padding: calc(16px + env(safe-area-inset-top, 0px)) 20px 16px; max-width: 1000px; margin: 0 auto; }
     .brand { display: inline-flex; align-items: center; gap: 10px; font: 800 1.25rem 'Sora', sans-serif; letter-spacing: -.03em; color: var(--text); }
