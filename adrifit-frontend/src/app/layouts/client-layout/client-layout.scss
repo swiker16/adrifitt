@@ -11,8 +11,7 @@
     grid-template-columns: repeat(5, 1fr);
     position: fixed;
     left: 12px; right: 12px;
-    /* --app-gap: fixed elements stop above the empty iOS band, so the menu goes down over it. */
-    bottom: calc(10px + env(safe-area-inset-bottom, 0px) - var(--app-gap, 0px));
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
     z-index: 120;
     height: 66px;
     padding: 6px;
