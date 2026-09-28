@@ -58,6 +58,13 @@
       <p class="hint-link"><a routerLink="/client/workout"><mat-icon>list_alt</mat-icon> Ver mi rutina completa</a></p>
     } @else {
       <!-- ── Paso 2: series ── -->
+      @if (restoredAt() !== null) {
+        <div class="alert info draft-alert" role="status">
+          <mat-icon>restore</mat-icon>
+          <span>Hemos recuperado tu entreno sin guardar ({{ restoredText() }}). Sigue donde lo dejaste y pulsa «Guardar entreno» al terminar.</span>
+          <button type="button" class="btn btn-outline btn-sm" (click)="discardDraft()">Descartar</button>
+        </div>
+      }
       <div class="log-head panel">
         <div class="log-head-main">
           @if (!editingId()) {
