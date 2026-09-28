@@ -9,7 +9,16 @@ import { LeadService } from '../../../core/services/lead.service';
 import { NotifyService } from '../../../core/services/notify.service';
 import { PlanService } from '../../../core/services/plan.service';
 import { QuestionnaireView } from '../../../shared/components/questionnaire-view';
-import { LEAD_STATUS_LABEL, LeadCounts, LeadDetail, LeadStatus, LeadSummary } from '../../../shared/models/lead.model';
+import {
+  LEAD_STATUS_LABEL,
+  LeadCounts,
+  LeadDetail,
+  LeadStatus,
+  LeadSummary,
+  QUESTIONNAIRE_TEMPLATE_LABEL,
+  QuestionnaireTemplateId,
+  SEX_LABEL,
+} from '../../../shared/models/lead.model';
 import { BillingPeriod, Plan } from '../../../shared/models/plan.model';
 import { apiErrorMessage } from '../../../shared/utils/download';
 import { PlanPricingPicker } from '../clients/plan-pricing-picker';
@@ -34,6 +43,10 @@ export class TrainerLeads implements OnInit {
 
   readonly statusLabel = LEAD_STATUS_LABEL;
   readonly leads = signal<LeadSummary[]>([]);
+  readonly templateOptions = Object.entries(QUESTIONNAIRE_TEMPLATE_LABEL) as [QuestionnaireTemplateId, string][];
+  readonly sexLabel = SEX_LABEL;
+  /** Questionnaire to send (the suggested one by default). */
+  template: QuestionnaireTemplateId = 'BASICO';
   readonly counts = signal<LeadCounts | null>(null);
   readonly plans = signal<Plan[]>([]);
   readonly loading = signal(true);
@@ -149,6 +162,7 @@ export class TrainerLeads implements OnInit {
     if (!d) return;
     this.message = '';
     this.submitted.set(false);
+    this.template = d.questionnaireTemplate ?? d.suggestedTemplate;
     if (a === 'approve') {
       const q = d.questionnaire;
       this.planId = q?.planId ?? d.lead.preferredPlanId ?? this.plans()[0]?.id ?? null;
@@ -171,7 +185,7 @@ export class TrainerLeads implements OnInit {
       const id = d.lead.id;
       let updated: LeadDetail;
       if (a === 'questionnaire') {
-        updated = await firstValueFrom(this.leadService.sendQuestionnaire(id, this.message));
+        updated = await firstValueFrom(this.leadService.sendQuestionnaire(id, this.message, this.template));
         this.notify.success(`Cuestionario enviado a ${d.lead.firstName}`);
       } else if (a === 'reject') {
         updated = await firstValueFrom(this.leadService.reject(id, this.message));

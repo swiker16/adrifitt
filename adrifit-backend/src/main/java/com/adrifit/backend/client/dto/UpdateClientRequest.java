@@ -18,6 +18,9 @@ public record UpdateClientRequest(
 
         String objective,
 
-        String notes
+        String notes,
+
+        @jakarta.validation.constraints.Pattern(regexp = "MUJER|HOMBRE|OTRO", message = "Sexo no válido")
+        String sex
 ) {
 }

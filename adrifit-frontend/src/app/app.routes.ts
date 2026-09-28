@@ -98,6 +98,11 @@ export const routes: Routes = [
           import('./features/trainer/leads/trainer-leads').then((m) => m.TrainerLeads),
       },
       {
+        path: 'questionnaires',
+        loadComponent: () =>
+          import('./features/trainer/questionnaires/trainer-questionnaires').then((m) => m.TrainerQuestionnaires),
+      },
+      {
         path: 'videos',
         loadComponent: () =>
           import('./features/trainer/videos/trainer-videos').then((m) => m.TrainerVideos),

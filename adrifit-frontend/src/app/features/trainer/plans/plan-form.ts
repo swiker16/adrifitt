@@ -63,6 +63,7 @@ export class PlanForm {
     analyticsEnabled: this.fb.nonNullable.control(false),
     pdfExportEnabled: this.fb.nonNullable.control(false),
     prioritySupport: this.fb.nonNullable.control(false),
+    bodyMeasurements: this.fb.nonNullable.control(false),
     active: this.fb.nonNullable.control(true),
   });
 
@@ -102,6 +103,7 @@ export class PlanForm {
           analyticsEnabled: plan.analyticsEnabled,
           pdfExportEnabled: plan.pdfExportEnabled,
           prioritySupport: plan.prioritySupport,
+          bodyMeasurements: plan.bodyMeasurements,
           active: plan.active,
         });
       },
@@ -177,6 +179,7 @@ export class PlanForm {
       analyticsEnabled: v.analyticsEnabled,
       pdfExportEnabled: v.pdfExportEnabled,
       prioritySupport: v.prioritySupport,
+      bodyMeasurements: v.bodyMeasurements,
       active: v.active,
     };
 

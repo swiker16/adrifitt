@@ -1,8 +1,15 @@
 // Shared styles for the private TRAINER / CLIENT layouts
+//
+// The app is a fixed full-screen layer that scrolls inside .main (the page itself never scrolls).
+// --app-height adds --app-gap: the band an iOS home-screen app can leave empty at the bottom
+// (see core/pwa/ios-viewport-fix.ts); 0 everywhere else.
 :host {
+  --app-height: calc(100dvh + var(--app-gap, 0px));
   display: block;
+  position: fixed;
+  top: 0; left: 0; right: 0;
   height: 100vh;
-  height: 100dvh;
+  height: var(--app-height);
   overflow: hidden;
   background: var(--canvas);
 }
@@ -10,8 +17,7 @@
 .shell {
   display: grid;
   grid-template-columns: 276px 1fr;
-  height: 100vh;
-  height: 100dvh;
+  height: 100%;
   overflow: hidden;
 }
 
@@ -28,7 +34,7 @@
   padding: 20px 14px 14px;
   gap: 16px;
   height: calc(100vh - 24px);
-  height: calc(100dvh - 24px);
+  height: calc(var(--app-height) - 24px);
   overflow-y: auto;
   overflow-x: hidden;
   scrollbar-width: none;
@@ -178,7 +184,7 @@
 .logout mat-icon { font-size: 18px; width: 18px; height: 18px; }
 .logout:hover { background: rgba(229, 72, 77, 0.14); color: #fff; border-color: rgba(229, 72, 77, 0.35); }
 
-.main { overflow-y: auto; height: 100vh; height: 100dvh; scroll-behavior: smooth; }
+.main { overflow-y: auto; height: 100vh; height: var(--app-height); scroll-behavior: smooth; overscroll-behavior-y: contain; }
 
 /* ── Mobile topbar ── */
 .mobile-topbar {
@@ -196,7 +202,8 @@
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
 }
 .mobile-topbar .brand { font-size: 1.15rem; color: #fff; padding: 0; }
-.mobile-topbar .brand .logo-img { width: 34px; height: 34px; }
+/* No glow on the phone header: over the dark bar it looked like a smudge around the logo. */
+.mobile-topbar .brand .logo-img { width: 34px; height: 34px; box-shadow: none; }
 .hamburger {
   position: relative;
   background: rgba(255, 255, 255, 0.06);
@@ -242,7 +249,7 @@
     margin: 0;
     border-radius: 0 24px 24px 0;
     height: 100vh;
-    height: 100dvh;
+    height: var(--app-height);
     width: 288px;
     z-index: 150;
     transform: translateX(-105%);
@@ -252,7 +259,7 @@
   .sidebar.open { transform: translateX(0); }
   .nav a.active::before { left: -14px; }
 
-  .main { height: calc(100vh - 58px); height: calc(100dvh - 58px - env(safe-area-inset-top, 0px)); }
+  .main { height: calc(100vh - 58px); height: calc(var(--app-height) - 58px - env(safe-area-inset-top, 0px)); }
 }
 
 /* "Instalar la app" (shown until the PWA is installed) */

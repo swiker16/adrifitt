@@ -38,6 +38,7 @@ public record CreatePlanRequest(
         boolean messagingEnabled,
         boolean analyticsEnabled,
         boolean pdfExportEnabled,
-        boolean prioritySupport
+        boolean prioritySupport,
+        boolean bodyMeasurements
 ) {
 }

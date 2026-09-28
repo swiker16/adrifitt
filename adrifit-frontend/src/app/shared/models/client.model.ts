@@ -7,6 +7,8 @@ export interface Client {
   lastName: string;
   phone?: string;
   birthDate?: string;
+  /** MUJER | HOMBRE | OTRO (which body measurements the check-ins ask for). */
+  sex?: 'MUJER' | 'HOMBRE' | 'OTRO' | null;
   objective?: string;
   notes?: string;
   trainerId?: number;
@@ -43,4 +45,5 @@ export interface UpdateClientRequest {
   birthDate?: string;
   objective?: string;
   notes?: string;
+  sex?: 'MUJER' | 'HOMBRE' | 'OTRO' | null;
 }

@@ -39,6 +39,7 @@ public record UpdatePlanRequest(
         boolean analyticsEnabled,
         boolean pdfExportEnabled,
         boolean prioritySupport,
-        boolean active
+        boolean active,
+        boolean bodyMeasurements
 ) {
 }

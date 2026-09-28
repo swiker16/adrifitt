@@ -369,6 +369,9 @@ button { font-family: inherit; }
 /* ─── Shared UI kit ──────────────────────────────────────────────────── */
 html { -webkit-tap-highlight-color: transparent; }
 body { padding-bottom: env(safe-area-inset-bottom, 0); }
+/* Private area: the fixed layout handles the safe areas and scrolls inside; the page must not scroll
+   (on iOS that shifted the app and left bands at the top/bottom). */
+body:has(app-client-layout, app-trainer-layout) { padding-bottom: 0; overflow: hidden; overscroll-behavior: none; }
 
 /* Forms */
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 18px; }
@@ -445,7 +448,8 @@ input[type='checkbox'], input[type='radio'], input[type='range'] { accent-color:
 @keyframes modalFade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes modalIn { from { opacity: 0; transform: translateY(12px) scale(0.98); } to { opacity: 1; transform: none; } }
 @media (max-width: 640px) {
-  .modal-backdrop { place-items: end center; padding: 0; }
+  /* bottom: covers the empty iOS home-screen band too (--app-gap, 0 elsewhere) so the sheet sits on the real bottom. */
+  .modal-backdrop { place-items: end center; padding: 0; bottom: calc(-1 * var(--app-gap, 0px)); }
   .modal, .modal.wide {
     /* dvh = the really visible height (iPhone toolbars/keyboard); never under the clock/notch */
     max-width: 100%; border-radius: 24px 24px 0 0; max-height: 92vh;

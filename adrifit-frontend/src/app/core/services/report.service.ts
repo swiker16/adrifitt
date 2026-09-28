@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { API_BASE_URL } from '../config/api.config';
-import { CoachFeedbackRequest, CreateWeeklyReportRequest, WeeklyReport } from '../../shared/models/report.model';
+import { CoachFeedbackRequest, CreateWeeklyReportRequest, ReportForm, WeeklyReport } from '../../shared/models/report.model';
 
 @Injectable({ providedIn: 'root' })
 export class ReportService {
@@ -10,9 +10,10 @@ export class ReportService {
   private readonly baseUrl = API_BASE_URL;
 
   /** Client check-in: 4-6 photos, weight and an optional comment. */
-  submitMine(weight: number, comments: string | null, photos: File[]): Observable<WeeklyReport> {
+  submitMine(weight: number, comments: string | null, photos: File[], measurements?: Record<string, number> | null): Observable<WeeklyReport> {
     const fd = new FormData();
     fd.append('weight', String(weight));
+    if (measurements && Object.keys(measurements).length) fd.append('measurements', JSON.stringify(measurements));
     if (comments && comments.trim()) fd.append('comments', comments.trim());
     photos.forEach((f) => fd.append('files', f, f.name));
     return this.http.post<WeeklyReport>(`${this.baseUrl}/reports`, fd);
@@ -21,6 +22,11 @@ export class ReportService {
   /** Client edits a check-in that has not been reviewed yet (weight / comment only). */
   updateMine(id: number, weight: number, comments: string | null): Observable<WeeklyReport> {
     return this.http.put<WeeklyReport>(`${this.baseUrl}/reports/${id}`, { weight, comments });
+  }
+
+  /** What the check-in asks for (body measurements depend on the plan and the client's sex). */
+  form(): Observable<ReportForm> {
+    return this.http.get<ReportForm>(`${this.baseUrl}/reports/form`);
   }
 
   findMine(): Observable<WeeklyReport[]> {

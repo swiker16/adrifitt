@@ -21,6 +21,10 @@ public record WeeklyReportResponse(
         Instant reviewedAt,
         Instant createdAt,
         Instant updatedAt,
-        java.util.List<com.adrifit.backend.photo.dto.PhotoDtos.PhotoResponse> photos
+        java.util.List<com.adrifit.backend.photo.dto.PhotoDtos.PhotoResponse> photos,
+        /** Body circumferences (cm) of plans with measurements, in the client's order. */
+        java.util.List<MeasureValue> measurements
 ) {
+    public record MeasureValue(String key, String label, BigDecimal value) {
+    }
 }

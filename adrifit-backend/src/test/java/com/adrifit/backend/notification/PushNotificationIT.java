@@ -143,6 +143,7 @@ class PushNotificationIT extends AbstractIntegrationTest {
         body.put("email", "lucia.push@mail.com");
         body.put("objective", "Quiero ganar fuerza y perder grasa");
         body.put("consent", true);
+        body.put("sex", "MUJER");
         assertThat(post("/api/public/leads", body, null).getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
         List<Sent> toTrainer = waitFor("https://push.example/trainer-laptop", 1);
         assertThat(toTrainer).hasSize(1);

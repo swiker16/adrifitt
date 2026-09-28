@@ -229,7 +229,8 @@ public class DemoDataSeeder implements CommandLineRunner {
         User user = userRepository.save(User.builder().username(username).email(email)
                 .password(passwordEncoder.encode(password)).role(Role.CLIENT).mustChangePassword(false).build());
         return clientRepository.save(Client.builder().userId(user.getId()).firstName(firstName).lastName(lastName)
-                .phone(phone).birthDate(birthDate).objective(objective).trainerId(trainerId).build());
+                .phone(phone).birthDate(birthDate).objective(objective).trainerId(trainerId)
+                .sex("Laura".equals(firstName) ? "MUJER" : "HOMBRE").build());
     }
 
     private Workout createWorkout() {

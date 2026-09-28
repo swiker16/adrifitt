@@ -101,7 +101,7 @@
 
           @if (d.questionnaire) {
             <h3 class="section-title">Cuestionario</h3>
-            <app-questionnaire-view [q]="d.questionnaire" [planName]="d.questionnairePlanName" />
+            <app-questionnaire-view [q]="d.questionnaire" />
           } @else if (d.lead.status === 'QUESTIONNAIRE_SENT') {
             <div class="alert info"><mat-icon>hourglass_top</mat-icon>
               <span>Esperando a que {{ d.lead.firstName }} rellene el cuestionario@if (d.questionnaireExpiresAt) {<span> (el enlace caduca el {{ d.questionnaireExpiresAt | date: "d MMM" }})</span>}.</span></div>
@@ -173,6 +173,20 @@
         @switch (a) {
           @case ('questionnaire') {
             <p class="muted">Recibirá un email con un enlace personal (válido 14 días) para rellenar el cuestionario.</p>
+            <div class="field">
+              <label>Cuestionario</label>
+              <div class="tpl-options">
+                @for (t of templateOptions; track t[0]) {
+                  <button type="button" class="tpl-option" [class.on]="template === t[0]" (click)="template = t[0]">
+                    <strong>{{ t[1] }}</strong>
+                    @if (t[0] === selected()?.suggestedTemplate) { <span>Recomendado</span> }
+                  </button>
+                }
+              </div>
+              <span class="hint">Según el plan que eligió ({{ selected()?.lead?.preferredPlanName || 'sin plan' }})
+                y su sexo ({{ selected()?.sex ? sexLabel[selected()!.sex!] : 'no indicado' }}). El Premium incluye medidas corporales.
+                <a routerLink="/trainer/questionnaires" class="link">Ver o editar las preguntas</a></span>
+            </div>
           }
           @case ('reject') {
             <p class="muted">Le enviaremos un email amable de «lo sentimos». Puedes añadir el motivo si quieres.</p>

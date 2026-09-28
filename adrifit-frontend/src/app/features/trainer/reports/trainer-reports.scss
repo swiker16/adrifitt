@@ -105,3 +105,11 @@
   .fb-actions .btn { flex: 1 1 auto; }
   .sk-photos { padding: 16px; }
 }
+
+/* Body measurements of the check-in (plans with measurements) */
+.r-measures { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.r-measures span { font-size: .8rem; padding: 3px 9px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--ink-100); color: var(--text-muted); }
+.r-measures strong { color: var(--text); }
+.r-measures em { font-style: normal; font-weight: 700; margin-left: 3px; color: var(--text-subtle); }
+.r-measures em.down { color: var(--success-fg); }
+.r-measures em.up { color: var(--warning-fg); }

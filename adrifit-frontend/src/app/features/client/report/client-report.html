@@ -126,10 +126,44 @@
         </div>
       </section>
 
-      <!-- Step 3: comment -->
+      @if (measures().length) {
+        <!-- Step 3: body measurements (plans that include them) -->
+        <section class="step">
+          <div class="step-head">
+            <span class="step-num" [class.done]="measuresOk()">@if (measuresOk()) { <mat-icon>check</mat-icon> } @else { 3 }</span>
+            <div class="grow">
+              <h2>Medidas (cm)</h2>
+              <p class="step-sub">{{ form()?.instructions }}</p>
+            </div>
+          </div>
+          <div class="measure-list">
+            @for (m of measures(); track m.key) {
+              <div class="measure-row">
+                <label [for]="'rm-' + m.key">
+                  <strong>{{ m.label }}</strong>
+                  @if (m.howTo) { <small>{{ m.howTo }}</small> }
+                  @if (lastMeasures().get(m.key); as before) {
+                    <small class="before">Último: {{ before | number: '1.0-1' }} cm
+                      @if (measureDelta(m.key); as d) { <span class="delta" [class.down]="d < 0" [class.up]="d > 0">{{ d > 0 ? '+' : '' }}{{ d | number: '1.0-1' }}</span> }
+                    </small>
+                  }
+                </label>
+                <div class="m-input">
+                  <input [id]="'rm-' + m.key" type="text" inputmode="decimal" autocomplete="off" placeholder="0"
+                    [value]="measureText()[m.key] || ''" (input)="onMeasure(m.key, $event)" [disabled]="saving()" />
+                  <span>cm</span>
+                </div>
+              </div>
+            }
+          </div>
+          @if (measuresError()) { <div class="err step-err"><mat-icon>error_outline</mat-icon>{{ measuresError() }}</div> }
+        </section>
+      }
+
+      <!-- Step: comment -->
       <section class="step">
         <div class="step-head">
-          <span class="step-num" [class.done]="!!comments().trim()">@if (comments().trim()) { <mat-icon>check</mat-icon> } @else { 3 }</span>
+          <span class="step-num" [class.done]="!!comments().trim()">@if (comments().trim()) { <mat-icon>check</mat-icon> } @else { {{ stepCount() }} }</span>
           <div class="grow">
             <h2><label for="rp-comments">Comentario</label></h2>
             <p class="step-sub">Lo que tu entrenador debería saber.</p>
@@ -157,7 +191,7 @@
       <div class="submit-bar">
         <div class="sb-info">
           <div class="sb-steps" aria-hidden="true">
-            @for (i of [1, 2, 3]; track i) { <span [class.on]="i <= stepsDone()"></span> }
+            @for (i of (stepCount() === 4 ? [1, 2, 3, 4] : [1, 2, 3]); track i) { <span [class.on]="i <= stepsDone()"></span> }
           </div>
           <span class="sb-text">
             {{ picked().length }}/{{ maxPhotos }} fotos · {{ weight() !== null ? (weight() | number: '1.0-1') + ' kg' : 'sin peso' }}
@@ -245,6 +279,16 @@
               }
             </div>
             @if (r.comments) { <p class="h-comment">{{ r.comments }}</p> }
+          }
+
+          @if (r.measurements?.length) {
+            <div class="h-measures">
+              @for (m of r.measurements!; track m.key) {
+                <span>{{ m.label }} <strong>{{ m.value | number: '1.0-1' }}</strong> cm
+                  @if (mDeltas().get(r.id)?.[m.key]; as d) { <em [class.down]="d < 0" [class.up]="d > 0">{{ d > 0 ? '+' : '' }}{{ d | number: '1.0-1' }}</em> }
+                </span>
+              }
+            </div>
           }
 
           @if (hasLegacy(r)) {

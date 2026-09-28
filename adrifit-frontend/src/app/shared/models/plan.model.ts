@@ -51,6 +51,8 @@ export interface Plan {
   pdfExportEnabled: boolean;
   prioritySupport: boolean;
   active: boolean;
+  /** Premium questionnaire and body measurements in every check-in. */
+  bodyMeasurements: boolean;
   createdAt: string;
 }
 
@@ -69,6 +71,7 @@ export interface PlanRequest {
   pdfExportEnabled: boolean;
   prioritySupport: boolean;
   active?: boolean;
+  bodyMeasurements: boolean;
 }
 
 /** Splits "Título: descripción" into its parts (description may be empty). */
