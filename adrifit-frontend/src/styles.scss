@@ -375,10 +375,9 @@ body:has(app-client-layout, app-trainer-layout) { padding-bottom: 0; overscroll-
 
 /* Full screen height. Installed app on iPhone (status bar over the app): iOS gives the page a viewport
    shorter than the screen by the status-bar height (e.g. 812 of 874) but draws it from the top, so
-   dvh/fixed bottom:0 stop above an empty band. 100vh is the real screen height there. In a browser tab
-   100vh can be hidden behind the toolbar, so it's used only for the installed app. */
+   dvh / fixed bottom:0 stop above an empty band (and 100vh isn't reliable there either). The real
+   height is set in px by core/ios-app-height.ts only when that happens; 100dvh everywhere else. */
 :root { --app-vh: 100dvh; }
-@media (display-mode: standalone) { :root { --app-vh: 100vh; } }
 
 /* Forms */
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 18px; }
