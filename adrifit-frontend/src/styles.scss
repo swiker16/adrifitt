@@ -375,6 +375,9 @@ body:has(app-client-layout, app-trainer-layout) { padding-bottom: 0; overscroll-
 
 /* Height of the app window (see the status-bar meta in index.html for the installed iPhone app). */
 :root { --app-vh: 100dvh; }
+/* Installed iPhone app with the empty bottom band: the band shows the page background, make it the
+   bottom menu's colour (core/ios-bottom-band.ts). */
+html.ios-band:has(app-client-layout) { background: #0C0F14; }
 
 /* Forms */
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 18px; }
