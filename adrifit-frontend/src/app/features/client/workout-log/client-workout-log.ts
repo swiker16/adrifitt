@@ -1,8 +1,9 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MatIconModule } from '@angular/material/icon';
+import { AuthService } from '../../../core/auth/auth.service';
 import { WorkoutLogService } from '../../../core/services/workout-log.service';
 import { NotifyService } from '../../../core/services/notify.service';
 import { apiErrorMessage, isoDate } from '../../../shared/utils/download';
@@ -38,6 +39,23 @@ interface RowErrors {
 
 type Tab = 'log' | 'history';
 
+/**
+ * Unsaved workout kept on the phone (localStorage) while the client fills it in, so leaving or
+ * closing the app doesn't lose it. Values by "exerciseId-setNumber". Removed once saved or discarded.
+ */
+interface WorkoutDraft {
+  v: 1;
+  dayNumber: number;
+  performedOn: string;
+  notes: string;
+  editingId: number | null;
+  rows: Record<string, { weight: string; reps: string; rir: string; done: boolean }>;
+  savedAt: number;
+}
+
+/** Drafts older than this are ignored (a forgotten half-filled form shouldn't come back weeks later). */
+const DRAFT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
 @Component({
   selector: 'app-client-workout-log',
   imports: [MatIconModule, DatePipe, DecimalPipe, RouterLink],
@@ -48,6 +66,8 @@ export class ClientWorkoutLog {
   private readonly logService = inject(WorkoutLogService);
   private readonly notify = inject(NotifyService);
   private readonly route = inject(ActivatedRoute);
+  private readonly auth = inject(AuthService);
+  private readonly draftKey = `adrifit_workout_draft_${this.auth.user()?.userId ?? 'anon'}`;
 
   readonly today = isoDate();
   readonly rirOptions = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
@@ -74,6 +94,10 @@ export class ClientWorkoutLog {
   readonly conflictLog = signal<WorkoutLog | null>(null);
   readonly editingId = signal<number | null>(null);
   readonly editingDropped = signal(0);
+  /** When the form was recovered from a draft (shows the "recovered" notice). */
+  readonly restoredAt = signal<number | null>(null);
+  /** Draft waiting to be applied once the day's template has loaded. */
+  private pendingDraft: WorkoutDraft | null = null;
 
   // ── History ─────────────────────────────────────────────────────────────
   readonly history = signal<WorkoutLog[]>([]);
@@ -118,6 +142,27 @@ export class ClientWorkoutLog {
     this.requestedDay = Number.isInteger(q) && q > 0 ? q : null;
     this.loadDays();
     this.loadHistory();
+    // Keep the draft up to date on every change (sets, notes, date).
+    effect(() => {
+      const day = this.selectedDay();
+      const exercises = this.exercises();
+      const notes = this.notes();
+      const performedOn = this.performedOn();
+      const editingId = this.editingId();
+      if (day === null || !this.template() || this.pendingDraft) return;
+      const rows: WorkoutDraft['rows'] = {};
+      let hasInput = notes.trim() !== '';
+      for (const e of exercises) {
+        for (const r of e.rows) {
+          if (r.weight || r.reps || r.rir || r.done) {
+            rows[`${e.ex.exerciseId}-${r.setNumber}`] = { weight: r.weight, reps: r.reps, rir: r.rir, done: r.done };
+            hasInput = true;
+          }
+        }
+      }
+      if (!hasInput) return;
+      this.writeDraft({ v: 1, dayNumber: day, performedOn, notes, editingId, rows, savedAt: Date.now() });
+    });
   }
 
   // ── Loading ─────────────────────────────────────────────────────────────
@@ -129,7 +174,10 @@ export class ClientWorkoutLog {
         this.days.set([...days].sort((a, b) => a.dayNumber - b.dayNumber));
         this.noRoutine.set(days.length === 0);
         this.loadingDays.set(false);
-        if (this.requestedDay && days.some((d) => d.dayNumber === this.requestedDay)) {
+        const draft = this.readDraft();
+        if (draft && days.some((d) => d.dayNumber === draft.dayNumber)) {
+          this.restoreDraft(draft);
+        } else if (this.requestedDay && days.some((d) => d.dayNumber === this.requestedDay)) {
           this.selectDay(this.requestedDay);
         }
       },
@@ -189,10 +237,12 @@ export class ClientWorkoutLog {
           })),
         );
         if (fill) this.fillFromLog(fill);
+        if (this.pendingDraft) this.applyDraft(this.pendingDraft);
         this.loadingTemplate.set(false);
         this.scrollTop();
       },
       error: (err) => {
+        this.pendingDraft = null;
         this.templateError.set(apiErrorMessage(err, 'No se pudo cargar la plantilla de este día.'));
         this.loadingTemplate.set(false);
       },
@@ -200,11 +250,19 @@ export class ClientWorkoutLog {
   }
 
   backToDays(): void {
-    if (this.doneRows() > 0 && !confirm('¿Descartar los datos introducidos?')) return;
+    if ((this.doneRows() > 0 || this.restoredAt() !== null) && !confirm('¿Descartar los datos introducidos?')) return;
+    this.resetForm();
+  }
+
+  /** "Descartar" on the recovered-draft notice. */
+  discardDraft(): void {
+    if (!confirm('¿Descartar el entreno sin guardar?')) return;
     this.resetForm();
   }
 
   private resetForm(): void {
+    this.clearDraft();
+    this.restoredAt.set(null);
     this.selectedDay.set(null);
     this.template.set(null);
     this.exercises.set([]);
@@ -476,6 +534,74 @@ export class ClientWorkoutLog {
         this.notify.error(err, 'No se pudo eliminar el entreno.');
       },
     });
+  }
+
+  // ── Draft (unsaved workout kept on the phone) ───────────────────────────
+
+  private restoreDraft(draft: WorkoutDraft): void {
+    this.tab.set('log');
+    this.pendingDraft = draft;
+    this.selectDay(draft.dayNumber);
+  }
+
+  private applyDraft(draft: WorkoutDraft): void {
+    this.pendingDraft = null;
+    this.exercises.update((list) =>
+      list.map((e) => ({
+        ...e,
+        rows: e.rows.map((r) => {
+          const saved = draft.rows[`${e.ex.exerciseId}-${r.setNumber}`];
+          return saved ? { ...r, ...saved } : r;
+        }),
+      })),
+    );
+    this.notes.set(draft.notes ?? '');
+    this.performedOn.set(draft.performedOn || isoDate());
+    this.editingId.set(draft.editingId ?? null);
+    this.restoredAt.set(draft.savedAt);
+  }
+
+  restoredText(): string {
+    const at = this.restoredAt();
+    if (at === null) return '';
+    const min = Math.round((Date.now() - at) / 60000);
+    if (min < 1) return 'hace un momento';
+    if (min < 60) return `hace ${min} min`;
+    const h = Math.round(min / 60);
+    if (h < 24) return `hace ${h} h`;
+    const d = new Date(at);
+    return `del ${d.getDate()}/${d.getMonth() + 1} a las ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  }
+
+  private readDraft(): WorkoutDraft | null {
+    try {
+      const raw = localStorage.getItem(this.draftKey);
+      if (!raw) return null;
+      const d = JSON.parse(raw) as WorkoutDraft;
+      if (d?.v !== 1 || typeof d.dayNumber !== 'number' || !d.rows || Date.now() - d.savedAt > DRAFT_MAX_AGE_MS) {
+        localStorage.removeItem(this.draftKey);
+        return null;
+      }
+      return d;
+    } catch {
+      return null;
+    }
+  }
+
+  private writeDraft(draft: WorkoutDraft): void {
+    try {
+      localStorage.setItem(this.draftKey, JSON.stringify(draft));
+    } catch {
+      // Storage full or blocked (private mode): the form still works, just without a draft.
+    }
+  }
+
+  private clearDraft(): void {
+    try {
+      localStorage.removeItem(this.draftKey);
+    } catch {
+      // ignore
+    }
   }
 
   // ── Helpers ─────────────────────────────────────────────────────────────

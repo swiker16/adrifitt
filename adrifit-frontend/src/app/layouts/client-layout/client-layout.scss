@@ -38,6 +38,19 @@
     background: var(--brand-gradient); color: #fff; font-size: 22px;
     box-shadow: 0 8px 18px -6px rgba(255, 107, 26, 0.8);
   }
+  /* Installed iPhone app with the empty bottom band (see core/ios-bottom-band.ts): menu docked to the
+     bottom edge, opaque, and the band below painted the same colour (html background), so it reads as
+     one tab bar down to the edge of the screen. The home indicator sits in the band. */
+  :host-context(html.ios-band) {
+    .main { padding-bottom: 80px; }
+    .bottom-nav {
+      top: auto; bottom: 0; left: 0; right: 0;
+      height: 60px; padding: 4px 8px 0;
+      border-radius: 0; border: none; border-top: 1px solid rgba(255, 255, 255, 0.08);
+      background: #0C0F14; box-shadow: none;
+      backdrop-filter: none; -webkit-backdrop-filter: none;
+    }
+  }
   .bottom-nav a.primary.active { background: transparent; }
   .bottom-nav a.primary.active mat-icon { color: #fff; }
   .bn-dot {

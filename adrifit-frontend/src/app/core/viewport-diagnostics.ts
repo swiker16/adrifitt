@@ -40,6 +40,7 @@ function show(): void {
     ['100vh / dvh', `${measure('100vh')} / ${measure('100dvh')}`],
     ['100svh / lvh', `${measure('100svh')} / ${measure('100lvh')}`],
     ['100%', measure('100%')],
+    ['ios-band', String(document.documentElement.classList.contains('ios-band'))],
     ['--app-vh', `${getComputedStyle(document.documentElement).getPropertyValue('--app-vh').trim() || '-'} = ${measure('var(--app-vh)')}`],
     ['safe top / bottom', `${measure('env(safe-area-inset-top, 0px)', 'top')} / ${measure('env(safe-area-inset-bottom, 0px)', 'bottom')}`],
     ['layout', host ? `${Math.round(host.top)} → ${Math.round(host.bottom)}` : '-'],
