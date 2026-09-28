@@ -63,6 +63,10 @@ public class WeeklyReport {
     @Column(length = 1000)
     private String comments;
 
+    /** Body circumferences in cm, as JSON {"cintura": 72.5, ...} (plans with measurements). */
+    @Column(name = "measurements_json", columnDefinition = "TEXT")
+    private String measurementsJson;
+
     @Column(name = "coach_feedback", length = 1000)
     private String coachFeedback;
 

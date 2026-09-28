@@ -772,6 +772,15 @@
                   @if (r.dietAdherence != null) { <div class="metric-item"><span>Dieta</span><strong>{{ r.dietAdherence }}%</strong></div> }
                   @if (r.trainingAdherence != null) { <div class="metric-item"><span>Entreno</span><strong>{{ r.trainingAdherence }}%</strong></div> }
                 </div>
+                @if (r.measurements?.length) {
+                <div class="r-measures" aria-label="Medidas corporales">
+                  @for (m of r.measurements!; track m.key) {
+                    <span>{{ m.label }} <strong>{{ m.value }}</strong> cm
+                      @if (mDeltas().get(r.id)?.[m.key]; as d) { <em [class.down]="d < 0" [class.up]="d > 0">{{ d > 0 ? '+' : '' }}{{ d }}</em> }
+                    </span>
+                  }
+                </div>
+              }
                 @if (r.photos.length) {
                   <div class="rc-photos">
                     @for (ph of r.photos; track ph.id; let i = $index) {
@@ -1084,6 +1093,16 @@
             <div class="field">
               <label for="e-birth">Fecha de nacimiento</label>
               <input id="e-birth" name="birthDate" type="date" [(ngModel)]="editForm.birthDate" />
+            </div>
+            <div class="field">
+              <label for="e-sex">Sexo</label>
+              <select id="e-sex" name="sex" [(ngModel)]="editForm.sex">
+                <option value="">Sin indicar</option>
+                <option value="MUJER">Mujer</option>
+                <option value="HOMBRE">Hombre</option>
+                <option value="OTRO">Otro</option>
+              </select>
+              <span class="hint">Decide qué medidas se piden en los seguimientos (plan con medidas).</span>
             </div>
             <div class="field full">
               <label for="e-obj">Objetivo</label>

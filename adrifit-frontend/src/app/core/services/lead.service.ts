@@ -12,6 +12,8 @@ import {
   LeadSummary,
   Questionnaire,
   QuestionnaireInfo,
+  QuestionnaireTemplateId,
+  QuestionnaireView,
 } from '../../shared/models/lead.model';
 import { API_BASE_URL } from '../config/api.config';
 
@@ -31,8 +33,12 @@ export class LeadService {
     return this.http.get<QuestionnaireInfo>(`${this.base}/public/questionnaire/${encodeURIComponent(token)}`);
   }
 
-  submitQuestionnaire(token: string, answers: Questionnaire): Observable<void> {
-    return this.http.post<void>(`${this.base}/public/questionnaire/${encodeURIComponent(token)}`, answers);
+  /** Answers (JSON part) plus the photos, in one request. */
+  submitQuestionnaire(token: string, answers: Questionnaire, photos: File[] = []): Observable<void> {
+    const fd = new FormData();
+    fd.append('questionnaire', new Blob([JSON.stringify(answers)], { type: 'application/json' }));
+    photos.forEach((f) => fd.append('photos', f, f.name));
+    return this.http.post<void>(`${this.base}/public/questionnaire/${encodeURIComponent(token)}`, fd);
   }
 
   activationInfo(token: string): Observable<ActivationInfo> {
@@ -57,8 +63,8 @@ export class LeadService {
     return this.http.get<LeadDetail>(`${this.base}/leads/${id}`);
   }
 
-  sendQuestionnaire(id: number, message?: string | null): Observable<LeadDetail> {
-    return this.http.post<LeadDetail>(`${this.base}/leads/${id}/questionnaire`, { message: message || null });
+  sendQuestionnaire(id: number, message?: string | null, template?: QuestionnaireTemplateId | null): Observable<LeadDetail> {
+    return this.http.post<LeadDetail>(`${this.base}/leads/${id}/questionnaire`, { message: message || null, template: template || null });
   }
 
   reject(id: number, message?: string | null): Observable<LeadDetail> {
@@ -82,7 +88,7 @@ export class LeadService {
   }
 
   /** Initial questionnaire of a client (null if they didn't come through a request). */
-  questionnaireOfClient(clientId: number): Observable<Questionnaire | null> {
-    return this.http.get<Questionnaire | null>(`${this.base}/clients/${clientId}/questionnaire`);
+  questionnaireOfClient(clientId: number): Observable<QuestionnaireView | null> {
+    return this.http.get<QuestionnaireView | null>(`${this.base}/clients/${clientId}/questionnaire`);
   }
 }

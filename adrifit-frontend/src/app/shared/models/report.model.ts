@@ -19,6 +19,17 @@ export interface WeeklyReport {
   updatedAt?: string;
   /** 4-6 photos sent with the check-in. */
   photos: import('./photo.model').ProgressPhoto[];
+  /** Body circumferences (cm) of plans with measurements. */
+  measurements?: MeasureValue[];
+}
+
+export interface MeasureValue { key: string; label: string; value: number; }
+
+/** What the client's check-in asks for (measurements only in plans that include them). */
+export interface ReportForm {
+  measurementsRequired: boolean;
+  instructions: string | null;
+  measurements: { key: string; label: string; howTo: string | null }[];
 }
 
 export const REPORT_MIN_PHOTOS = 4;

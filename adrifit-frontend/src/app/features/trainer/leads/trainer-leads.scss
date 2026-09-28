@@ -76,3 +76,13 @@
   .detail-panel { padding: 16px; }
   .d-actions .btn:not(.btn-sm) { flex: 1 1 auto; }
 }
+
+/* Questionnaire choice when sending it */
+.tpl-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+.tpl-option {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px; border-radius: 12px; cursor: pointer;
+  border: 1.5px solid var(--border); background: var(--surface); font: inherit; color: inherit; text-align: left;
+  strong { font-size: .9rem; }
+  span { font-size: .72rem; font-weight: 700; color: var(--success-fg); }
+  &.on { border-color: var(--brand); background: var(--brand-50); }
+}

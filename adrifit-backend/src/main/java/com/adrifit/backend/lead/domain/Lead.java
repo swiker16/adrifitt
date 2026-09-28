@@ -52,6 +52,14 @@ public class Lead {
     @Column(name = "preferred_plan_id")
     private Long preferredPlanId;
 
+    /** MUJER | HOMBRE | OTRO, from the contact form (chooses the Premium questionnaire). */
+    @Column(length = 10)
+    private String sex;
+
+    /** Questionnaire sent: BASICO | PREMIUM_MUJER | PREMIUM_HOMBRE. */
+    @Column(name = "questionnaire_template", length = 20)
+    private String questionnaireTemplate;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
     private LeadStatus status;

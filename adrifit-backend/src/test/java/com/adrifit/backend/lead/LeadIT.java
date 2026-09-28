@@ -52,12 +52,26 @@ class LeadIT extends AbstractIntegrationTest {
 
         Map<String, Object> info = get("/api/public/questionnaire/" + token, null).getBody();
         assertThat(info).containsEntry("state", "OPEN").containsEntry("firstName", "Lucía");
+        // Premium plan + woman → the women's Premium questionnaire, with its measurements.
+        @SuppressWarnings("unchecked")
+        Map<String, Object> template = (Map<String, Object>) info.get("template");
+        assertThat(template).containsEntry("id", "PREMIUM_MUJER").containsEntry("sex", "MUJER");
+        assertThat((List<?>) template.get("measurements")).hasSize(8);
 
-        // Injuries ticked but not described → rejected by validation.
+        // A measurement missing → rejected by validation.
         Map<String, Object> answers = questionnaire();
-        answers.put("hasInjuries", true);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> measures = (Map<String, Object>) answers.get("measurements");
+        measures.remove("gluteo");
         assertThat(post("/api/public/questionnaire/" + token, answers, null).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
-        answers.put("injuries", "Condromalacia rotuliana en la rodilla derecha");
+        measures.put("gluteo", 98);
+        // A 1-10 answer out of range → rejected.
+        @SuppressWarnings("unchecked")
+        Map<String, Object> text = (Map<String, Object>) answers.get("answers");
+        text.put("insomnio", "12");
+        assertThat(post("/api/public/questionnaire/" + token, answers, null).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        text.put("insomnio", "3");
+        text.put("lesiones", "Condromalacia rotuliana en la rodilla derecha");
         answers.put("healthConsent", false);
         assertThat(post("/api/public/questionnaire/" + token, answers, null).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         answers.put("healthConsent", true);
@@ -71,7 +85,11 @@ class LeadIT extends AbstractIntegrationTest {
         @SuppressWarnings("unchecked")
         Map<String, Object> lead = (Map<String, Object>) detail.get("lead");
         assertThat(lead).containsEntry("status", "QUESTIONNAIRE_COMPLETED").containsEntry("healthFlag", true);
-        assertThat(detail.get("questionnairePlanName")).isEqualTo("Premium");
+        assertThat(detail).containsEntry("questionnaireTemplate", "PREMIUM_MUJER").containsEntry("sex", "MUJER");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> view = (Map<String, Object>) detail.get("questionnaire");
+        assertThat(view).containsEntry("planName", "Premium").containsEntry("healthFlag", true);
+        assertThat(view.toString()).contains("Cintura", "72 cm", "Condromalacia", "Ciclo menstrual", "3 / 10");
 
         // Approve → client + subscription + activation email (no temporary password by email).
         Map<String, Object> approve = new HashMap<>();
@@ -87,6 +105,7 @@ class LeadIT extends AbstractIntegrationTest {
         String activationToken = extract(activationHtml, "/activar/([A-Za-z0-9_-]+)");
         assertThat(count("SELECT COUNT(*) FROM subscriptions WHERE client_id = ? AND billing_period = 'QUARTERLY'", clientId)).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT notes FROM clients WHERE id = ?", String.class, clientId)).contains("Condromalacia");
+        assertThat(jdbc.queryForObject("SELECT sex FROM clients WHERE id = ?", String.class, clientId)).isEqualTo("MUJER");
 
         // Activation: choose password, get signed in, can't reuse the link.
         Map<String, Object> act = get("/api/public/activation/" + activationToken, null).getBody();
@@ -104,8 +123,9 @@ class LeadIT extends AbstractIntegrationTest {
         assertThat(post("/api/leads/" + leadId + "/resend-activation", Map.of(), trainer).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
 
         // The questionnaire stays in the client file.
-        assertThat(get("/api/clients/" + clientId + "/questionnaire", trainer).getBody())
-                .containsEntry("mainGoal", "PERDER_GRASA").containsEntry("injuries", "Condromalacia rotuliana en la rodilla derecha");
+        Map<String, Object> clientQ = get("/api/clients/" + clientId + "/questionnaire", trainer).getBody();
+        assertThat(clientQ).containsEntry("template", "PREMIUM_MUJER");
+        assertThat(clientQ.toString()).contains("Perder 6 kg", "Condromalacia", "Glúteo");
         assertThat(get("/api/leads/counts", trainer).getBody()).containsEntry("accepted", 1).containsEntry("newRequests", 0);
     }
 
@@ -188,6 +208,81 @@ class LeadIT extends AbstractIntegrationTest {
         assertThat(rest.exchange("/api/leads", HttpMethod.GET, auth(null), String.class).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
     }
 
+    @Test
+    void basicPlanGetsTheBasicQuestionnaire_photosGoToTheClientGallery() throws Exception {
+        Map<String, Object> body = contactBody("Mario", "mario@mail.com", "Quiero ganar fuerza y masa muscular");
+        body.put("planId", planId("Básica"));
+        body.put("sex", "HOMBRE");
+        postWithIp("/api/public/leads", body);
+        Long id = leadId("mario@mail.com");
+        assertThat(get("/api/leads/" + id, trainer).getBody()).containsEntry("suggestedTemplate", "BASICO");
+        post("/api/leads/" + id + "/questionnaire", Map.of(), trainer);
+        String token = extract(lastEmailBody("mario@mail.com"), "/cuestionario/([A-Za-z0-9_-]+)");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> template = (Map<String, Object>) get("/api/public/questionnaire/" + token, null).getBody().get("template");
+        assertThat(template).containsEntry("id", "BASICO");
+        assertThat((List<?>) template.get("measurements")).isEmpty();
+
+        Map<String, Object> q = new HashMap<>();
+        q.put("birthDate", "1990-01-10");
+        q.put("sex", "HOMBRE");
+        q.put("heightCm", 180);
+        q.put("weightKg", 82);
+        q.put("answers", Map.of("objetivo", "Ganar masa muscular", "lesiones", "Ninguna"));
+        q.put("healthConsent", true);
+        org.springframework.util.MultiValueMap<String, Object> form = new org.springframework.util.LinkedMultiValueMap<>();
+        HttpHeaders jsonPart = new HttpHeaders();
+        jsonPart.setContentType(MediaType.APPLICATION_JSON);
+        form.add("questionnaire", new HttpEntity<>(new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(q), jsonPart));
+        for (int i = 0; i < 3; i++) {
+            final int n = i;
+            HttpHeaders imgPart = new HttpHeaders();
+            imgPart.setContentType(MediaType.IMAGE_PNG);
+            form.add("photos", new HttpEntity<>(new org.springframework.core.io.ByteArrayResource(png()) {
+                @Override
+                public String getFilename() {
+                    return "pose" + n + ".png";
+                }
+            }, imgPart));
+        }
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.MULTIPART_FORM_DATA);
+        assertThat(rest.exchange("/api/public/questionnaire/" + token, HttpMethod.POST, new HttpEntity<>(form, headers), String.class)
+                .getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+
+        Map<String, Object> detail = get("/api/leads/" + id, trainer).getBody();
+        @SuppressWarnings("unchecked")
+        Map<String, Object> view = (Map<String, Object>) detail.get("questionnaire");
+        // "Ninguna" is not a health warning.
+        assertThat(view).containsEntry("template", "BASICO").containsEntry("healthFlag", false);
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> photos = (List<Map<String, Object>>) view.get("photos");
+        assertThat(photos).hasSize(3);
+        assertThat(rest.exchange((String) photos.get(0).get("url"), HttpMethod.GET, auth(trainer), byte[].class).getStatusCode())
+                .isEqualTo(HttpStatus.OK);
+        assertThat(rest.exchange((String) photos.get(0).get("url"), HttpMethod.GET, auth(null), byte[].class).getStatusCode())
+                .isEqualTo(HttpStatus.UNAUTHORIZED);
+
+        Map<String, Object> approve = new HashMap<>();
+        approve.put("planId", planId("Básica"));
+        post("/api/leads/" + id + "/approve", approve, trainer);
+        Long clientId = count("SELECT client_id FROM leads WHERE id = ?", id);
+        assertThat(count("SELECT COUNT(*) FROM progress_photos WHERE client_id = ? AND notes = 'Cuestionario inicial'", clientId)).isEqualTo(3);
+        assertThat(jdbc.queryForObject("SELECT sex FROM clients WHERE id = ?", String.class, clientId)).isEqualTo("HOMBRE");
+    }
+
+    @Test
+    void trainerCanSendAnotherQuestionnaire() {
+        Map<String, Object> body = contactBody("Sara", "sara@mail.com", "Quiero mejorar mi composición corporal");
+        postWithIp("/api/public/leads", body);
+        Long id = leadId("sara@mail.com");
+        assertThat(get("/api/leads/" + id, trainer).getBody()).containsEntry("suggestedTemplate", "PREMIUM_MUJER");
+        assertThat(post("/api/leads/" + id + "/questionnaire", Map.of("template", "BASICO"), trainer).getBody())
+                .containsEntry("questionnaireTemplate", "BASICO");
+        assertThat(post("/api/leads/" + id + "/questionnaire", Map.of("template", "OTRO"), trainer).getStatusCode())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
     // ── helpers ─────────────────────────────────────────────────────────────
 
     private ResponseEntity<Map<String, Object>> contact(String name, String email, String objective) {
@@ -203,6 +298,7 @@ class LeadIT extends AbstractIntegrationTest {
         body.put("objective", objective);
         body.put("planId", planId("Premium"));
         body.put("consent", true);
+        body.put("sex", "MUJER");
         return body;
     }
 
@@ -216,20 +312,21 @@ class LeadIT extends AbstractIntegrationTest {
     private Map<String, Object> questionnaire() {
         Map<String, Object> q = new HashMap<>();
         q.put("birthDate", "1995-05-20");
-        q.put("sex", "MUJER");
         q.put("heightCm", 165);
         q.put("weightKg", 68.5);
-        q.put("activityLevel", "LIGERO");
-        q.put("mainGoal", "PERDER_GRASA");
-        q.put("experience", "MENOS_1");
-        q.put("hasInjuries", false);
-        q.put("hasMedicalConditions", false);
-        q.put("daysPerWeek", 4);
-        q.put("minutesPerSession", 60);
-        q.put("trainingPlace", "GIMNASIO");
-        q.put("dietType", "OMNIVORA");
-        q.put("sleepHours", 7);
-        q.put("stressLevel", 3);
+        Map<String, Object> answers = new HashMap<>();
+        answers.put("objetivo", "Perder 6 kg antes del verano");
+        answers.put("presion_arterial", "12/8");
+        answers.put("periodo_regulado", "Sí, cada 28 días");
+        answers.put("alergias", "No");
+        answers.put("trabajo_fisico", "4");
+        q.put("answers", answers);
+        Map<String, Object> measures = new HashMap<>();
+        for (String k : List.of("pecho", "cintura", "brazo", "muslo_d", "muslo_i", "gluteo", "gemelo_d", "gemelo_i")) {
+            measures.put(k, 50);
+        }
+        measures.put("cintura", 72);
+        q.put("measurements", measures);
         q.put("planId", planId("Premium"));
         q.put("billingPeriod", "MONTHLY");
         q.put("healthConsent", true);

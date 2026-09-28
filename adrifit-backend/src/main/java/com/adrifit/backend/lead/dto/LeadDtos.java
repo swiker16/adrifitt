@@ -27,7 +27,11 @@ public final class LeadDtos {
             String objective,
             Long planId,
             @AssertTrue(message = "Debes aceptar la política de privacidad") boolean consent,
-            String website
+            String website,
+            /** MUJER | HOMBRE | OTRO: chooses the Premium questionnaire (women / men). */
+            @jakarta.validation.constraints.NotBlank(message = "Indica tu sexo")
+            @jakarta.validation.constraints.Pattern(regexp = "MUJER|HOMBRE|OTRO", message = "Indica tu sexo")
+            String sex
     ) {
     }
 
@@ -53,8 +57,14 @@ public final class LeadDtos {
 
     public record LeadDetail(
             LeadSummary lead,
-            Questionnaire questionnaire,
-            String questionnairePlanName,
+            /** Answered questionnaire ready to read (null until answered). */
+            QuestionnaireView questionnaire,
+            /** Sex given in the contact form. */
+            String sex,
+            /** Questionnaire sent (BASICO | PREMIUM_MUJER | PREMIUM_HOMBRE), or null. */
+            String questionnaireTemplate,
+            /** The questionnaire that fits the preferred plan and sex (default when sending). */
+            String suggestedTemplate,
             boolean questionnaireExpired,
             Instant questionnaireExpiresAt,
             String trainerNote,
@@ -74,6 +84,12 @@ public final class LeadDtos {
     public record NoteRequest(@Size(max = 2000) String note) {
     }
 
+    /** Send the questionnaire: which one (null = the suggested one) and an optional message. */
+    public record SendQuestionnaireRequest(
+            @jakarta.validation.constraints.Pattern(regexp = "BASICO|PREMIUM_MUJER|PREMIUM_HOMBRE") String template,
+            @Size(max = 2000) String message) {
+    }
+
     public record ApproveRequest(
             @NotNull(message = "Elige el plan") Long planId,
             BillingPeriod billingPeriod,
@@ -89,7 +105,10 @@ public final class LeadDtos {
             /** OPEN, EXPIRED, COMPLETED or CLOSED (accepted/rejected/invalid). */
             String state,
             Instant expiresAt,
-            Long preferredPlanId
+            Long preferredPlanId,
+            String lastName,
+            /** Questions to answer (null when the link is not open). */
+            com.adrifit.backend.lead.questionnaire.QuestionnaireTemplates.Template template
     ) {
     }
 

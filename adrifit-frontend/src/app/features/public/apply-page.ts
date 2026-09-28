@@ -1,3 +1,4 @@
+import { SEX_LABEL, Sex } from '../../shared/models/lead.model';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -46,6 +47,19 @@ import { PublicFrame } from './public-frame';
             <div class="field">
               <label for="ap-phone">Teléfono <span class="opt">(opcional)</span></label>
               <input id="ap-phone" type="tel" formControlName="phone" autocomplete="tel" inputmode="tel" maxlength="30" />
+            </div>
+            <div class="field full">
+              <label>Sexo</label>
+              <div class="sex-options" role="radiogroup" aria-label="Sexo">
+                @for (o of sexOptions; track o[0]) {
+                  <label class="sex-option" [class.on]="form.controls.sex.value === o[0]">
+                    <input type="radio" formControlName="sex" [value]="o[0]" />
+                    <span>{{ o[1] }}</span>
+                  </label>
+                }
+              </div>
+              <span class="hint">Así te enviamos el cuestionario adecuado.</span>
+              @if (invalid('sex')) { <small class="err">Indica tu sexo.</small> }
             </div>
             <div class="field full">
               <label for="ap-plan">Plan que te interesa</label>
@@ -105,6 +119,7 @@ export class ApplyPage implements OnInit {
   private readonly route = inject(ActivatedRoute);
 
   readonly plans = signal<Plan[]>([]);
+  readonly sexOptions = Object.entries(SEX_LABEL) as [Sex, string][];
   readonly sending = signal(false);
   readonly sent = signal(false);
   readonly error = signal<string | null>(null);
@@ -115,6 +130,7 @@ export class ApplyPage implements OnInit {
     email: ['', [Validators.required, Validators.email]],
     phone: [''],
     planId: this.fb.control<number | null>(null),
+    sex: this.fb.control<Sex | null>(null, Validators.required),
     objective: ['', [Validators.required, Validators.minLength(10), Validators.maxLength(1500)]],
     consent: [false, Validators.requiredTrue],
     website: [''],

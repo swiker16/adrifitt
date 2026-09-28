@@ -35,9 +35,31 @@ public class WeeklyReportController {
             @org.springframework.web.bind.annotation.RequestParam("weight") java.math.BigDecimal weight,
             @org.springframework.web.bind.annotation.RequestParam(value = "comments", required = false) String comments,
             @org.springframework.web.bind.annotation.RequestParam(value = "files", required = false)
-            List<org.springframework.web.multipart.MultipartFile> files) {
-        WeeklyReportResponse created = reportService.submitForCurrentClient(weight, comments, files);
+            List<org.springframework.web.multipart.MultipartFile> files,
+            /** Plans with measurements: JSON {"cintura": 72.5, ...} in cm. */
+            @org.springframework.web.bind.annotation.RequestParam(value = "measurements", required = false) String measurements) {
+        WeeklyReportResponse created = reportService.submitForCurrentClient(weight, comments, files, parseMeasurements(measurements));
         return ResponseEntity.created(URI.create("/api/reports/" + created.id())).body(created);
+    }
+
+    /** What the client's check-in asks for (body measurements depend on the plan and sex). */
+    @GetMapping("/api/reports/form")
+    @PreAuthorize("hasRole('CLIENT')")
+    public ResponseEntity<com.adrifit.backend.report.dto.ReportFormResponse> form() {
+        return ResponseEntity.ok(reportService.formForCurrentClient());
+    }
+
+    private static java.util.Map<String, java.math.BigDecimal> parseMeasurements(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return java.util.Map.of();
+        }
+        try {
+            return new com.fasterxml.jackson.databind.ObjectMapper().readValue(raw,
+                    new com.fasterxml.jackson.core.type.TypeReference<java.util.LinkedHashMap<String, java.math.BigDecimal>>() {
+                    });
+        } catch (Exception e) {
+            throw new com.adrifit.backend.common.exception.BusinessException("Las medidas no tienen un formato válido");
+        }
     }
 
     @GetMapping("/api/reports/mine")

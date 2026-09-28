@@ -49,6 +49,10 @@ public class Client {
     @Column(name = "birth_date")
     private LocalDate birthDate;
 
+    /** MUJER | HOMBRE | OTRO (chooses which body measurements the check-ins ask for). */
+    @Column(length = 10)
+    private String sex;
+
     @Column(columnDefinition = "TEXT")
     private String notes;
 

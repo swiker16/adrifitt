@@ -1,3 +1,4 @@
+import { measureDeltas } from '../../client/report/report-utils';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
@@ -31,7 +32,7 @@ import { openBlob, saveBlob } from '../../../shared/utils/download';
 import { PlanPricingPicker } from './plan-pricing-picker';
 import { QuestionnaireView } from '../../../shared/components/questionnaire-view';
 import { LeadService } from '../../../core/services/lead.service';
-import { Questionnaire } from '../../../shared/models/lead.model';
+import { QuestionnaireView as QuestionnaireData } from '../../../shared/models/lead.model';
 
 type DetailTab =
   | 'resumen' | 'suscripciones' | 'pagos' | 'rutinas' | 'entrenos' | 'dietas' | 'reportes'
@@ -52,7 +53,7 @@ export class ClientDetail {
   private readonly clientService = inject(ClientService);
   private readonly leadService = inject(LeadService);
   /** Initial questionnaire (clients that came through a request). */
-  readonly questionnaire = signal<Questionnaire | null>(null);
+  readonly questionnaire = signal<QuestionnaireData | null>(null);
   private readonly reportService = inject(ReportService);
   private readonly planService = inject(PlanService);
   private readonly subscriptionService = inject(SubscriptionService);
@@ -76,6 +77,8 @@ export class ClientDetail {
 
   readonly client = signal<Client | null>(null);
   readonly reports = signal<WeeklyReport[]>([]);
+  /** Change of every body measurement vs the previous check-in. */
+  readonly mDeltas = computed(() => measureDeltas(this.reports()));
   readonly loading = signal(true);
   readonly error = signal(false);
 
@@ -135,7 +138,8 @@ export class ClientDetail {
   // Edit profile
   readonly editOpen = signal(false);
   readonly savingEdit = signal(false);
-  editForm = { firstName: '', lastName: '', phone: '', birthDate: '', objective: '' };
+  editForm: { firstName: string; lastName: string; phone: string; birthDate: string; objective: string; sex: 'MUJER' | 'HOMBRE' | 'OTRO' | '' } =
+    { firstName: '', lastName: '', phone: '', birthDate: '', objective: '', sex: '' };
 
   // Reset password
   readonly resettingPassword = signal(false);
@@ -512,6 +516,7 @@ export class ClientDetail {
       phone: c.phone ?? '',
       birthDate: c.birthDate ?? '',
       objective: c.objective ?? '',
+      sex: c.sex ?? '',
     };
     this.editOpen.set(true);
   }
@@ -533,6 +538,7 @@ export class ClientDetail {
         birthDate: f.birthDate || undefined,
         objective: f.objective.trim() || undefined,
         notes: c.notes,
+        sex: f.sex || null,
       })
       .subscribe({
         next: (updated) => {

@@ -30,7 +30,7 @@ public abstract class AbstractIntegrationTest {
 
     /** Child tables first so foreign keys never block the cleanup. */
     private static final List<String> TABLES = List.of(
-            "leads", "technique_videos", "push_subscriptions", "passkey_credentials", "messages", "payments", "email_messages", "trainer_tasks", "testimonials", "progress_photos",
+            "lead_photos", "leads", "technique_videos", "push_subscriptions", "passkey_credentials", "messages", "payments", "email_messages", "trainer_tasks", "testimonials", "progress_photos",
             "workout_log_sets", "workout_logs", "client_analyses", "weekly_reports", "client_diets",
             "client_workouts", "subscriptions", "workout_exercises", "workouts", "diet_alternatives",
             "diet_foods", "diet_meals", "diet_days", "diets", "clients");
@@ -136,6 +136,8 @@ public abstract class AbstractIntegrationTest {
     protected ResponseEntity<Map<String, Object>> submitReport(String token, double weight, String comments, int photos) {
         org.springframework.util.MultiValueMap<String, Object> body = new org.springframework.util.LinkedMultiValueMap<>();
         body.add("weight", String.valueOf(weight));
+        // Premium includes body measurements (the men's list for clients without sex); ignored by other plans.
+        body.add("measurements", MEASUREMENTS_JSON);
         if (comments != null) {
             body.add("comments", comments);
         }
@@ -155,6 +157,9 @@ public abstract class AbstractIntegrationTest {
         headers.setContentType(MediaType.MULTIPART_FORM_DATA);
         return rest.exchange("/api/reports", HttpMethod.POST, new HttpEntity<>(body, headers), MAP);
     }
+
+    protected static final String MEASUREMENTS_JSON = com.adrifit.backend.measure.BodyMeasures.MEN.stream()
+            .map(m -> "\"" + m.key() + "\": 50").collect(java.util.stream.Collectors.joining(",", "{", "}"));
 
     protected static byte[] png() {
         try {

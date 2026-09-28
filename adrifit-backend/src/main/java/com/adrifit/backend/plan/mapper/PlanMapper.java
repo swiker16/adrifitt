@@ -30,6 +30,7 @@ public class PlanMapper {
                 plan.isPdfExportEnabled(),
                 plan.isPrioritySupport(),
                 plan.isActive(),
+                plan.isBodyMeasurements(),
                 plan.getCreatedAt()
         );
     }

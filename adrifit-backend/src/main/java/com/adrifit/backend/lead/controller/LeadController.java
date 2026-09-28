@@ -49,8 +49,21 @@ public class LeadController {
     }
 
     @PostMapping("/api/leads/{id}/questionnaire")
-    public ResponseEntity<LeadDetail> sendQuestionnaire(@PathVariable Long id, @Valid @RequestBody(required = false) DecisionRequest request) {
-        return ResponseEntity.ok(service.sendQuestionnaire(id, request == null ? null : request.message()));
+    public ResponseEntity<LeadDetail> sendQuestionnaire(@PathVariable Long id,
+                                                        @Valid @RequestBody(required = false) com.adrifit.backend.lead.dto.LeadDtos.SendQuestionnaireRequest request) {
+        return ResponseEntity.ok(service.sendQuestionnaire(id, request == null ? null : request.message(),
+                request == null ? null : request.template()));
+    }
+
+    /** Photos sent with the questionnaire (trainer only). */
+    @GetMapping("/api/leads/{id}/photos/{photoId}/content")
+    public ResponseEntity<org.springframework.core.io.Resource> photo(@PathVariable Long id, @PathVariable Long photoId) {
+        var content = service.photo(id, photoId);
+        return ResponseEntity.ok()
+                .contentType(org.springframework.http.MediaType.parseMediaType(content.contentType()))
+                .contentLength(content.size())
+                .header(org.springframework.http.HttpHeaders.CACHE_CONTROL, "private, max-age=3600")
+                .body(content.resource());
     }
 
     @PostMapping("/api/leads/{id}/reject")
@@ -82,8 +95,8 @@ public class LeadController {
 
     /** Initial questionnaire of a client who came through a request (204 if none). */
     @GetMapping("/api/clients/{clientId}/questionnaire")
-    public ResponseEntity<Questionnaire> questionnaireOfClient(@PathVariable Long clientId) {
-        Questionnaire q = service.questionnaireOfClient(clientId);
+    public ResponseEntity<com.adrifit.backend.lead.dto.QuestionnaireView> questionnaireOfClient(@PathVariable Long clientId) {
+        com.adrifit.backend.lead.dto.QuestionnaireView q = service.questionnaireOfClient(clientId);
         return q == null ? ResponseEntity.noContent().build() : ResponseEntity.ok(q);
     }
 }

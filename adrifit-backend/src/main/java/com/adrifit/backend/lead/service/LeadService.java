@@ -73,6 +73,8 @@ public class LeadService {
     private final EmailTemplates templates;
     private final ApplicationEventPublisher events;
     private final ObjectMapper objectMapper;
+    private final com.adrifit.backend.lead.questionnaire.QuestionnaireSupport questionnaires;
+    private final LeadPhotoService photos;
     private final String notifyEmail;
     private final Map<String, Deque<Instant>> submissionsByIp = new ConcurrentHashMap<>();
 
@@ -80,7 +82,10 @@ public class LeadService {
                        ClientRepository clientRepository, SubscriptionRepository subscriptionRepository,
                        ClientOnboardingService onboarding, AccountActivationService activation,
                        EmailService emailService, EmailTemplates templates, ApplicationEventPublisher events,
-                       ObjectMapper objectMapper, @Value("${adrifit.leads.notify-email:}") String notifyEmail) {
+                       ObjectMapper objectMapper, com.adrifit.backend.lead.questionnaire.QuestionnaireSupport questionnaires,
+                       LeadPhotoService photos, @Value("${adrifit.leads.notify-email:}") String notifyEmail) {
+        this.questionnaires = questionnaires;
+        this.photos = photos;
         this.repository = repository;
         this.planRepository = planRepository;
         this.userRepository = userRepository;
@@ -127,6 +132,7 @@ public class LeadService {
                 .phone(blankToNull(request.phone()))
                 .objective(request.objective().trim())
                 .preferredPlanId(planId)
+                .sex(request.sex())
                 .status(LeadStatus.NEW)
                 .consentAt(Instant.now())
                 .build());
@@ -143,18 +149,19 @@ public class LeadService {
     public QuestionnaireInfo questionnaireInfo(String token) {
         Lead lead = byToken(token);
         if (lead == null) {
-            return new QuestionnaireInfo(null, "CLOSED", null, null);
+            return new QuestionnaireInfo(null, "CLOSED", null, null, null, null);
         }
         String state = switch (lead.getStatus()) {
             case QUESTIONNAIRE_SENT -> isExpired(lead) ? "EXPIRED" : "OPEN";
             case QUESTIONNAIRE_COMPLETED -> "COMPLETED";
             default -> "CLOSED";
         };
-        return new QuestionnaireInfo(lead.getFirstName(), state, lead.getQuestionnaireExpiresAt(), lead.getPreferredPlanId());
+        return new QuestionnaireInfo(lead.getFirstName(), state, lead.getQuestionnaireExpiresAt(), lead.getPreferredPlanId(),
+                lead.getLastName(), "OPEN".equals(state) ? templateOf(lead) : null);
     }
 
     @Transactional
-    public void submitQuestionnaire(String token, Questionnaire answers) {
+    public void submitQuestionnaire(String token, Questionnaire answers, List<org.springframework.web.multipart.MultipartFile> files) {
         Lead lead = byToken(token);
         if (lead == null || lead.getStatus() != LeadStatus.QUESTIONNAIRE_SENT) {
             throw new ResourceNotFoundException("Este cuestionario ya no está disponible");
@@ -162,23 +169,23 @@ public class LeadService {
         if (isExpired(lead)) {
             throw new BusinessException("El enlace ha caducado. Escríbenos para que te enviemos uno nuevo.");
         }
-        if (answers.hasInjuries() && isBlank(answers.injuries())) {
-            throw new BusinessException("Describe brevemente tus lesiones o molestias");
-        }
-        if (answers.hasMedicalConditions() && isBlank(answers.medicalConditions())) {
-            throw new BusinessException("Describe brevemente tu condición médica");
-        }
         if (answers.planId() != null && !planRepository.existsById(answers.planId())) {
             throw new BusinessException("El plan elegido no existe");
         }
-        lead.setQuestionnaireJson(write(answers));
+        Questionnaire clean = questionnaires.validate(templateOf(lead), answers);
+        photos.validate(files);
+        lead.setQuestionnaireJson(questionnaires.write(clean));
+        if (lead.getSex() == null) {
+            lead.setSex(clean.sex());
+        }
         lead.setQuestionnaireCompletedAt(Instant.now());
         lead.setHealthConsentAt(Instant.now());
         lead.setStatus(LeadStatus.QUESTIONNAIRE_COMPLETED);
         // The link stays readable ("ya lo has enviado") until the decision, but accepts no more answers.
         repository.save(lead);
+        photos.store(lead.getId(), files);
 
-        boolean flag = healthFlag(answers);
+        boolean flag = questionnaires.healthFlag(clean);
         emailService.queue(null, lead.getEmail(), lead.fullName(), EmailType.LEAD_RECEIVED, "Cuestionario recibido",
                 templates.questionnaireReceived(lead.getFirstName()));
         notifyTrainers(lead.fullName() + " ha completado el cuestionario",
@@ -211,7 +218,7 @@ public class LeadService {
 
     /** First filter passed: email the questionnaire link (also used to resend a new link). */
     @Transactional
-    public LeadDetail sendQuestionnaire(Long id, String message) {
+    public LeadDetail sendQuestionnaire(Long id, String message, String template) {
         Lead lead = getOrThrow(id);
         if (lead.getStatus() != LeadStatus.NEW && lead.getStatus() != LeadStatus.QUESTIONNAIRE_SENT) {
             throw new BusinessException("Solo se envía el cuestionario a solicitudes nuevas o pendientes de responder");
@@ -222,6 +229,7 @@ public class LeadService {
         lead.setQuestionnaireSentAt(Instant.now());
         lead.setQuestionnaireExpiresAt(expires);
         lead.setStatus(LeadStatus.QUESTIONNAIRE_SENT);
+        lead.setQuestionnaireTemplate(template != null ? template : suggestedTemplate(lead));
         lead.setDecisionMessage(blankToNull(message));
         repository.save(lead);
         emailService.queue(null, lead.getEmail(), lead.fullName(), EmailType.QUESTIONNAIRE_INVITE,
@@ -257,7 +265,7 @@ public class LeadService {
         if (userRepository.existsByEmail(lead.getEmail())) {
             throw new BusinessException("Ya existe una cuenta con el email " + lead.getEmail());
         }
-        Questionnaire q = read(lead.getQuestionnaireJson());
+        Questionnaire q = questionnaires.read(lead.getQuestionnaireJson());
         BillingPeriod period = request.billingPeriod() != null ? request.billingPeriod()
                 : q != null && q.billingPeriod() != null ? q.billingPeriod() : BillingPeriod.MONTHLY;
         ClientCreatedResponse created = onboarding.createFromLead(new CreateClientRequest(
@@ -265,7 +273,15 @@ public class LeadService {
                 lead.getPhone() != null ? lead.getPhone() : "-",
                 q != null ? q.birthDate() : LocalDate.of(1990, 1, 1),
                 objectiveOf(lead, q), lead.getEmail(), request.planId(), null, period,
-                request.customPrice(), blankToNull(request.customPriceNote()), clientNotes(q)), request.message());
+                request.customPrice(), blankToNull(request.customPriceNote()), questionnaires.clientNotes(q)), request.message());
+        // Sex decides which body measurements the check-ins ask for; the questionnaire photos go to the gallery.
+        String sex = q != null && q.sex() != null ? q.sex() : lead.getSex();
+        clientRepository.findById(created.client().id()).ifPresent(c -> {
+            c.setSex(sex);
+            clientRepository.save(c);
+        });
+        photos.copyToClient(lead.getId(), created.client().id(),
+                lead.getQuestionnaireCompletedAt() != null ? LocalDate.ofInstant(lead.getQuestionnaireCompletedAt(), ZONE) : LocalDate.now());
 
         lead.setStatus(LeadStatus.ACCEPTED);
         lead.setQuestionnaireTokenHash(null);
@@ -303,14 +319,40 @@ public class LeadService {
     /** GDPR: remove the request and its health answers. */
     @Transactional
     public void delete(Long id) {
-        repository.delete(getOrThrow(id));
+        Lead lead = getOrThrow(id);
+        photos.deleteAll(lead.getId());
+        repository.delete(lead);
+    }
+
+    public LeadPhotoService.Content photo(Long leadId, Long photoId) {
+        getOrThrow(leadId);
+        return photos.open(leadId, photoId);
     }
 
     /** Initial questionnaire of a client (shown in the client file). */
-    public Questionnaire questionnaireOfClient(Long clientId) {
+    public com.adrifit.backend.lead.dto.QuestionnaireView questionnaireOfClient(Long clientId) {
         return repository.findFirstByClientIdOrderByCreatedAtDesc(clientId)
-                .map(l -> read(l.getQuestionnaireJson()))
+                .map(this::viewOf)
                 .orElse(null);
+    }
+
+    /** Questionnaire sent to the lead (the suggested one for requests from before the templates). */
+    private com.adrifit.backend.lead.questionnaire.QuestionnaireTemplates.Template templateOf(Lead lead) {
+        String id = lead.getQuestionnaireTemplate() != null ? lead.getQuestionnaireTemplate() : suggestedTemplate(lead);
+        return com.adrifit.backend.lead.questionnaire.QuestionnaireTemplates.byId(id)
+                .orElseGet(() -> com.adrifit.backend.lead.questionnaire.QuestionnaireTemplates.byId("BASICO").orElseThrow());
+    }
+
+    /** Premium (by sex) when the preferred plan includes body measurements, the basic one otherwise. */
+    private String suggestedTemplate(Lead lead) {
+        boolean measurements = lead.getPreferredPlanId() != null && planRepository.findById(lead.getPreferredPlanId())
+                .map(Plan::isBodyMeasurements).orElse(false);
+        return com.adrifit.backend.lead.questionnaire.QuestionnaireTemplates.choose(measurements, lead.getSex());
+    }
+
+    private com.adrifit.backend.lead.dto.QuestionnaireView viewOf(Lead lead) {
+        Questionnaire q = questionnaires.read(lead.getQuestionnaireJson());
+        return q == null ? null : questionnaires.view(q, planName(q.planId()), photos.list(lead.getId()));
     }
 
     // ── Helpers ─────────────────────────────────────────────────────────────
@@ -358,72 +400,27 @@ public class LeadService {
         return planId == null ? null : planRepository.findById(planId).map(Plan::getName).orElse(null);
     }
 
-    private static boolean healthFlag(Questionnaire q) {
-        return q != null && (q.hasInjuries() || q.hasMedicalConditions());
-    }
-
-    private static String objectiveOf(Lead lead, Questionnaire q) {
-        String goal = q == null ? null : switch (q.mainGoal()) {
-            case "PERDER_GRASA" -> "Perder grasa";
-            case "GANAR_MUSCULO" -> "Ganar músculo";
-            case "RECOMPOSICION" -> "Recomposición corporal";
-            case "RENDIMIENTO" -> "Mejorar el rendimiento";
-            case "SALUD" -> "Salud y bienestar";
-            default -> null;
-        };
-        String text = goal != null ? goal : lead.getObjective();
+    private String objectiveOf(Lead lead, Questionnaire q) {
+        String goal = questionnaires.objective(q);
+        String text = goal != null && !goal.isBlank() ? goal : lead.getObjective();
         return text.length() > 255 ? text.substring(0, 252) + "…" : text;
     }
 
-    /** Key points of the questionnaire copied to the client's private notes. */
-    private static String clientNotes(Questionnaire q) {
-        if (q == null) {
-            return null;
-        }
-        StringBuilder sb = new StringBuilder("Alta desde solicitud web (ver cuestionario inicial).");
-        if (q.hasInjuries()) sb.append("\nLesiones: ").append(q.injuries());
-        if (q.hasMedicalConditions()) sb.append("\nCondiciones médicas: ").append(q.medicalConditions());
-        if (!isBlank(q.medication())) sb.append("\nMedicación: ").append(q.medication());
-        if (!isBlank(q.allergies())) sb.append("\nAlergias/intolerancias: ").append(q.allergies());
-        String notes = sb.toString();
-        return notes.length() > 2000 ? notes.substring(0, 2000) : notes;
-    }
-
     private LeadSummary toSummary(Lead l) {
-        Questionnaire q = read(l.getQuestionnaireJson());
+        Questionnaire q = questionnaires.read(l.getQuestionnaireJson());
         return new LeadSummary(l.getId(), l.getFirstName(), l.getLastName(), l.getEmail(), l.getPhone(), l.getObjective(),
                 l.getPreferredPlanId(), planName(l.getPreferredPlanId()), l.getStatus(), l.getCreatedAt(),
-                l.getQuestionnaireSentAt(), l.getQuestionnaireCompletedAt(), l.getDecidedAt(), l.getClientId(), healthFlag(q));
+                l.getQuestionnaireSentAt(), l.getQuestionnaireCompletedAt(), l.getDecidedAt(), l.getClientId(), questionnaires.healthFlag(q));
     }
 
     private LeadDetail toDetail(Lead l) {
-        Questionnaire q = read(l.getQuestionnaireJson());
         boolean pending = false;
         if (l.getStatus() == LeadStatus.ACCEPTED && l.getClientId() != null) {
             pending = clientRepository.findById(l.getClientId()).map(c -> activation.isPending(c.getUserId())).orElse(false);
         }
-        return new LeadDetail(toSummary(l), q, q != null ? planName(q.planId()) : null,
+        return new LeadDetail(toSummary(l), viewOf(l), l.getSex(), l.getQuestionnaireTemplate(), suggestedTemplate(l),
                 l.getStatus() == LeadStatus.QUESTIONNAIRE_SENT && isExpired(l), l.getQuestionnaireExpiresAt(),
                 l.getTrainerNote(), l.getDecisionMessage(), pending);
-    }
-
-    private String write(Questionnaire q) {
-        try {
-            return objectMapper.writeValueAsString(q);
-        } catch (Exception e) {
-            throw new IllegalStateException(e);
-        }
-    }
-
-    private Questionnaire read(String json) {
-        if (json == null) {
-            return null;
-        }
-        try {
-            return objectMapper.readValue(json, Questionnaire.class);
-        } catch (Exception e) {
-            return null;
-        }
     }
 
     private static boolean isBlank(String s) {

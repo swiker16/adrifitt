@@ -26,6 +26,7 @@ public class ClientMapper {
                 client.getLastName(),
                 client.getPhone(),
                 client.getBirthDate(),
+                client.getSex(),
                 client.getObjective(),
                 client.getNotes(),
                 client.getTrainerId(),

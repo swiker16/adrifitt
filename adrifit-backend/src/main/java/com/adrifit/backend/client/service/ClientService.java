@@ -143,6 +143,9 @@ public class ClientService {
         client.setPhone(request.phone());
         client.setBirthDate(request.birthDate());
         client.setObjective(request.objective());
+        if (request.sex() != null) {
+            client.setSex(request.sex());
+        }
         client.setNotes(request.notes());
         return clientMapper.toResponse(clientRepository.save(client));
     }

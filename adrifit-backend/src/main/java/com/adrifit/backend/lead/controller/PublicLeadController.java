@@ -44,9 +44,20 @@ public class PublicLeadController {
         return ResponseEntity.ok(leadService.questionnaireInfo(token));
     }
 
-    @PostMapping("/questionnaire/{token}")
+    @PostMapping(value = "/questionnaire/{token}", consumes = org.springframework.http.MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Void> submitQuestionnaire(@PathVariable String token, @Valid @RequestBody Questionnaire answers) {
-        leadService.submitQuestionnaire(token, answers);
+        leadService.submitQuestionnaire(token, answers, java.util.List.of());
+        return ResponseEntity.noContent().build();
+    }
+
+    /** Answers (JSON part "questionnaire") plus the front / side / back photos (parts "photos"). */
+    @PostMapping(value = "/questionnaire/{token}", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<Void> submitQuestionnaireWithPhotos(
+            @PathVariable String token,
+            @Valid @org.springframework.web.bind.annotation.RequestPart("questionnaire") Questionnaire answers,
+            @org.springframework.web.bind.annotation.RequestPart(value = "photos", required = false)
+            java.util.List<org.springframework.web.multipart.MultipartFile> photos) {
+        leadService.submitQuestionnaire(token, answers, photos);
         return ResponseEntity.noContent().build();
     }
 

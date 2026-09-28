@@ -42,6 +42,7 @@ public class PlanService {
                 .analyticsEnabled(request.analyticsEnabled())
                 .pdfExportEnabled(request.pdfExportEnabled())
                 .prioritySupport(request.prioritySupport())
+                .bodyMeasurements(request.bodyMeasurements())
                 .active(true)
                 .build());
         return planMapper.toResponse(plan);
@@ -73,6 +74,7 @@ public class PlanService {
         plan.setAnalyticsEnabled(request.analyticsEnabled());
         plan.setPdfExportEnabled(request.pdfExportEnabled());
         plan.setPrioritySupport(request.prioritySupport());
+        plan.setBodyMeasurements(request.bodyMeasurements());
         plan.setActive(request.active());
         return planMapper.toResponse(planRepository.save(plan));
     }

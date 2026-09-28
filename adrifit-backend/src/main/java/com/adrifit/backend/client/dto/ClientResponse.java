@@ -12,6 +12,8 @@ public record ClientResponse(
         String lastName,
         String phone,
         LocalDate birthDate,
+        /** MUJER | HOMBRE | OTRO */
+        String sex,
         String objective,
         String notes,
         Long trainerId,

@@ -72,6 +72,10 @@ public class Plan {
     @Column(name = "priority_support", nullable = false)
     private boolean prioritySupport;
 
+    /** Premium questionnaire and body measurements in every check-in. */
+    @Column(name = "body_measurements", nullable = false)
+    private boolean bodyMeasurements;
+
     @Column(nullable = false)
     @Builder.Default
     private boolean active = true;

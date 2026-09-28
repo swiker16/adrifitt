@@ -9,7 +9,7 @@ import { NotifyService } from '../../../core/services/notify.service';
 import { SecureImg } from '../../../shared/components/secure-img';
 import { apiErrorMessage } from '../../../shared/utils/download';
 import { PhotoLightbox } from '../../client/report/photo-lightbox';
-import { hasLegacyMetrics, weightDeltas } from '../../client/report/report-utils';
+import { hasLegacyMetrics, measureDeltas, weightDeltas } from '../../client/report/report-utils';
 
 type FilterType = 'all' | 'pending' | 'reviewed';
 
@@ -55,6 +55,7 @@ export class TrainerReports {
   });
 
   readonly deltas = computed(() => weightDeltas(this.reports()));
+  readonly mDeltas = computed(() => measureDeltas(this.reports()));
   readonly pendingCount = computed(() => this.reports().filter((r) => r.status === 'PENDING').length);
 
   constructor() {

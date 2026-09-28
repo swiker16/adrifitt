@@ -80,6 +80,16 @@
                 <p class="r-comment empty-comment">Sin comentario.</p>
               }
 
+@if (r.measurements?.length) {
+                <div class="r-measures" aria-label="Medidas corporales">
+                  @for (m of r.measurements!; track m.key) {
+                    <span>{{ m.label }} <strong>{{ m.value }}</strong> cm
+                      @if (mDeltas().get(r.id)?.[m.key]; as d) { <em [class.down]="d < 0" [class.up]="d > 0">{{ d > 0 ? '+' : '' }}{{ d }}</em> }
+                    </span>
+                  }
+                </div>
+              }
+
               @if (hasLegacy(r)) {
                 <div class="legacy">
                   @if (r.waist != null) { <span>Cintura <strong>{{ r.waist }}</strong> cm</span> }

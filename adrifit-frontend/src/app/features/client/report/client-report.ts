@@ -5,11 +5,11 @@ import { MatIconModule } from '@angular/material/icon';
 import { ReportService } from '../../../core/services/report.service';
 import { NotifyService } from '../../../core/services/notify.service';
 import { SecureImg } from '../../../shared/components/secure-img';
-import { REPORT_MAX_PHOTOS, REPORT_MIN_PHOTOS, WeeklyReport } from '../../../shared/models/report.model';
+import { REPORT_MAX_PHOTOS, REPORT_MIN_PHOTOS, ReportForm, WeeklyReport } from '../../../shared/models/report.model';
 import { ProgressPhoto } from '../../../shared/models/photo.model';
 import { apiErrorMessage } from '../../../shared/utils/download';
 import { PhotoLightbox } from './photo-lightbox';
-import { hasLegacyMetrics, parseDecimal, weightDeltas } from './report-utils';
+import { hasLegacyMetrics, measureDeltas, parseDecimal, weightDeltas } from './report-utils';
 import { compressImage, MAX_UPLOAD_BYTES, UnsupportedImageError } from '../../../shared/utils/image-compress';
 const MIN_WEIGHT = 20;
 const MAX_WEIGHT = 400;
@@ -64,10 +64,39 @@ export class ClientReport implements OnDestroy {
     return null;
   });
   readonly photosOk = computed(() => this.picked().length >= this.minPhotos && this.picked().length <= this.maxPhotos);
-  readonly canSubmit = computed(() => this.photosOk() && this.weightValidation(this.weightText()) === null && !this.saving());
-  /** Progress of the 3 "steps" (photos, weight, comment) for the sticky bar. */
+
+  // ── Body measurements (plans that include them) ──────────────────────────
+  readonly form = signal<ReportForm | null>(null);
+  readonly measures = computed(() => this.form()?.measurementsRequired ? this.form()!.measurements : []);
+  readonly measureText = signal<Record<string, string>>({});
+  readonly measureValues = computed<Record<string, number | null>>(() => {
+    const out: Record<string, number | null> = {};
+    for (const m of this.measures()) out[m.key] = parseDecimal(this.measureText()[m.key]);
+    return out;
+  });
+  readonly measuresOk = computed(() => this.measures().every((m) => {
+    const v = this.measureValues()[m.key];
+    return v != null && v >= 15 && v <= 250;
+  }));
+  readonly measuresError = computed(() => {
+    if (!this.triedSubmit() || this.measuresOk()) return null;
+    const missing = this.measures().filter((m) => {
+      const v = this.measureValues()[m.key];
+      return v == null || v < 15 || v > 250;
+    }).map((m) => m.label);
+    return `Indica en cm: ${missing.join(', ')}.`;
+  });
+  readonly lastMeasures = computed(() => {
+    const last = this.history().find((r) => r.measurements?.length);
+    return new Map((last?.measurements ?? []).map((m) => [m.key, m.value]));
+  });
+
+  readonly canSubmit = computed(() => this.photosOk() && this.weightValidation(this.weightText()) === null && this.measuresOk() && !this.saving());
+  /** Steps (photos, weight, [measurements], comment) for the sticky bar. */
+  readonly stepCount = computed(() => (this.measures().length ? 4 : 3));
   readonly stepsDone = computed(
-    () => (this.photosOk() ? 1 : 0) + (this.weightValidation(this.weightText()) === null ? 1 : 0) + (this.comments().trim() ? 1 : 0),
+    () => (this.photosOk() ? 1 : 0) + (this.weightValidation(this.weightText()) === null ? 1 : 0)
+      + (this.measures().length && this.measuresOk() ? 1 : 0) + (this.comments().trim() ? 1 : 0),
   );
 
   // ── History ─────────────────────────────────────────────────────────────
@@ -75,6 +104,7 @@ export class ClientReport implements OnDestroy {
   readonly historyLoading = signal(true);
   readonly historyError = signal<string | null>(null);
   readonly deltas = computed(() => weightDeltas(this.history()));
+  readonly mDeltas = computed(() => measureDeltas(this.history()));
   readonly lastWeight = computed(() => this.history()[0]?.weight ?? null);
 
   readonly editId = signal<number | null>(null);
@@ -90,6 +120,18 @@ export class ClientReport implements OnDestroy {
 
   constructor() {
     this.loadHistory();
+    this.reportService.form().subscribe({ next: (f) => this.form.set(f), error: () => undefined });
+  }
+
+  onMeasure(key: string, event: Event): void {
+    const value = (event.target as HTMLInputElement).value;
+    this.measureText.update((m) => ({ ...m, [key]: value }));
+  }
+
+  measureDelta(key: string): number | null {
+    const now = this.measureValues()[key];
+    const before = this.lastMeasures().get(key);
+    return now != null && before != null ? Math.round((now - before) * 10) / 10 : null;
   }
 
   ngOnDestroy(): void {
@@ -193,7 +235,9 @@ export class ClientReport implements OnDestroy {
     }
     this.saving.set(true);
     this.submitError.set(null);
-    this.reportService.submitMine(this.weight()!, this.comments().trim() || null, this.picked().map((p) => p.file)).subscribe({
+    const measurements: Record<string, number> = {};
+    for (const m of this.measures()) measurements[m.key] = this.measureValues()[m.key]!;
+    this.reportService.submitMine(this.weight()!, this.comments().trim() || null, this.picked().map((p) => p.file), measurements).subscribe({
       next: (r) => {
         this.saving.set(false);
         this.history.update((h) => [r, ...h.filter((x) => x.id !== r.id)]);
@@ -218,6 +262,7 @@ export class ClientReport implements OnDestroy {
     this.picked().forEach((p) => URL.revokeObjectURL(p.url));
     this.picked.set([]);
     this.weightText.set('');
+    this.measureText.set({});
     this.comments.set('');
     this.triedSubmit.set(false);
     this.weightTouched.set(false);

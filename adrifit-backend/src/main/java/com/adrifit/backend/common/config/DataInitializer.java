@@ -114,6 +114,7 @@ public class DataInitializer implements CommandLineRunner {
                 .analyticsEnabled(true)
                 .pdfExportEnabled(true)
                 .prioritySupport(true)
+                .bodyMeasurements(true)
                 .active(true)
                 .features(String.join(LINE,
                         "Todo lo incluido en la tarifa Básica",

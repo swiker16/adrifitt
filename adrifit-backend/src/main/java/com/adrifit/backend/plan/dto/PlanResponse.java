@@ -22,6 +22,8 @@ public record PlanResponse(
         boolean pdfExportEnabled,
         boolean prioritySupport,
         boolean active,
+        /** Premium questionnaire and body measurements in every check-in. */
+        boolean bodyMeasurements,
         Instant createdAt
 ) {
 
