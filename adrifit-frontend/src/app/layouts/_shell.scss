@@ -2,7 +2,7 @@
 //
 // The app is a fixed full-screen layer that scrolls inside .main (the page itself never scrolls).
 :host {
-  --app-height: 100dvh;
+  --app-height: var(--app-vh, 100dvh);
   display: block;
   position: fixed;
   top: 0; left: 0; right: 0;

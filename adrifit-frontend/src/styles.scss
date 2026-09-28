@@ -369,9 +369,16 @@ button { font-family: inherit; }
 /* ─── Shared UI kit ──────────────────────────────────────────────────── */
 html { -webkit-tap-highlight-color: transparent; }
 body { padding-bottom: env(safe-area-inset-bottom, 0); }
-/* Private area: the fixed layout handles the safe areas and scrolls inside; the page must not scroll
-   (on iOS that shifted the app and left bands at the top/bottom). */
-body:has(app-client-layout, app-trainer-layout) { padding-bottom: 0; overflow: hidden; overscroll-behavior: none; }
+/* Private area: the fixed layout handles the safe areas and scrolls inside. No overflow:hidden on the
+   page: on iOS it clips everything to the (too short) viewport, see --app-vh. */
+body:has(app-client-layout, app-trainer-layout) { padding-bottom: 0; overscroll-behavior: none; }
+
+/* Full screen height. Installed app on iPhone (status bar over the app): iOS gives the page a viewport
+   shorter than the screen by the status-bar height (e.g. 812 of 874) but draws it from the top, so
+   dvh/fixed bottom:0 stop above an empty band. 100vh is the real screen height there. In a browser tab
+   100vh can be hidden behind the toolbar, so it's used only for the installed app. */
+:root { --app-vh: 100dvh; }
+@media (display-mode: standalone) { :root { --app-vh: 100vh; } }
 
 /* Forms */
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 18px; }
@@ -430,7 +437,7 @@ input[type='checkbox'], input[type='radio'], input[type='range'] { accent-color:
 .modal {
   background: var(--surface);
   border-radius: 24px;
-  width: 100%; max-width: 560px; max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px);
+  width: 100%; max-width: 560px; max-height: calc(100vh - 32px); max-height: calc(var(--app-vh) - 32px);
   overflow-y: auto;
   box-shadow: var(--shadow-lg);
   animation: modalIn 0.28s var(--ease);
@@ -448,11 +455,12 @@ input[type='checkbox'], input[type='radio'], input[type='range'] { accent-color:
 @keyframes modalFade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes modalIn { from { opacity: 0; transform: translateY(12px) scale(0.98); } to { opacity: 1; transform: none; } }
 @media (max-width: 640px) {
-  .modal-backdrop { place-items: end center; padding: 0; }
+  /* Sized by --app-vh (not bottom:0) so the sheet reaches the real bottom in the installed iPhone app. */
+  .modal-backdrop { place-items: end center; padding: 0; bottom: auto; height: var(--app-vh); }
   .modal, .modal.wide {
     /* dvh = the really visible height (iPhone toolbars/keyboard); never under the clock/notch */
     max-width: 100%; border-radius: 24px 24px 0 0; max-height: 92vh;
-    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 12px);
+    max-height: calc(var(--app-vh) - env(safe-area-inset-top, 0px) - 12px);
     overscroll-behavior: contain;
     padding-bottom: env(safe-area-inset-bottom, 0);
     animation: sheetIn 0.32s var(--ease);
@@ -539,6 +547,9 @@ button, a, label, [role='button'] { touch-action: manipulation; }
 /* Nothing may widen the page sideways on a phone. */
 @media (max-width: 640px) {
   html, body { overflow-x: hidden; }
+  /* Private area: the fixed app layer already clips sideways. Any overflow on the page would clip the
+     layer to the short iOS viewport (see --app-vh). */
+  html:has(app-client-layout, app-trainer-layout), body:has(app-client-layout, app-trainer-layout) { overflow: visible; }
 }
 /* While typing on a phone the keyboard lifts the fixed bottom menu over the field being edited: hide
    it until the field loses focus. (Save/send buttons are NOT moved: a tap blurs the field first and a
