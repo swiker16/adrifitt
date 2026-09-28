@@ -75,6 +75,7 @@ public class LeadService {
     private final ObjectMapper objectMapper;
     private final com.adrifit.backend.lead.questionnaire.QuestionnaireSupport questionnaires;
     private final LeadPhotoService photos;
+    private final com.adrifit.backend.lead.questionnaire.QuestionnaireTemplateService questionnaireTemplates;
     private final String notifyEmail;
     private final Map<String, Deque<Instant>> submissionsByIp = new ConcurrentHashMap<>();
 
@@ -83,8 +84,11 @@ public class LeadService {
                        ClientOnboardingService onboarding, AccountActivationService activation,
                        EmailService emailService, EmailTemplates templates, ApplicationEventPublisher events,
                        ObjectMapper objectMapper, com.adrifit.backend.lead.questionnaire.QuestionnaireSupport questionnaires,
-                       LeadPhotoService photos, @Value("${adrifit.leads.notify-email:}") String notifyEmail) {
+                       LeadPhotoService photos,
+                       com.adrifit.backend.lead.questionnaire.QuestionnaireTemplateService questionnaireTemplates,
+                       @Value("${adrifit.leads.notify-email:}") String notifyEmail) {
         this.questionnaires = questionnaires;
+        this.questionnaireTemplates = questionnaireTemplates;
         this.photos = photos;
         this.repository = repository;
         this.planRepository = planRepository;
@@ -339,8 +343,8 @@ public class LeadService {
     /** Questionnaire sent to the lead (the suggested one for requests from before the templates). */
     private com.adrifit.backend.lead.questionnaire.QuestionnaireTemplates.Template templateOf(Lead lead) {
         String id = lead.getQuestionnaireTemplate() != null ? lead.getQuestionnaireTemplate() : suggestedTemplate(lead);
-        return com.adrifit.backend.lead.questionnaire.QuestionnaireTemplates.byId(id)
-                .orElseGet(() -> com.adrifit.backend.lead.questionnaire.QuestionnaireTemplates.byId("BASICO").orElseThrow());
+        return questionnaireTemplates.byId(id)
+                .orElseGet(() -> questionnaireTemplates.byId("BASICO").orElseThrow());
     }
 
     /** Premium (by sex) when the preferred plan includes body measurements, the basic one otherwise. */

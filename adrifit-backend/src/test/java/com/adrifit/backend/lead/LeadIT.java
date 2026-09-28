@@ -283,6 +283,83 @@ class LeadIT extends AbstractIntegrationTest {
                 .isEqualTo(HttpStatus.BAD_REQUEST);
     }
 
+    @Test
+    @SuppressWarnings("unchecked")
+    void trainerEditsAQuestionnaire_answersAlreadySentKeepTheirForm() {
+        // A questionnaire answered with the original form.
+        postWithIp("/api/public/leads", contactBody("Eva", "eva@mail.com", "Quiero ganar fuerza"));
+        Long first = leadId("eva@mail.com");
+        post("/api/leads/" + first + "/questionnaire", Map.of(), trainer);
+        String token1 = extract(lastEmailBody("eva@mail.com"), "/cuestionario/([A-Za-z0-9_-]+)");
+        assertThat(post("/api/public/questionnaire/" + token1, questionnaire(), null).getStatusCode().is2xxSuccessful()).isTrue();
+
+        // The trainer sees the three questionnaires and edits the women's Premium one.
+        List<Map<String, Object>> all = getList("/api/questionnaires", trainer).getBody();
+        assertThat(all).hasSize(3).allSatisfy(t -> assertThat(t).containsEntry("customized", false));
+        Map<String, Object> admin = get("/api/questionnaires/PREMIUM_MUJER", trainer).getBody();
+        assertThat((List<?>) admin.get("availableMeasurements")).hasSize(8);
+        Map<String, Object> template = (Map<String, Object>) admin.get("template");
+        List<Map<String, Object>> sections = (List<Map<String, Object>>) template.get("sections");
+        Map<String, Object> firstSection = sections.get(0);
+        List<Map<String, Object>> questions = (List<Map<String, Object>>) firstSection.get("questions");
+        String renamedId = (String) questions.get(0).get("id");
+        String oldLabel = (String) questions.get(0).get("label");
+        questions.get(0).put("label", "Pregunta renombrada por Adri");
+        questions.add(new HashMap<>(Map.of("label", "¿Qué deporte practicas?", "type", "TEXT")));
+        Map<String, Object> request = new HashMap<>(template);
+        request.put("title", "Mi Premium");
+        request.put("measurements", List.of("cintura", "gluteo"));
+
+        // Validation: no goal question → rejected.
+        List<Map<String, Object>> noGoal = sections.stream().map(s -> {
+            Map<String, Object> copy = new HashMap<>(s);
+            copy.put("questions", ((List<Map<String, Object>>) s.get("questions")).stream()
+                    .map(q -> { Map<String, Object> c = new HashMap<>(q); c.put("goal", false); return c; }).toList());
+            return copy;
+        }).toList();
+        Map<String, Object> bad = new HashMap<>(request);
+        bad.put("sections", noGoal);
+        assertThat(put("/api/questionnaires/PREMIUM_MUJER", bad, trainer).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        Map<String, Object> badMeasure = new HashMap<>(request);
+        badMeasure.put("measurements", List.of("cuello"));
+        assertThat(put("/api/questionnaires/PREMIUM_MUJER", badMeasure, trainer).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(put("/api/questionnaires/PREMIUM_MUJER", request, null).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+
+        ResponseEntity<Map<String, Object>> saved = put("/api/questionnaires/PREMIUM_MUJER", request, trainer);
+        assertThat(saved.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(saved.getBody()).containsEntry("customized", true);
+        Map<String, Object> edited = (Map<String, Object>) saved.getBody().get("template");
+        assertThat(edited).containsEntry("title", "Mi Premium").containsEntry("sex", "MUJER");
+        List<Map<String, Object>> editedQuestions = (List<Map<String, Object>>)
+                ((List<Map<String, Object>>) edited.get("sections")).get(0).get("questions");
+        assertThat(editedQuestions.get(0)).containsEntry("id", renamedId).containsEntry("label", "Pregunta renombrada por Adri");
+        String newId = (String) editedQuestions.get(editedQuestions.size() - 1).get("id");
+        assertThat(newId).isNotBlank();
+        assertThat((List<?>) edited.get("measurements")).hasSize(2);
+
+        // A new prospect gets the edited questionnaire.
+        postWithIp("/api/public/leads", contactBody("Ana", "ana@mail.com", "Quiero ganar fuerza"));
+        Long second = leadId("ana@mail.com");
+        post("/api/leads/" + second + "/questionnaire", Map.of(), trainer);
+        String token2 = extract(lastEmailBody("ana@mail.com"), "/cuestionario/([A-Za-z0-9_-]+)");
+        Map<String, Object> info = (Map<String, Object>) get("/api/public/questionnaire/" + token2, null).getBody().get("template");
+        assertThat(info).containsEntry("title", "Mi Premium");
+        Map<String, Object> answers = questionnaire();
+        ((Map<String, Object>) answers.get("answers")).put(newId, "Pádel");
+        assertThat(post("/api/public/questionnaire/" + token2, answers, null).getStatusCode().is2xxSuccessful()).isTrue();
+        assertThat(get("/api/leads/" + second, trainer).getBody().toString()).contains("¿Qué deporte practicas?", "Pádel");
+
+        // The first questionnaire still reads with the form it was answered with.
+        String firstView = get("/api/leads/" + first, trainer).getBody().toString();
+        assertThat(firstView).doesNotContain("Mi Premium");
+
+        // Restoring the original.
+        ResponseEntity<String> reset = rest.exchange("/api/questionnaires/PREMIUM_MUJER/custom", HttpMethod.DELETE, auth(trainer), String.class);
+        assertThat(reset.getStatusCode()).isEqualTo(HttpStatus.OK);
+        Map<String, Object> original = (Map<String, Object>) get("/api/questionnaires/PREMIUM_MUJER", trainer).getBody().get("template");
+        assertThat(original.toString()).contains(oldLabel).doesNotContain("Mi Premium");
+    }
+
     // ── helpers ─────────────────────────────────────────────────────────────
 
     private ResponseEntity<Map<String, Object>> contact(String name, String email, String objective) {

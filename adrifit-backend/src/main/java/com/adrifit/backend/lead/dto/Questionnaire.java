@@ -35,6 +35,8 @@ public record Questionnaire(
         BillingPeriod billingPeriod,
         /** Explicit consent to process health data (GDPR art. 9). */
         @AssertTrue(message = "Necesitamos tu consentimiento para tratar tus datos de salud")
-        boolean healthConsent
+        boolean healthConsent,
+        /** Copy of the questionnaire as it was answered (set by the server; later edits don't change it). */
+        com.adrifit.backend.lead.questionnaire.QuestionnaireTemplates.Template form
 ) {
 }

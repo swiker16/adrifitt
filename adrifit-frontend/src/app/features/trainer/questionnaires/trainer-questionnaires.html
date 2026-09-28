@@ -1,0 +1,175 @@
+<div class="topbar">
+  <div>
+    <div class="page-title">Cuestionarios</div>
+    <div class="subtitle">Las preguntas que reciben los nuevos clientes. Los cambios se aplican a los próximos envíos; los ya contestados no cambian.</div>
+  </div>
+</div>
+
+<div class="content">
+  @if (loading()) {
+    <div class="panel empty"><p>Cargando…</p></div>
+  } @else {
+    <div class="segmented tpl-tabs" role="tablist" aria-label="Cuestionario">
+      @for (a of all(); track a.template.id) {
+        <button type="button" role="tab" [class.active]="selectedId() === a.template.id" [attr.aria-selected]="selectedId() === a.template.id"
+                (click)="select(a.template.id)">
+          {{ labels[a.template.id] }}
+          @if (a.customized) { <span class="dot" title="Editado por ti"></span> }
+        </button>
+      }
+    </div>
+
+    @if (draft; as d) {
+      <div class="usage">
+        <mat-icon>info</mat-icon>
+        <p>
+          @switch (selectedId()) {
+            @case ('BASICO') { Se envía a quien pide un plan <strong>sin medidas corporales</strong>. }
+            @case ('PREMIUM_MUJER') { Se envía a las <strong>mujeres</strong> que piden un plan <strong>con medidas corporales</strong> (Premium). }
+            @case ('PREMIUM_HOMBRE') { Se envía a los <strong>hombres</strong> que piden un plan <strong>con medidas corporales</strong> (Premium). }
+          }
+          <span class="counts">{{ d.sections.length }} secciones · {{ questionCount }} preguntas</span>
+        </p>
+        <div class="state">
+          @if (customized) {
+            <span class="badge orange">Editado por ti</span>
+            @if (!dirty) {
+              <button type="button" class="btn btn-outline btn-sm" (click)="reset()" [disabled]="saving()"><mat-icon>restore</mat-icon> Volver al original</button>
+            }
+          } @else { <span class="badge gray">Original</span> }
+        </div>
+      </div>
+
+      <section class="panel block">
+        <div class="panel-head"><h2><mat-icon>edit_note</mat-icon> Presentación</h2></div>
+        <div class="grid">
+          <div class="field">
+            <label for="qt-title">Título</label>
+            <input id="qt-title" name="title" [(ngModel)]="d.title" maxlength="120" />
+          </div>
+          <div class="field">
+            <label for="qt-subtitle">Subtítulo</label>
+            <input id="qt-subtitle" name="subtitle" [(ngModel)]="d.subtitle" maxlength="300" />
+          </div>
+          <p class="hint full">Además de estas preguntas, todos los cuestionarios piden fecha de nacimiento, peso, altura, el plan que quiere y el consentimiento de datos de salud.</p>
+        </div>
+      </section>
+
+      @for (s of d.sections; track $index; let si = $index; let firstS = $first; let lastS = $last) {
+        <section class="panel block section">
+          <div class="panel-head sec-head">
+            <span class="sec-num">{{ si + 1 }}</span>
+            <input class="sec-title" [(ngModel)]="s.title" maxlength="120" [attr.aria-label]="'Título de la sección ' + (si + 1)" placeholder="Título de la sección" />
+            <div class="tools">
+              <button type="button" class="icon-btn" (click)="moveSection(si, -1)" [disabled]="firstS" aria-label="Subir sección"><mat-icon>arrow_upward</mat-icon></button>
+              <button type="button" class="icon-btn" (click)="moveSection(si, 1)" [disabled]="lastS" aria-label="Bajar sección"><mat-icon>arrow_downward</mat-icon></button>
+              <button type="button" class="icon-btn danger" (click)="removeSection(si)" aria-label="Borrar sección"><mat-icon>delete</mat-icon></button>
+            </div>
+          </div>
+          <div class="sec-body">
+            <div class="field">
+              <label [for]="'qs-hint-' + si">Aclaración de la sección (opcional)</label>
+              <input [id]="'qs-hint-' + si" [(ngModel)]="s.hint" maxlength="500" placeholder="Texto de ayuda que se muestra bajo el título" />
+            </div>
+
+            @for (q of s.questions; track $index; let qi = $index; let firstQ = $first; let lastQ = $last) {
+              <div class="question" [class.is-goal]="q.goal">
+                <div class="q-main">
+                  <div class="field">
+                    <label [for]="'q-' + si + '-' + qi">Pregunta {{ qi + 1 }}</label>
+                    <textarea [id]="'q-' + si + '-' + qi" class="q-label" rows="2" [(ngModel)]="q.label" maxlength="300" placeholder="Escribe la pregunta"></textarea>
+                  </div>
+                  <div class="q-row">
+                    <div class="field">
+                      <label [for]="'qt-' + si + '-' + qi">Tipo de respuesta</label>
+                      <select [id]="'qt-' + si + '-' + qi" [(ngModel)]="q.type">
+                        @for (t of types; track t[0]) { <option [value]="t[0]">{{ t[1] }}</option> }
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label [for]="'qh-' + si + '-' + qi">Aclaración (opcional)</label>
+                      <input [id]="'qh-' + si + '-' + qi" [(ngModel)]="q.hint" maxlength="500" placeholder="Ej. especifica, no respondas «lo que me mandes»" />
+                    </div>
+                  </div>
+                  <div class="q-flags">
+                    <label class="flag">
+                      <input type="checkbox" class="switch" [(ngModel)]="q.health" />
+                      <span><strong>Pregunta de salud</strong> — si responde algo, la solicitud se marca con aviso</span>
+                    </label>
+                    <label class="flag">
+                      <input type="radio" name="goal" [checked]="q.goal" (change)="setGoal(q)" />
+                      <span><strong>Objetivo del cliente</strong> — obligatoria; se guarda como su objetivo</span>
+                    </label>
+                  </div>
+                </div>
+                <div class="tools q-tools">
+                  <button type="button" class="icon-btn" (click)="moveQuestion(s, qi, -1)" [disabled]="firstQ" aria-label="Subir pregunta"><mat-icon>arrow_upward</mat-icon></button>
+                  <button type="button" class="icon-btn" (click)="moveQuestion(s, qi, 1)" [disabled]="lastQ" aria-label="Bajar pregunta"><mat-icon>arrow_downward</mat-icon></button>
+                  <button type="button" class="icon-btn danger" (click)="removeQuestion(s, qi)" aria-label="Borrar pregunta"><mat-icon>delete</mat-icon></button>
+                </div>
+              </div>
+            }
+            <button type="button" class="btn btn-outline btn-sm add" (click)="addQuestion(s)"><mat-icon>add</mat-icon> Añadir pregunta</button>
+          </div>
+        </section>
+      }
+      <button type="button" class="btn btn-light add-section" (click)="addSection()"><mat-icon>playlist_add</mat-icon> Añadir sección</button>
+
+      @if (available.length) {
+        <section class="panel block">
+          <div class="panel-head"><h2><mat-icon>straighten</mat-icon> Medidas corporales</h2></div>
+          <div class="grid">
+            <p class="hint full">Las que marques serán obligatorias en el cuestionario. (En los seguimientos semanales se piden siempre todas las del plan.)</p>
+            <div class="measures full">
+              @for (m of available; track m.key) {
+                <label class="measure-opt" [class.on]="d.measurements.includes(m.key)">
+                  <input type="checkbox" [checked]="d.measurements.includes(m.key)" (change)="toggleMeasure(m.key, $any($event.target).checked)" />
+                  {{ m.label }}
+                </label>
+              }
+            </div>
+            <div class="field full">
+              <label for="qt-mhint">Instrucciones para medirse</label>
+              <textarea id="qt-mhint" rows="2" [(ngModel)]="d.measurementsHint" maxlength="500"></textarea>
+            </div>
+          </div>
+        </section>
+      }
+
+      <section class="panel block">
+        <div class="panel-head"><h2><mat-icon>photo_camera</mat-icon> Fotos y cierre</h2></div>
+        <div class="grid">
+          <label class="flag full">
+            <input type="checkbox" class="switch" [(ngModel)]="d.photos" />
+            <span><strong>Pedir fotos</strong> — pasan a la galería del cliente cuando lo aceptas</span>
+          </label>
+          @if (d.photos) {
+            <div class="field full">
+              <label for="qt-phint">Qué fotos pides</label>
+              <input id="qt-phint" [(ngModel)]="d.photosHint" maxlength="500" />
+            </div>
+          }
+          <div class="field full">
+            <label for="qt-closing">Mensaje final (antes de enviar)</label>
+            <textarea id="qt-closing" rows="3" [(ngModel)]="d.closing" maxlength="1000"></textarea>
+          </div>
+        </div>
+      </section>
+
+      @if (dirty || error()) {
+        <div class="save-bar">
+          @if (error()) { <div class="alert error"><mat-icon>error</mat-icon><span>{{ error() }}</span></div> }
+          <div class="actions">
+            @if (dirty) {
+              <span class="unsaved">Cambios sin guardar</span>
+              <button type="button" class="btn btn-outline" (click)="discard()" [disabled]="saving()">Descartar</button>
+            }
+            <button type="button" class="btn btn-primary" (click)="save()" [disabled]="!dirty || saving()">
+              <mat-icon>check</mat-icon> {{ saving() ? 'Guardando…' : 'Guardar cuestionario' }}
+            </button>
+          </div>
+        </div>
+      }
+    }
+  }
+</div>

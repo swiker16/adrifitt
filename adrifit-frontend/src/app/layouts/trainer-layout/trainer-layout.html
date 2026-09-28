@@ -33,6 +33,9 @@
         <mat-icon>person_add</mat-icon> <span>Solicitudes</span>
         @if (pendingLeads() > 0) { <span class="nav-badge">{{ pendingLeads() }}</span> }
       </a>
+      <a routerLink="/trainer/questionnaires" routerLinkActive="active" (click)="closeMenu()">
+        <mat-icon>quiz</mat-icon> <span>Cuestionarios</span>
+      </a>
       <a routerLink="/trainer/messages" routerLinkActive="active" (click)="closeMenu()">
         <mat-icon>chat_bubble</mat-icon> <span>Mensajes</span>
         @if (unreadMessages() > 0) { <span class="nav-badge">{{ unreadMessages() }}</span> }

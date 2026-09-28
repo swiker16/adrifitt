@@ -12,7 +12,9 @@ import {
   LeadSummary,
   Questionnaire,
   QuestionnaireInfo,
+  QuestionnaireTemplateAdmin,
   QuestionnaireTemplateId,
+  QuestionnaireTemplateRequest,
   QuestionnaireView,
 } from '../../shared/models/lead.model';
 import { API_BASE_URL } from '../config/api.config';
@@ -22,6 +24,21 @@ import { API_BASE_URL } from '../config/api.config';
 export class LeadService {
   private readonly http = inject(HttpClient);
   private readonly base = API_BASE_URL;
+
+  // ── Questionnaires (trainer) ────────────────────────────────────────────
+
+  questionnaires(): Observable<QuestionnaireTemplateAdmin[]> {
+    return this.http.get<QuestionnaireTemplateAdmin[]>(`${this.base}/questionnaires`);
+  }
+
+  updateQuestionnaire(id: QuestionnaireTemplateId, request: QuestionnaireTemplateRequest): Observable<QuestionnaireTemplateAdmin> {
+    return this.http.put<QuestionnaireTemplateAdmin>(`${this.base}/questionnaires/${id}`, request);
+  }
+
+  /** Back to the original questionnaire. */
+  resetQuestionnaire(id: QuestionnaireTemplateId): Observable<QuestionnaireTemplateAdmin> {
+    return this.http.delete<QuestionnaireTemplateAdmin>(`${this.base}/questionnaires/${id}/custom`);
+  }
 
   // ── Public ──────────────────────────────────────────────────────────────
 

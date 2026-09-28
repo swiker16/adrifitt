@@ -184,7 +184,8 @@
                 }
               </div>
               <span class="hint">Según el plan que eligió ({{ selected()?.lead?.preferredPlanName || 'sin plan' }})
-                y su sexo ({{ selected()?.sex ? sexLabel[selected()!.sex!] : 'no indicado' }}). El Premium incluye medidas corporales.</span>
+                y su sexo ({{ selected()?.sex ? sexLabel[selected()!.sex!] : 'no indicado' }}). El Premium incluye medidas corporales.
+                <a routerLink="/trainer/questionnaires" class="link">Ver o editar las preguntas</a></span>
             </div>
           }
           @case ('reject') {

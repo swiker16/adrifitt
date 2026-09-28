@@ -19,6 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import org.springframework.stereotype.Component;
 
@@ -35,9 +36,11 @@ public class QuestionnaireSupport {
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     private final ObjectMapper json;
+    private final QuestionnaireTemplateService templates;
 
-    public QuestionnaireSupport(ObjectMapper json) {
+    public QuestionnaireSupport(ObjectMapper json, QuestionnaireTemplateService templates) {
         this.json = json;
+        this.templates = templates;
     }
 
     /**
@@ -89,7 +92,7 @@ public class QuestionnaireSupport {
             measurements.put(m.key(), cm.stripTrailingZeros());
         }
         return new Questionnaire(template.id(), q.birthDate(), sex, q.heightCm(), q.weightKg(), answers, measurements,
-                q.planId(), q.billingPeriod(), q.healthConsent());
+                q.planId(), q.billingPeriod(), q.healthConsent(), template);
     }
 
     public String write(Questionnaire q) {
@@ -126,7 +129,7 @@ public class QuestionnaireSupport {
         if (q == null || q.answers() == null) {
             return null;
         }
-        return QuestionnaireTemplates.byId(q.template()).flatMap(t -> t.sections().stream()
+        return Optional.ofNullable(formOf(q)).flatMap(t -> t.sections().stream()
                         .flatMap(s -> s.questions().stream()).filter(Question::goal).findFirst())
                 .map(g -> q.answers().get(g.id()))
                 .orElse(q.answers().get("objetivo"));
@@ -147,7 +150,7 @@ public class QuestionnaireSupport {
 
     /** The answered questionnaire as the trainer reads it. */
     public QuestionnaireView view(Questionnaire q, String planName, List<QuestionnaireView.Photo> photos) {
-        Template template = QuestionnaireTemplates.byId(q.template()).orElse(null);
+        Template template = formOf(q);
         List<QuestionnaireView.Item> personal = new ArrayList<>();
         if (q.birthDate() != null) {
             personal.add(item("Edad", Period.between(q.birthDate(), LocalDate.now()).getYears() + " años (" + q.birthDate().format(DATE) + ")"));
@@ -204,7 +207,7 @@ public class QuestionnaireSupport {
     private List<QuestionnaireView.Item> healthItems(Questionnaire q) {
         List<QuestionnaireView.Item> out = new ArrayList<>();
         Map<String, String> answers = q.answers() == null ? Map.of() : q.answers();
-        Template template = QuestionnaireTemplates.byId(q.template()).orElse(null);
+        Template template = formOf(q);
         if (template != null) {
             template.sections().forEach(s -> s.questions().stream().filter(Question::health).forEach(question -> {
                 String v = answers.get(question.id());
@@ -220,6 +223,14 @@ public class QuestionnaireSupport {
             });
         }
         return out;
+    }
+
+    /** The form the questionnaire was answered with (older answers: the current version of the template). */
+    private Template formOf(Questionnaire q) {
+        if (q.form() != null) {
+            return q.form();
+        }
+        return q.template() == null ? null : templates.byId(q.template()).orElse(null);
     }
 
     private static boolean meaningful(String value) {
@@ -266,6 +277,6 @@ public class QuestionnaireSupport {
                 answers, Map.of(),
                 n.hasNonNull("planId") ? n.get("planId").asLong() : null,
                 n.hasNonNull("billingPeriod") ? BillingPeriod.valueOf(n.get("billingPeriod").asText()) : null,
-                n.path("healthConsent").asBoolean(false));
+                n.path("healthConsent").asBoolean(false), null);
     }
 }

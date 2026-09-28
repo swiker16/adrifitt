@@ -52,6 +52,7 @@ public abstract class AbstractIntegrationTest {
     @BeforeEach
     void resetDatabase() {
         TABLES.forEach(t -> jdbc.execute("DELETE FROM " + t));
+        jdbc.update("DELETE FROM app_settings WHERE setting_key LIKE 'questionnaire.%'");
         jdbc.update("DELETE FROM users WHERE role <> 'TRAINER'");
         jdbc.update("DELETE FROM plans WHERE name NOT IN ('Básica', 'Premium')");
     }

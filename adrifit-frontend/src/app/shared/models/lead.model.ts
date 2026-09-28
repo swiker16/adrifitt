@@ -62,6 +62,27 @@ export interface QuestionnaireTemplate {
   closing: string | null;
 }
 
+/** A questionnaire in the trainer's editor. */
+export interface QuestionnaireTemplateAdmin {
+  template: QuestionnaireTemplate;
+  /** The trainer has edited it (false = the original one). */
+  customized: boolean;
+  /** Body zones this questionnaire can ask for (by its sex). */
+  availableMeasurements: BodyMeasure[];
+}
+
+/** Edited questionnaire sent by the trainer (question id empty = new question). */
+export interface QuestionnaireTemplateRequest {
+  title: string;
+  subtitle: string | null;
+  sections: TemplateSection[];
+  measurements: string[];
+  measurementsHint: string | null;
+  photos: boolean;
+  photosHint: string | null;
+  closing: string | null;
+}
+
 /** Answers sent by the prospective client. */
 export interface Questionnaire {
   birthDate: string;
