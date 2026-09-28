@@ -27,7 +27,7 @@ public class PlanService {
     @Transactional
     public PlanResponse create(CreatePlanRequest request) {
         if (planRepository.existsByNameIgnoreCase(request.name())) {
-            throw new BusinessException("A plan with this name already exists");
+            throw new BusinessException("Ya existe un plan con ese nombre");
         }
         Plan plan = planRepository.save(Plan.builder()
                 .name(request.name())
@@ -115,6 +115,6 @@ public class PlanService {
 
     private Plan getPlanOrThrow(Long id) {
         return planRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Plan not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("No se ha encontrado el plan (puede que se haya eliminado)"));
     }
 }

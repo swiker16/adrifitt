@@ -270,7 +270,7 @@ public class TaskService {
     }
 
     private TrainerTask getOrThrow(Long id) {
-        return repository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Task not found: " + id));
+        return repository.findById(id).orElseThrow(() -> new ResourceNotFoundException("No se ha encontrado la tarea (puede que se haya eliminado)"));
     }
 
     private TaskResponse toResponse(TrainerTask t) {

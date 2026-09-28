@@ -1,8 +1,10 @@
+import { apiErrorMessage } from '../../../shared/utils/download';
 import { Component, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { AnalysisService } from '../../../core/services/analysis.service';
+import { NotifyService } from '../../../core/services/notify.service';
 import { ClientAnalysis } from '../../../shared/models/analysis.model';
 
 @Component({
@@ -13,6 +15,7 @@ import { ClientAnalysis } from '../../../shared/models/analysis.model';
 })
 export class ClientAnalyses {
   private readonly service = inject(AnalysisService);
+  private readonly notify = inject(NotifyService);
 
   readonly analyses = signal<ClientAnalysis[]>([]);
   readonly loading = signal(true);
@@ -74,27 +77,33 @@ export class ClientAnalyses {
       },
       error: (err) => {
         this.uploading.set(false);
-        this.uploadError.set(err?.error?.message ?? 'Error al subir la analítica.');
+        this.uploadError.set(apiErrorMessage(err, 'No se pudo subir la analítica.'));
       },
     });
   }
 
   open(analysis: ClientAnalysis): void {
-    this.service.downloadContent(analysis.id, 'inline', 'client').subscribe(blob => {
-      const url = URL.createObjectURL(blob);
-      window.open(url, '_blank');
-      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    this.service.downloadContent(analysis.id, 'inline', 'client').subscribe({
+      next: (blob) => {
+        const url = URL.createObjectURL(blob);
+        window.open(url, '_blank');
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+      },
+      error: (err) => this.notify.error(err, 'No se pudo abrir la analítica.'),
     });
   }
 
   download(analysis: ClientAnalysis): void {
-    this.service.downloadContent(analysis.id, 'attachment', 'client').subscribe(blob => {
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = analysis.originalFileName;
-      a.click();
-      URL.revokeObjectURL(url);
+    this.service.downloadContent(analysis.id, 'attachment', 'client').subscribe({
+      next: (blob) => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = analysis.originalFileName;
+        a.click();
+        URL.revokeObjectURL(url);
+      },
+      error: (err) => this.notify.error(err, 'No se pudo descargar la analítica.'),
     });
   }
 
@@ -107,7 +116,7 @@ export class ClientAnalyses {
         this.deletingId.set(null);
       },
       error: (err) => {
-        alert(err?.error?.message ?? 'No se pudo eliminar la analítica.');
+        alert(apiErrorMessage(err, 'No se pudo eliminar la analítica.'));
         this.deletingId.set(null);
       },
     });

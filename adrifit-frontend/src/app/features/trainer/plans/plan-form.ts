@@ -1,3 +1,4 @@
+import { apiErrorMessage } from '../../../shared/utils/download';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { DecimalPipe } from '@angular/common';
@@ -197,7 +198,7 @@ export class PlanForm {
         this.error.set(
           err?.status === 409
             ? 'Ya existe un plan con ese nombre.'
-            : (err?.error?.message ?? 'No se pudo guardar el plan.')
+            : (apiErrorMessage(err, 'No se pudo guardar el plan.'))
         );
       },
     });

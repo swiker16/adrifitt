@@ -1,3 +1,4 @@
+import { apiErrorMessage } from '../../../shared/utils/download';
 import { Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { DecimalPipe } from '@angular/common';
@@ -47,7 +48,7 @@ export class DietDetails {
     this.fillError.set('');
     this.dietService.fillMacros(id, overwrite).subscribe({
       next: (r) => { this.diet.set(r.diet); this.fillResult.set(r); this.filling.set(false); },
-      error: (err) => { this.fillError.set(err?.error?.message ?? 'No se ha podido consultar Open Food Facts.'); this.filling.set(false); },
+      error: (err) => { this.fillError.set(apiErrorMessage(err, 'No se ha podido consultar Open Food Facts.')); this.filling.set(false); },
     });
   }
 
@@ -84,7 +85,7 @@ export class DietDetails {
     if (!id || !confirm('¿Eliminar esta dieta? Solo se puede si no está asignada activamente.')) return;
     this.dietService.delete(id).subscribe({
       next: () => this.router.navigate(['/trainer/diets']),
-      error: (err) => alert(err?.error?.message ?? 'No se pudo eliminar.'),
+      error: (err) => alert(apiErrorMessage(err, 'No se pudo eliminar.')),
     });
   }
 }

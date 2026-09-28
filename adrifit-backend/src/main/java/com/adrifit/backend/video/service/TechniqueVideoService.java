@@ -203,7 +203,7 @@ public class TechniqueVideoService {
     /** Resolves a signed link; an invalid or expired signature looks like a missing video. */
     public TechniqueVideo getBySignedLink(Long id, long exp, String sig) {
         if (!signer.isValid(id, exp, sig)) {
-            throw new ResourceNotFoundException("Video not found: " + id);
+            throw new ResourceNotFoundException("No se ha encontrado el vídeo (puede que se haya eliminado)");
         }
         return getOrThrow(id);
     }
@@ -229,13 +229,13 @@ public class TechniqueVideoService {
     private TechniqueVideo getAccessible(Long id) {
         TechniqueVideo video = getOrThrow(id);
         if (!SecurityUtils.isTrainer() && !video.getClientId().equals(clientService.getCurrentClientId())) {
-            throw new ResourceNotFoundException("Video not found: " + id);
+            throw new ResourceNotFoundException("No se ha encontrado el vídeo (puede que se haya eliminado)");
         }
         return video;
     }
 
     private TechniqueVideo getOrThrow(Long id) {
-        return repository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Video not found: " + id));
+        return repository.findById(id).orElseThrow(() -> new ResourceNotFoundException("No se ha encontrado el vídeo (puede que se haya eliminado)"));
     }
 
     private Map<Long, Client> clients(Collection<Long> ids) {

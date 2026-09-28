@@ -4,7 +4,9 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.time.Instant;
-import java.util.HashMap;
+import com.fasterxml.jackson.databind.exc.InvalidFormatException;
+import com.fasterxml.jackson.databind.exc.MismatchedInputException;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -39,7 +41,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(NoResourceFoundException.class)
     public ResponseEntity<ApiError> handleNoResource(NoResourceFoundException ex, HttpServletRequest request) {
-        return build(HttpStatus.NOT_FOUND, "Resource not found", request, null);
+        return build(HttpStatus.NOT_FOUND, "No se ha encontrado lo que buscas.", request, null);
     }
 
     @ExceptionHandler(BusinessException.class)
@@ -69,38 +71,81 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler({AccessDeniedException.class, AuthorizationDeniedException.class})
     public ResponseEntity<ApiError> handleAccessDenied(RuntimeException ex, HttpServletRequest request) {
-        return build(HttpStatus.FORBIDDEN, "Access denied", request, null);
+        return build(HttpStatus.FORBIDDEN, "No tienes permiso para hacer esto.", request, null);
     }
 
+    /**
+     * Form validation: every field error readable on its own. Our own messages already say what to do
+     * ("Indica tu altura"); the framework defaults don't say which field ("no debe estar vacío"), so
+     * those get the field name in front ("Email: no debe estar vacío"). The first one is also the
+     * message, for screens that show a single line.
+     */
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiError> handleValidation(MethodArgumentNotValidException ex, HttpServletRequest request) {
-        Map<String, String> fieldErrors = new HashMap<>();
+        Map<String, String> fieldErrors = new LinkedHashMap<>();
         for (FieldError error : ex.getBindingResult().getFieldErrors()) {
-            fieldErrors.put(error.getField(), error.getDefaultMessage());
+            fieldErrors.putIfAbsent(error.getField(), readable(error.getField(), error.getDefaultMessage()));
         }
-        return build(HttpStatus.BAD_REQUEST, "Validation failed", request, fieldErrors);
+        ex.getBindingResult().getGlobalErrors().forEach(e -> fieldErrors.putIfAbsent(e.getObjectName(), e.getDefaultMessage()));
+        String message = fieldErrors.isEmpty() ? "Revisa los datos del formulario." : fieldErrors.values().iterator().next();
+        return build(HttpStatus.BAD_REQUEST, message, request, fieldErrors);
     }
 
-    @ExceptionHandler({
-            HttpMessageNotReadableException.class,
-            MethodArgumentTypeMismatchException.class,
-            MissingServletRequestParameterException.class,
-            MissingServletRequestPartException.class,
-            IllegalArgumentException.class,
-            java.time.format.DateTimeParseException.class
-    })
+    /** Unreadable body: say which field has the wrong format when we can tell. */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiError> handleUnreadable(HttpMessageNotReadableException ex, HttpServletRequest request) {
+        String message = "Los datos enviados no son válidos. Revisa el formulario.";
+        if (ex.getCause() instanceof MismatchedInputException mie && !mie.getPath().isEmpty()) {
+            String field = mie.getPath().get(mie.getPath().size() - 1).getFieldName();
+            if (field != null) {
+                String kind = mie instanceof InvalidFormatException ife && ife.getTargetType() != null
+                        && java.time.temporal.Temporal.class.isAssignableFrom(ife.getTargetType()) ? "la fecha" : "el valor";
+                message = label(field) + ": " + kind + " no tiene un formato válido.";
+            }
+        }
+        return build(HttpStatus.BAD_REQUEST, message, request, null);
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ApiError> handleTypeMismatch(MethodArgumentTypeMismatchException ex, HttpServletRequest request) {
+        return build(HttpStatus.BAD_REQUEST, label(ex.getName()) + ": el valor no es válido.", request, null);
+    }
+
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<ApiError> handleMissingParam(MissingServletRequestParameterException ex, HttpServletRequest request) {
+        return build(HttpStatus.BAD_REQUEST, "Falta un dato obligatorio: " + label(ex.getParameterName()) + ".", request, null);
+    }
+
+    @ExceptionHandler(MissingServletRequestPartException.class)
+    public ResponseEntity<ApiError> handleMissingPart(MissingServletRequestPartException ex, HttpServletRequest request) {
+        return build(HttpStatus.BAD_REQUEST, "Falta un dato obligatorio: " + label(ex.getRequestPartName()) + ".", request, null);
+    }
+
+    @ExceptionHandler({IllegalArgumentException.class, java.time.format.DateTimeParseException.class})
     public ResponseEntity<ApiError> handleBadRequest(Exception ex, HttpServletRequest request) {
-        return build(HttpStatus.BAD_REQUEST, "Petición no válida", request, null);
+        log.debug("Bad request on {} {}: {}", request.getMethod(), request.getRequestURI(), ex.getMessage());
+        return build(HttpStatus.BAD_REQUEST, "Los datos enviados no son válidos. Revisa el formulario.", request, null);
+    }
+
+    /** The upload arrived incomplete: typical on a phone with poor coverage. */
+    @ExceptionHandler(org.springframework.web.multipart.MultipartException.class)
+    public ResponseEntity<ApiError> handleMultipart(org.springframework.web.multipart.MultipartException ex, HttpServletRequest request) {
+        if (ex instanceof MaxUploadSizeExceededException tooBig) {
+            return handleMaxUpload(tooBig, request);
+        }
+        log.warn("Broken upload on {} {}: {}", request.getMethod(), request.getRequestURI(), ex.getMessage());
+        return build(HttpStatus.BAD_REQUEST,
+                "La subida se ha interrumpido (conexión inestable). Inténtalo de nuevo con buena cobertura o WiFi.", request, null);
     }
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<ApiError> handleMaxUpload(MaxUploadSizeExceededException ex, HttpServletRequest request) {
-        return build(HttpStatus.PAYLOAD_TOO_LARGE, "El archivo es demasiado grande", request, null);
+        return build(HttpStatus.PAYLOAD_TOO_LARGE, "El archivo es demasiado grande. Prueba con uno más pequeño.", request, null);
     }
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
     public ResponseEntity<ApiError> handleMethod(HttpRequestMethodNotSupportedException ex, HttpServletRequest request) {
-        return build(HttpStatus.METHOD_NOT_ALLOWED, ex.getMessage(), request, null);
+        return build(HttpStatus.METHOD_NOT_ALLOWED, "Esta operación no está permitida.", request, null);
     }
 
     @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
@@ -116,9 +161,11 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.CONFLICT, "Los datos han cambiado mientras tanto. Recarga e inténtalo de nuevo.", request, null);
     }
 
+    /** Internal problem (storage, e-mail, keys…): logged, never shown as-is to the user. */
     @ExceptionHandler(IllegalStateException.class)
     public ResponseEntity<ApiError> handleIllegalState(IllegalStateException ex, HttpServletRequest request) {
-        return build(HttpStatus.CONFLICT, ex.getMessage(), request, null);
+        log.error("Internal error on {} {}", request.getMethod(), request.getRequestURI(), ex);
+        return build(HttpStatus.INTERNAL_SERVER_ERROR, "Ha ocurrido un error inesperado. Inténtalo de nuevo.", request, null);
     }
 
     /**
@@ -161,8 +208,50 @@ public class GlobalExceptionHandler {
         return false;
     }
 
+    /** Framework default messages start in lower case and don't name the field: add it. */
+    private static String readable(String field, String message) {
+        if (message == null || message.isBlank()) {
+            return label(field) + ": valor no válido.";
+        }
+        return Character.isLowerCase(message.charAt(0)) ? label(field) + ": " + message + "." : message;
+    }
+
+    private static final Map<String, String> LABELS = Map.ofEntries(
+            Map.entry("firstName", "Nombre"), Map.entry("lastName", "Apellidos"), Map.entry("name", "Nombre"),
+            Map.entry("email", "Email"), Map.entry("phone", "Teléfono"), Map.entry("username", "Usuario"),
+            Map.entry("password", "Contraseña"), Map.entry("newPassword", "Nueva contraseña"),
+            Map.entry("currentPassword", "Contraseña actual"), Map.entry("birthDate", "Fecha de nacimiento"),
+            Map.entry("weight", "Peso"), Map.entry("weightKg", "Peso"), Map.entry("heightCm", "Altura"),
+            Map.entry("price", "Precio"), Map.entry("amount", "Importe"), Map.entry("title", "Título"),
+            Map.entry("description", "Descripción"), Map.entry("notes", "Notas"), Map.entry("comments", "Comentarios"),
+            Map.entry("content", "Texto"), Map.entry("message", "Mensaje"), Map.entry("date", "Fecha"),
+            Map.entry("performedOn", "Fecha"), Map.entry("startDate", "Fecha de inicio"), Map.entry("endDate", "Fecha de fin"),
+            Map.entry("planId", "Plan"), Map.entry("clientId", "Cliente"), Map.entry("objective", "Objetivo"),
+            Map.entry("sets", "Series"), Map.entry("reps", "Repeticiones"), Map.entry("file", "Archivo"),
+            Map.entry("files", "Archivos"), Map.entry("photos", "Fotos"), Map.entry("iban", "IBAN"),
+            Map.entry("holder", "Titular"), Map.entry("billingPeriod", "Periodo de pago"), Map.entry("sex", "Sexo"));
+
+    /** Human name of a request field ("birthDate" → "Fecha de nacimiento", "dayNumber" → "Day number"). */
+    static String label(String field) {
+        if (field == null || field.isBlank()) {
+            return "Dato";
+        }
+        String last = field.contains(".") ? field.substring(field.lastIndexOf('.') + 1) : field;
+        last = last.replaceAll("\\[\\d+]", "");
+        String known = LABELS.get(last);
+        if (known != null) {
+            return known;
+        }
+        String words = last.replaceAll("([a-z])([A-Z])", "$1 $2").toLowerCase();
+        return Character.toUpperCase(words.charAt(0)) + words.substring(1);
+    }
+
     private ResponseEntity<ApiError> build(HttpStatus status, String message, HttpServletRequest request,
                                            Map<String, String> fieldErrors) {
+        if (status == HttpStatus.BAD_REQUEST) {
+            log.warn("400 on {} {}: {}{}", request.getMethod(), request.getRequestURI(), message,
+                    fieldErrors == null ? "" : " " + fieldErrors);
+        }
         ApiError error = new ApiError(
                 Instant.now(),
                 status.value(),

@@ -558,3 +558,18 @@ button, a, label, [role='button'] { touch-action: manipulation; }
     transform: translateY(160%); pointer-events: none;
   }
 }
+
+/* No connection (app.ts): always visible, above everything, below the status bar. */
+.offline-banner {
+  /* Centred without transform (the entry animation uses transform). */
+  position: fixed; z-index: 2000; left: 12px; right: 12px; margin: 0 auto;
+  top: calc(10px + env(safe-area-inset-top, 0px));
+  width: fit-content; max-width: 560px;
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 16px; border-radius: 14px;
+  background: #3a1d1f; color: #fff; border: 1px solid rgba(229, 72, 77, 0.55);
+  box-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.6);
+  font-size: 0.86rem; font-weight: 600; line-height: 1.35;
+  animation: rise 0.3s var(--ease) both;
+}
+.offline-banner mat-icon { color: #ff8a8e; flex-shrink: 0; }

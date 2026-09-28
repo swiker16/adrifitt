@@ -149,7 +149,7 @@ public class EmailService {
 
     public EmailResponse findById(Long id) {
         return repository.findById(id).map(this::toResponse)
-                .orElseThrow(() -> new ResourceNotFoundException("Email not found: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("No se ha encontrado el email"));
     }
 
     @Transactional
@@ -172,7 +172,7 @@ public class EmailService {
         for (Long clientId : targetIds) {
             Client client = clients.get(clientId);
             if (client == null) {
-                throw new ResourceNotFoundException("Client not found with id: " + clientId);
+                throw new ResourceNotFoundException("No se ha encontrado el cliente (puede que se haya eliminado)");
             }
             User user = userRepository.findById(client.getUserId()).orElse(null);
             if (user == null) {

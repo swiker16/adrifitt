@@ -335,7 +335,7 @@ public class PaymentService {
         Payment payment = getOrThrow(id);
         if (!payment.getClientId().equals(clientId)) {
             // Do not reveal other clients' payments.
-            throw new ResourceNotFoundException("Payment not found: " + id);
+            throw new ResourceNotFoundException("No se ha encontrado el pago (puede que se haya eliminado)");
         }
         requireStatus(payment, PaymentStatus.PENDING, "Este pago ya no está pendiente");
         return payment;
@@ -349,7 +349,7 @@ public class PaymentService {
 
     private Payment getOrThrow(Long id) {
         return paymentRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Payment not found: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("No se ha encontrado el pago (puede que se haya eliminado)"));
     }
 
     private static BigDecimal sum(Collection<Payment> payments) {

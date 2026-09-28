@@ -73,14 +73,15 @@ export class AuthService {
       Promise.race([hook(), timeout]).catch(() => undefined).finally(() => this.clearSession());
       return;
     }
-    this.clearSession();
+    this.clearSession(expired);
   }
 
-  private clearSession(): void {
+  private clearSession(expired = false): void {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
     this._user.set(null);
-    this.router.navigateByUrl('/login');
+    // Expired session: the login screen explains why the user is there.
+    this.router.navigateByUrl(expired ? '/login?sesion=caducada' : '/login');
   }
 
   getToken(): string | null {

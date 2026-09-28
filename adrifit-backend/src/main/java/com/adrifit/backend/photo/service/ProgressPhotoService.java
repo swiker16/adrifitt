@@ -118,7 +118,7 @@ public class ProgressPhotoService {
     public ProgressPhoto getAccessible(Long id) {
         ProgressPhoto photo = getOrThrow(id);
         if (!SecurityUtils.isTrainer() && !photo.getClientId().equals(clientService.getCurrentClientId())) {
-            throw new ResourceNotFoundException("Photo not found: " + id);
+            throw new ResourceNotFoundException("No se ha encontrado la foto (puede que se haya eliminado)");
         }
         return photo;
     }
@@ -131,7 +131,7 @@ public class ProgressPhotoService {
     public void deleteMine(Long id) {
         ProgressPhoto photo = getOrThrow(id);
         if (!photo.getClientId().equals(clientService.getCurrentClientId())) {
-            throw new ResourceNotFoundException("Photo not found: " + id);
+            throw new ResourceNotFoundException("No se ha encontrado la foto (puede que se haya eliminado)");
         }
         repository.delete(photo);
         storage.delete(photo.getStorageKey());
@@ -189,7 +189,7 @@ public class ProgressPhotoService {
     }
 
     private ProgressPhoto getOrThrow(Long id) {
-        return repository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Photo not found: " + id));
+        return repository.findById(id).orElseThrow(() -> new ResourceNotFoundException("No se ha encontrado la foto (puede que se haya eliminado)"));
     }
 
     private PhotoResponse toResponse(ProgressPhoto p) {

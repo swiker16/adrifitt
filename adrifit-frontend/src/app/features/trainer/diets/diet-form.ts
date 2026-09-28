@@ -1,3 +1,4 @@
+import { apiErrorMessage } from '../../../shared/utils/download';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DecimalPipe } from '@angular/common';
@@ -80,7 +81,7 @@ export class DietForm {
         this.searching.set(true);
         return this.foodService.search(q.trim(), 8).pipe(
           map((foods) => ({ fg, foods, error: foods.length ? '' : 'Open Food Facts no tiene productos con tabla nutricional para eso.' })),
-          catchError((err) => of({ fg, foods: [] as OffFood[], error: err?.error?.message ?? 'No se ha podido buscar en Open Food Facts.' })));
+          catchError((err) => of({ fg, foods: [] as OffFood[], error: apiErrorMessage(err, 'No se ha podido buscar en Open Food Facts.') })));
       }),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe(({ fg, foods, error }) => {
@@ -263,7 +264,7 @@ export class DietForm {
       },
       error: (err) => {
         this.filling.set(false);
-        if (!done) this.error.set(err?.error?.message ?? 'No se ha podido consultar Open Food Facts.');
+        if (!done) this.error.set(apiErrorMessage(err, 'No se ha podido consultar Open Food Facts.'));
         done?.();
       },
     });
@@ -314,7 +315,7 @@ export class DietForm {
     op.subscribe({
       next: (d) => this.router.navigate(['/trainer/diets', d.id]),
       error: (err) => {
-        this.error.set(err?.error?.message ?? 'Error al guardar la dieta.');
+        this.error.set(apiErrorMessage(err, 'Error al guardar la dieta.'));
         this.saving.set(false);
       },
     });

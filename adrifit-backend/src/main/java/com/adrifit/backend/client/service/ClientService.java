@@ -92,7 +92,7 @@ public class ClientService {
     public String resetPassword(Long clientId) {
         Client client = getClientOrThrow(clientId);
         User user = userRepository.findById(client.getUserId())
-                .orElseThrow(() -> new ResourceNotFoundException("User not found for client: " + clientId));
+                .orElseThrow(() -> new ResourceNotFoundException("No se ha encontrado el usuario de este cliente"));
         String temporaryPassword = generatePassword();
         user.setPassword(passwordEncoder.encode(temporaryPassword));
         user.setMustChangePassword(true);
@@ -153,14 +153,14 @@ public class ClientService {
     @Transactional
     public ClientResponse uploadPhoto(Long id, MultipartFile file) {
         if (file.isEmpty()) {
-            throw new BusinessException("File is empty");
+            throw new BusinessException("El archivo está vacío");
         }
         String contentType = file.getContentType();
         if (contentType == null || !contentType.startsWith("image/")) {
-            throw new BusinessException("Only image files are allowed");
+            throw new BusinessException("Solo se permiten imágenes");
         }
         if (file.getSize() > 5 * 1024 * 1024) {
-            throw new BusinessException("File size must not exceed 5 MB");
+            throw new BusinessException("El archivo no puede superar los 5 MB");
         }
         try {
             String base64 = Base64.getEncoder().encodeToString(file.getBytes());
@@ -168,7 +168,7 @@ public class ClientService {
             client.setPhotoBase64("data:" + contentType + ";base64," + base64);
             return clientMapper.toResponse(clientRepository.save(client));
         } catch (IOException e) {
-            throw new BusinessException("Failed to read uploaded file");
+            throw new BusinessException("No se pudo leer el archivo subido. Inténtalo de nuevo.");
         }
     }
 
@@ -185,7 +185,7 @@ public class ClientService {
 
     public Client getByUserId(Long userId) {
         return clientRepository.findByUserId(userId)
-                .orElseThrow(() -> new ResourceNotFoundException("Client profile not found for current user"));
+                .orElseThrow(() -> new ResourceNotFoundException("No se ha encontrado tu ficha de cliente"));
     }
 
     public Client getEntityById(Long id) {
@@ -195,7 +195,7 @@ public class ClientService {
     /** Client profile of the authenticated CLIENT user. */
     public Client getCurrentClient() {
         User user = userRepository.findByUsername(SecurityUtils.getCurrentUsername())
-                .orElseThrow(() -> new ResourceNotFoundException("Current user not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("No se ha encontrado tu usuario. Vuelve a iniciar sesión."));
         return getByUserId(user.getId());
     }
 
@@ -227,6 +227,6 @@ public class ClientService {
 
     private Client getClientOrThrow(Long id) {
         return clientRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Client not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("No se ha encontrado el cliente (puede que se haya eliminado)"));
     }
 }

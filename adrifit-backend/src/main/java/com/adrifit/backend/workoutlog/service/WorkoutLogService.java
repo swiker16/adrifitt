@@ -289,9 +289,9 @@ public class WorkoutLogService {
 
     private WorkoutLog getOwned(Long id, Long clientId) {
         WorkoutLog log = repository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Registro no encontrado: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("No se ha encontrado el entreno (puede que se haya eliminado)"));
         if (!log.getClientId().equals(clientId)) {
-            throw new ResourceNotFoundException("Registro no encontrado: " + id);
+            throw new ResourceNotFoundException("No se ha encontrado el entreno (puede que se haya eliminado)");
         }
         return log;
     }

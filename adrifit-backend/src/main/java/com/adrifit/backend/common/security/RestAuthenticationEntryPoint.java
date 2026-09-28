@@ -30,7 +30,10 @@ public class RestAuthenticationEntryPoint implements AuthenticationEntryPoint {
                 "timestamp", Instant.now().toString(),
                 "status", HttpStatus.UNAUTHORIZED.value(),
                 "error", HttpStatus.UNAUTHORIZED.getReasonPhrase(),
-                "message", "Authentication required",
+                // With a token it expired or is no longer valid; without one the user never logged in.
+                "message", request.getHeader("Authorization") != null
+                        ? "Tu sesión ha caducado. Vuelve a iniciar sesión."
+                        : "Inicia sesión para continuar.",
                 "path", request.getRequestURI()
         );
         objectMapper.writeValue(response.getOutputStream(), body);

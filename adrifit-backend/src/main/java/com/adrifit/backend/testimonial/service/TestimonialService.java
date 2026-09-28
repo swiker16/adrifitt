@@ -78,7 +78,7 @@ public class TestimonialService {
     @Transactional
     public TestimonialResponse setVisibility(Long id, boolean visible) {
         Testimonial t = repository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Testimonial not found: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("No se ha encontrado la reseña"));
         t.setVisible(visible);
         return toResponse(repository.save(t));
     }

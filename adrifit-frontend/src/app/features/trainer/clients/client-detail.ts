@@ -252,7 +252,10 @@ export class ClientDetail {
   private load(): void {
     const clientId = Number(this.id());
     this.loading.set(true);
-    this.leadService.questionnaireOfClient(clientId).subscribe({ next: (q) => this.questionnaire.set(q), error: () => undefined });
+    this.leadService.questionnaireOfClient(clientId).subscribe({
+      next: (q) => this.questionnaire.set(q),
+      error: (err) => this.notify.error(err, 'No se pudo cargar el cuestionario inicial del cliente.'),
+    });
     this.clientService.findById(clientId).subscribe({
       next: (c) => {
         this.client.set(c);

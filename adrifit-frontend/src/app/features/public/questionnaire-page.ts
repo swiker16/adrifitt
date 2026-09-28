@@ -1,6 +1,7 @@
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { NotifyService } from '../../core/services/notify.service';
 import { MatIconModule } from '@angular/material/icon';
 import { DecimalPipe } from '@angular/common';
 import { LeadService } from '../../core/services/lead.service';
@@ -52,6 +53,7 @@ const MAX_PHOTOS = 6;
 export class QuestionnairePage implements OnInit, OnDestroy {
   private readonly leads = inject(LeadService);
   private readonly planService = inject(PlanService);
+  private readonly notify = inject(NotifyService);
   private readonly route = inject(ActivatedRoute);
 
   readonly periodLabel = BILLING_PERIOD_LABEL;
@@ -96,7 +98,10 @@ export class QuestionnairePage implements OnInit, OnDestroy {
       },
       error: (err) => this.loadError.set(apiErrorMessage(err, 'No se pudo abrir el cuestionario. Revisa tu conexión.')),
     });
-    this.planService.findAll(true).subscribe({ next: (p) => this.plans.set(p), error: () => undefined });
+    this.planService.findAll(true).subscribe({
+      next: (p) => this.plans.set(p),
+      error: (err) => this.notify.error(err, 'No se pudieron cargar los planes. Puedes enviar el cuestionario igualmente.'),
+    });
   }
 
   ngOnDestroy(): void {

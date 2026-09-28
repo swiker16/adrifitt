@@ -87,7 +87,7 @@ public class AnalysisService {
         } catch (IOException | RuntimeException e) {
             repository.delete(analysis);
             log.error("Failed to store analysis file for clientId={}", clientId, e);
-            throw new BusinessException("Failed to store analysis file");
+            throw new BusinessException("No se pudo guardar la analítica. Inténtalo de nuevo.");
         }
 
         analysis = repository.save(analysis);
@@ -103,14 +103,14 @@ public class AnalysisService {
     public AnalysisResponse getMyAnalysis(Long analysisId) {
         Long clientId = getCurrentClientId();
         ClientAnalysis a = repository.findByIdAndClientIdAndActiveTrue(analysisId, clientId)
-                .orElseThrow(() -> new ResourceNotFoundException("Analysis not found: " + analysisId));
+                .orElseThrow(() -> new ResourceNotFoundException("No se ha encontrado la analítica (puede que se haya eliminado)"));
         return mapper.toResponse(a, clientContentBaseUrl(a.getId()));
     }
 
     public InputStream getContentForClient(Long analysisId) {
         Long clientId = getCurrentClientId();
         ClientAnalysis a = repository.findByIdAndClientIdAndActiveTrue(analysisId, clientId)
-                .orElseThrow(() -> new ResourceNotFoundException("Analysis not found: " + analysisId));
+                .orElseThrow(() -> new ResourceNotFoundException("No se ha encontrado la analítica (puede que se haya eliminado)"));
         return storage.load(a.getStorageKey());
     }
 
@@ -118,7 +118,7 @@ public class AnalysisService {
     public void deleteMyAnalysis(Long analysisId) {
         Long clientId = getCurrentClientId();
         ClientAnalysis a = repository.findByIdAndClientIdAndActiveTrue(analysisId, clientId)
-                .orElseThrow(() -> new ResourceNotFoundException("Analysis not found: " + analysisId));
+                .orElseThrow(() -> new ResourceNotFoundException("No se ha encontrado la analítica (puede que se haya eliminado)"));
         if (a.getStatus() == AnalysisStatus.REVIEWED) {
             throw new BusinessException("No se puede eliminar una analítica ya revisada.");
         }
@@ -222,7 +222,7 @@ public class AnalysisService {
     private ClientAnalysis getActiveOrThrow(Long id) {
         return repository.findById(id)
                 .filter(ClientAnalysis::getActive)
-                .orElseThrow(() -> new ResourceNotFoundException("Analysis not found: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("No se ha encontrado la analítica (puede que se haya eliminado)"));
     }
 
     private void assertTrainerAccessToClient(Long clientId) {

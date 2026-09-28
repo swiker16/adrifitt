@@ -120,7 +120,10 @@ export class ClientReport implements OnDestroy {
 
   constructor() {
     this.loadHistory();
-    this.reportService.form().subscribe({ next: (f) => this.form.set(f), error: () => undefined });
+    this.reportService.form().subscribe({
+      next: (f) => this.form.set(f),
+      error: (err) => this.notify.error(err, 'No se pudo preparar el formulario del seguimiento. Recarga la página antes de enviarlo.'),
+    });
   }
 
   onMeasure(key: string, event: Event): void {

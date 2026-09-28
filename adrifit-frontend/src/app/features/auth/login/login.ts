@@ -2,7 +2,7 @@ import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { InstallButton } from '../../../shared/components/install-button';
 import { ThemeToggle } from '../../../shared/components/theme-toggle';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { AuthService } from '../../../core/auth/auth.service';
 import { isPasskeyCancel, PasskeyService } from '../../../core/services/passkey.service';
@@ -24,6 +24,8 @@ export class Login implements OnInit, OnDestroy {
 
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
+  /** Sent here because the session expired (see AuthService.logout). */
+  readonly expired = inject(ActivatedRoute).snapshot.queryParamMap.get('sesion') === 'caducada';
   readonly showPassword = signal(false);
   /** Passkey button: only where the browser supports WebAuthn. */
   readonly passkeySupported = this.passkeys.isSupported();

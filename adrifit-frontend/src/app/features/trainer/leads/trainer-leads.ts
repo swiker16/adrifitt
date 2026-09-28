@@ -89,7 +89,10 @@ export class TrainerLeads implements OnInit {
 
   ngOnInit(): void {
     this.load();
-    this.planService.findAll(true).subscribe({ next: (p) => this.plans.set(p), error: () => undefined });
+    this.planService.findAll(true).subscribe({
+      next: (p) => this.plans.set(p),
+      error: (err) => this.notify.error(err, 'No se pudieron cargar los planes.'),
+    });
     const id = Number(this.route.snapshot.queryParamMap.get('id'));
     if (id) this.open(id);
   }

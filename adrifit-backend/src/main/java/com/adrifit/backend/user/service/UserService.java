@@ -20,6 +20,6 @@ public class UserService {
     public User getCurrentUser() {
         String username = SecurityUtils.getCurrentUsername();
         return userRepository.findByUsername(username)
-                .orElseThrow(() -> new ResourceNotFoundException("Current user not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("No se ha encontrado tu usuario. Vuelve a iniciar sesión."));
     }
 }

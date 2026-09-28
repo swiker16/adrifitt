@@ -7,27 +7,27 @@ import jakarta.validation.constraints.Past;
 import java.time.LocalDate;
 
 public record CreateClientRequest(
-        @NotBlank(message = "First name is required")
+        @NotBlank(message = "Indica el nombre")
         String firstName,
 
-        @NotBlank(message = "Last name is required")
+        @NotBlank(message = "Indica los apellidos")
         String lastName,
 
-        @NotBlank(message = "Phone is required")
+        @NotBlank(message = "Indica el teléfono")
         String phone,
 
-        @NotNull(message = "Birth date is required")
-        @Past(message = "Birth date must be in the past")
+        @NotNull(message = "Indica la fecha de nacimiento")
+        @Past(message = "La fecha de nacimiento tiene que ser anterior a hoy")
         LocalDate birthDate,
 
-        @NotBlank(message = "Objective is required")
+        @NotBlank(message = "Indica el objetivo")
         String objective,
 
-        @NotBlank(message = "Email is required")
-        @Email(message = "Email must be valid")
+        @NotBlank(message = "Indica el email")
+        @Email(message = "El email no es válido")
         String email,
 
-        @NotNull(message = "Plan id is required")
+        @NotNull(message = "Elige un plan")
         Long planId,
 
         /* Optional: defaults to the authenticated trainer. */

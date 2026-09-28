@@ -63,7 +63,7 @@ public class WorkoutService {
             boolean assigned = clientWorkoutRepository.findAllByClientIdOrderByAssignedAtDesc(clientId).stream()
                     .anyMatch(cw -> cw.getWorkout().getId().equals(id));
             if (!assigned) {
-                throw new ResourceNotFoundException("Workout not found with id: " + id);
+                throw new ResourceNotFoundException("No se ha encontrado la rutina (puede que se haya eliminado)");
             }
         }
         return workoutMapper.toResponse(workout);
@@ -82,7 +82,7 @@ public class WorkoutService {
                 .map(cw -> cw.getWorkout().getId().equals(workoutId))
                 .orElse(false);
         if (!isActive) {
-            throw new ResourceNotFoundException("Workout not found with id: " + workoutId);
+            throw new ResourceNotFoundException("No se ha encontrado la rutina (puede que se haya eliminado)");
         }
         subscriptionService.requireFeature(clientId, Plan::isPdfExportEnabled,
                 "Tu plan actual no incluye la exportación a PDF");
@@ -226,7 +226,7 @@ public class WorkoutService {
 
     private Workout getOrThrow(Long id) {
         return workoutRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Workout not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("No se ha encontrado la rutina (puede que se haya eliminado)"));
     }
 
     private void assertCanAccessClient(Long clientId) {

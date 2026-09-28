@@ -1,5 +1,7 @@
 package com.adrifit.backend.diet.service;
 
+import com.adrifit.backend.common.exception.BusinessException;
+
 import com.adrifit.backend.client.domain.Client;
 import com.adrifit.backend.client.service.ClientService;
 import com.adrifit.backend.common.exception.ResourceNotFoundException;
@@ -94,10 +96,10 @@ public class DietService {
     public void delete(Long id) {
         Diet diet = getOrThrow(id);
         if (clientDietRepository.existsByDiet_IdAndActiveTrue(id)) {
-            throw new IllegalStateException("No se puede eliminar una dieta activamente asignada a un cliente.");
+            throw new BusinessException("No se puede eliminar una dieta activamente asignada a un cliente.");
         }
         if (clientDietRepository.existsByDiet_Id(id)) {
-            throw new IllegalStateException("Esta dieta tiene historial de asignaciones. Desactívala en lugar de eliminarla.");
+            throw new BusinessException("Esta dieta tiene historial de asignaciones. Desactívala en lugar de eliminarla.");
         }
         dietRepository.delete(diet);
     }
@@ -224,7 +226,7 @@ public class DietService {
         Client client = clientService.getEntityById(clientId);
         Diet diet = getOrThrow(request.dietId());
         if (!diet.getActive()) {
-            throw new IllegalStateException("No se puede asignar una dieta inactiva.");
+            throw new BusinessException("No se puede asignar una dieta inactiva.");
         }
 
         clientDietRepository.findByClient_IdAndActiveTrue(clientId).ifPresent(cd -> {
@@ -340,7 +342,7 @@ public class DietService {
 
     private Diet getOrThrow(Long id) {
         return dietRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Diet not found: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("No se ha encontrado la dieta (puede que se haya eliminado)"));
     }
 
     @org.springframework.context.event.EventListener

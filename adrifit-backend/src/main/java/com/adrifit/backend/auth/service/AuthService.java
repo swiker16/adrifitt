@@ -52,7 +52,7 @@ public class AuthService {
                 new UsernamePasswordAuthenticationToken(username, request.password()));
 
         User user = userRepository.findByUsername(username)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado"));
         return issueToken(user);
     }
 
