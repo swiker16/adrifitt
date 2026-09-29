@@ -23,10 +23,19 @@ public class SpaceContext {
 
     private static final String ATTR = SpaceContext.class.getName() + ".sandbox";
 
+    private static volatile SpaceContext instance;
+
     private final JdbcTemplate jdbc;
 
     public SpaceContext(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
+        instance = this;
+    }
+
+    /** For entities (@PrePersist): the current request comes from the test trainer. */
+    public static boolean testTrainerNow() {
+        SpaceContext ctx = instance;
+        return ctx != null && ctx.isTestTrainer();
     }
 
     /**

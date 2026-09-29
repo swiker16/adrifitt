@@ -51,5 +51,33 @@ public class SandboxAccounts implements ApplicationRunner {
         if (clients > 0) {
             log.info("Test space: {} client(s) moved to the test space", clients);
         }
+        assignExistingLibraryOnce();
     }
+
+    /**
+     * Routines, diets and general tasks created before the test space existed were made during the
+     * tests (the real trainer had no account yet): they go to the test space, except the trainer's own
+     * templates that ship with the app. Done only once (app_settings flag).
+     */
+    private void assignExistingLibraryOnce() {
+        boolean testAccounts = Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT COUNT(*) > 0 FROM users WHERE sandbox = TRUE AND role = 'TRAINER'", Boolean.class));
+        boolean done = Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT COUNT(*) > 0 FROM app_settings WHERE setting_key = ?", Boolean.class, LIBRARY_DONE));
+        if (!testAccounts || done) {
+            return;
+        }
+        int w = jdbc.update("UPDATE workouts SET sandbox = TRUE WHERE sandbox = FALSE AND name <> ?", ADRI_WORKOUT);
+        int d = jdbc.update("UPDATE diets SET sandbox = TRUE WHERE sandbox = FALSE AND name <> ?", ADRI_DIET);
+        int t = jdbc.update("UPDATE trainer_tasks SET sandbox = TRUE WHERE sandbox = FALSE AND client_id IS NULL");
+        jdbc.update("INSERT INTO app_settings (setting_key, setting_value, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP)",
+                LIBRARY_DONE, "true");
+        log.info("Test space: existing library moved to the test space ({} routines, {} diets, {} general tasks); "
+                + "the trainer's templates that ship with the app stay his", w, d, t);
+    }
+
+    private static final String LIBRARY_DONE = "sandbox.library-assigned";
+    /** Templates from the trainer's PDFs (migration V8): they are his, not test data. */
+    private static final String ADRI_WORKOUT = "Hipertrofia 5 días · Adri";
+    private static final String ADRI_DIET = "Dieta ON/OFF · 15.000 y 13.000 pasos";
 }

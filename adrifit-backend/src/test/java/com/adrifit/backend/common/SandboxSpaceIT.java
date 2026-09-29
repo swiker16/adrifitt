@@ -88,6 +88,36 @@ class SandboxSpaceIT extends AbstractIntegrationTest {
         assertThat(normal.getBody()).containsEntry("sandbox", false);
     }
 
+    @Test
+    void libraryAndGeneralTasksOfTheTestTrainerAreOnlyHis() {
+        Long testWorkout = id(post("/api/workouts", Map.of("name", "Rutina de pruebas"), test));
+        Long testDiet = id(post("/api/trainer/diets", Map.of("name", "Dieta de pruebas"), test));
+        post("/api/tasks", Map.of("title", "Tarea de pruebas"), test);
+        Long realWorkout = id(post("/api/workouts", Map.of("name", "Rutina real"), real));
+
+        assertThat(getList("/api/workouts", real).getBody().toString()).contains("Rutina real").doesNotContain("Rutina de pruebas");
+        assertThat(getList("/api/trainer/diets", real).getBody().toString()).doesNotContain("Dieta de pruebas");
+        assertThat(getList("/api/tasks", real).getBody().toString()).doesNotContain("Tarea de pruebas");
+        assertThat(get("/api/workouts/" + testWorkout, real).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(get("/api/trainer/diets/" + testDiet, real).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+
+        assertThat(getList("/api/workouts", test).getBody().toString()).contains("Rutina de pruebas").doesNotContain("Rutina real");
+        assertThat(getList("/api/tasks", test).getBody().toString()).contains("Tarea de pruebas");
+        assertThat(get("/api/workouts/" + realWorkout, test).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void publicReviewsAreOnlyFromRealClients() {
+        createClient(real, "resena-real", "resena-real@mail.com", "secret123");
+        createClient(test, "resena-prueba", "resena-prueba@mail.com", "secret123");
+        post("/api/testimonials/me", Map.of("rating", 5, "content", "Reseña de un cliente real, estoy encantada con el plan"), login("resena-real", "secret123"));
+        post("/api/testimonials/me", Map.of("rating", 5, "content", "Reseña de un cliente de pruebas que nadie debe ver"), login("resena-prueba", "secret123"));
+        jdbc.update("UPDATE testimonials SET visible = TRUE");
+        String published = getList("/api/public/testimonials", null).getBody().toString();
+        assertThat(published).contains("cliente real").doesNotContain("cliente de pruebas");
+        assertThat(getList("/api/testimonials", real).getBody().toString()).doesNotContain("cliente de pruebas");
+    }
+
     private static List<Long> ids(List<Map<String, Object>> list) {
         return list.stream().map(c -> ((Number) c.get("id")).longValue()).toList();
     }

@@ -25,7 +25,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
  * Trainer to-do item, optionally linked to a client. REVIEW tasks are also generated automatically
  * when a client's periodic review is due.
  */
-@Filter(name = com.adrifit.backend.common.space.SpaceFilterConfig.FILTER, condition = "(client_id IS NULL OR client_id IN (SELECT sc.id FROM clients sc WHERE sc.sandbox = :sandbox))")
+@Filter(name = com.adrifit.backend.common.space.SpaceFilterConfig.FILTER, condition = "((client_id IS NULL AND sandbox = :sandbox) OR client_id IN (SELECT sc.id FROM clients sc WHERE sc.sandbox = :sandbox))")
 @Entity
 @Table(name = "trainer_tasks")
 @EntityListeners(AuditingEntityListener.class)
@@ -77,4 +77,15 @@ public class TrainerTask {
     @LastModifiedDate
     @Column(name = "updated_at")
     private Instant updatedAt;
+
+    /** Created by the test trainer (test space): only he sees it. Set on save. */
+    @Column(nullable = false)
+    private boolean sandbox;
+
+    @jakarta.persistence.PrePersist
+    void markSpace() {
+        if (!sandbox) {
+            sandbox = com.adrifit.backend.common.space.SpaceContext.testTrainerNow();
+        }
+    }
 }

@@ -3,6 +3,7 @@ package com.adrifit.backend.workout.domain;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import org.hibernate.annotations.Filter;
 import jakarta.persistence.EntityListeners;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
@@ -22,6 +23,7 @@ import lombok.Setter;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
+@Filter(name = com.adrifit.backend.common.space.SpaceFilterConfig.FILTER, condition = "sandbox = :sandbox")
 @Entity
 @Table(name = "workouts")
 @EntityListeners(AuditingEntityListener.class)
@@ -56,4 +58,15 @@ public class Workout {
     @OneToMany(mappedBy = "workout", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     @OrderBy("orderIndex ASC")
     private List<WorkoutExercise> exercises = new ArrayList<>();
+
+    /** Created by the test trainer (test space): only he sees it. Set on save. */
+    @Column(nullable = false)
+    private boolean sandbox;
+
+    @jakarta.persistence.PrePersist
+    void markSpace() {
+        if (!sandbox) {
+            sandbox = com.adrifit.backend.common.space.SpaceContext.testTrainerNow();
+        }
+    }
 }
