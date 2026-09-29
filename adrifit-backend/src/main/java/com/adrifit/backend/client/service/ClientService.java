@@ -57,6 +57,7 @@ public class ClientService {
     @Transactional
     public ClientCreatedResponse create(CreateClientRequest request) {
         String email = request.email().trim().toLowerCase();
+        space.releaseEmailFromTestAccounts(email);
         if (userRepository.existsByEmail(email)) {
             throw new BusinessException("Ya existe un usuario con ese email");
         }

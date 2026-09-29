@@ -104,6 +104,11 @@ public class PushNotificationService {
         sendToUsers(userRepository.findByRoleAndSandbox(Role.TRAINER, false).stream().map(User::getId).toList(), message);
     }
 
+    /** To the trainer(s) of a space (true = test space). */
+    public void sendToTrainersInSpace(boolean sandbox, PushMessage message) {
+        sendToUsers(userRepository.findByRoleAndSandbox(Role.TRAINER, sandbox).stream().map(User::getId).toList(), message);
+    }
+
     /** To the trainer(s) of the client's space: test clients only notify the test trainer. */
     public void sendToTrainersOf(Long clientId, PushMessage message) {
         boolean sandbox = clientRepository.findById(clientId).map(com.adrifit.backend.client.domain.Client::isSandbox).orElse(false);

@@ -64,6 +64,23 @@ public class SpaceContext {
         return trainerSpace().orElse(false);
     }
 
+    /**
+     * A real account needs an e-mail that a test account is using (e.g. the developer, who is also a
+     * real client): the test account gets an internal address instead (it still signs in with its
+     * username). Only from the real side, never the other way round.
+     */
+    public void releaseEmailFromTestAccounts(String email) {
+        if (email == null || isTestTrainer()) {
+            return;
+        }
+        int n = jdbc.update("UPDATE users SET email = CONCAT('prueba-', id, '@adrifit.invalid') "
+                + "WHERE sandbox = TRUE AND LOWER(email) = LOWER(?)", email.trim());
+        if (n > 0) {
+            org.slf4j.LoggerFactory.getLogger(SpaceContext.class)
+                    .info("Test space: a test account gave up the e-mail {} to a real account", email.trim());
+        }
+    }
+
     /** Settings shared with the real trainer (plans, bank account, questionnaires) can't be changed from the test account. */
     public void requireRealTrainer() {
         if (isTestTrainer()) {

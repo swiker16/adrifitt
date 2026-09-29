@@ -55,9 +55,10 @@ public class SandboxAccounts implements ApplicationRunner {
     }
 
     /**
-     * Routines, diets and general tasks created before the test space existed were made during the
-     * tests (the real trainer had no account yet): they go to the test space, except the trainer's own
-     * templates that ship with the app. Done only once (app_settings flag).
+     * Everything created before the test space existed was made during the tests (the real trainer had
+     * no account yet): routines, diets (the templates that ship with the app too: the real trainer
+     * starts from scratch), general tasks, website requests and their e-mails go to the test space.
+     * Only the plans stay shared. Done only once (app_settings flag).
      */
     private void assignExistingLibraryOnce() {
         boolean testAccounts = Boolean.TRUE.equals(jdbc.queryForObject(
@@ -67,17 +68,16 @@ public class SandboxAccounts implements ApplicationRunner {
         if (!testAccounts || done) {
             return;
         }
-        int w = jdbc.update("UPDATE workouts SET sandbox = TRUE WHERE sandbox = FALSE AND name <> ?", ADRI_WORKOUT);
-        int d = jdbc.update("UPDATE diets SET sandbox = TRUE WHERE sandbox = FALSE AND name <> ?", ADRI_DIET);
+        int w = jdbc.update("UPDATE workouts SET sandbox = TRUE WHERE sandbox = FALSE");
+        int d = jdbc.update("UPDATE diets SET sandbox = TRUE WHERE sandbox = FALSE");
         int t = jdbc.update("UPDATE trainer_tasks SET sandbox = TRUE WHERE sandbox = FALSE AND client_id IS NULL");
+        int l = jdbc.update("UPDATE leads SET sandbox = TRUE WHERE sandbox = FALSE");
+        int e = jdbc.update("UPDATE email_messages SET sandbox = TRUE WHERE sandbox = FALSE AND client_id IS NULL");
         jdbc.update("INSERT INTO app_settings (setting_key, setting_value, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP)",
                 LIBRARY_DONE, "true");
-        log.info("Test space: existing library moved to the test space ({} routines, {} diets, {} general tasks); "
-                + "the trainer's templates that ship with the app stay his", w, d, t);
+        log.info("Test space: everything created while testing moved to the test space ({} routines, {} diets, "
+                + "{} general tasks, {} website requests, {} e-mails); only the plans stay shared", w, d, t, l, e);
     }
 
-    private static final String LIBRARY_DONE = "sandbox.library-assigned";
-    /** Templates from the trainer's PDFs (migration V8): they are his, not test data. */
-    private static final String ADRI_WORKOUT = "Hipertrofia 5 días · Adri";
-    private static final String ADRI_DIET = "Dieta ON/OFF · 15.000 y 13.000 pasos";
+    private static final String LIBRARY_DONE = "sandbox.existing-data-assigned";
 }

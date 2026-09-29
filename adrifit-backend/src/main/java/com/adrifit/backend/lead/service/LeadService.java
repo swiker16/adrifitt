@@ -75,6 +75,7 @@ public class LeadService {
     private final ObjectMapper objectMapper;
     private final com.adrifit.backend.lead.questionnaire.QuestionnaireSupport questionnaires;
     private final LeadPhotoService photos;
+    private final com.adrifit.backend.common.space.SpaceContext space;
     private final com.adrifit.backend.lead.questionnaire.QuestionnaireTemplateService questionnaireTemplates;
     private final String notifyEmail;
     private final Map<String, Deque<Instant>> submissionsByIp = new ConcurrentHashMap<>();
@@ -85,10 +86,12 @@ public class LeadService {
                        EmailService emailService, EmailTemplates templates, ApplicationEventPublisher events,
                        ObjectMapper objectMapper, com.adrifit.backend.lead.questionnaire.QuestionnaireSupport questionnaires,
                        LeadPhotoService photos,
+                       com.adrifit.backend.common.space.SpaceContext space,
                        com.adrifit.backend.lead.questionnaire.QuestionnaireTemplateService questionnaireTemplates,
                        @Value("${adrifit.leads.notify-email:}") String notifyEmail) {
         this.questionnaires = questionnaires;
         this.questionnaireTemplates = questionnaireTemplates;
+        this.space = space;
         this.photos = photos;
         this.repository = repository;
         this.planRepository = planRepository;
@@ -120,12 +123,13 @@ public class LeadService {
         String firstName = request.firstName().trim();
 
         User existing = userRepository.findByEmail(email).orElse(null);
-        if (existing != null && existing.getRole() == Role.CLIENT) {
+        // Test accounts never stop a real request (see SpaceContext.releaseEmailFromTestAccounts).
+        if (existing != null && existing.getRole() == Role.CLIENT && !existing.isSandbox()) {
             emailService.queue(null, email, firstName, EmailType.LEAD_RECEIVED, "Ya tienes cuenta en AdriFitt",
                     templates.alreadyClient(firstName));
             return;
         }
-        if (repository.existsByEmailIgnoreCaseAndStatusIn(email, OPEN)) {
+        if (repository.existsByEmailIgnoreCaseAndStatusInAndSandboxFalse(email, OPEN)) {
             return;
         }
         Long planId = request.planId() != null && planRepository.existsById(request.planId()) ? request.planId() : null;
@@ -143,7 +147,7 @@ public class LeadService {
 
         emailService.queue(null, email, lead.fullName(), EmailType.LEAD_RECEIVED, "Hemos recibido tu solicitud",
                 templates.leadReceived(firstName));
-        notifyTrainers("Nueva solicitud de " + lead.fullName(), templates.leadNotification(lead.fullName(), email,
+        notifyTrainers(lead.isSandbox(), "Nueva solicitud de " + lead.fullName(), templates.leadNotification(lead.fullName(), email,
                 lead.getPhone(), lead.getObjective(), planName(planId)));
         events.publishEvent(new LeadReceived(lead.getId(), lead.fullName(), lead.getObjective()));
     }
@@ -192,9 +196,9 @@ public class LeadService {
         boolean flag = questionnaires.healthFlag(clean);
         emailService.queue(null, lead.getEmail(), lead.fullName(), EmailType.LEAD_RECEIVED, "Cuestionario recibido",
                 templates.questionnaireReceived(lead.getFirstName()));
-        notifyTrainers(lead.fullName() + " ha completado el cuestionario",
+        notifyTrainers(lead.isSandbox(), lead.fullName() + " ha completado el cuestionario",
                 templates.questionnaireCompletedNotification(lead.fullName(), flag));
-        events.publishEvent(new QuestionnaireCompleted(lead.getId(), lead.fullName(), flag));
+        events.publishEvent(new QuestionnaireCompleted(lead.getId(), lead.fullName(), flag, lead.isSandbox()));
     }
 
     // ── Trainer ─────────────────────────────────────────────────────────────
@@ -265,6 +269,9 @@ public class LeadService {
         Lead lead = getOrThrow(id);
         if (lead.getStatus() != LeadStatus.QUESTIONNAIRE_COMPLETED) {
             throw new BusinessException("Primero el cliente debe completar el cuestionario");
+        }
+        if (!lead.isSandbox()) {
+            space.releaseEmailFromTestAccounts(lead.getEmail());
         }
         if (userRepository.existsByEmail(lead.getEmail())) {
             throw new BusinessException("Ya existe una cuenta con el email " + lead.getEmail());
@@ -376,12 +383,13 @@ public class LeadService {
         }
     }
 
-    private void notifyTrainers(String subject, String html) {
-        if (!isBlank(notifyEmail)) {
+    /** To the trainer(s) of the request's space (website requests are the real trainer's). */
+    private void notifyTrainers(boolean sandbox, String subject, String html) {
+        if (!sandbox && !isBlank(notifyEmail)) {
             emailService.queue(null, notifyEmail.trim(), "AdriFitt", EmailType.LEAD_NOTIFICATION, subject, html);
             return;
         }
-        userRepository.findByRoleAndSandbox(Role.TRAINER, false).forEach(t ->
+        userRepository.findByRoleAndSandbox(Role.TRAINER, sandbox).forEach(t ->
                 emailService.queue(null, t.getEmail(), t.getUsername(), EmailType.LEAD_NOTIFICATION, subject, html));
     }
 

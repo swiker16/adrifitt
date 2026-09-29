@@ -21,7 +21,7 @@ import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 /** A person who asked to train with the trainer (not a client yet). */
-@Filter(name = com.adrifit.backend.common.space.SpaceFilterConfig.FILTER, condition = ":sandbox = false")
+@Filter(name = com.adrifit.backend.common.space.SpaceFilterConfig.FILTER, condition = "sandbox = :sandbox")
 @Entity
 @Table(name = "leads")
 @EntityListeners(AuditingEntityListener.class)
@@ -110,4 +110,8 @@ public class Lead {
     public String fullName() {
         return (firstName + " " + lastName).trim();
     }
+
+    /** Test space (requests / e-mails made while testing): only the test trainer sees it. */
+    @Column(nullable = false)
+    private boolean sandbox;
 }

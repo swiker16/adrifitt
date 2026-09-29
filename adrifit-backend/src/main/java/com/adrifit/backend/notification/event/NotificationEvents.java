@@ -61,6 +61,6 @@ public final class NotificationEvents {
     }
 
     /** A prospect answered the questionnaire. */
-    public record QuestionnaireCompleted(Long leadId, String name, boolean healthFlag) {
+    public record QuestionnaireCompleted(Long leadId, String name, boolean healthFlag, boolean sandbox) {
     }
 }

@@ -19,5 +19,8 @@ public interface LeadRepository extends JpaRepository<Lead, Long> {
 
     boolean existsByEmailIgnoreCaseAndStatusIn(String email, Collection<LeadStatus> statuses);
 
+    /** Open real request with that e-mail (requests made while testing don't count). */
+    boolean existsByEmailIgnoreCaseAndStatusInAndSandboxFalse(String email, Collection<LeadStatus> statuses);
+
     Optional<Lead> findFirstByClientIdOrderByCreatedAtDesc(Long clientId);
 }

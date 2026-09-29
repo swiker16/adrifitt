@@ -118,6 +118,40 @@ class SandboxSpaceIT extends AbstractIntegrationTest {
         assertThat(getList("/api/testimonials", real).getBody().toString()).doesNotContain("cliente de pruebas");
     }
 
+    @Test
+    void requestsMadeWhileTestingAndTheirEmailsAreOnlyForTheTestTrainer() {
+        post("/api/public/leads", Map.of("firstName", "Solicitud", "lastName", "Prueba", "email", "solicitud.prueba@mail.com",
+                "phone", "600111333", "objective", "Probando el formulario de la web", "consent", true, "sex", "HOMBRE"), null);
+        Long lead = count("SELECT MAX(id) FROM leads WHERE email = ?", "solicitud.prueba@mail.com");
+        jdbc.update("UPDATE leads SET sandbox = TRUE WHERE id = ?", lead);   // what SandboxAccounts does with old requests
+        jdbc.update("UPDATE email_messages SET sandbox = TRUE WHERE client_id IS NULL");
+
+        assertThat(getList("/api/leads", real).getBody().toString()).doesNotContain("solicitud.prueba@mail.com");
+        assertThat(get("/api/leads/" + lead, real).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(getList("/api/leads", test).getBody().toString()).contains("solicitud.prueba@mail.com");
+
+        // The test trainer carries on with it: the e-mail stays in the test space.
+        assertThat(post("/api/leads/" + lead + "/questionnaire", Map.of(), test).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(count("SELECT COUNT(*) FROM email_messages WHERE to_address = ? AND sandbox = FALSE", "solicitud.prueba@mail.com")).isZero();
+        assertThat(getList("/api/emails", real).getBody().toString()).doesNotContain("solicitud.prueba@mail.com");
+    }
+
+    @Test
+    void theDeveloperCanBeARealClientWithTheEmailOfATestAccount() {
+        // A test client uses the developer's e-mail…
+        Long testClient = createClient(test, "yo-pruebas", "yo@mail.com", "secret123");
+        // …and he asks to train for real with that same e-mail on the website.
+        assertThat(post("/api/public/leads", Map.of("firstName", "Iker", "lastName", "Real", "email", "yo@mail.com", "phone", "600222333",
+                "objective", "Quiero entrenar de verdad con Adri", "consent", true, "sex", "HOMBRE"), null).getStatusCode().is2xxSuccessful()).isTrue();
+        assertThat(getList("/api/leads", real).getBody().toString()).contains("yo@mail.com");
+
+        // Adri creates the account (same as accepting the request): the test account gives up the e-mail.
+        Long realClient = createClient(real, "yo-real", "yo@mail.com", "secret123");
+        assertThat(realClient).isNotNull();
+        assertThat(count("SELECT COUNT(*) FROM users u JOIN clients c ON c.user_id = u.id WHERE c.id = ? AND u.email LIKE 'prueba-%@adrifit.invalid'", testClient)).isEqualTo(1);
+        assertThat(login("yo-pruebas", "secret123")).isNotBlank();
+    }
+
     private static List<Long> ids(List<Map<String, Object>> list) {
         return list.stream().map(c -> ((Number) c.get("id")).longValue()).toList();
     }
