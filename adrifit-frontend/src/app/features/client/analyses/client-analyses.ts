@@ -1,5 +1,5 @@
 import { apiErrorMessage } from '../../../shared/utils/download';
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, effect } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
@@ -7,7 +7,8 @@ import { AnalysisService } from '../../../core/services/analysis.service';
 import { NotifyService } from '../../../core/services/notify.service';
 import { ClientAnalysis } from '../../../shared/models/analysis.model';
 
-@Component({
+
+import { drafts as draftStore } from '../../../shared/utils/drafts';@Component({
   selector: 'app-client-analyses',
   imports: [DatePipe, FormsModule, MatIconModule],
   templateUrl: './client-analyses.html',
@@ -32,6 +33,19 @@ export class ClientAnalyses {
   readonly fileError = signal<string | null>(null);
 
   constructor() {
+    // What was typed in the upload form survives leaving the page (the PDF has to be chosen again).
+    const d = draftStore.load<{ title: string; date: string; comment: string }>('analysis');
+    if (d) {
+      this.title.set(d.value.title ?? '');
+      this.analysisDate.set(d.value.date ?? '');
+      this.clientComment.set(d.value.comment ?? '');
+      this.showUpload.set(true);
+    }
+    effect(() => {
+      const v = { title: this.title(), date: this.analysisDate(), comment: this.clientComment() };
+      if (v.title.trim() || v.comment.trim()) draftStore.save('analysis', v);
+      else draftStore.clear('analysis');
+    });
     this.load();
   }
 

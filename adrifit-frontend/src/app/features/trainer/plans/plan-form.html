@@ -8,6 +8,7 @@
 
 <div class="content">
   <form class="editor narrow" [formGroup]="form" (ngSubmit)="save()">
+    <app-draft-notice [savedAt]="draftAt()" (discard)="discardDraft()" />
     @if (error()) {
       <div class="alert error"><mat-icon>error_outline</mat-icon> {{ error() }}</div>
     }

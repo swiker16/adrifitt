@@ -28,6 +28,7 @@
     </section>
   } @else {
     <!-- ── Form ── -->
+    <app-draft-notice [savedAt]="draftAt()" (discard)="discardDraft()" hint="Sigue donde lo dejaste y pulsa «Enviar seguimiento» cuando esté listo." />
     <form class="card checkin" (submit)="$event.preventDefault(); submit()" novalidate>
       <!-- Step 1: photos -->
       <section class="step">

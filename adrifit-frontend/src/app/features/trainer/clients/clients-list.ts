@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, DestroyRef } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { DatePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -11,11 +11,13 @@ import { Client, CreateClientRequest } from '../../../shared/models/client.model
 import { BillingPeriod, Plan } from '../../../shared/models/plan.model';
 import { PlanPricingPicker } from './plan-pricing-picker';
 
+import { autosaveForm, drafts as draftStore } from '../../../shared/utils/drafts';
+import { DraftNotice } from '../../../shared/components/draft-notice';
 type CopyKind = 'username' | 'password' | 'link' | 'both';
 
 @Component({
   selector: 'app-clients-list',
-  imports: [RouterLink, DatePipe, ReactiveFormsModule, MatIconModule, PlanPricingPicker],
+  imports: [RouterLink, DatePipe, ReactiveFormsModule, MatIconModule, PlanPricingPicker, DraftNotice],
   templateUrl: './clients-list.html',
   styleUrl: './clients-list.scss',
 })
@@ -75,7 +77,18 @@ export class ClientsList {
     planId:     this.fb.control<number | null>(null, Validators.required),
   });
 
+  /** When the new-client form was recovered from a draft. */
+  readonly draftAt = signal<number | null>(null);
+
   constructor() {
+    const d = draftStore.load<Record<string, unknown>>('client-new');
+    if (d) {
+      this.form.patchValue(d.value);
+      this.form.markAsDirty();
+      this.draftAt.set(d.savedAt);
+      this.showForm.set(true);
+    }
+    autosaveForm(this.form, () => 'client-new', inject(DestroyRef));
     this.load();
     this.planService.findAll(true).subscribe({
       next: (p) => this.plans.set([...p].sort((a, b) => a.monthlyPrice - b.monthlyPrice)),
@@ -107,7 +120,13 @@ export class ClientsList {
     if (!this.showForm()) this.resetForm();
   }
 
+  discardClientDraft(): void {
+    this.resetForm();
+  }
+
   private resetForm(): void {
+    draftStore.clear('client-new');
+    this.draftAt.set(null);
     this.form.reset();
     this.period.set('MONTHLY');
     this.special.set(false);
