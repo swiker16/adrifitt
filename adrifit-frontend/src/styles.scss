@@ -573,3 +573,8 @@ button, a, label, [role='button'] { touch-action: manipulation; }
   animation: rise 0.3s var(--ease) both;
 }
 .offline-banner mat-icon { color: #ff8a8e; flex-shrink: 0; }
+
+/* Phones: the page title scrolls away with the page (stuck at the top it took half the screen). */
+@media (max-width: 860px) {
+  .topbar { position: static; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+}

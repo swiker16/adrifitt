@@ -67,6 +67,17 @@ export class TrainerDashboard {
     return d.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
   });
 
+  /** Day opened in the calendar (all its payments and reviews: several clients can share a day). */
+  readonly dayDetail = signal<CalendarDay | null>(null);
+
+  openDay(day: CalendarDay): void {
+    if (day.payments.length || day.reviews.length) this.dayDetail.set(day);
+  }
+
+  dayTotal(day: CalendarDay): number {
+    return day.payments.reduce((sum, p) => sum + (p.amount ?? 0), 0);
+  }
+
   readonly calendarDays = computed((): CalendarDay[] => {
     const base = this.calendarMonth();
     const year = base.getFullYear();

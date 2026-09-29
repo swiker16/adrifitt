@@ -281,8 +281,14 @@ textarea { resize: vertical; width: 100%; }
   .profile-actions .btn, .pay-actions .btn { flex: 1 1 auto; }
   .profile-facts { grid-template-columns: 1fr 1fr; gap: 8px; }
   .fact { padding: 8px 10px; gap: 8px; }
-  .quick { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 14px 16px 0; }
-  .tabs-scroll { margin: 0 -16px; padding: 0 16px; }
+  /* Everything visible (nothing cut off at the edge of the screen): buttons two per row, tabs in a grid. */
+  .quick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding-top: 14px; }
+  .quick .quick-btn { justify-content: center; width: 100%; min-width: 0; }
+  .tabs-scroll { overflow: visible; margin: 0; padding: 0; }
+  .tabs-bar { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; border-radius: 18px; gap: 4px; }
+  .tab-btn { flex-direction: column; justify-content: center; gap: 2px; min-height: 52px; padding: 6px 4px; border-radius: 14px;
+    font-size: .72rem; white-space: normal; text-align: center; line-height: 1.15; }
+  .tab-btn mat-icon { font-size: 19px; width: 19px; height: 19px; }
   .summary-grid { grid-template-columns: 1fr; }
   .panel-body { padding: 16px; }
   .panel-head { padding: 14px 16px; }
@@ -358,3 +364,16 @@ textarea { resize: vertical; width: 100%; }
 .r-measures em { font-style: normal; font-weight: 700; margin-left: 3px; color: var(--text-subtle); }
 .r-measures em.down { color: var(--success-fg); }
 .r-measures em.up { color: var(--warning-fg); }
+
+/* Progress tab: loads of every exercise */
+.loads h2 { display: flex; align-items: center; gap: 8px; mat-icon { color: var(--brand); } }
+.load-row { padding: 12px 0; border-bottom: 1px solid var(--ink-100); &:last-of-type { border-bottom: none; } }
+.load-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin-bottom: 8px; }
+.load-head strong { font-size: .95rem; }
+.load-meta { font-size: .78rem; color: var(--text-muted); }
+.load-delta { font-style: normal; font-weight: 700; font-size: .78rem; margin-left: auto; color: var(--text-subtle);
+  &.up { color: var(--success-fg); } &.down { color: var(--warning-fg); } }
+.load-sets { display: flex; flex-wrap: wrap; gap: 6px; }
+.load-set { padding: 5px 10px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--ink-100); font-size: .82rem; white-space: nowrap;
+  b { color: var(--text); } i { font-style: normal; color: var(--text-muted); margin-left: 4px; } }
+.loads-more { margin-top: 12px; }
