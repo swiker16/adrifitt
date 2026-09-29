@@ -1,80 +1,68 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
-import { AuthService } from '../../../core/auth/auth.service';
 import { NotifyService } from '../../../core/services/notify.service';
 import { PaymentService } from '../../../core/services/payment.service';
 import { DeviceSettings } from '../../../shared/components/device-settings';
+import { PasswordCard } from '../../../shared/components/password-card';
 import { apiErrorMessage } from '../../../shared/utils/download';
 
 @Component({
   selector: 'app-trainer-settings',
-  imports: [DeviceSettings, FormsModule, MatIconModule],
+  imports: [DeviceSettings, FormsModule, MatIconModule, PasswordCard],
   template: `
     <div class="topbar">
       <div>
         <div class="page-title">Ajustes</div>
-        <div class="subtitle">Cuenta para cobrar, tu contraseña, apariencia, passkey y notificaciones de este dispositivo</div>
+        <div class="subtitle">Tu cuenta para cobrar, tu contraseña y este dispositivo</div>
       </div>
     </div>
     <div class="content">
-      <form class="panel password" (ngSubmit)="saveBank()" novalidate>
-        <div class="panel-head"><h2><mat-icon>account_balance</mat-icon> Cuenta para transferencias</h2></div>
-        <div class="pw-body">
-          <p class="hint">Los clientes ven estos datos en su suscripción para pagarte por transferencia.</p>
+      <div class="settings">
+        <h2 class="settings-section">Cobros</h2>
+        <form class="block" (ngSubmit)="saveBank()" novalidate>
+          <header class="block-head">
+            <div class="ico"><mat-icon>account_balance</mat-icon></div>
+            <div>
+              <h3>Cuenta para transferencias</h3>
+              <p>Tus clientes ven estos datos en su suscripción para pagarte.</p>
+            </div>
+          </header>
           @if (bankExample()) {
-            <div class="alert info"><mat-icon>info</mat-icon><span>Ahora mismo los clientes ven una cuenta de ejemplo. Pon la tuya y guarda.</span></div>
+            <div class="alert info"><mat-icon>info</mat-icon><span>Ahora mismo tus clientes ven una cuenta de ejemplo. Pon la tuya y guarda.</span></div>
           }
-          <div class="field">
-            <label for="bank-holder">Titular</label>
-            <input id="bank-holder" name="holder" [(ngModel)]="bankHolder" maxlength="120" autocomplete="name" />
-          </div>
-          <div class="field">
-            <label for="bank-iban">IBAN</label>
-            <input id="bank-iban" name="iban" [(ngModel)]="bankIban" maxlength="42" placeholder="ES00 0000 0000 0000 0000 0000" autocapitalize="characters" />
-          </div>
-          <div class="field">
-            <label for="bank-name">Banco (opcional)</label>
-            <input id="bank-name" name="bankName" [(ngModel)]="bankName" maxlength="80" />
+          <div class="bank-fields">
+            <div class="field">
+              <label for="bank-holder">Titular</label>
+              <input id="bank-holder" name="holder" [(ngModel)]="bankHolder" maxlength="120" autocomplete="name" />
+            </div>
+            <div class="field">
+              <label for="bank-name">Banco (opcional)</label>
+              <input id="bank-name" name="bankName" [(ngModel)]="bankName" maxlength="80" />
+            </div>
+            <div class="field full">
+              <label for="bank-iban">IBAN</label>
+              <input id="bank-iban" name="iban" [(ngModel)]="bankIban" maxlength="42" placeholder="ES00 0000 0000 0000 0000 0000"
+                     autocapitalize="characters" inputmode="text" />
+            </div>
           </div>
           @if (bankError()) { <div class="alert error"><mat-icon>error</mat-icon><span>{{ bankError() }}</span></div> }
           <button type="submit" class="btn btn-primary" [disabled]="bankSaving()">
             <mat-icon>save</mat-icon> {{ bankSaving() ? 'Guardando…' : 'Guardar cuenta' }}
           </button>
-        </div>
-      </form>
+        </form>
 
-      <form class="panel password" (ngSubmit)="changePassword()" novalidate>
-        <div class="panel-head"><h2><mat-icon>lock_reset</mat-icon> Cambiar contraseña</h2></div>
-        <div class="pw-body">
-          <input type="text" name="username" [value]="username" autocomplete="username" hidden />
-          <div class="field">
-            <label for="pw-current">Contraseña actual</label>
-            <input id="pw-current" type="password" name="current" [(ngModel)]="current" autocomplete="current-password" />
-          </div>
-          <div class="field">
-            <label for="pw-new">Nueva contraseña</label>
-            <input id="pw-new" type="password" name="next" [(ngModel)]="next" autocomplete="new-password" minlength="8" />
-            <span class="hint">Al menos 8 caracteres.</span>
-          </div>
-          <div class="field">
-            <label for="pw-repeat">Repite la nueva contraseña</label>
-            <input id="pw-repeat" type="password" name="repeat" [(ngModel)]="repeat" autocomplete="new-password" />
-          </div>
-          @if (error()) { <div class="alert error"><mat-icon>error</mat-icon><span>{{ error() }}</span></div> }
-          <button type="submit" class="btn btn-primary" [disabled]="saving()">
-            <mat-icon>lock_reset</mat-icon> {{ saving() ? 'Guardando…' : 'Cambiar contraseña' }}
-          </button>
-        </div>
-      </form>
+        <h2 class="settings-section">Seguridad</h2>
+        <app-password-card />
 
-      <app-device-settings class="device-settings" [shareLink]="true" />
+        <h2 class="settings-section">App y dispositivo</h2>
+        <app-device-settings class="device-settings" [shareLink]="true" />
+      </div>
     </div>
   `,
   styleUrl: './trainer-settings.scss',
 })
 export class TrainerSettings {
-  private readonly auth = inject(AuthService);
   private readonly notify = inject(NotifyService);
   private readonly payments = inject(PaymentService);
 
@@ -96,7 +84,7 @@ export class TrainerSettings {
           this.bankName = b.bankName ?? '';
         }
       },
-      error: () => {},
+      error: (err) => this.bankError.set(apiErrorMessage(err, 'No se pudo cargar la cuenta para transferencias.')),
     });
   }
 
@@ -117,41 +105,6 @@ export class TrainerSettings {
       error: (err) => {
         this.bankSaving.set(false);
         this.bankError.set(apiErrorMessage(err, 'No se pudo guardar la cuenta.'));
-      },
-    });
-  }
-
-  readonly username = this.auth.user()?.username ?? '';
-  readonly saving = signal(false);
-  readonly error = signal<string | null>(null);
-  current = '';
-  next = '';
-  repeat = '';
-
-  changePassword(): void {
-    this.error.set(null);
-    if (!this.current || !this.next) {
-      this.error.set('Rellena la contraseña actual y la nueva.');
-      return;
-    }
-    if (this.next.length < 8) {
-      this.error.set('La nueva contraseña debe tener al menos 8 caracteres.');
-      return;
-    }
-    if (this.next !== this.repeat) {
-      this.error.set('Las contraseñas nuevas no coinciden.');
-      return;
-    }
-    this.saving.set(true);
-    this.auth.changePassword({ currentPassword: this.current, newPassword: this.next }).subscribe({
-      next: () => {
-        this.saving.set(false);
-        this.current = this.next = this.repeat = '';
-        this.notify.success('Contraseña cambiada');
-      },
-      error: (err) => {
-        this.saving.set(false);
-        this.error.set(apiErrorMessage(err, 'No se pudo cambiar la contraseña.'));
       },
     });
   }

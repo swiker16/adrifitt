@@ -92,6 +92,7 @@
           @if (form.controls.password.touched && form.controls.password.invalid) {
             <small class="err">La contraseña es obligatoria.</small>
           }
+          <a routerLink="/recuperar-contrasena" class="forgot">¿Has olvidado tu contraseña?</a>
         </div>
 
         <button type="submit" class="btn btn-primary btn-lg btn-block" [disabled]="loading()">

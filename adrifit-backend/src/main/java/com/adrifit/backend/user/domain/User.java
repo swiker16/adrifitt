@@ -61,4 +61,11 @@ public class User {
 
     @Column(name = "activation_expires_at")
     private java.time.Instant activationExpiresAt;
+
+    /** "¿Has olvidado tu contraseña?": hash of the single-use link token and when it expires. */
+    @Column(name = "reset_token_hash", length = 64, unique = true)
+    private String resetTokenHash;
+
+    @Column(name = "reset_expires_at")
+    private java.time.Instant resetExpiresAt;
 }

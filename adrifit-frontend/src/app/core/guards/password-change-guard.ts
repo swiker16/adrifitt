@@ -9,8 +9,8 @@ import { AuthService } from '../auth/auth.service';
 export const passwordChangeGuard: CanActivateChildFn = (_route, state) => {
   const auth = inject(AuthService);
   const router = inject(Router);
-  if (!auth.mustChangePassword() || state.url.startsWith('/client/profile')) {
+  if (!auth.mustChangePassword() || state.url.startsWith('/client/settings')) {
     return true;
   }
-  return router.createUrlTree(['/client/profile']);
+  return router.createUrlTree(['/client/settings']);
 };

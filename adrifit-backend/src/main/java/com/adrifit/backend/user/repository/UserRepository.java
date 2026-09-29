@@ -21,4 +21,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findByWebauthnUserHandle(String webauthnUserHandle);
 
     Optional<User> findByActivationTokenHash(String activationTokenHash);
+
+    Optional<User> findByResetTokenHash(String resetTokenHash);
+
+    Optional<User> findByEmailIgnoreCase(String email);
 }

@@ -165,6 +165,17 @@ public class EmailTemplates {
                         + button("Entrar en mi área", publicUrl + "/login"));
     }
 
+    /** "¿Has olvidado tu contraseña?": link to choose a new one (valid for one hour). */
+    public String passwordResetLink(String firstName, String username, String link) {
+        return layout("Restablece tu contraseña",
+                p("Hola " + esc(firstName) + ",")
+                        + p("Hemos recibido una petición para cambiar la contraseña de tu cuenta de AdriFitt "
+                                + "(usuario <strong>" + esc(username) + "</strong>).")
+                        + button("Elegir una contraseña nueva", link)
+                        + p("El enlace sirve una sola vez y caduca en 1 hora.")
+                        + p("Si no lo has pedido tú, ignora este email: tu contraseña no cambia."));
+    }
+
     public String link(String path) {
         return publicUrl + path;
     }

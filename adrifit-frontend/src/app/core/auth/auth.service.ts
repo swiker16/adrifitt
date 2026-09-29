@@ -47,6 +47,21 @@ export class AuthService {
     return this.http.get<MeResponse>(`${API_BASE_URL}/auth/me`);
   }
 
+  // ── "¿Has olvidado tu contraseña?" ─────────────────────────────────────
+
+  requestPasswordReset(emailOrUsername: string): Observable<void> {
+    return this.http.post<void>(`${API_BASE_URL}/public/password-reset`, { emailOrUsername });
+  }
+
+  passwordResetInfo(token: string): Observable<{ firstName: string; username: string }> {
+    return this.http.get<{ firstName: string; username: string }>(`${API_BASE_URL}/public/password-reset/${encodeURIComponent(token)}`);
+  }
+
+  /** Sets the new password; the answer signs the user in (see completeLogin). */
+  resetPassword(token: string, password: string): Observable<AuthResponse> {
+    return this.http.post<AuthResponse>(`${API_BASE_URL}/public/password-reset/${encodeURIComponent(token)}`, { password });
+  }
+
   changePassword(request: ChangePasswordRequest): Observable<void> {
     return this.http.post<void>(`${API_BASE_URL}/auth/change-password`, request).pipe(
       tap(() => {
@@ -94,7 +109,7 @@ export class AuthService {
   homeUrl(): string {
     const role = this.role();
     if (role === 'TRAINER') return '/trainer/dashboard';
-    if (role === 'CLIENT') return this.mustChangePassword() ? '/client/profile' : '/client/dashboard';
+    if (role === 'CLIENT') return this.mustChangePassword() ? '/client/settings' : '/client/dashboard';
     return '/login';
   }
 

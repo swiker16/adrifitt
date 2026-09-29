@@ -74,6 +74,9 @@
       <a routerLink="/client/profile" routerLinkActive="active" (click)="closeMenu()">
         <mat-icon>person</mat-icon> <span>Perfil</span>
       </a>
+      <a routerLink="/client/settings" routerLinkActive="active" (click)="closeMenu()">
+        <mat-icon>settings</mat-icon> <span>Ajustes</span>
+      </a>
       @if (install.available()) {
         <a class="install-link" role="button" tabindex="0" (click)="closeMenu(); installer.start()" (keydown.enter)="installer.start()">
           <mat-icon>install_mobile</mat-icon> <span>Instalar la app</span>
