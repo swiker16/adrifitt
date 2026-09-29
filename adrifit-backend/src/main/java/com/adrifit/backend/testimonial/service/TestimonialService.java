@@ -35,7 +35,7 @@ public class TestimonialService {
     }
 
     public List<PublicTestimonial> findPublic() {
-        return repository.findByVisibleTrueOrderByCreatedAtDesc().stream()
+        return repository.findPublicReal().stream()
                 .map(t -> new PublicTestimonial(t.getId(), t.getAuthorName(), t.getPlanName(), t.getRating(),
                         t.getContent(), t.getCreatedAt()))
                 .toList();

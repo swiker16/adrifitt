@@ -52,7 +52,7 @@ public class NotificationDispatcher {
                 push.sendToClient(e.clientId(), new PushMessage("💬 Mensaje de tu entrenador", preview(e.preview()),
                         "/client/messages", "chat"));
             } else {
-                push.sendToTrainers(new PushMessage("💬 " + name(e.clientId()), preview(e.preview()),
+                push.sendToTrainersOf(e.clientId(), new PushMessage("💬 " + name(e.clientId()), preview(e.preview()),
                         "/trainer/messages?clientId=" + e.clientId(), "chat-" + e.clientId()));
             }
         });
@@ -77,7 +77,7 @@ public class NotificationDispatcher {
     @Async
     @TransactionalEventListener(fallbackExecution = true)
     public void onPaymentReceived(PaymentReceived e) {
-        safely(() -> push.sendToTrainers(new PushMessage("✅ Pago recibido",
+        safely(() -> push.sendToTrainersOf(e.clientId(), new PushMessage("✅ Pago recibido",
                 name(e.clientId()) + " ha pagado " + EmailTemplates.money(e.amount()) + " con " + e.methodLabel() + ".",
                 "/trainer/payments?clientId=" + e.clientId(), "payment-" + e.clientId())));
     }
@@ -85,7 +85,7 @@ public class NotificationDispatcher {
     @Async
     @TransactionalEventListener(fallbackExecution = true)
     public void onReportSubmitted(ReportSubmitted e) {
-        safely(() -> push.sendToTrainers(new PushMessage("📸 Nuevo seguimiento",
+        safely(() -> push.sendToTrainersOf(e.clientId(), new PushMessage("📸 Nuevo seguimiento",
                 name(e.clientId()) + " ha enviado su seguimiento. ¡Toca revisarlo!",
                 "/trainer/reports", "report-" + e.clientId())));
     }
@@ -116,7 +116,7 @@ public class NotificationDispatcher {
                 push.sendToClient(e.clientId(), new PushMessage("🎬 Tu entrenador te ha enviado un vídeo",
                         e.exerciseName() + ": mira cómo se hace la técnica.", "/client/videos", "video"));
             } else {
-                push.sendToTrainers(new PushMessage("🎬 Vídeo de técnica de " + name(e.clientId()),
+                push.sendToTrainersOf(e.clientId(), new PushMessage("🎬 Vídeo de técnica de " + name(e.clientId()),
                         e.exerciseName() + " · pendiente de corregir.",
                         "/trainer/videos?clientId=" + e.clientId(), "video-" + e.clientId()));
             }
@@ -154,7 +154,7 @@ public class NotificationDispatcher {
     @Async
     @TransactionalEventListener(fallbackExecution = true)
     public void onTransferNotified(TransferNotified e) {
-        safely(() -> push.sendToTrainers(new PushMessage("🏦 " + name(e.clientId()) + " ha hecho una transferencia",
+        safely(() -> push.sendToTrainersOf(e.clientId(), new PushMessage("🏦 " + name(e.clientId()) + " ha hecho una transferencia",
                 EmailTemplates.money(e.amount()) + " · " + e.concept() + ". Confírmala cuando llegue a tu cuenta.",
                 "/trainer/payments?clientId=" + e.clientId(), "transfer-" + e.paymentId())));
     }

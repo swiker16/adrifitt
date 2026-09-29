@@ -381,7 +381,7 @@ public class LeadService {
             emailService.queue(null, notifyEmail.trim(), "AdriFitt", EmailType.LEAD_NOTIFICATION, subject, html);
             return;
         }
-        userRepository.findByRole(Role.TRAINER).forEach(t ->
+        userRepository.findByRoleAndSandbox(Role.TRAINER, false).forEach(t ->
                 emailService.queue(null, t.getEmail(), t.getUsername(), EmailType.LEAD_NOTIFICATION, subject, html));
     }
 

@@ -2,6 +2,7 @@ package com.adrifit.backend.task.domain;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import org.hibernate.annotations.Filter;
 import jakarta.persistence.EntityListeners;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -24,6 +25,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
  * Trainer to-do item, optionally linked to a client. REVIEW tasks are also generated automatically
  * when a client's periodic review is due.
  */
+@Filter(name = com.adrifit.backend.common.space.SpaceFilterConfig.FILTER, condition = "(client_id IS NULL OR client_id IN (SELECT sc.id FROM clients sc WHERE sc.sandbox = :sandbox))")
 @Entity
 @Table(name = "trainer_tasks")
 @EntityListeners(AuditingEntityListener.class)

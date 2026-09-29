@@ -16,16 +16,21 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class PlanService {
 
+    private final com.adrifit.backend.common.space.SpaceContext space;
+
     private final PlanRepository planRepository;
     private final PlanMapper planMapper;
 
-    public PlanService(PlanRepository planRepository, PlanMapper planMapper) {
+    public PlanService(PlanRepository planRepository, PlanMapper planMapper,
+            com.adrifit.backend.common.space.SpaceContext space) {
+        this.space = space;
         this.planRepository = planRepository;
         this.planMapper = planMapper;
     }
 
     @Transactional
     public PlanResponse create(CreatePlanRequest request) {
+        space.requireRealTrainer();
         if (planRepository.existsByNameIgnoreCase(request.name())) {
             throw new BusinessException("Ya existe un plan con ese nombre");
         }
@@ -61,6 +66,7 @@ public class PlanService {
 
     @Transactional
     public PlanResponse update(Long id, UpdatePlanRequest request) {
+        space.requireRealTrainer();
         Plan plan = getPlanOrThrow(id);
         plan.setName(request.name());
         plan.setDescription(request.description());
@@ -81,6 +87,7 @@ public class PlanService {
 
     @Transactional
     public PlanResponse setActive(Long id, boolean active) {
+        space.requireRealTrainer();
         Plan plan = getPlanOrThrow(id);
         plan.setActive(active);
         return planMapper.toResponse(planRepository.save(plan));
@@ -88,6 +95,7 @@ public class PlanService {
 
     @Transactional
     public void deletePermanently(Long id) {
+        space.requireRealTrainer();
         Plan plan = getPlanOrThrow(id);
         if (planRepository.countActiveSubscriptionsByPlanId(id) > 0) {
             throw new BusinessException("No se puede eliminar un plan con suscripciones activas");

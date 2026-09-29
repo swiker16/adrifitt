@@ -1,0 +1,94 @@
+package com.adrifit.backend.common;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.adrifit.backend.support.AbstractIntegrationTest;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
+
+/**
+ * Test space: the test trainer and his clients never see the real trainer's clients, and the real
+ * trainer never sees them.
+ */
+class SandboxSpaceIT extends AbstractIntegrationTest {
+
+    private static final String TEST_TRAINER = "trainer-pruebas";
+    private static final String TEST_PASSWORD = "pruebas-123";
+
+    private String real;
+    private String test;
+
+    @BeforeEach
+    void setUp() {
+        real = trainerToken();
+        if (count("SELECT COUNT(*) FROM users WHERE username = ?", TEST_TRAINER) == 0) {
+            jdbc.update("INSERT INTO users (username, email, password, role, must_change_password, sandbox) "
+                            + "VALUES (?, ?, ?, 'TRAINER', FALSE, TRUE)",
+                    TEST_TRAINER, "pruebas@adrifit.com", passwordEncoder.encode(TEST_PASSWORD));
+        }
+        test = login(TEST_TRAINER, TEST_PASSWORD);
+    }
+
+    @Test
+    void eachTrainerOnlySeesHisOwnClients() {
+        Long realClient = createClient(real, "real1", "real1@mail.com", "secret123");
+        Long testClient = createClient(test, "prueba1", "prueba1@mail.com", "secret123");
+        assertThat(count("SELECT COUNT(*) FROM clients WHERE id = ? AND sandbox = TRUE", testClient)).isEqualTo(1);
+        assertThat(count("SELECT COUNT(*) FROM users u JOIN clients c ON c.user_id = u.id WHERE c.id = ? AND u.sandbox = TRUE", testClient)).isEqualTo(1);
+
+        assertThat(ids(getList("/api/clients", real).getBody())).contains(realClient).doesNotContain(testClient);
+        assertThat(ids(getList("/api/clients", test).getBody())).containsExactly(testClient);
+
+        // Not even by id (detail, sub-resources, chat).
+        assertThat(get("/api/clients/" + testClient, real).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(get("/api/clients/" + testClient + "/workout-logs", real).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(get("/api/messages/clients/" + realClient, test).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(get("/api/clients/" + realClient, real).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(get("/api/clients/" + testClient, test).getStatusCode()).isEqualTo(HttpStatus.OK);
+    }
+
+    @Test
+    void checkInsPaymentsAndMessagesStayInTheirSpace() {
+        createClient(real, "real2", "real2@mail.com", "secret123");
+        createClient(test, "prueba2", "prueba2@mail.com", "secret123");
+        assertThat(submitReport(login("real2", "secret123"), 70.5, "real", 4).getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(submitReport(login("prueba2", "secret123"), 60.5, "prueba", 4).getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        post("/api/messages/me", Map.of("content", "Hola desde pruebas"), login("prueba2", "secret123"));
+
+        assertThat(getList("/api/reports", real).getBody()).extracting(r -> r.get("comments")).containsExactly("real");
+        assertThat(getList("/api/reports", test).getBody()).extracting(r -> r.get("comments")).containsExactly("prueba");
+        assertThat(getList("/api/payments", real).getBody()).allSatisfy(p -> assertThat(p.toString()).doesNotContain("prueba2"));
+        assertThat(getList("/api/messages/conversations", real).getBody().toString()).doesNotContain("Hola desde pruebas");
+        assertThat(getList("/api/messages/conversations", test).getBody().toString()).contains("Hola desde pruebas");
+    }
+
+    @Test
+    void websiteRequestsAreForTheRealTrainerOnly_andSharedSettingsAreReadOnlyForTheTestOne() {
+        post("/api/public/leads", Map.of("firstName", "Web", "lastName", "Cliente", "email", "web@mail.com", "phone", "600111222",
+                "objective", "Quiero ponerme en forma este año", "consent", true, "sex", "MUJER"), null);
+        assertThat(getList("/api/leads", real).getBody()).isNotEmpty();
+        assertThat(getList("/api/leads", test).getBody()).isEmpty();
+
+        var plan = post("/api/plans", Map.of("name", "Plan pruebas", "monthlyPrice", 10, "reviewFrequencyDays", 7), test);
+        assertThat(plan.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat((String) plan.getBody().get("message")).contains("cuenta de pruebas");
+        assertThat(put("/api/payments/bank-details", Map.of("holder", "X", "iban", "ES9121000418450200051332"), test).getStatusCode())
+                .isEqualTo(HttpStatus.CONFLICT);
+        assertThat(getList("/api/plans", test).getStatusCode()).isEqualTo(HttpStatus.OK);
+    }
+
+    @Test
+    void loginSaysItIsTheTestAccount() {
+        var r = post("/api/auth/login", Map.of("username", TEST_TRAINER, "password", TEST_PASSWORD), null);
+        assertThat(r.getBody()).containsEntry("sandbox", true);
+        var normal = post("/api/auth/login", Map.of("username", TRAINER_USERNAME, "password", TRAINER_PASSWORD), null);
+        assertThat(normal.getBody()).containsEntry("sandbox", false);
+    }
+
+    private static List<Long> ids(List<Map<String, Object>> list) {
+        return list.stream().map(c -> ((Number) c.get("id")).longValue()).toList();
+    }
+}

@@ -2,6 +2,9 @@ package com.adrifit.backend.client.domain;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import org.hibernate.annotations.Filter;
+import org.hibernate.annotations.FilterDef;
+import org.hibernate.annotations.ParamDef;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -17,6 +20,8 @@ import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 import jakarta.persistence.EntityListeners;
 
+@FilterDef(name = com.adrifit.backend.common.space.SpaceFilterConfig.FILTER, parameters = @ParamDef(name = "sandbox", type = Boolean.class))
+@Filter(name = com.adrifit.backend.common.space.SpaceFilterConfig.FILTER, condition = "sandbox = :sandbox")
 @Entity
 @Table(name = "clients")
 @EntityListeners(AuditingEntityListener.class)
@@ -58,6 +63,10 @@ public class Client {
 
     @Column(name = "trainer_id")
     private Long trainerId;
+
+    /** Test client (test space): only the test trainer sees it. */
+    @Column(nullable = false)
+    private boolean sandbox;
 
     @Column(name = "photo_base64", columnDefinition = "TEXT")
     private String photoBase64;

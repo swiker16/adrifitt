@@ -99,8 +99,15 @@ public class PushNotificationService {
         clientRepository.findById(clientId).ifPresent(c -> sendToUsers(List.of(c.getUserId()), message));
     }
 
+    /** To the real trainer (website requests, questionnaires). */
     public void sendToTrainers(PushMessage message) {
-        sendToUsers(userRepository.findByRole(Role.TRAINER).stream().map(User::getId).toList(), message);
+        sendToUsers(userRepository.findByRoleAndSandbox(Role.TRAINER, false).stream().map(User::getId).toList(), message);
+    }
+
+    /** To the trainer(s) of the client's space: test clients only notify the test trainer. */
+    public void sendToTrainersOf(Long clientId, PushMessage message) {
+        boolean sandbox = clientRepository.findById(clientId).map(com.adrifit.backend.client.domain.Client::isSandbox).orElse(false);
+        sendToUsers(userRepository.findByRoleAndSandbox(Role.TRAINER, sandbox).stream().map(User::getId).toList(), message);
     }
 
     /** @return number of devices the message was delivered to */

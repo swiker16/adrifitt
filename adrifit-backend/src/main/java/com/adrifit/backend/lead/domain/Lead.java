@@ -2,6 +2,7 @@ package com.adrifit.backend.lead.domain;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import org.hibernate.annotations.Filter;
 import jakarta.persistence.EntityListeners;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -20,6 +21,7 @@ import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 /** A person who asked to train with the trainer (not a client yet). */
+@Filter(name = com.adrifit.backend.common.space.SpaceFilterConfig.FILTER, condition = ":sandbox = false")
 @Entity
 @Table(name = "leads")
 @EntityListeners(AuditingEntityListener.class)

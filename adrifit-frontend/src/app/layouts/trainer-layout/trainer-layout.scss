@@ -1,1 +1,11 @@
 @use '../shell';
+
+/* Test account: always visible, so it is never mistaken for the real trainer's account. */
+.test-ribbon {
+  position: fixed; z-index: 300; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%); display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 12px; border-radius: 999px; white-space: nowrap;
+  background: #6d28d9; color: #fff; font-size: 0.78rem; font-weight: 700;
+  box-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.6); pointer-events: none;
+}
+.test-ribbon mat-icon { font-size: 16px; width: 16px; height: 16px; }

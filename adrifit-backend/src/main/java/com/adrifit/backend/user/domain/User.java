@@ -46,6 +46,11 @@ public class User {
     @ColumnDefault("false")
     private boolean mustChangePassword;
 
+    /** Test account (test space, see SpaceContext). */
+    @Column(nullable = false)
+    @ColumnDefault("false")
+    private boolean sandbox;
+
     /** Random WebAuthn user handle (base64url), created with the first passkey. */
     @Column(name = "webauthn_user_handle", length = 100, unique = true)
     private String webauthnUserHandle;

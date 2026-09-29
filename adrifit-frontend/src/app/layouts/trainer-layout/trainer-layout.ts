@@ -24,6 +24,8 @@ export class TrainerLayout {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly username = computed(() => this.auth.user()?.username ?? 'Entrenador');
+  /** Test trainer: sees only test clients (and the real trainer never sees them). */
+  readonly isTest = this.auth.isTestAccount;
   readonly initials = computed(() => (this.auth.user()?.username ?? 'T').slice(0, 2));
   readonly menuOpen = signal(false);
 

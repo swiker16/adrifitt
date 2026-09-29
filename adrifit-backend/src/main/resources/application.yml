@@ -49,6 +49,10 @@ server:
   port: ${SERVER_PORT:8080}
 
 adrifit:
+  # Test accounts (test space): a test trainer and test clients that the real trainer never sees,
+  # and who never see his clients. Comma-separated usernames; see SandboxAccounts.
+  sandbox:
+    usernames: ${SANDBOX_USERNAMES:}
   # First trainer account, created only when it does not exist yet. Without TRAINER_PASSWORD a
   # random password is generated and printed once in the log.
   bootstrap:

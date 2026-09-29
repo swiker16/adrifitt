@@ -33,6 +33,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class QuestionnaireTemplateService {
 
+    private final com.adrifit.backend.common.space.SpaceContext space;
+
     private static final String KEY = "questionnaire.template.";
     private static final SecureRandom RANDOM = new SecureRandom();
 
@@ -55,7 +57,9 @@ public class QuestionnaireTemplateService {
     private final AppSettingRepository settings;
     private final ObjectMapper json;
 
-    public QuestionnaireTemplateService(AppSettingRepository settings, ObjectMapper json) {
+    public QuestionnaireTemplateService(AppSettingRepository settings, ObjectMapper json,
+            com.adrifit.backend.common.space.SpaceContext space) {
+        this.space = space;
         this.settings = settings;
         this.json = json;
     }
@@ -83,6 +87,7 @@ public class QuestionnaireTemplateService {
 
     @Transactional
     public TemplateAdmin update(String id, TemplateRequest request) {
+        space.requireRealTrainer();
         Template base = QuestionnaireTemplates.byId(id).orElseThrow(() -> new ResourceNotFoundException("Cuestionario no encontrado"));
         Template current = byId(id).orElse(base);
         Template edited = build(base, current, request);
@@ -97,6 +102,7 @@ public class QuestionnaireTemplateService {
     /** Back to the questionnaire of the PDFs. */
     @Transactional
     public TemplateAdmin reset(String id) {
+        space.requireRealTrainer();
         QuestionnaireTemplates.byId(id).orElseThrow(() -> new ResourceNotFoundException("Cuestionario no encontrado"));
         settings.findById(KEY + id).ifPresent(settings::delete);
         return admin(id);

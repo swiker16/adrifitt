@@ -19,6 +19,7 @@ interface StoredUser {
   username: string;
   role: Role;
   mustChangePassword?: boolean;
+  sandbox?: boolean;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -33,6 +34,8 @@ export class AuthService {
   readonly role = computed<Role | null>(() => this._user()?.role ?? null);
   /** New clients log in with a temporary password and must change it first. */
   readonly mustChangePassword = computed(() => this._user()?.mustChangePassword === true);
+  /** Logged in with a test account (test space). */
+  readonly isTestAccount = computed(() => this._user()?.sandbox === true);
 
   login(credentials: LoginRequest): Observable<AuthResponse> {
     return this.http.post<AuthResponse>(`${API_BASE_URL}/auth/login`, credentials).pipe(
@@ -106,6 +109,7 @@ export class AuthService {
       username: res.username,
       role: res.role,
       mustChangePassword: res.mustChangePassword,
+      sandbox: res.sandbox === true,
     });
   }
 

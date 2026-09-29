@@ -29,6 +29,8 @@ import org.springframework.web.multipart.MultipartFile;
 @Transactional(readOnly = true)
 public class ClientService {
 
+    private final com.adrifit.backend.common.space.SpaceContext space;
+
     private static final String PASSWORD_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
     private static final SecureRandom RANDOM = new SecureRandom();
 
@@ -42,7 +44,9 @@ public class ClientService {
                          UserRepository userRepository,
                          PasswordEncoder passwordEncoder,
                          ClientMapper clientMapper,
-                         ApplicationEventPublisher events) {
+                         ApplicationEventPublisher events,
+                         com.adrifit.backend.common.space.SpaceContext space) {
+        this.space = space;
         this.clientRepository = clientRepository;
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
@@ -79,7 +83,12 @@ public class ClientService {
                 .objective(request.objective())
                 .notes(request.notes())
                 .trainerId(trainerId)
+                .sandbox(space.isTestTrainer())
                 .build());
+        if (space.isTestTrainer()) {
+            user.setSandbox(true);
+            userRepository.save(user);
+        }
 
         return new ClientCreatedResponse(clientMapper.toResponse(client), username, temporaryPassword);
     }
