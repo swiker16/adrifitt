@@ -1,3 +1,4 @@
+import { QuickNavService } from '../../core/services/quick-nav.service';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
@@ -19,6 +20,7 @@ import { InstallService } from '../../core/services/install.service';
 export class ClientLayout {
   private readonly auth = inject(AuthService);
   readonly install = inject(InstallService);
+  readonly quickNav = inject(QuickNavService);
   private readonly dashboardService = inject(DashboardService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);

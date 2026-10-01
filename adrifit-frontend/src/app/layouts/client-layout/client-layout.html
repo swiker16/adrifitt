@@ -99,15 +99,16 @@
     </div>
   </aside>
 
-  <section class="main">
+  <section class="main" [class.no-quick-nav]="!quickNav.enabled()">
     <router-outlet />
   </section>
 
   <app-device-setup-prompt />
   <app-install-button #installer variant="none" />
 
-  <!-- ── Barra inferior (móvil / PWA) ── -->
-  <nav class="bottom-nav" aria-label="Navegación principal">
+  <!-- ── Barra inferior (móvil / PWA): se puede quitar en Ajustes; los mismos accesos están en el menú ── -->
+  @if (quickNav.enabled()) {
+  <nav class="bottom-nav" aria-label="Accesos rápidos">
     <a routerLink="/client/dashboard" routerLinkActive="active"><mat-icon>space_dashboard</mat-icon><span>Panel</span></a>
     <a routerLink="/client/workout" routerLinkActive="active"><mat-icon>fitness_center</mat-icon><span>Rutina</span></a>
     <a routerLink="/client/workout-log" routerLinkActive="active" class="primary"><mat-icon>add</mat-icon><span>Entreno</span></a>
@@ -117,4 +118,5 @@
       @if (unreadMessages() > 0) { <i class="bn-dot"></i> }
     </a>
   </nav>
+  }
 </div>

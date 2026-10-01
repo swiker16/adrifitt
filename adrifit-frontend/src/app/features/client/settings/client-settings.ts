@@ -2,6 +2,7 @@ import { Component, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { AuthService } from '../../../core/auth/auth.service';
+import { QuickNavService } from '../../../core/services/quick-nav.service';
 import { DeviceSettings } from '../../../shared/components/device-settings';
 import { PasswordCard } from '../../../shared/components/password-card';
 
@@ -33,6 +34,19 @@ import { PasswordCard } from '../../../shared/components/password-card';
 
         @if (!mustChange()) {
           <h2 class="settings-section">App y dispositivo</h2>
+          <section class="block quick-block">
+            <div class="quick-row">
+              <header class="block-head">
+                <div class="ico"><mat-icon>call_to_action</mat-icon></div>
+                <div>
+                  <h3>Barra de accesos rápidos</h3>
+                  <p>La barra de abajo con Panel, Rutina, Entreno, Dieta y Chat. Si la quitas, los tienes igual en el menú <mat-icon class="inline">menu</mat-icon>.</p>
+                </div>
+              </header>
+              <input type="checkbox" class="switch" role="switch" aria-label="Mostrar la barra de accesos rápidos"
+                     [checked]="quickNav.enabled()" (change)="quickNav.set($any($event.target).checked)" />
+            </div>
+          </section>
           <app-device-settings class="device-settings" />
         }
       </div>
@@ -45,6 +59,7 @@ export class ClientSettings {
   private readonly router = inject(Router);
 
   readonly mustChange = this.auth.mustChangePassword;
+  readonly quickNav = inject(QuickNavService);
   private readonly wasTemporary = this.auth.mustChangePassword();
 
   onChanged(): void {

@@ -41,8 +41,12 @@
   /* Installed iPhone app with the empty bottom band (see core/ios-bottom-band.ts): menu docked to the
      bottom edge, opaque, and the band below painted the same colour (html background), so it reads as
      one tab bar down to the edge of the screen. The home indicator sits in the band. */
+  /* Bar hidden in Ajustes: the content goes down to the bottom */
+  .main.no-quick-nav { padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
+
   :host-context(html.ios-band) {
     .main { padding-bottom: 72px; }
+    .main.no-quick-nav { padding-bottom: 24px; }
     .bottom-nav {
       top: auto; bottom: 0; left: 0; right: 0;
       height: 52px; padding: 3px 8px 0;

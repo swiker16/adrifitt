@@ -379,7 +379,7 @@ body:has(app-client-layout, app-trainer-layout) { padding-bottom: 0; overscroll-
    bottom menu's colour (core/ios-bottom-band.ts). */
 /* iOS paints that band with the page background (html or body depending on the version and the theme):
    both get the menu colour, whatever the theme. The body is hidden behind the fixed app layer anyway. */
-html.ios-band:has(app-client-layout), html.ios-band:has(app-client-layout) body { background: #0C0F14 !important; }
+html.ios-band:not(.quick-nav-off):has(app-client-layout), html.ios-band:not(.quick-nav-off):has(app-client-layout) body { background: #0C0F14 !important; }
 
 /* Forms */
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 18px; }
