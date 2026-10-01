@@ -2,6 +2,7 @@ import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { NotifyService } from './core/services/notify.service';
+import { AppUpdater } from './core/pwa/app-updater';
 import { ThemeService } from './core/services/theme.service';
 
 @Component({
@@ -26,6 +27,8 @@ export class App {
   readonly offline = signal(typeof navigator !== 'undefined' && navigator.onLine === false);
 
   constructor() {
+    // Always on the latest deployed version, without reinstalling the app.
+    inject(AppUpdater).start();
     const lost = () => this.offline.set(true);
     const back = () => {
       if (this.offline()) this.notify.success('Conexión recuperada');
