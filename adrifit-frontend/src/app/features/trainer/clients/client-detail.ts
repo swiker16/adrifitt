@@ -1,7 +1,7 @@
 import { measureDeltas } from '../../client/report/report-utils';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { Observable } from 'rxjs';
@@ -51,6 +51,7 @@ interface PhotoGroup {
 })
 export class ClientDetail {
   private readonly clientService = inject(ClientService);
+  private readonly router = inject(Router);
   private readonly leadService = inject(LeadService);
   /** Initial questionnaire (clients that came through a request). */
   readonly questionnaire = signal<QuestionnaireData | null>(null);
@@ -137,6 +138,10 @@ export class ClientDetail {
 
   // Edit profile
   readonly editOpen = signal(false);
+  /** "Eliminar cliente" confirmation (the trainer types the client's name). */
+  readonly deleteOpen = signal(false);
+  readonly deleting = signal(false);
+  deleteConfirm = '';
   readonly savingEdit = signal(false);
   editForm: { firstName: string; lastName: string; phone: string; birthDate: string; objective: string; sex: 'MUJER' | 'HOMBRE' | 'OTRO' | '' } =
     { firstName: '', lastName: '', phone: '', birthDate: '', objective: '', sex: '' };
@@ -584,6 +589,39 @@ export class ClientDetail {
           this.notify.error(err, 'No se pudieron guardar los cambios.');
         },
       });
+  }
+
+  // ── Delete client ─────────────────────────────────────────────────────
+
+  openDelete(): void {
+    this.editOpen.set(false);
+    this.deleteConfirm = '';
+    this.deleteOpen.set(true);
+  }
+
+  /** The trainer has typed the client's full name (case and accents don't matter). */
+  deleteConfirmed(): boolean {
+    const c = this.client();
+    const norm = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+    return !!c && norm(this.deleteConfirm) === norm(`${c.firstName} ${c.lastName}`);
+  }
+
+  deleteClient(): void {
+    const c = this.client();
+    if (!c || !this.deleteConfirmed() || this.deleting()) return;
+    this.deleting.set(true);
+    this.clientService.delete(c.id).subscribe({
+      next: () => {
+        this.deleting.set(false);
+        this.deleteOpen.set(false);
+        this.notify.success(`${c.firstName} ${c.lastName} se ha eliminado.`);
+        this.router.navigateByUrl('/trainer/clients');
+      },
+      error: (err) => {
+        this.deleting.set(false);
+        this.notify.error(err, 'No se pudo eliminar el cliente.');
+      },
+    });
   }
 
   // ── Reset password ────────────────────────────────────────────────────

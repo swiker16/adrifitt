@@ -1144,10 +1144,52 @@
               <input id="e-obj" name="objective" type="text" autocomplete="off" [(ngModel)]="editForm.objective" />
             </div>
           </div>
+          <div class="danger-zone">
+            <div>
+              <strong>Eliminar cliente</strong>
+              <span>Borra su cuenta y todo su historial. No se puede deshacer.</span>
+            </div>
+            <button type="button" class="btn btn-outline btn-sm danger-btn" (click)="openDelete()">
+              <mat-icon>delete_forever</mat-icon> Eliminar…
+            </button>
+          </div>
         </div>
         <div class="modal-foot">
           <button type="button" class="btn btn-outline" (click)="editOpen.set(false)">Cancelar</button>
           <button type="submit" class="btn btn-primary" [disabled]="savingEdit()">{{ savingEdit() ? 'Guardando...' : 'Guardar cambios' }}</button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- ── Modal: eliminar cliente ── -->
+@if (deleteOpen() && client(); as c) {
+  <div class="modal-backdrop" (click)="deleting() || deleteOpen.set(false)">
+    <div class="modal" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-labelledby="del-title">
+      <div class="modal-head">
+        <h2 id="del-title">Eliminar a {{ c.firstName }} {{ c.lastName }}</h2>
+        <button class="modal-close" (click)="deleteOpen.set(false)" aria-label="Cerrar"><mat-icon>close</mat-icon></button>
+      </div>
+      <form (ngSubmit)="deleteClient()">
+        <div class="modal-body del-body">
+          <div class="alert error">
+            <mat-icon>warning</mat-icon>
+            <span>Se borrará <strong>para siempre</strong>: su cuenta (ya no podrá entrar), seguimientos y fotos, entrenos registrados,
+              medidas, mensajes, pagos y su historial, analíticas, vídeos, rutina y dieta asignadas y su reseña.</span>
+          </div>
+          <p class="muted">Si solo deja de entrenar contigo, mejor <strong>cancela su suscripción</strong> (pestaña Suscripciones):
+            así conservas su historial por si vuelve.</p>
+          <div class="field">
+            <label for="del-confirm">Para confirmar, escribe su nombre: <strong>{{ c.firstName }} {{ c.lastName }}</strong></label>
+            <input id="del-confirm" name="confirm" autocomplete="off" [(ngModel)]="deleteConfirm" [placeholder]="c.firstName + ' ' + c.lastName" />
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-outline" (click)="deleteOpen.set(false)" [disabled]="deleting()">Cancelar</button>
+          <button type="submit" class="btn btn-danger" [disabled]="!deleteConfirmed() || deleting()">
+            <mat-icon>delete_forever</mat-icon> {{ deleting() ? 'Eliminando…' : 'Eliminar definitivamente' }}
+          </button>
         </div>
       </form>
     </div>

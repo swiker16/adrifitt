@@ -35,6 +35,13 @@ http.createServer((req, res) => {
   if (!file.startsWith(ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
     file = path.join(ROOT, 'index.html');
   }
-  res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream' });
+  // The files that say which version is current must never be cached by the browser or a proxy;
+  // the rest have a hash in their name and can be cached for ever.
+  const name = path.basename(file);
+  const noCache = name === 'index.html' || name.startsWith('ngsw') || name === 'safety-worker.js' || name.endsWith('.webmanifest');
+  res.writeHead(200, {
+    'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream',
+    'Cache-Control': noCache ? 'no-cache' : /\.[0-9a-f]{8,}\./i.test(name) || /-[A-Z0-9]{8}\.(js|css)$/.test(name) ? 'public, max-age=31536000, immutable' : 'no-cache',
+  });
   fs.createReadStream(file).pipe(res);
 }).listen(PORT, () => console.log(`AdriFitt PWA on http://localhost:${PORT} (API -> :${API_PORT})`));
