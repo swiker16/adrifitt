@@ -4,6 +4,8 @@ import { RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { WorkoutService } from '../../../core/services/workout.service';
 import { ClientService } from '../../../core/services/client.service';
+import { NotifyService } from '../../../core/services/notify.service';
+import { apiErrorMessage } from '../../../shared/utils/download';
 import { Workout, WorkoutExercise } from '../../../shared/models/workout.model';
 import { Client } from '../../../shared/models/client.model';
 import { FormsModule } from '@angular/forms';
@@ -19,6 +21,7 @@ export interface DayGroup { dayNumber: number; dayName: string; exercises: Worko
 export class WorkoutDetails {
   private readonly workoutService = inject(WorkoutService);
   private readonly clientService = inject(ClientService);
+  private readonly notify = inject(NotifyService);
 
   readonly id = input.required<string>();
 
@@ -57,7 +60,7 @@ export class WorkoutDetails {
     });
     this.clientService.findAll().subscribe({
       next: (c) => this.clients.set(c),
-      error: () => {},
+      error: (err) => this.notify.error(err, 'No se pudo cargar la lista de clientes para asignar la rutina.'),
     });
   }
 
@@ -71,9 +74,9 @@ export class WorkoutDetails {
         this.assigning.set(false);
         this.assignMessage.set('Rutina asignada correctamente.');
       },
-      error: () => {
+      error: (err) => {
         this.assigning.set(false);
-        this.assignMessage.set('No se pudo asignar la rutina.');
+        this.assignMessage.set(apiErrorMessage(err, 'No se pudo asignar la rutina.'));
       },
     });
   }
@@ -81,13 +84,16 @@ export class WorkoutDetails {
   exportPdf(clientId: number): void {
     const w = this.workout();
     if (!w) return;
-    this.workoutService.downloadPdf(w.id, clientId).subscribe(blob => {
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `rutina-${w.name.replace(/\s+/g, '-').toLowerCase()}.pdf`;
-      a.click();
-      URL.revokeObjectURL(url);
+    this.workoutService.downloadPdf(w.id, clientId).subscribe({
+      next: (blob) => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `rutina-${w.name.replace(/\s+/g, '-').toLowerCase()}.pdf`;
+        a.click();
+        URL.revokeObjectURL(url);
+      },
+      error: (err) => this.notify.error(err, 'No se pudo descargar el PDF de la rutina.'),
     });
   }
 }

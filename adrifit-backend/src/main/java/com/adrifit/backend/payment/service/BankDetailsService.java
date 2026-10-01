@@ -19,6 +19,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class BankDetailsService {
 
+    private final com.adrifit.backend.common.space.SpaceContext space;
+
     static final String HOLDER = "payments.bank.holder";
     static final String IBAN = "payments.bank.iban";
     static final String BANK = "payments.bank.name";
@@ -39,7 +41,9 @@ public class BankDetailsService {
 
     private final AppSettingRepository settings;
 
-    public BankDetailsService(AppSettingRepository settings) {
+    public BankDetailsService(AppSettingRepository settings,
+            com.adrifit.backend.common.space.SpaceContext space) {
+        this.space = space;
         this.settings = settings;
     }
 
@@ -53,6 +57,7 @@ public class BankDetailsService {
 
     @Transactional
     public BankDetails update(BankDetailsRequest request) {
+        space.requireRealTrainer();
         String iban = normalize(request.iban());
         if (!validIban(iban)) {
             throw new BusinessException("El IBAN no es válido. Revisa que esté completo (ES + 22 cifras en España).");

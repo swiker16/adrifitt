@@ -19,6 +19,7 @@ interface StoredUser {
   username: string;
   role: Role;
   mustChangePassword?: boolean;
+  sandbox?: boolean;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -33,6 +34,8 @@ export class AuthService {
   readonly role = computed<Role | null>(() => this._user()?.role ?? null);
   /** New clients log in with a temporary password and must change it first. */
   readonly mustChangePassword = computed(() => this._user()?.mustChangePassword === true);
+  /** Logged in with a test account (test space). */
+  readonly isTestAccount = computed(() => this._user()?.sandbox === true);
 
   login(credentials: LoginRequest): Observable<AuthResponse> {
     return this.http.post<AuthResponse>(`${API_BASE_URL}/auth/login`, credentials).pipe(
@@ -42,6 +45,21 @@ export class AuthService {
 
   me(): Observable<MeResponse> {
     return this.http.get<MeResponse>(`${API_BASE_URL}/auth/me`);
+  }
+
+  // ── "¿Has olvidado tu contraseña?" ─────────────────────────────────────
+
+  requestPasswordReset(emailOrUsername: string): Observable<void> {
+    return this.http.post<void>(`${API_BASE_URL}/public/password-reset`, { emailOrUsername });
+  }
+
+  passwordResetInfo(token: string): Observable<{ firstName: string; username: string }> {
+    return this.http.get<{ firstName: string; username: string }>(`${API_BASE_URL}/public/password-reset/${encodeURIComponent(token)}`);
+  }
+
+  /** Sets the new password; the answer signs the user in (see completeLogin). */
+  resetPassword(token: string, password: string): Observable<AuthResponse> {
+    return this.http.post<AuthResponse>(`${API_BASE_URL}/public/password-reset/${encodeURIComponent(token)}`, { password });
   }
 
   changePassword(request: ChangePasswordRequest): Observable<void> {
@@ -73,14 +91,15 @@ export class AuthService {
       Promise.race([hook(), timeout]).catch(() => undefined).finally(() => this.clearSession());
       return;
     }
-    this.clearSession();
+    this.clearSession(expired);
   }
 
-  private clearSession(): void {
+  private clearSession(expired = false): void {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
     this._user.set(null);
-    this.router.navigateByUrl('/login');
+    // Expired session: the login screen explains why the user is there.
+    this.router.navigateByUrl(expired ? '/login?sesion=caducada' : '/login');
   }
 
   getToken(): string | null {
@@ -90,7 +109,7 @@ export class AuthService {
   homeUrl(): string {
     const role = this.role();
     if (role === 'TRAINER') return '/trainer/dashboard';
-    if (role === 'CLIENT') return this.mustChangePassword() ? '/client/profile' : '/client/dashboard';
+    if (role === 'CLIENT') return this.mustChangePassword() ? '/client/settings' : '/client/dashboard';
     return '/login';
   }
 
@@ -105,6 +124,7 @@ export class AuthService {
       username: res.username,
       role: res.role,
       mustChangePassword: res.mustChangePassword,
+      sandbox: res.sandbox === true,
     });
   }
 

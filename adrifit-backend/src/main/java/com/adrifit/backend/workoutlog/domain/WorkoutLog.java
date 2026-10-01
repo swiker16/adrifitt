@@ -3,6 +3,7 @@ package com.adrifit.backend.workoutlog.domain;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import org.hibernate.annotations.Filter;
 import jakarta.persistence.EntityListeners;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
@@ -30,6 +31,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
  * load and RIR of every set. Workout/exercise names are snapshotted so history survives routine
  * changes.
  */
+@Filter(name = com.adrifit.backend.common.space.SpaceFilterConfig.FILTER, condition = "client_id IN (SELECT sc.id FROM clients sc WHERE sc.sandbox = :sandbox)")
 @Entity
 @Table(name = "workout_logs",
         uniqueConstraints = @UniqueConstraint(name = "uk_workout_log_day",

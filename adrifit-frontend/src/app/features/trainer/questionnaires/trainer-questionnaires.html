@@ -40,6 +40,8 @@
         </div>
       </div>
 
+      <app-draft-notice [savedAt]="draftAt()" (discard)="discardRecovered()" hint="Revísalo y pulsa «Guardar cuestionario» para aplicarlo." />
+
       <section class="panel block">
         <div class="panel-head"><h2><mat-icon>edit_note</mat-icon> Presentación</h2></div>
         <div class="grid">

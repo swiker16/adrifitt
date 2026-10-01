@@ -54,7 +54,7 @@ export const EMAIL_TYPE_LABEL: Record<EmailType, string> = {
 
 export const EMAIL_STATUS_LABEL: Record<EmailStatus, string> = {
   QUEUED: 'En cola',
-  TEST_CAPTURED: 'Modo test',
+  TEST_CAPTURED: 'Guardado (sin enviar)',
   SENT: 'Enviado',
   FAILED: 'Error',
 };

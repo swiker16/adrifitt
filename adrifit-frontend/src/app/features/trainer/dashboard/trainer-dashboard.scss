@@ -212,3 +212,24 @@
   .cal-cell { min-height: 46px; padding: 4px 2px; }
   .cal-ev { padding: 0; justify-content: center; background: none !important; span, b { display: none; } i { width: 6px; height: 6px; } }
 }
+
+/* Days with payments/reviews open their detail */
+.cal-cell.has-events { cursor: pointer; transition: background .15s, box-shadow .15s; }
+.cal-cell.has-events:hover, .cal-cell.has-events:focus-visible { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--brand-100); outline: none; }
+
+.day-modal { max-width: 480px; }
+.dd-title { display: flex; align-items: center; gap: 8px; font-size: .9rem; margin: 6px 0 8px; }
+.dd-title:not(:first-child) { margin-top: 18px; }
+.dd-dot { width: 9px; height: 9px; border-radius: 50%; &.pay { background: var(--success); } &.rev { background: var(--brand); } }
+.dd-total { margin-left: auto; font-weight: 700; color: var(--success-fg); }
+.dd-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.dd-list a { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--ink-100);
+  background: var(--surface-2); color: var(--text); text-decoration: none; transition: border-color .15s;
+  &:hover { border-color: var(--brand-100); }
+  mat-icon { color: var(--text-subtle); } }
+.dd-avatar { width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; font-weight: 700; font-size: .8rem; flex-shrink: 0;
+  &.pay { background: var(--success-bg); color: var(--success-fg); } &.rev { background: var(--brand-50); color: var(--brand-fg); } }
+.dd-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.dd-main strong { font-size: .92rem; }
+.dd-main small { color: var(--text-muted); font-size: .78rem; }
+.dd-amount { font-size: .92rem; white-space: nowrap; }

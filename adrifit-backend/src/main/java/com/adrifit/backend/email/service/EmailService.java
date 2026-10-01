@@ -53,6 +53,7 @@ public class EmailService {
     private final SubscriptionRepository subscriptionRepository;
     private final TransactionTemplate requiresNew;
     private final String from;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     public EmailService(EmailMessageRepository repository,
                         EmailSender sender,
@@ -61,7 +62,9 @@ public class EmailService {
                         UserRepository userRepository,
                         SubscriptionRepository subscriptionRepository,
                         PlatformTransactionManager transactionManager,
+                        org.springframework.jdbc.core.JdbcTemplate jdbc,
                         @Value("${adrifit.mail.from:AdriFitt <no-reply@adrifitt.app>}") String from) {
+        this.jdbc = jdbc;
         this.repository = repository;
         this.sender = sender;
         this.templates = templates;
@@ -91,10 +94,24 @@ public class EmailService {
     }
 
     @Transactional
+    /** E-mail without a client that belongs to the test space (see SpaceContext). */
+    private boolean inTestSpace(String toAddress) {
+        if (com.adrifit.backend.common.space.SpaceContext.testTrainerNow()) {
+            return true;
+        }
+        if (toAddress == null) {
+            return false;
+        }
+        Integer n = jdbc.queryForObject("SELECT (SELECT COUNT(*) FROM leads WHERE sandbox = TRUE AND LOWER(email) = LOWER(?)) "
+                + "+ (SELECT COUNT(*) FROM users WHERE sandbox = TRUE AND LOWER(email) = LOWER(?))", Integer.class, toAddress, toAddress);
+        return n != null && n > 0;
+    }
+
     public EmailMessage queue(Long clientId, String toAddress, String toName, EmailType type,
                               String subject, String htmlBody) {
         EmailMessage message = repository.save(EmailMessage.builder()
                 .clientId(clientId)
+                .sandbox(clientId == null && inTestSpace(toAddress))
                 .toAddress(toAddress)
                 .toName(toName)
                 .type(type)
@@ -149,7 +166,7 @@ public class EmailService {
 
     public EmailResponse findById(Long id) {
         return repository.findById(id).map(this::toResponse)
-                .orElseThrow(() -> new ResourceNotFoundException("Email not found: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("No se ha encontrado el email"));
     }
 
     @Transactional
@@ -172,7 +189,7 @@ public class EmailService {
         for (Long clientId : targetIds) {
             Client client = clients.get(clientId);
             if (client == null) {
-                throw new ResourceNotFoundException("Client not found with id: " + clientId);
+                throw new ResourceNotFoundException("No se ha encontrado el cliente (puede que se haya eliminado)");
             }
             User user = userRepository.findById(client.getUserId()).orElse(null);
             if (user == null) {

@@ -35,7 +35,7 @@ public class TestimonialService {
     }
 
     public List<PublicTestimonial> findPublic() {
-        return repository.findByVisibleTrueOrderByCreatedAtDesc().stream()
+        return repository.findPublicReal().stream()
                 .map(t -> new PublicTestimonial(t.getId(), t.getAuthorName(), t.getPlanName(), t.getRating(),
                         t.getContent(), t.getCreatedAt()))
                 .toList();
@@ -78,7 +78,7 @@ public class TestimonialService {
     @Transactional
     public TestimonialResponse setVisibility(Long id, boolean visible) {
         Testimonial t = repository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Testimonial not found: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("No se ha encontrado la reseña"));
         t.setVisible(visible);
         return toResponse(repository.save(t));
     }

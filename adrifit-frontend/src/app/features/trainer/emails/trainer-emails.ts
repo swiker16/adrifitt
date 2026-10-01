@@ -15,9 +15,11 @@ import {
   EmailType,
 } from '../../../shared/models/email.model';
 
-@Component({
+
+import { drafts as draftStore } from '../../../shared/utils/drafts';
+import { DraftNotice } from '../../../shared/components/draft-notice';@Component({
   selector: 'app-trainer-emails',
-  imports: [MatIconModule, FormsModule, DatePipe],
+  imports: [MatIconModule, FormsModule, DatePipe, DraftNotice],
   templateUrl: './trainer-emails.html',
   styleUrl: './trainer-emails.scss',
 })
@@ -67,6 +69,8 @@ export class TrainerEmails {
   readonly search = signal('');
   subject = '';
   body = '';
+  /** When the email being written was recovered from a draft. */
+  readonly draftAt = signal<number | null>(null);
 
   readonly searchedClients = computed(() => {
     const q = this.normalize(this.search());
@@ -143,7 +147,34 @@ export class TrainerEmails {
     this.allActive.set(false);
     this.selectedIds.set(new Set());
     this.composeError.set(null);
+    const d = draftStore.load<{ subject: string; body: string; allActive: boolean; ids: number[] }>('email-compose');
+    if (d) {
+      this.subject = d.value.subject ?? '';
+      this.body = d.value.body ?? '';
+      this.allActive.set(!!d.value.allActive);
+      this.selectedIds.set(new Set(d.value.ids ?? []));
+    }
+    this.draftAt.set(d?.savedAt ?? null);
     this.showCompose.set(true);
+  }
+
+  /** Keeps the email being written (closing the window by mistake doesn't lose it). */
+  saveComposeDraft(): void {
+    if (!this.showCompose()) return;
+    if (!this.subject.trim() && !this.body.trim()) {
+      draftStore.clear('email-compose');
+      return;
+    }
+    draftStore.save('email-compose', { subject: this.subject, body: this.body, allActive: this.allActive(), ids: [...this.selectedIds()] });
+  }
+
+  discardComposeDraft(): void {
+    draftStore.clear('email-compose');
+    this.draftAt.set(null);
+    this.subject = '';
+    this.body = '';
+    this.allActive.set(false);
+    this.selectedIds.set(new Set());
   }
 
   isSelected(id: number): boolean {
@@ -157,6 +188,7 @@ export class TrainerEmails {
       else next.add(id);
       return next;
     });
+    this.saveComposeDraft();
   }
 
   selectVisible(): void {
@@ -165,10 +197,12 @@ export class TrainerEmails {
       this.searchedClients().forEach((c) => next.add(c.id));
       return next;
     });
+    this.saveComposeDraft();
   }
 
   clearSelection(): void {
     this.selectedIds.set(new Set());
+    this.saveComposeDraft();
   }
 
   send(): void {
@@ -185,6 +219,7 @@ export class TrainerEmails {
       .subscribe({
         next: (res) => {
           this.sending.set(false);
+          this.discardComposeDraft();
           this.showCompose.set(false);
           this.notify.success(`${res.length} ${res.length === 1 ? 'email generado' : 'emails generados'}`);
           this.load();

@@ -1,4 +1,7 @@
-import { Component, inject, input, signal } from '@angular/core';
+import { apiErrorMessage } from '../../../shared/utils/download';
+import { Component, DestroyRef, inject, input, signal } from '@angular/core';
+import { DraftNotice } from '../../../shared/components/draft-notice';
+import { autosaveForm, drafts } from '../../../shared/utils/drafts';
 import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
@@ -7,7 +10,7 @@ import { WorkoutExercise } from '../../../shared/models/workout.model';
 
 @Component({
   selector: 'app-workout-form',
-  imports: [ReactiveFormsModule, RouterLink, MatIconModule],
+  imports: [ReactiveFormsModule, RouterLink, MatIconModule, DraftNotice],
   templateUrl: './workout-form.html',
   styleUrl: './workout-form.scss',
 })
@@ -21,6 +24,9 @@ export class WorkoutForm {
   readonly saving = signal(false);
   readonly loadingEdit = signal(false);
   readonly serverError = signal<string | null>(null);
+  /** When the form was recovered from a draft (notice with "Descartar"). */
+  readonly draftAt = signal<number | null>(null);
+  private readonly draftName = () => `workout-${this.id() ?? 'new'}`;
 
   readonly form: FormGroup = this.fb.group({
     name: ['', [Validators.required, Validators.maxLength(120)]],
@@ -46,13 +52,45 @@ export class WorkoutForm {
     queueMicrotask(() => {
       if (this.isEdit) {
         this.loadForEdit(Number(this.id()));
-      } else {
+      } else if (!this.restoreDraft()) {
         this.addDay();
       }
     });
+    autosaveForm(this.form, this.draftName, inject(DestroyRef));
   }
 
-  private loadForEdit(id: number): void {
+  /** Unsaved changes from a previous visit (the form keeps saving them while you type). */
+  private restoreDraft(): boolean {
+    type RawDay = { dayName: string; dayNumber: number | null; exercises: Partial<WorkoutExercise>[] };
+    const d = drafts.load<{ name: string; description: string; objective: string; daysPerWeek: number | null; days: RawDay[] }>(this.draftName());
+    if (!d || !d.value.days?.length) return false;
+    this.days.clear();
+    for (const day of d.value.days) {
+      const dayGroup = this.buildDayGroup(day.dayName, day.dayNumber);
+      const exArray = dayGroup.get('exercises') as FormArray;
+      (day.exercises ?? []).forEach((e) => exArray.push(this.buildExerciseGroup(e)));
+      this.days.push(dayGroup);
+    }
+    this.form.patchValue({ name: d.value.name, description: d.value.description, objective: d.value.objective, daysPerWeek: d.value.daysPerWeek });
+    this.form.markAsDirty();
+    this.draftAt.set(d.savedAt);
+    return true;
+  }
+
+  discardDraft(): void {
+    drafts.clear(this.draftName());
+    this.draftAt.set(null);
+    this.days.clear();
+    this.form.reset();
+    if (this.isEdit) {
+      this.loadForEdit(Number(this.id()), false);
+    } else {
+      this.addDay();
+    }
+    this.form.markAsPristine();
+  }
+
+  private loadForEdit(id: number, withDraft = true): void {
     this.loadingEdit.set(true);
     this.workoutService.findById(id).subscribe({
       next: (w) => {
@@ -76,6 +114,8 @@ export class WorkoutForm {
         } else {
           this.addDay();
         }
+        this.form.markAsPristine();
+        if (withDraft) this.restoreDraft();
         this.loadingEdit.set(false);
       },
       error: () => { this.loadingEdit.set(false); this.serverError.set('No se pudo cargar la rutina.'); },
@@ -177,8 +217,11 @@ export class WorkoutForm {
       ? this.workoutService.update(Number(this.id()), payload)
       : this.workoutService.create(payload);
     obs.subscribe({
-      next: (w) => this.router.navigate(['/trainer/workouts', w.id]),
-      error: () => { this.saving.set(false); this.serverError.set('No se pudo guardar la rutina.'); },
+      next: (w) => {
+        drafts.clear(this.draftName());
+        this.router.navigate(['/trainer/workouts', w.id]);
+      },
+      error: (err) => { this.saving.set(false); this.serverError.set(apiErrorMessage(err, 'No se pudo guardar la rutina.')); },
     });
   }
 }

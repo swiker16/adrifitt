@@ -18,3 +18,8 @@
 .strength[data-level='1'] span:nth-child(1) { background: var(--danger); }
 .strength[data-level='2'] span:nth-child(-n + 2) { background: var(--warning); }
 .strength[data-level='3'] span { background: var(--success); }
+
+/* Back to the login (forgot-password page) */
+.back-link { display: inline-flex; align-items: center; justify-content: center; gap: 6px; margin-top: 4px; font-size: .88rem; font-weight: 600; color: var(--text-muted); text-decoration: none; }
+.back-link mat-icon { font-size: 18px; width: 18px; height: 18px; }
+.back-link:hover { color: var(--text); }

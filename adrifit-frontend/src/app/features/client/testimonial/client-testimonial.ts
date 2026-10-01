@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, effect } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
@@ -7,7 +7,8 @@ import { NotifyService } from '../../../core/services/notify.service';
 import { apiErrorMessage } from '../../../shared/utils/download';
 import { Testimonial } from '../../../shared/models/testimonial.model';
 
-@Component({
+
+import { drafts as draftStore } from '../../../shared/utils/drafts';@Component({
   selector: 'app-client-testimonial',
   imports: [DatePipe, FormsModule, MatIconModule],
   templateUrl: './client-testimonial.html',
@@ -39,6 +40,17 @@ export class ClientTestimonial {
   readonly valid = computed(() => this.rating() >= 1 && this.length() >= this.MIN && this.length() <= this.MAX);
 
   constructor() {
+    // The review being written survives leaving the page.
+    const d = draftStore.load<{ rating: number; content: string }>('testimonial');
+    if (d) {
+      this.rating.set(d.value.rating ?? 0);
+      this.content.set(d.value.content ?? '');
+    }
+    effect(() => {
+      const v = { rating: this.rating(), content: this.content() };
+      if (v.rating || v.content.trim()) draftStore.save('testimonial', v);
+      else draftStore.clear('testimonial');
+    });
     this.load();
   }
 
@@ -96,6 +108,7 @@ export class ClientTestimonial {
       next: (t) => {
         this.saving.set(false);
         this.confirming.set(false);
+        draftStore.clear('testimonial');
         this.mine.set(t);
         this.notify.success('¡Gracias! Tu reseña se ha publicado.');
       },

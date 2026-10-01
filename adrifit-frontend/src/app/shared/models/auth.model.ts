@@ -11,6 +11,8 @@ export interface AuthResponse {
   username: string;
   role: Role;
   mustChangePassword: boolean;
+  /** Test account (test space): only sees test clients. */
+  sandbox?: boolean;
 }
 
 export interface MeResponse {

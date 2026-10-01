@@ -36,15 +36,29 @@ public class AnalysisController {
     @PostMapping(value = "/api/client/analyses", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasRole('CLIENT')")
     public ResponseEntity<AnalysisResponse> upload(
-            @RequestParam("title") String title,
-            @RequestParam("analysisDate") String analysisDate,
+            @RequestParam(value = "title", required = false) String title,
+            @RequestParam(value = "analysisDate", required = false) String analysisDate,
             @RequestParam(value = "clientComment", required = false) String clientComment,
-            @RequestParam("file") MultipartFile file) {
-        UploadAnalysisRequest request = new UploadAnalysisRequest(
-                title,
-                java.time.LocalDate.parse(analysisDate),
-                clientComment
-        );
+            @RequestParam(value = "file", required = false) MultipartFile file) {
+        // Checked here (not by Spring) so the client reads exactly what is missing.
+        if (file == null || file.isEmpty()) {
+            throw new com.adrifit.backend.common.exception.BusinessException(
+                    "No se ha recibido el archivo. Vuelve a seleccionar el PDF (si está en iCloud, espera a que se descargue) e inténtalo de nuevo.");
+        }
+        if (title == null || title.isBlank()) {
+            throw new com.adrifit.backend.common.exception.BusinessException("Ponle un título a la analítica.");
+        }
+        java.time.LocalDate date;
+        try {
+            date = java.time.LocalDate.parse(analysisDate == null ? "" : analysisDate.trim());
+        } catch (java.time.format.DateTimeParseException e) {
+            throw new com.adrifit.backend.common.exception.BusinessException(
+                    "La fecha de la analítica no es válida. Elígela de nuevo en el calendario.");
+        }
+        if (date.isAfter(java.time.LocalDate.now())) {
+            throw new com.adrifit.backend.common.exception.BusinessException("La fecha de la analítica no puede ser futura.");
+        }
+        UploadAnalysisRequest request = new UploadAnalysisRequest(title.trim(), date, clientComment);
         AnalysisResponse response = service.uploadForCurrentClient(request, file);
         return ResponseEntity.created(URI.create("/api/client/analyses/" + response.id())).body(response);
     }

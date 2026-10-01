@@ -57,6 +57,8 @@
 
       @if (error()) {
         <div class="alert error" role="alert"><mat-icon>error</mat-icon> {{ error() }}</div>
+      } @else if (expired) {
+        <div class="alert info" role="status"><mat-icon>schedule</mat-icon> Tu sesión ha caducado. Vuelve a iniciar sesión para continuar.</div>
       }
 
       <form [formGroup]="form" (ngSubmit)="submit()">
@@ -90,6 +92,7 @@
           @if (form.controls.password.touched && form.controls.password.invalid) {
             <small class="err">La contraseña es obligatoria.</small>
           }
+          <a routerLink="/recuperar-contrasena" class="forgot">¿Has olvidado tu contraseña?</a>
         </div>
 
         <button type="submit" class="btn btn-primary btn-lg btn-block" [disabled]="loading()">

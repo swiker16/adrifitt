@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, inject, signal, viewChild, effect } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -10,6 +10,7 @@ import { NotifyService } from '../../../core/services/notify.service';
 import { apiErrorMessage } from '../../../shared/utils/download';
 import { ChatMessage, MyConversation } from '../../../shared/models/message.model';
 
+import { drafts as draftStore } from '../../../shared/utils/drafts';
 interface DayGroup {
   key: string;
   date: Date;
@@ -54,6 +55,13 @@ export class ClientMessages {
   });
 
   constructor() {
+    // The message being written survives leaving the chat.
+    this.draft.set(draftStore.load<string>('chat-client')?.value ?? '');
+    effect(() => {
+      const text = this.draft();
+      if (text.trim()) draftStore.save('chat-client', text);
+      else draftStore.clear('chat-client');
+    });
     this.load(true);
     interval(10000)
       .pipe(

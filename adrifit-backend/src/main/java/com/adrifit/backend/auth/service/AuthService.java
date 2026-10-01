@@ -52,7 +52,7 @@ public class AuthService {
                 new UsernamePasswordAuthenticationToken(username, request.password()));
 
         User user = userRepository.findByUsername(username)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado"));
         return issueToken(user);
     }
 
@@ -61,7 +61,7 @@ public class AuthService {
         String token = jwtService.generateToken(
                 user.getUsername(),
                 Map.of("role", user.getRole().name(), "userId", user.getId()));
-        return new AuthResponse(token, user.getId(), user.getUsername(), user.getRole(), user.isMustChangePassword());
+        return new AuthResponse(token, user.getId(), user.getUsername(), user.getRole(), user.isMustChangePassword(), user.isSandbox());
     }
 
     @Transactional(readOnly = true)

@@ -3,10 +3,10 @@ package com.adrifit.backend.auth.dto;
 import jakarta.validation.constraints.NotBlank;
 
 public record LoginRequest(
-        @NotBlank(message = "Username is required")
+        @NotBlank(message = "Indica el usuario")
         String username,
 
-        @NotBlank(message = "Password is required")
+        @NotBlank(message = "Indica la contraseña")
         String password
 ) {
 }

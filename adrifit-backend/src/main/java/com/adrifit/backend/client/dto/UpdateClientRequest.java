@@ -5,15 +5,15 @@ import jakarta.validation.constraints.Past;
 import java.time.LocalDate;
 
 public record UpdateClientRequest(
-        @NotBlank(message = "First name is required")
+        @NotBlank(message = "Indica el nombre")
         String firstName,
 
-        @NotBlank(message = "Last name is required")
+        @NotBlank(message = "Indica los apellidos")
         String lastName,
 
         String phone,
 
-        @Past(message = "Birth date must be in the past")
+        @Past(message = "La fecha de nacimiento tiene que ser anterior a hoy")
         LocalDate birthDate,
 
         String objective,

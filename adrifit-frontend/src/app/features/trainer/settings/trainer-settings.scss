@@ -1,12 +1,21 @@
-@use '../../page';
+@use '../../settings';
 
-.device-settings { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); align-items: start; max-width: 960px; }
+.bank-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+@media (min-width: 900px) {
+  .bank-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .bank-fields .field.full { grid-column: 1 / -1; }
+}
 
-.content { display: grid; gap: 16px; align-content: start; }
-.password { max-width: 960px; }
-.password h2 { display: flex; align-items: center; gap: 8px; }
-.password h2 mat-icon { color: var(--brand); }
-.pw-body { padding: 18px 22px 22px; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px 16px; align-items: start; }
-.pw-body .alert, .pw-body .btn { grid-column: 1 / -1; }
-.pw-body .btn { justify-self: start; }
-.pw-body > .hint { grid-column: 1 / -1; margin: 0; }
+/* Switch row (client: bottom bar of quick shortcuts) */
+.quick-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.quick-row .block-head p .inline { font-size: 16px; width: 16px; height: 16px; vertical-align: -3px; }
+.switch {
+  appearance: none; -webkit-appearance: none; flex-shrink: 0; margin: 0; cursor: pointer;
+  width: 50px; height: 30px; border-radius: 999px; background: var(--ink-200); position: relative; transition: background 0.2s var(--ease);
+  &::after { content: ''; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%;
+    background: #fff; box-shadow: 0 1px 3px rgba(16, 20, 30, 0.25); transition: transform 0.2s var(--ease); }
+  &:checked { background: var(--brand); }
+  &:checked::after { transform: translateX(20px); }
+}
+/* The bottom bar only exists on phones */
+@media (min-width: 861px) { .quick-block { display: none; } }

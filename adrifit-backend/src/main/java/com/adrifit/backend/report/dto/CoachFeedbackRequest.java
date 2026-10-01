@@ -4,8 +4,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 public record CoachFeedbackRequest(
-        @NotBlank(message = "Coach feedback is required")
-        @Size(max = 1000, message = "Coach feedback must be at most 1000 characters")
+        @NotBlank(message = "Escribe tu feedback")
+        @Size(max = 1000, message = "El feedback no puede superar los 1000 caracteres")
         String coachFeedback
 ) {
 }

@@ -101,7 +101,10 @@ export class ClientSubscription {
   readonly copied = signal<string | null>(null);
 
   constructor() {
-    this.paymentService.bankDetails().subscribe({ next: (b) => this.bank.set(b), error: () => {} });
+    this.paymentService.bankDetails().subscribe({
+      next: (b) => this.bank.set(b),
+      error: (err) => this.notify.error(err, 'No se pudieron cargar los datos para hacer la transferencia.'),
+    });
     this.loadSubscription();
     this.loadHistory();
     this.loadPayments();

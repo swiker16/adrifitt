@@ -1,4 +1,4 @@
-import { Component, ElementRef, OnDestroy, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, OnDestroy, computed, inject, signal, effect } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
@@ -11,6 +11,8 @@ import { apiErrorMessage } from '../../../shared/utils/download';
 import { PhotoLightbox } from './photo-lightbox';
 import { hasLegacyMetrics, measureDeltas, parseDecimal, weightDeltas } from './report-utils';
 import { compressImage, MAX_UPLOAD_BYTES, UnsupportedImageError } from '../../../shared/utils/image-compress';
+import { draftFiles, drafts as draftStore } from '../../../shared/utils/drafts';
+import { DraftNotice } from '../../../shared/components/draft-notice';
 const MIN_WEIGHT = 20;
 const MAX_WEIGHT = 400;
 const MAX_COMMENT = 1000;
@@ -23,7 +25,7 @@ interface PickedPhoto {
 
 @Component({
   selector: 'app-client-report',
-  imports: [MatIconModule, DatePipe, DecimalPipe, RouterLink, SecureImg, PhotoLightbox],
+  imports: [MatIconModule, DatePipe, DecimalPipe, RouterLink, SecureImg, PhotoLightbox, DraftNotice],
   templateUrl: './client-report.html',
   styleUrl: './client-report.scss',
 })
@@ -50,6 +52,10 @@ export class ClientReport implements OnDestroy {
   readonly preparing = signal(false);
   readonly submitted = signal<WeeklyReport | null>(null);
   private nextKey = 1;
+  /** When the check-in was recovered from a draft (weight, comments, measurements and photos). */
+  readonly draftAt = signal<number | null>(null);
+  /** Photos of the draft already read back (until then the photo draft must not be overwritten). */
+  private readonly photosReady = signal(false);
 
   readonly weight = computed(() => parseDecimal(this.weightText()));
   readonly weightError = computed(() => {
@@ -119,8 +125,37 @@ export class ClientReport implements OnDestroy {
   readonly lbTitle = signal('');
 
   constructor() {
+    const d = draftStore.load<{ weight: string; comments: string; measures: Record<string, string> }>('report');
+    if (d) {
+      this.weightText.set(d.value.weight ?? '');
+      this.comments.set(d.value.comments ?? '');
+      this.measureText.set(d.value.measures ?? {});
+      this.draftAt.set(d.savedAt);
+    }
+    draftFiles.load('report').then((files) => {
+      if (files.length && !this.picked().length) {
+        this.picked.set(files.slice(0, this.maxPhotos).map((file) => ({ key: this.nextKey++, file, url: URL.createObjectURL(file) })));
+        if (this.draftAt() === null) this.draftAt.set(Date.now());
+      }
+      this.photosReady.set(true);
+    });
+    effect(() => {
+      const v = { weight: this.weightText(), comments: this.comments(), measures: this.measureText() };
+      const any = v.weight.trim() || v.comments.trim() || Object.values(v.measures).some((x) => (x ?? '').trim());
+      if (any) draftStore.save('report', v);
+      else draftStore.clear('report');
+    });
+    effect(() => {
+      const files = this.picked().map((p) => p.file);
+      if (!this.photosReady()) return;
+      if (files.length) void draftFiles.save('report', files);
+      else void draftFiles.clear('report');
+    });
     this.loadHistory();
-    this.reportService.form().subscribe({ next: (f) => this.form.set(f), error: () => undefined });
+    this.reportService.form().subscribe({
+      next: (f) => this.form.set(f),
+      error: (err) => this.notify.error(err, 'No se pudo preparar el formulario del seguimiento. Recarga la página antes de enviarlo.'),
+    });
   }
 
   onMeasure(key: string, event: Event): void {
@@ -258,7 +293,15 @@ export class ClientReport implements OnDestroy {
     });
   }
 
+  /** "Descartar" on the recovered notice. */
+  discardDraft(): void {
+    this.clearForm();
+  }
+
   private clearForm(): void {
+    draftStore.clear('report');
+    void draftFiles.clear('report');
+    this.draftAt.set(null);
     this.picked().forEach((p) => URL.revokeObjectURL(p.url));
     this.picked.set([]);
     this.weightText.set('');

@@ -5,7 +5,7 @@ import jakarta.validation.constraints.NotNull;
 
 /** Client self-service plan / billing period change. */
 public record ChangePlanRequest(
-        @NotNull(message = "Plan id is required")
+        @NotNull(message = "Elige un plan")
         Long planId,
 
         BillingPeriod billingPeriod

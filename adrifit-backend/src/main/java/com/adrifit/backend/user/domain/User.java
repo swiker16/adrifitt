@@ -46,6 +46,11 @@ public class User {
     @ColumnDefault("false")
     private boolean mustChangePassword;
 
+    /** Test account (test space, see SpaceContext). */
+    @Column(nullable = false)
+    @ColumnDefault("false")
+    private boolean sandbox;
+
     /** Random WebAuthn user handle (base64url), created with the first passkey. */
     @Column(name = "webauthn_user_handle", length = 100, unique = true)
     private String webauthnUserHandle;
@@ -56,4 +61,11 @@ public class User {
 
     @Column(name = "activation_expires_at")
     private java.time.Instant activationExpiresAt;
+
+    /** "¿Has olvidado tu contraseña?": hash of the single-use link token and when it expires. */
+    @Column(name = "reset_token_hash", length = 64, unique = true)
+    private String resetTokenHash;
+
+    @Column(name = "reset_expires_at")
+    private java.time.Instant resetExpiresAt;
 }

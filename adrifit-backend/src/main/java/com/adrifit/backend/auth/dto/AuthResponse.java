@@ -7,6 +7,8 @@ public record AuthResponse(
         Long userId,
         String username,
         Role role,
-        boolean mustChangePassword
+        boolean mustChangePassword,
+        /** Test account (test space). */
+        boolean sandbox
 ) {
 }

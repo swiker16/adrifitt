@@ -1,0 +1,66 @@
+package com.adrifit.backend.auth;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.adrifit.backend.support.AbstractIntegrationTest;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+
+/** "¿Has olvidado tu contraseña?": e-mail with a single-use link, for clients and the trainer. */
+class PasswordResetIT extends AbstractIntegrationTest {
+
+    @Test
+    void clientResetsThePasswordFromTheEmailLink() {
+        createClient(trainerToken(), "olvido", "olvido@mail.com", "vieja-clave-1");
+
+        assertThat(post("/api/public/password-reset", Map.of("emailOrUsername", "OLVIDO@mail.com"), null).getStatusCode())
+                .isEqualTo(HttpStatus.ACCEPTED);
+        String token = linkToken("olvido@mail.com");
+
+        assertThat(get("/api/public/password-reset/" + token, null).getBody()).containsEntry("username", "olvido")
+                .containsEntry("firstName", "Test");
+        ResponseEntity<Map<String, Object>> reset = post("/api/public/password-reset/" + token, Map.of("password", "nueva-clave-1"), null);
+        assertThat(reset.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat((String) reset.getBody().get("token")).isNotBlank();   // signed in straight away
+
+        assertThat(login("olvido", "nueva-clave-1")).isNotBlank();
+        assertThat(post("/api/auth/login", Map.of("username", "olvido", "password", "vieja-clave-1"), null).getStatusCode())
+                .isEqualTo(HttpStatus.UNAUTHORIZED);
+        // Single use.
+        assertThat(post("/api/public/password-reset/" + token, Map.of("password", "otra-clave-1"), null).getStatusCode())
+                .isEqualTo(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void trainerByUsername_expiredLinks_andUnknownAccountsSayNothing() {
+        assertThat(post("/api/public/password-reset", Map.of("emailOrUsername", TRAINER_USERNAME), null).getStatusCode())
+                .isEqualTo(HttpStatus.ACCEPTED);
+        String token = linkToken("trainer@adrifit.com");
+        jdbc.update("UPDATE users SET reset_expires_at = ? WHERE username = ?",
+                java.sql.Timestamp.from(java.time.Instant.now().minusSeconds(60)), TRAINER_USERNAME);
+        ResponseEntity<Map<String, Object>> expired = post("/api/public/password-reset/" + token, Map.of("password", "nueva-clave-1"), null);
+        assertThat(expired.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat((String) expired.getBody().get("message")).contains("caducado");
+
+        long before = count("SELECT COUNT(*) FROM email_messages");
+        assertThat(post("/api/public/password-reset", Map.of("emailOrUsername", "nadie@mail.com"), null).getStatusCode())
+                .isEqualTo(HttpStatus.ACCEPTED);
+        assertThat(count("SELECT COUNT(*) FROM email_messages")).isEqualTo(before);
+        assertThat(post("/api/public/password-reset", Map.of("emailOrUsername", " "), null).getStatusCode())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
+    private String linkToken(String to) {
+        List<Map<String, Object>> rows = jdbc.queryForList(
+                "SELECT html_body FROM email_messages WHERE to_address = ? AND type = 'PASSWORD_RESET' ORDER BY id DESC", to);
+        assertThat(rows).isNotEmpty();
+        Matcher m = Pattern.compile("/restablecer/([A-Za-z0-9_-]+)").matcher((String) rows.get(0).get("html_body"));
+        assertThat(m.find()).isTrue();
+        return m.group(1);
+    }
+}

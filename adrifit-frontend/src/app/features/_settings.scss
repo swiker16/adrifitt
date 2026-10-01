@@ -1,0 +1,24 @@
+// Shared layout of the settings screens (trainer and client): one column of cards, grouped by section.
+@use 'page';
+
+.settings { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; max-width: 720px; }
+.settings-section { margin: 14px 0 0; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-subtle); }
+.settings-section:first-child { margin-top: 0; }
+
+/* Cards (same look as the ones of app-device-settings / app-password-card) */
+.block { min-width: 0; padding: 20px; display: grid; gap: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-sm); }
+.block-head { display: flex; gap: 14px; align-items: center; }
+.block-head h3 { margin: 0; font-size: 1.05rem; }
+.block-head p { margin: 2px 0 0; color: var(--text-muted); font-size: 0.9rem; }
+.ico { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; background: var(--brand-50); color: var(--brand); flex-shrink: 0; }
+.block form { display: grid; gap: 14px; }
+.block .btn { justify-self: start; }
+.block .alert { margin: 0; }
+
+/* The device block (appearance, app, passkeys, notifications): one card per row */
+.device-settings { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+
+@media (max-width: 640px) {
+  .block { padding: 16px; }
+  .block .btn { justify-self: stretch; }
+}

@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, effect } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
@@ -11,6 +11,7 @@ import { apiErrorMessage } from '../../../shared/utils/download';
 import { PhotoLightbox } from '../../client/report/photo-lightbox';
 import { hasLegacyMetrics, measureDeltas, weightDeltas } from '../../client/report/report-utils';
 
+import { drafts as draftStore } from '../../../shared/utils/drafts';
 type FilterType = 'all' | 'pending' | 'reviewed';
 
 @Component({
@@ -59,6 +60,13 @@ export class TrainerReports {
   readonly pendingCount = computed(() => this.reports().filter((r) => r.status === 'PENDING').length);
 
   constructor() {
+    // Feedback being written survives leaving the page (per report).
+    this.drafts.set(draftStore.load<Record<number, string>>('report-feedback')?.value ?? {});
+    effect(() => {
+      const d = this.drafts();
+      if (Object.keys(d).length) draftStore.save('report-feedback', d);
+      else draftStore.clear('report-feedback');
+    });
     this.load();
   }
 

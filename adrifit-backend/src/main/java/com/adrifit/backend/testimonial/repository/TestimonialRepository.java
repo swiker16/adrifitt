@@ -13,5 +13,10 @@ public interface TestimonialRepository extends JpaRepository<Testimonial, Long> 
 
     List<Testimonial> findByVisibleTrueOrderByCreatedAtDesc();
 
+    /** Public reviews (website): never from test clients. */
+    @org.springframework.data.jpa.repository.Query("SELECT t FROM Testimonial t WHERE t.visible = true AND t.clientId IN "
+            + "(SELECT c.id FROM Client c WHERE c.sandbox = false) ORDER BY t.createdAt DESC")
+    List<Testimonial> findPublicReal();
+
     List<Testimonial> findAllByOrderByCreatedAtDesc();
 }

@@ -41,7 +41,7 @@ public class LocalFileStorageService implements FileStorageService {
             Files.copy(stream, target, StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException e) {
             log.error("Failed to store file with key={}", key, e);
-            throw new BusinessException("Failed to store file");
+            throw new BusinessException("No se pudo guardar el archivo. Inténtalo de nuevo.");
         }
     }
 
@@ -49,13 +49,13 @@ public class LocalFileStorageService implements FileStorageService {
     public InputStream load(String key) {
         Path target = resolve(key);
         if (!Files.exists(target)) {
-            throw new ResourceNotFoundException("File not found: " + key);
+            throw new ResourceNotFoundException("No se ha encontrado el archivo");
         }
         try {
             return Files.newInputStream(target);
         } catch (IOException e) {
             log.error("Failed to read file with key={}", key, e);
-            throw new BusinessException("Failed to read file");
+            throw new BusinessException("No se pudo leer el archivo. Inténtalo de nuevo.");
         }
     }
 
@@ -63,7 +63,7 @@ public class LocalFileStorageService implements FileStorageService {
     public Resource loadResource(String key) {
         Path target = resolve(key);
         if (!Files.exists(target)) {
-            throw new ResourceNotFoundException("File not found: " + key);
+            throw new ResourceNotFoundException("No se ha encontrado el archivo");
         }
         return new FileSystemResource(target);
     }
@@ -86,7 +86,7 @@ public class LocalFileStorageService implements FileStorageService {
     private Path resolve(String key) {
         Path resolved = baseDir.resolve(key).normalize();
         if (!resolved.startsWith(baseDir)) {
-            throw new BusinessException("Invalid storage key (path traversal detected)");
+            throw new BusinessException("Archivo no válido");
         }
         return resolved;
     }

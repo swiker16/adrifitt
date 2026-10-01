@@ -1,6 +1,11 @@
 spring:
   application:
     name: adrifit-backend
+  # Spanish messages for everyone (validation defaults like "no debe estar vacío"), whatever the
+  # browser language.
+  web:
+    locale: es
+    locale-resolver: fixed
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/adrifit}
     username: ${DB_USERNAME:adrifit}
@@ -44,6 +49,10 @@ server:
   port: ${SERVER_PORT:8080}
 
 adrifit:
+  # Test accounts (test space): a test trainer and test clients that the real trainer never sees,
+  # and who never see his clients. Comma-separated usernames; see SandboxAccounts.
+  sandbox:
+    usernames: ${SANDBOX_USERNAMES:}
   # First trainer account, created only when it does not exist yet. Without TRAINER_PASSWORD a
   # random password is generated and printed once in the log.
   bootstrap:

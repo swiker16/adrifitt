@@ -16,7 +16,13 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     java.util.List<User> findByRole(com.adrifit.backend.user.domain.Role role);
 
+    java.util.List<User> findByRoleAndSandbox(com.adrifit.backend.user.domain.Role role, boolean sandbox);
+
     Optional<User> findByWebauthnUserHandle(String webauthnUserHandle);
 
     Optional<User> findByActivationTokenHash(String activationTokenHash);
+
+    Optional<User> findByResetTokenHash(String resetTokenHash);
+
+    Optional<User> findByEmailIgnoreCase(String email);
 }

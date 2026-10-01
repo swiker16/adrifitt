@@ -27,6 +27,16 @@ export const routes: Routes = [
     loadComponent: () => import('./features/public/questionnaire-page').then((m) => m.QuestionnairePage),
   },
   {
+    path: 'recuperar-contrasena',
+    title: 'Recuperar contraseña · AdriFitt',
+    loadComponent: () => import('./features/public/forgot-password-page').then((m) => m.ForgotPasswordPage),
+  },
+  {
+    path: 'restablecer/:token',
+    title: 'Nueva contraseña · AdriFitt',
+    loadComponent: () => import('./features/public/reset-password-page').then((m) => m.ResetPasswordPage),
+  },
+  {
     path: 'activar/:token',
     title: 'Activa tu cuenta · AdriFitt',
     loadComponent: () => import('./features/public/activate-page').then((m) => m.ActivatePage),
@@ -248,6 +258,11 @@ export const routes: Routes = [
         path: 'profile',
         loadComponent: () =>
           import('./features/client/profile/client-profile').then((m) => m.ClientProfile),
+      },
+      {
+        path: 'settings',
+        loadComponent: () =>
+          import('./features/client/settings/client-settings').then((m) => m.ClientSettings),
       },
     ],
   },

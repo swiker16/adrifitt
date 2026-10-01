@@ -8,11 +8,11 @@ import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 
 public record UpdatePlanRequest(
-        @NotBlank(message = "Name is required")
-        @Size(max = 100, message = "Name must be at most 100 characters")
+        @NotBlank(message = "Indica el nombre")
+        @Size(max = 100, message = "El nombre no puede superar los 100 caracteres")
         String name,
 
-        @Size(max = 1000, message = "Description must be at most 1000 characters")
+        @Size(max = 1000, message = "La descripción no puede superar los 1000 caracteres")
         String description,
 
         @NotNull(message = "El precio mensual es obligatorio")
@@ -31,8 +31,8 @@ public record UpdatePlanRequest(
         @Size(max = 10000, message = "Demasiado texto en las características")
         String features,
 
-        @NotNull(message = "Review frequency is required")
-        @Min(value = 1, message = "Review frequency must be at least 1 day")
+        @NotNull(message = "Indica cada cuántos días hay revisión")
+        @Min(value = 1, message = "La revisión debe ser como mínimo cada 1 día")
         Integer reviewFrequencyDays,
 
         boolean messagingEnabled,

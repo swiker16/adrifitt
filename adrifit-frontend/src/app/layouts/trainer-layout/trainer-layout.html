@@ -1,5 +1,11 @@
 <div class="shell">
 
+  @if (isTest()) {
+    <div class="test-ribbon" role="status">
+      <mat-icon>science</mat-icon> Cuenta de pruebas · solo ves clientes de prueba
+    </div>
+  }
+
   <!-- ── Topbar móvil ── -->
   <header class="mobile-topbar">
     <div class="brand">
@@ -104,7 +110,7 @@
         <div class="avatar">{{ initials() }}</div>
         <div class="user-meta">
           <span class="name">{{ username() }}</span>
-          <span class="role">Entrenador</span>
+          <span class="role">{{ isTest() ? 'Cuenta de pruebas' : 'Entrenador' }}</span>
         </div>
       </div>
       <app-theme-toggle variant="sidebar" />

@@ -809,6 +809,41 @@
          TAB: PROGRESO
     ════════════════════════════════════════ -->
     @if (activeTab() === 'progreso') {
+      <!-- Cargas: last session of every exercise -->
+      <section class="panel loads">
+        <div class="panel-head">
+          <h2><mat-icon>fitness_center</mat-icon> Cargas por ejercicio</h2>
+          <span class="panel-count">Última sesión de cada ejercicio</span>
+        </div>
+        <div class="panel-body">
+          @if (logsLoading()) {
+            <div class="sk-rows"><div class="skeleton"></div><div class="skeleton"></div></div>
+          } @else if (exerciseLoads().length === 0) {
+            <div class="empty-sm"><mat-icon>insights</mat-icon><p>Aún no ha registrado entrenos: aquí verás el peso, las repeticiones y el RIR de cada serie.</p></div>
+          } @else {
+            @for (e of exerciseLoads(); track e.name) {
+              <div class="load-row">
+                <div class="load-head">
+                  <strong>{{ e.name }}</strong>
+                  <span class="load-meta">{{ e.date | date:'d MMM' }} · {{ e.sessions }} {{ e.sessions === 1 ? 'sesión' : 'sesiones' }} · mejor {{ e.best | number:'1.0-2' }} kg</span>
+                  @if (e.delta !== null && e.delta !== 0) {
+                    <em class="load-delta" [class.up]="e.delta > 0" [class.down]="e.delta < 0">{{ e.delta > 0 ? '+' : '' }}{{ e.delta | number:'1.0-2' }} kg</em>
+                  }
+                </div>
+                <div class="load-sets">
+                  @for (s of e.sets; track s.setNumber) {
+                    <span class="load-set"><b>{{ s.weightKg | number:'1.0-2' }} kg</b> × {{ s.reps ?? '–' }} <i>RIR {{ s.rir }}</i></span>
+                  }
+                </div>
+              </div>
+            }
+            <button type="button" class="btn btn-outline btn-sm loads-more" (click)="activeTab.set('entrenos')">
+              <mat-icon>show_chart</mat-icon> Ver todas las sesiones y gráficas
+            </button>
+          }
+        </div>
+      </section>
+
       @if (reports().length === 0) {
         <div class="panel">
           <div class="empty"><mat-icon>show_chart</mat-icon><p>Sin seguimientos para mostrar progreso.</p></div>

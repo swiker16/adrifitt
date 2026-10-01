@@ -12,6 +12,7 @@
     <div class="skeleton" style="height: 300px"></div>
   } @else {
     <form class="editor" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      <app-draft-notice [savedAt]="draftAt()" (discard)="discardDraft()" />
 
       <!-- Información general -->
       <section class="section">

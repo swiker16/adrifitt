@@ -1,3 +1,4 @@
+import { apiErrorMessage } from '../../../shared/utils/download';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DecimalPipe } from '@angular/common';
@@ -7,7 +8,9 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AbstractControl, FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { DietService } from '../../../core/services/diet.service';
-import { CreateDietRequest } from '../../../shared/models/diet.model';
+import { CreateDietRequest, DietDay } from '../../../shared/models/diet.model';
+import { DraftNotice } from '../../../shared/components/draft-notice';
+import { autosaveForm, drafts } from '../../../shared/utils/drafts';
 import { FoodService, OffFood } from '../../../core/services/food.service';
 import { calculateMacros, per100From, Per100 } from '../../../shared/utils/macros';
 
@@ -15,7 +18,7 @@ interface DayTotals { calories: number; protein: number; carbs: number; fat: num
 
 @Component({
   selector: 'app-diet-form',
-  imports: [RouterLink, ReactiveFormsModule, MatIconModule, DecimalPipe],
+  imports: [RouterLink, ReactiveFormsModule, MatIconModule, DecimalPipe, DraftNotice],
   templateUrl: './diet-form.html',
   styleUrl: './diet-form.scss',
 })
@@ -49,6 +52,9 @@ export class DietForm {
   readonly saving = signal(false);
   readonly error = signal('');
   readonly activeDayIndex = signal(0);
+  /** When the form was recovered from a draft (notice with "Descartar"). */
+  readonly draftAt = signal<number | null>(null);
+  private readonly draftName = () => `diet-${this.editId() ?? 'new'}`;
 
   readonly form: FormGroup = this.fb.group({
     name: ['', [Validators.required, Validators.maxLength(200)]],
@@ -80,7 +86,7 @@ export class DietForm {
         this.searching.set(true);
         return this.foodService.search(q.trim(), 8).pipe(
           map((foods) => ({ fg, foods, error: foods.length ? '' : 'Open Food Facts no tiene productos con tabla nutricional para eso.' })),
-          catchError((err) => of({ fg, foods: [] as OffFood[], error: err?.error?.message ?? 'No se ha podido buscar en Open Food Facts.' })));
+          catchError((err) => of({ fg, foods: [] as OffFood[], error: apiErrorMessage(err, 'No se ha podido buscar en Open Food Facts.') })));
       }),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe(({ fg, foods, error }) => {
@@ -98,7 +104,23 @@ export class DietForm {
       this.dietService.findById(+id).subscribe({
         next: (diet) => {
           this.form.patchValue({ name: diet.name, description: diet.description ?? '', objective: diet.objective ?? '' });
-          diet.days?.forEach(day => {
+          this.fillDays(diet.days ?? []);
+          this.form.markAsPristine();
+          this.restoreDraft();
+          this.loading.set(false);
+        },
+        error: () => { this.error.set('No se pudo cargar la dieta.'); this.loading.set(false); },
+      });
+    } else {
+      this.restoreDraft();
+    }
+    autosaveForm(this.form, this.draftName, this.destroyRef);
+  }
+
+  /** Days/meals/foods from the server or from a draft (the form value has the same shape). */
+  private fillDays(days: DietDay[]): void {
+    this.days.clear();
+    days.forEach(day => {
             const dayFg = this.buildDay(day.name, day.dayNumber, day.notes);
             const mealsArr = dayFg.get('meals') as FormArray;
             day.meals?.forEach(meal => {
@@ -117,11 +139,39 @@ export class DietForm {
             });
             this.days.push(dayFg);
           });
+  }
+
+  private restoreDraft(): void {
+    // The form value has the same field names as DietDay/DietMeal/DietFood/DietAlternative.
+    const d = drafts.load<{ name: string; description: string; objective: string; days: DietDay[] }>(this.draftName());
+    if (!d) return;
+    this.form.patchValue({ name: d.value.name, description: d.value.description, objective: d.value.objective });
+    this.fillDays(d.value.days ?? []);
+    this.activeDayIndex.set(0);
+    this.form.markAsDirty();
+    this.draftAt.set(d.savedAt);
+  }
+
+  discardDraft(): void {
+    drafts.clear(this.draftName());
+    this.draftAt.set(null);
+    const id = this.editId();
+    this.form.reset();
+    this.days.clear();
+    this.activeDayIndex.set(0);
+    if (id) {
+      this.loading.set(true);
+      this.dietService.findById(id).subscribe({
+        next: (diet) => {
+          this.form.patchValue({ name: diet.name, description: diet.description ?? '', objective: diet.objective ?? '' });
+          this.fillDays(diet.days ?? []);
+          this.form.markAsPristine();
           this.loading.set(false);
         },
         error: () => { this.error.set('No se pudo cargar la dieta.'); this.loading.set(false); },
       });
     }
+    this.form.markAsPristine();
   }
 
   addDay(): void {
@@ -263,7 +313,7 @@ export class DietForm {
       },
       error: (err) => {
         this.filling.set(false);
-        if (!done) this.error.set(err?.error?.message ?? 'No se ha podido consultar Open Food Facts.');
+        if (!done) this.error.set(apiErrorMessage(err, 'No se ha podido consultar Open Food Facts.'));
         done?.();
       },
     });
@@ -312,9 +362,12 @@ export class DietForm {
       ? this.dietService.update(this.editId()!, request)
       : this.dietService.create(request);
     op.subscribe({
-      next: (d) => this.router.navigate(['/trainer/diets', d.id]),
+      next: (d) => {
+        drafts.clear(this.draftName());
+        this.router.navigate(['/trainer/diets', d.id]);
+      },
       error: (err) => {
-        this.error.set(err?.error?.message ?? 'Error al guardar la dieta.');
+        this.error.set(apiErrorMessage(err, 'Error al guardar la dieta.'));
         this.saving.set(false);
       },
     });

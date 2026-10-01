@@ -126,3 +126,7 @@ form { display: grid; gap: 18px; }
 .get-app:empty { display: none; }
 
 .apply-link { color: var(--brand-600); font-weight: 600; }
+
+/* "¿Has olvidado tu contraseña?" */
+.forgot { align-self: flex-end; margin-top: 2px; font-size: 0.85rem; font-weight: 600; color: var(--brand); text-decoration: none; }
+.forgot:hover { text-decoration: underline; }

@@ -1,3 +1,4 @@
+import { apiErrorMessage } from '../../../shared/utils/download';
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { DatePipe, DecimalPipe } from '@angular/common';
@@ -75,7 +76,7 @@ export class DietList {
     this.dietService.delete(id).subscribe({
       next: () => { this.diets.update(list => list.filter(d => d.id !== id)); this.deletingId.set(null); },
       error: (err) => {
-        alert(err?.error?.message ?? 'No se pudo eliminar. Puede estar asignada a un cliente.');
+        alert(apiErrorMessage(err, 'No se pudo eliminar. Puede estar asignada a un cliente.'));
         this.deletingId.set(null);
       },
     });

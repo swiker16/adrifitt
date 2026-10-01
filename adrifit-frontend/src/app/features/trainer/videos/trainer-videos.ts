@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal, effect } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
@@ -13,6 +13,7 @@ import { VideoClientOption, VideoUploadDialog } from '../../../shared/components
 import { TechniqueVideo } from '../../../shared/models/video.model';
 import { apiErrorMessage } from '../../../shared/utils/download';
 
+import { drafts as draftStore } from '../../../shared/utils/drafts';
 type Filter = 'PENDING' | 'ALL';
 
 /** Trainer inbox of technique videos: correct the clients' executions and send demonstrations. */
@@ -58,6 +59,16 @@ export class TrainerVideos implements OnInit {
     const id = this.clientFilter();
     return id == null ? this.videos() : this.videos().filter((v) => v.clientId === id);
   });
+
+  constructor() {
+    // Corrections being written survive leaving the page (per video).
+    this.drafts.set(draftStore.load<Record<number, string>>('video-feedback')?.value ?? {});
+    effect(() => {
+      const d = this.drafts();
+      if (Object.keys(d).length) draftStore.save('video-feedback', d);
+      else draftStore.clear('video-feedback');
+    });
+  }
 
   ngOnInit(): void {
     const clientId = Number(this.route.snapshot.queryParamMap.get('clientId'));

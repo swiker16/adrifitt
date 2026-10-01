@@ -17,6 +17,7 @@
       }
 
       <form class="editor" [formGroup]="form">
+        <app-draft-notice [savedAt]="draftAt()" (discard)="discardDraft()" />
         <!-- Info básica -->
         <section class="section">
           <div class="section-head">

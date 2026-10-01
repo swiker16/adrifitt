@@ -4,7 +4,7 @@ import com.adrifit.backend.subscription.domain.SubscriptionStatus;
 import jakarta.validation.constraints.NotNull;
 
 public record UpdateSubscriptionStatusRequest(
-        @NotNull(message = "Status is required")
+        @NotNull(message = "Indica el estado")
         SubscriptionStatus status
 ) {
 }

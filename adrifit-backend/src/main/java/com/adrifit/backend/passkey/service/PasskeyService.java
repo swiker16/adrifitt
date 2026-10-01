@@ -160,7 +160,7 @@ public class PasskeyService {
     public void delete(User user, Long id) {
         PasskeyCredential c = credentials.findById(id)
                 .filter(p -> p.getUserId().equals(user.getId()))
-                .orElseThrow(() -> new ResourceNotFoundException("Passkey not found: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("No se ha encontrado la llave de acceso"));
         credentials.delete(c);
     }
 

@@ -52,7 +52,9 @@ public class DataInitializer implements CommandLineRunner {
      * generated and shown once in the log (never a known default).
      */
     private void seedTrainer() {
-        if (userRepository.existsByUsername(trainerUsername) || !userRepository.findByRole(Role.TRAINER).isEmpty()) {
+        // Only this username is checked: a new TRAINER_USERNAME creates that trainer's account next to a
+        // test trainer (who is marked as such with SANDBOX_USERNAMES).
+        if (userRepository.existsByUsername(trainerUsername)) {
             return;
         }
         boolean configured = trainerPassword != null && !trainerPassword.isBlank();

@@ -2,6 +2,7 @@ package com.adrifit.backend.testimonial.domain;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import org.hibernate.annotations.Filter;
 import jakarta.persistence.EntityListeners;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -20,6 +21,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
  * Review published by a client on the public landing page. Only clients can write them and only
  * once (unique client_id); they cannot be edited afterwards.
  */
+@Filter(name = com.adrifit.backend.common.space.SpaceFilterConfig.FILTER, condition = "client_id IN (SELECT sc.id FROM clients sc WHERE sc.sandbox = :sandbox)")
 @Entity
 @Table(name = "testimonials")
 @EntityListeners(AuditingEntityListener.class)

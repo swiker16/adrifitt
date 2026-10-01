@@ -224,7 +224,7 @@ public class WeeklyReportService {
 
     private WeeklyReport getReportOrThrow(Long id) {
         return reportRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Report not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("No se ha encontrado el seguimiento (puede que se haya eliminado)"));
     }
 
     private void assertCanAccessReport(WeeklyReport report) {

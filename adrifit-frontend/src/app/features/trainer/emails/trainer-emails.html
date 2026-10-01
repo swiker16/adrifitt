@@ -11,15 +11,6 @@
 </div>
 
 <div class="content">
-  <div class="alert info intro">
-    <mat-icon>science</mat-icon>
-    <div>
-      <strong>Modo test.</strong> Los emails (bienvenida, recibos, avisos de pago, recordatorios y los que redactes aquí)
-      se generan y se guardan en esta bandeja, pero <strong>no se envían</strong>. En producción se enviarían por SMTP
-      configurando <code>MAIL_MODE=smtp</code>.
-    </div>
-  </div>
-
   <div class="panel inbox">
     <div class="inbox-head">
       <div class="inbox-title">
@@ -138,6 +129,7 @@
         <button class="modal-close" type="button" aria-label="Cerrar" (click)="showCompose.set(false)"><mat-icon>close</mat-icon></button>
       </div>
       <div class="modal-body">
+        <app-draft-notice [savedAt]="draftAt()" (discard)="discardComposeDraft()" hint="Revísalo y genera los emails cuando esté listo." />
         <div class="form-grid">
           <div class="field full">
             <label>Destinatarios</label>
@@ -147,7 +139,7 @@
                 <span class="aa-title">Todos los clientes activos</span>
                 <span class="aa-sub">Se generará un email para cada cliente activo</span>
               </span>
-              <input type="checkbox" class="switch" name="allActive" [ngModel]="allActive()" (ngModelChange)="allActive.set($event)" />
+              <input type="checkbox" class="switch" name="allActive" [ngModel]="allActive()" (ngModelChange)="allActive.set($event); saveComposeDraft()" />
             </label>
             @if (!allActive()) {
               <div class="recipients">
@@ -185,11 +177,11 @@
           <div class="field full">
             <label for="c-subject">Asunto</label>
             <input id="c-subject" name="subject" type="text" maxlength="200" autocomplete="off"
-                   placeholder="Ej.: Cambios en el horario de esta semana" [(ngModel)]="subject" required />
+                   placeholder="Ej.: Cambios en el horario de esta semana" [(ngModel)]="subject" (ngModelChange)="saveComposeDraft()" required />
           </div>
           <div class="field full">
             <label for="c-body">Mensaje</label>
-            <textarea id="c-body" name="body" rows="7" placeholder="Escribe tu mensaje..." [(ngModel)]="body" required></textarea>
+            <textarea id="c-body" name="body" rows="7" placeholder="Escribe tu mensaje..." [(ngModel)]="body" (ngModelChange)="saveComposeDraft()" required></textarea>
             <span class="hint">Se generará un email por cliente con la plantilla de AdriFitt.</span>
           </div>
         </div>

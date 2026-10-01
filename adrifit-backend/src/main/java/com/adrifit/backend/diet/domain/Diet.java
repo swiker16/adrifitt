@@ -3,6 +3,7 @@ package com.adrifit.backend.diet.domain;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import org.hibernate.annotations.Filter;
 import jakarta.persistence.EntityListeners;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
@@ -23,6 +24,7 @@ import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
+@Filter(name = com.adrifit.backend.common.space.SpaceFilterConfig.FILTER, condition = "sandbox = :sandbox")
 @Entity
 @Table(name = "diets")
 @EntityListeners(AuditingEntityListener.class)
@@ -65,4 +67,15 @@ public class Diet {
     @LastModifiedDate
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
+
+    /** Created by the test trainer (test space): only he sees it. Set on save. */
+    @Column(nullable = false)
+    private boolean sandbox;
+
+    @jakarta.persistence.PrePersist
+    void markSpace() {
+        if (!sandbox) {
+            sandbox = com.adrifit.backend.common.space.SpaceContext.testTrainerNow();
+        }
+    }
 }

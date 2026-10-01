@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, DoCheck } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { LeadService } from '../../../core/services/lead.service';
@@ -14,6 +14,8 @@ import {
 } from '../../../shared/models/lead.model';
 import { apiErrorMessage } from '../../../shared/utils/download';
 
+import { drafts as draftStore } from '../../../shared/utils/drafts';
+import { DraftNotice } from '../../../shared/components/draft-notice';
 /** Editable copy of a questionnaire. */
 interface Draft extends QuestionnaireTemplateRequest {
   sections: TemplateSection[];
@@ -28,11 +30,11 @@ const TYPES: [TemplateQuestion['type'], string][] = [
 /** The trainer views and edits his initial questionnaires (Básico, Premium mujer, Premium hombre). */
 @Component({
   selector: 'app-trainer-questionnaires',
-  imports: [FormsModule, MatIconModule],
+  imports: [FormsModule, MatIconModule, DraftNotice],
   templateUrl: './trainer-questionnaires.html',
   styleUrl: './trainer-questionnaires.scss',
 })
-export class TrainerQuestionnaires {
+export class TrainerQuestionnaires implements DoCheck {
   private readonly leads = inject(LeadService);
   private readonly notify = inject(NotifyService);
 
@@ -48,6 +50,10 @@ export class TrainerQuestionnaires {
   available: BodyMeasure[] = [];
   customized = false;
   private saved = '';
+  /** When the questionnaire being edited was recovered from a draft. */
+  readonly draftAt = signal<number | null>(null);
+  private lastDraftJson = '';
+  private readonly draftName = () => `questionnaire-${this.selectedId()}`;
 
   constructor() {
     this.leads.questionnaires().subscribe({
@@ -73,11 +79,14 @@ export class TrainerQuestionnaires {
 
   select(id: QuestionnaireTemplateId): void {
     if (id === this.selectedId()) return;
-    if (this.dirty && !confirm('Tienes cambios sin guardar en este cuestionario. ¿Descartarlos?')) return;
+    if (this.dirty) {
+      if (!confirm('Tienes cambios sin guardar en este cuestionario. ¿Descartarlos?')) return;
+      draftStore.clear(this.draftName());
+    }
     this.open(id);
   }
 
-  private open(id: QuestionnaireTemplateId): void {
+  open(id: QuestionnaireTemplateId): void {
     const admin = this.all().find((a) => a.template.id === id);
     if (!admin) return;
     this.selectedId.set(id);
@@ -104,6 +113,38 @@ export class TrainerQuestionnaires {
     };
     this.saved = JSON.stringify(this.draft);
     this.error.set(null);
+    // Unsaved edits from a previous visit.
+    const d = draftStore.load<Draft>(this.draftName());
+    if (d && JSON.stringify(d.value) !== this.saved) {
+      this.draft = d.value;
+      this.draftAt.set(d.savedAt);
+      this.lastDraftJson = JSON.stringify(d.value);
+    } else {
+      this.draftAt.set(null);
+      this.lastDraftJson = '';
+    }
+  }
+
+  /** Keeps the edits as a draft while they are not saved (checked on every change). */
+  ngDoCheck(): void {
+    if (!this.draft) return;
+    const json = JSON.stringify(this.draft);
+    if (json === this.saved) {
+      if (this.lastDraftJson) {
+        draftStore.clear(this.draftName());
+        this.lastDraftJson = '';
+      }
+      return;
+    }
+    if (json !== this.lastDraftJson) {
+      draftStore.save(this.draftName(), this.draft);
+      this.lastDraftJson = json;
+    }
+  }
+
+  discardRecovered(): void {
+    draftStore.clear(this.draftName());
+    this.open(this.selectedId());
   }
 
   // ── Sections and questions ──────────────────────────────────────────────
@@ -193,6 +234,7 @@ export class TrainerQuestionnaires {
 
   discard(): void {
     if (!confirm('¿Descartar los cambios sin guardar?')) return;
+    draftStore.clear(this.draftName());
     this.open(this.selectedId());
   }
 
@@ -213,6 +255,7 @@ export class TrainerQuestionnaires {
   }
 
   private replace(admin: QuestionnaireTemplateAdmin): void {
+    draftStore.clear(`questionnaire-${admin.template.id}`);
     this.all.update((list) => list.map((a) => (a.template.id === admin.template.id ? admin : a)));
     this.load(admin);
   }

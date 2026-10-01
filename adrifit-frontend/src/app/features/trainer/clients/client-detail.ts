@@ -24,7 +24,7 @@ import { ClientWorkout, Workout } from '../../../shared/models/workout.model';
 import { ClientDiet, DietSummary } from '../../../shared/models/diet.model';
 import { ClientAnalysis } from '../../../shared/models/analysis.model';
 import { PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL, Payment, PaymentStatus } from '../../../shared/models/payment.model';
-import { ExerciseProgress, WorkoutLog } from '../../../shared/models/workout-log.model';
+import { ExerciseProgress, SetValue, WorkoutLog } from '../../../shared/models/workout-log.model';
 import { POSE_LABEL, ProgressPhoto } from '../../../shared/models/photo.model';
 import { ChartPoint, LineChart } from '../../../shared/components/line-chart';
 import { SecureImg } from '../../../shared/components/secure-img';
@@ -154,6 +154,35 @@ export class ClientDetail {
 
   // Workout logs
   readonly workoutLogs = signal<WorkoutLog[]>([]);
+
+  /**
+   * Last session of every exercise the client logs: the sets (kg × reps @RIR), how many sessions,
+   * the change of the top weight vs the previous session and the best weight so far.
+   */
+  readonly exerciseLoads = computed(() => {
+    const logs = [...this.workoutLogs()].sort((a, b) => b.performedOn.localeCompare(a.performedOn) || b.id - a.id);
+    const byExercise = new Map<string, { name: string; sessions: { date: string; sets: SetValue[] }[] }>();
+    for (const log of logs) {
+      for (const ex of log.exercises) {
+        if (!ex.sets.length) continue;
+        const key = ex.exerciseName.trim().toLowerCase();
+        if (!byExercise.has(key)) byExercise.set(key, { name: ex.exerciseName, sessions: [] });
+        byExercise.get(key)!.sessions.push({ date: log.performedOn, sets: [...ex.sets].sort((a, b) => a.setNumber - b.setNumber) });
+      }
+    }
+    const top = (sets: SetValue[]) => Math.max(...sets.map((s) => s.weightKg));
+    return [...byExercise.values()].map((e) => {
+      const [last, prev] = e.sessions;
+      return {
+        name: e.name,
+        date: last.date,
+        sets: last.sets,
+        sessions: e.sessions.length,
+        delta: prev ? Math.round((top(last.sets) - top(prev.sets)) * 10) / 10 : null,
+        best: Math.max(...e.sessions.map((s) => top(s.sets))),
+      };
+    });
+  });
   readonly logsLoading = signal(false);
   readonly logsError = signal(false);
   readonly expandedLogId = signal<number | null>(null);
@@ -252,7 +281,10 @@ export class ClientDetail {
   private load(): void {
     const clientId = Number(this.id());
     this.loading.set(true);
-    this.leadService.questionnaireOfClient(clientId).subscribe({ next: (q) => this.questionnaire.set(q), error: () => undefined });
+    this.leadService.questionnaireOfClient(clientId).subscribe({
+      next: (q) => this.questionnaire.set(q),
+      error: (err) => this.notify.error(err, 'No se pudo cargar el cuestionario inicial del cliente.'),
+    });
     this.clientService.findById(clientId).subscribe({
       next: (c) => {
         this.client.set(c);

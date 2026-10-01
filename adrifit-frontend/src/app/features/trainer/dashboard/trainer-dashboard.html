@@ -321,7 +321,11 @@
               <div class="cal-cell"
                    [class.other-month]="!day.isCurrentMonth"
                    [class.today]="day.isToday"
-                   [class.has-events]="day.payments.length > 0 || day.reviews.length > 0">
+                   [class.has-events]="day.payments.length > 0 || day.reviews.length > 0"
+                   [attr.role]="day.payments.length || day.reviews.length ? 'button' : null"
+                   [attr.tabindex]="day.payments.length || day.reviews.length ? 0 : null"
+                   [attr.aria-label]="day.payments.length || day.reviews.length ? 'Ver cobros y revisiones del ' + day.dayNum : null"
+                   (click)="openDay(day)" (keydown.enter)="openDay(day)">
                 <span class="cal-num">{{ day.dayNum }}</span>
                 @if (day.payments.length > 0) {
                   <div class="cal-ev pay" [title]="paymentTitle(day)">
@@ -349,3 +353,48 @@
 
   }
 </div>
+
+<!-- Day of the calendar: every payment and review (several clients can share a day) -->
+@if (dayDetail(); as d) {
+  <div class="modal-backdrop" (click)="dayDetail.set(null)">
+    <div class="modal day-modal" role="dialog" aria-modal="true" [attr.aria-label]="'Cobros y revisiones'" (click)="$event.stopPropagation()">
+      <div class="modal-head">
+        <h2>{{ d.date | date:"EEEE d 'de' MMMM":'':'es' | titlecase }}</h2>
+        <button type="button" class="modal-close" aria-label="Cerrar" (click)="dayDetail.set(null)"><mat-icon>close</mat-icon></button>
+      </div>
+      <div class="modal-body">
+        @if (d.payments.length) {
+          <h3 class="dd-title"><i class="dd-dot pay"></i> Cobros ({{ d.payments.length }})
+            <span class="dd-total">{{ dayTotal(d) | number:'1.2-2' }} €</span></h3>
+          <ul class="dd-list">
+            @for (p of d.payments; track p.clientId) {
+              <li>
+                <a [routerLink]="['/trainer/clients', p.clientId]" (click)="dayDetail.set(null)">
+                  <span class="dd-avatar pay">{{ p.clientFirstName.charAt(0) }}{{ p.clientLastName.charAt(0) }}</span>
+                  <span class="dd-main"><strong>{{ p.clientFirstName }} {{ p.clientLastName }}</strong><small>{{ p.planName }}</small></span>
+                  <b class="dd-amount">{{ p.amount | number:'1.2-2' }} €</b>
+                  <mat-icon>chevron_right</mat-icon>
+                </a>
+              </li>
+            }
+          </ul>
+        }
+        @if (d.reviews.length) {
+          <h3 class="dd-title"><i class="dd-dot rev"></i> Revisiones ({{ d.reviews.length }})</h3>
+          <ul class="dd-list">
+            @for (r of d.reviews; track r.clientId) {
+              <li>
+                <a [routerLink]="['/trainer/clients', r.clientId]" (click)="dayDetail.set(null)">
+                  <span class="dd-avatar rev">{{ r.clientFirstName.charAt(0) }}{{ r.clientLastName.charAt(0) }}</span>
+                  <span class="dd-main"><strong>{{ r.clientFirstName }} {{ r.clientLastName }}</strong>
+                    <small>{{ r.planName }} · última revisión hace {{ r.daysSinceLastReview }} {{ r.daysSinceLastReview === 1 ? 'día' : 'días' }}</small></span>
+                  <mat-icon>chevron_right</mat-icon>
+                </a>
+              </li>
+            }
+          </ul>
+        }
+      </div>
+    </div>
+  </div>
+}

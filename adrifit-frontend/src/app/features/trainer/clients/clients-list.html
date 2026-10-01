@@ -16,6 +16,7 @@
 <div class="content">
   @if (showForm()) {
     <form class="client-form" [formGroup]="form" (ngSubmit)="save()">
+      <app-draft-notice [savedAt]="draftAt()" (discard)="discardClientDraft()" hint="Revisa los datos y crea el cliente cuando esté listo." />
       <div class="cf-head">
         <span class="tile orange"><mat-icon>person_add</mat-icon></span>
         <div class="cf-head-text">

@@ -1,4 +1,7 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { apiErrorMessage } from '../../../shared/utils/download';
+import { Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
+import { DraftNotice } from '../../../shared/components/draft-notice';
+import { autosaveForm, drafts } from '../../../shared/utils/drafts';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { DecimalPipe } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
@@ -30,7 +33,7 @@ const PRICE_FIELDS: PriceField[] = [
 
 @Component({
   selector: 'app-plan-form',
-  imports: [RouterLink, ReactiveFormsModule, MatIconModule, DecimalPipe],
+  imports: [RouterLink, ReactiveFormsModule, MatIconModule, DecimalPipe, DraftNotice],
   templateUrl: './plan-form.html',
   styleUrl: './plan-form.scss',
 })
@@ -45,6 +48,9 @@ export class PlanForm {
   readonly isEdit = computed(() => !!this.id());
   readonly saving = signal(false);
   readonly error = signal<string | null>(null);
+  /** When the form was recovered from a draft (notice with "Descartar"). */
+  readonly draftAt = signal<number | null>(null);
+  private readonly draftName = () => `plan-${this.id() ?? 'new'}`;
 
   readonly priceFields = PRICE_FIELDS;
   readonly periodLabel = BILLING_PERIOD_LABEL;
@@ -80,11 +86,40 @@ export class PlanForm {
         this.loadPlan(Number(this.id()));
       } else {
         this.addFeature();
+        this.restoreDraft();
       }
     });
+    autosaveForm(this.form, this.draftName, inject(DestroyRef));
   }
 
-  private loadPlan(planId: number): void {
+  /** Unsaved changes from a previous visit (the form keeps saving them while you type). */
+  private restoreDraft(): void {
+    const d = drafts.load<ReturnType<PlanForm['form']['getRawValue']>>(this.draftName());
+    if (!d) return;
+    const arr = this.form.controls.features;
+    arr.clear();
+    (d.value.features ?? []).forEach((f) => arr.push(this.fb.nonNullable.control(f)));
+    if (arr.length === 0) this.addFeature();
+    const { features: _features, ...rest } = d.value;
+    this.form.patchValue(rest);
+    this.form.markAsDirty();
+    this.draftAt.set(d.savedAt);
+  }
+
+  discardDraft(): void {
+    drafts.clear(this.draftName());
+    this.draftAt.set(null);
+    if (this.id()) {
+      this.loadPlan(Number(this.id()), false);
+    } else {
+      this.form.reset();
+      this.form.controls.features.clear();
+      this.addFeature();
+    }
+    this.form.markAsPristine();
+  }
+
+  private loadPlan(planId: number, withDraft = true): void {
     this.planService.findById(planId).subscribe({
       next: (plan: Plan) => {
         const arr = this.form.controls.features;
@@ -106,6 +141,8 @@ export class PlanForm {
           bodyMeasurements: plan.bodyMeasurements,
           active: plan.active,
         });
+        this.form.markAsPristine();
+        if (withDraft) this.restoreDraft();
       },
       error: () => this.error.set('No se pudo cargar el plan.'),
     });
@@ -190,6 +227,7 @@ export class PlanForm {
     request.subscribe({
       next: () => {
         this.saving.set(false);
+        drafts.clear(this.draftName());
         this.router.navigateByUrl('/trainer/plans');
       },
       error: (err) => {
@@ -197,7 +235,7 @@ export class PlanForm {
         this.error.set(
           err?.status === 409
             ? 'Ya existe un plan con ese nombre.'
-            : (err?.error?.message ?? 'No se pudo guardar el plan.')
+            : (apiErrorMessage(err, 'No se pudo guardar el plan.'))
         );
       },
     });

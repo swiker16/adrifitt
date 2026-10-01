@@ -11,7 +11,7 @@ import java.math.BigDecimal;
  * charged every billing period instead of the plan price.
  */
 public record AssignPlanRequest(
-        @NotNull(message = "Plan id is required")
+        @NotNull(message = "Elige un plan")
         Long planId,
 
         BillingPeriod billingPeriod,

@@ -9,6 +9,7 @@ import { MessageService } from '../../../core/services/message.service';
 import { NotifyService } from '../../../core/services/notify.service';
 import { ChatMessage, Conversation, ConversationSummary } from '../../../shared/models/message.model';
 
+import { drafts as draftStore } from '../../../shared/utils/drafts';
 interface DayGroup {
   day: string;
   messages: ChatMessage[];
@@ -67,6 +68,18 @@ export class TrainerMessages {
   });
 
   constructor() {
+    // The message being written to each client survives leaving the chat.
+    effect(() => {
+      const id = this.selectedId();
+      const text = this.draft();
+      if (id === null) return;
+      const all = draftStore.load<Record<number, string>>('chat-trainer')?.value ?? {};
+      if ((all[id] ?? '') === text) return;
+      if (text.trim()) all[id] = text;
+      else delete all[id];
+      if (Object.keys(all).length) draftStore.save('chat-trainer', all);
+      else draftStore.clear('chat-trainer');
+    });
     this.loadConversations();
 
     this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
@@ -116,7 +129,7 @@ export class TrainerMessages {
     this.selectedId.set(clientId);
     this.conversation.set(null);
     this.lastMessageCount = 0;
-    this.draft.set('');
+    this.draft.set(draftStore.load<Record<number, string>>('chat-trainer')?.value?.[clientId] ?? '');
     this.loadConversation(clientId, false);
     if (updateUrl) {
       this.router.navigate([], { relativeTo: this.route, queryParams: { clientId }, replaceUrl: true });
