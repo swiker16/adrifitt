@@ -51,7 +51,7 @@ import { ThemeToggle } from '../../shared/components/theme-toggle';
     .brand { display: inline-flex; align-items: center; gap: 10px; font: 800 1.25rem 'Sora', sans-serif; letter-spacing: -.03em; color: var(--text); }
     .brand img { border-radius: 50%; }
     .dot, .accent { color: var(--brand); }
-    .wrap { max-width: 560px; margin: 0 auto; padding: 8px 20px calc(48px + env(safe-area-inset-bottom, 0px)); display: grid; gap: 22px; }
+    .wrap { max-width: 560px; margin: 0 auto; padding: 8px 20px calc(48px + env(safe-area-inset-bottom, 0px)); display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; }
     .hero { text-align: center; }
     .logo { border-radius: 50%; box-shadow: 0 20px 60px -20px rgba(255, 107, 26, .55); }
     h1 { font-size: clamp(2rem, 7vw, 2.6rem); font-weight: 800; letter-spacing: -.04em; margin: 18px 0 10px; }
@@ -61,9 +61,10 @@ import { ThemeToggle } from '../../shared/components/theme-toggle';
     .perks mat-icon { color: var(--brand); font-size: 20px; width: 20px; height: 20px; }
     .card {
       background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-xl);
-      box-shadow: var(--shadow-md); padding: 22px; display: grid; gap: 16px;
+      box-shadow: var(--shadow-md); padding: 22px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0;
     }
     .card h2 { font-size: 1.15rem; margin: 0; }
+    @media (max-width: 360px) { .wrap { padding-left: 14px; padding-right: 14px; } .card { padding: 16px 14px; } }
     .login-link { text-align: center; color: var(--text-muted); margin: 0; }
     .login-link a { color: var(--brand-600); font-weight: 600; }
   `,

@@ -25,11 +25,16 @@ export class AppErrorHandler implements ErrorHandler {
       return;
     }
     const message = String((err as { message?: string })?.message ?? err ?? '');
+    const stack = String((err as { stack?: string })?.stack ?? '');
     if (IGNORED.test(message)) return;
     if (NEW_VERSION.test(message)) {
       this.show('Hay una versión nueva de la app. Actualiza para continuar.', 'Actualizar', () => location.reload(), true);
       return;
     }
+    // Errors of other code running in the page (Safari extensions, content blockers, translators…)
+    // or of a connection that dropped: not our screen, the user isn't told.
+    if (!isOurs(stack)) return;
+    report(message, stack);
     this.show('Algo ha fallado en esta pantalla. Si se repite, cierra y vuelve a abrir la app.');
   }
 
@@ -52,5 +57,32 @@ function unwrap(error: unknown): unknown {
 
 /** A lazy screen's file no longer exists (a new version was deployed while the app was open). */
 const NEW_VERSION = /Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed|ChunkLoadError|Loading chunk [\w-]+ failed/i;
-/** Browser noise that doesn't affect the user. */
-const IGNORED = /ResizeObserver loop|NotAllowedError|AbortError|The operation was aborted|Non-Error promise rejection/i;
+/** Browser noise that doesn't affect the user (or a connection that dropped, already handled per screen). */
+const IGNORED = /ResizeObserver loop|NotAllowedError|AbortError|The operation was aborted|Non-Error promise rejection|^Script error\.?$|Load failed|Failed to fetch|NetworkError|network connection was lost|cancelled|InvalidStateError/i;
+
+/** The error comes from the app's own files (no stack = injected or cross-origin script). */
+function isOurs(stack: string): boolean {
+  if (!stack) return false;
+  return stack.includes(location.origin) || /(?:^|[\s(@/])(?:main|chunk|polyfills)-[A-Z0-9]+\.js/.test(stack);
+}
+
+/**
+ * Real errors are recorded on the server (log), with the screen and the phone, so they can be fixed
+ * instead of guessed; the last one is also kept for the diagnostics panel (5 taps on the logo).
+ */
+function report(message: string, stack: string): void {
+  const entry = { message: message.slice(0, 500), stack: stack.slice(0, 2000), url: location.pathname, at: new Date().toISOString() };
+  try {
+    localStorage.setItem('adrifit_last_error', JSON.stringify(entry));
+  } catch {
+    // ignore
+  }
+  try {
+    fetch('/api/public/client-errors', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
+      body: JSON.stringify({ ...entry, userAgent: navigator.userAgent.slice(0, 300) }),
+    }).catch(() => undefined);
+  } catch {
+    // ignore
+  }
+}

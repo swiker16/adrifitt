@@ -85,10 +85,10 @@ import { InstallPlatform, InstallService } from '../../core/services/install.ser
     }
   `,
   styles: `
-    :host { display: grid; gap: 16px; }
+    :host { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
     .tabs { display: flex; width: 100%; flex-wrap: nowrap; }
-    .tabs button { flex: 1 1 0; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 38px; padding: 6px 8px; white-space: nowrap; }
-    @media (max-width: 420px) { .tabs button { font-size: .82rem; gap: 3px; } .tabs mat-icon { display: none; } }
+    .tabs button { flex: 1 1 0; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 38px; padding: 6px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    @media (max-width: 420px) { .tabs button { font-size: .82rem; gap: 3px; padding: 6px 4px; } .tabs mat-icon { display: none; } }
     .tabs mat-icon { font-size: 18px; width: 18px; height: 18px; }
     .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
     .steps li { display: flex; gap: 12px; align-items: flex-start; line-height: 1.5; font-size: .95rem; }

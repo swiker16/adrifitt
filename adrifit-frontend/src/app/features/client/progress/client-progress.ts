@@ -11,10 +11,11 @@ import { LineChart, ChartPoint } from '../../../shared/components/line-chart';
 import { BarChart, BarPoint } from '../../../shared/components/bar-chart';
 import { SecureImg } from '../../../shared/components/secure-img';
 import { WeeklyReport } from '../../../shared/models/report.model';
-import { ExerciseProgress, ExerciseProgressPoint } from '../../../shared/models/workout-log.model';
+import { ExerciseProgress, ExerciseProgressPoint, WorkoutLog } from '../../../shared/models/workout-log.model';
 import { POSE_LABEL, PhotoPose, ProgressPhoto } from '../../../shared/models/photo.model';
 import { ClientDashboard } from '../../../shared/models/dashboard.model';
 import { PhotoLightbox } from '../report/photo-lightbox';
+import { LoadsDashboard } from '../../../shared/components/loads-dashboard';
 
 interface Delta {
   from: number;
@@ -39,7 +40,7 @@ function safe<T>(obs: Observable<T>, fallback: T): Observable<{ data: T; failed:
 
 @Component({
   selector: 'app-client-progress',
-  imports: [MatIconModule, DatePipe, DecimalPipe, RouterLink, LineChart, BarChart, SecureImg, PhotoLightbox],
+  imports: [MatIconModule, DatePipe, DecimalPipe, RouterLink, LineChart, BarChart, SecureImg, PhotoLightbox, LoadsDashboard],
   templateUrl: './client-progress.html',
   styleUrl: './client-progress.scss',
 })
@@ -55,6 +56,7 @@ export class ClientProgress {
   readonly partialError = signal(false);
   readonly reports = signal<WeeklyReport[]>([]);
   readonly strength = signal<ExerciseProgress[]>([]);
+  readonly logs = signal<WorkoutLog[]>([]);
   readonly photos = signal<ProgressPhoto[]>([]);
   readonly dashboard = signal<ClientDashboard | null>(null);
 
@@ -203,15 +205,17 @@ export class ClientProgress {
     forkJoin({
       reports: safe(this.reportService.findMine(), [] as WeeklyReport[]),
       strength: safe(this.logService.myProgress(), [] as ExerciseProgress[]),
+      logs: safe(this.logService.findMine(), [] as WorkoutLog[]),
       photos: safe(this.photoService.findMine(), [] as ProgressPhoto[]),
       dashboard: safe(this.dashboardService.getClientDashboard(), null as ClientDashboard | null),
     }).subscribe((res) => {
       this.reports.set(res.reports.data);
       this.strength.set(res.strength.data);
+      this.logs.set(res.logs.data);
       this.photos.set(res.photos.data);
       this.dashboard.set(res.dashboard.data);
       this.partialError.set(
-        res.reports.failed || res.strength.failed || res.photos.failed || res.dashboard.failed,
+        res.reports.failed || res.strength.failed || res.logs.failed || res.photos.failed || res.dashboard.failed,
       );
       this.loading.set(false);
     });
@@ -221,6 +225,12 @@ export class ClientProgress {
     this.lbPhotos.set(r.photos);
     this.lbTitle.set('Seguimiento del ' + this.shortDate(r.createdAt));
     this.lbIndex.set(index);
+  }
+
+  /** A card of the loads panel: show that exercise in "Fuerza". */
+  showExercise(name: string): void {
+    this.selectedExercise.set(name);
+    document.getElementById('fuerza')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   onExercise(event: Event): void {

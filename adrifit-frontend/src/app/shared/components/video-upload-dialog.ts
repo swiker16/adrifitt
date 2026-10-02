@@ -63,7 +63,7 @@ export interface VideoClientOption {
             <div class="preview">
               <video [src]="previewUrl()" controls playsinline muted preload="metadata" (loadedmetadata)="onMeta($event)"></video>
               <div class="file-meta">
-                <span><mat-icon>movie</mat-icon> {{ file()!.name }}</span>
+                <span class="fname"><mat-icon>movie</mat-icon> <span>{{ file()!.name }}</span></span>
                 <span>{{ sizeLabel() }}@if (duration()) { · {{ durationLabel() }} }</span>
                 @if (!uploading()) {
                   <button type="button" class="btn btn-light btn-sm" (click)="clearFile()"><mat-icon>swap_horiz</mat-icon> Cambiar</button>
@@ -122,7 +122,8 @@ export interface VideoClientOption {
     </div>
   `,
   styles: `
-    .modal-body { display: grid; gap: 16px; }
+    .modal-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    .modal-body > * { min-width: 0; }
     .tips ul { margin: 6px 0 0; padding-left: 18px; }
     .tips li { margin: 2px 0; }
     .pickers { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
@@ -137,11 +138,13 @@ export interface VideoClientOption {
     .picker input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
     .hint { color: var(--text-subtle); font-size: .8rem; margin: -6px 0 0; }
     .center { text-align: center; }
-    .preview { display: grid; gap: 10px; }
-    .preview video { width: 100%; max-height: 46vh; border-radius: 14px; background: #000; }
+    .preview { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+    .preview video { width: 100%; max-width: 100%; min-width: 0; max-height: 46vh; border-radius: 14px; background: #000; }
     .file-meta { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; font-size: .84rem; color: var(--text-muted); }
     .file-meta span { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
-    .file-meta span:first-child { flex: 1 1 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--text); }
+    .file-meta .fname { flex: 1 1 200px; font-weight: 600; color: var(--text); }
+    .file-meta .fname span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .file-meta mat-icon { flex-shrink: 0; }
     .file-meta mat-icon { font-size: 18px; width: 18px; height: 18px; }
     .upload-progress { display: grid; gap: 6px; font-size: .85rem; color: var(--text-muted); }
     .upload-progress .progress { height: 10px; }
@@ -193,6 +196,7 @@ export class VideoUploadDialog implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.releasePicker();
     this.upload?.unsubscribe();
     this.revoke();
   }
@@ -202,11 +206,18 @@ export class VideoUploadDialog implements OnInit, OnDestroy {
       && (this.mode() === 'client' || this.clientId != null);
   }
 
+  /**
+   * The picker is cleared only once its video is no longer needed (sent, changed or closed): on iPhone,
+   * clearing it deletes the copy of the video it made, and the upload then arrives without the file.
+   */
+  private picker: HTMLInputElement | null = null;
+
   onFile(event: Event): void {
     const inputEl = event.target as HTMLInputElement;
     const f = inputEl.files?.[0];
-    inputEl.value = '';
     if (!f) return;
+    this.releasePicker();
+    this.picker = inputEl;
     this.error.set(null);
     if (f.type && !f.type.startsWith('video/')) {
       this.fileError.set('Ese archivo no es un vídeo.');
@@ -228,16 +239,30 @@ export class VideoUploadDialog implements OnInit, OnDestroy {
     this.duration.set(Number.isFinite(d) ? d : null);
   }
 
+  private releasePicker(): void {
+    if (this.picker) this.picker.value = '';
+    this.picker = null;
+  }
+
   clearFile(): void {
+    this.releasePicker();
     this.revoke();
     this.file.set(null);
     this.duration.set(null);
     this.fileError.set(null);
   }
 
-  send(): void {
+  async send(): Promise<void> {
     const file = this.file();
     if (!file || !this.canSend()) return;
+    // The phone may have dropped its copy of the video: say so instead of sending an empty upload.
+    try {
+      await file.slice(0, 1).arrayBuffer();
+    } catch {
+      this.clearFile();
+      this.error.set('No se ha podido leer el vídeo. Vuelve a elegirlo e inténtalo de nuevo.');
+      return;
+    }
     const payload = { file, exerciseName: this.exercise.trim(), note: this.note.trim() || null, durationSeconds: this.duration() };
     const request = this.mode() === 'client'
       ? this.videos.uploadMine(payload)
