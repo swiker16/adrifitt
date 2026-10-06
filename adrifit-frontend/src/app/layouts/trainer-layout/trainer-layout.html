@@ -1,17 +1,14 @@
 <div class="shell">
 
-  @if (isTest()) {
-    <div class="test-ribbon" role="status">
-      <mat-icon>science</mat-icon> Cuenta de pruebas · solo ves clientes de prueba
-    </div>
-  }
-
   <!-- ── Topbar móvil ── -->
   <header class="mobile-topbar">
     <div class="brand">
       <img class="logo-img" src="brand/logo-192.png" alt="" width="40" height="40" />
       <span>Adri<span class="dot">Fitt</span></span>
     </div>
+    @if (isTest()) {
+      <span class="test-chip" title="Cuenta de pruebas · solo ves clientes de prueba"><mat-icon>science</mat-icon> Pruebas</span>
+    }
     <button class="hamburger" (click)="toggleMenu()" [attr.aria-expanded]="menuOpen()" aria-label="Menú">
       <mat-icon>{{ menuOpen() ? 'close' : 'menu' }}</mat-icon>
       @if (totalBadges() > 0 && !menuOpen()) { <span class="hamburger-dot"></span> }
@@ -27,6 +24,11 @@
       <img class="logo-img" src="brand/logo-192.png" alt="" width="40" height="40" />
       <span>Adri<span class="dot">Fitt</span></span>
     </div>
+    @if (isTest()) {
+      <div class="test-ribbon desktop-only" role="status">
+        <mat-icon>science</mat-icon> <span>Cuenta de pruebas<small>Solo ves clientes de prueba</small></span>
+      </div>
+    }
 
     <nav class="nav">
       <a routerLink="/trainer/dashboard" routerLinkActive="active" (click)="closeMenu()">
