@@ -47,6 +47,7 @@ function show(): void {
     ['menú abajo', bottomNav ? `${Math.round(bottomNav.top)} → ${Math.round(bottomNav.bottom)}` : '-'],
     ['standalone', `${nav.standalone === true} / ${matchMedia('(display-mode: standalone)').matches}`],
     ['status bar', document.querySelector<HTMLMetaElement>('meta[name=apple-mobile-web-app-status-bar-style]')?.content ?? '-'],
+    ['último error', (() => { try { const e = JSON.parse(localStorage.getItem('adrifit_last_error') ?? 'null'); return e ? `${e.at.slice(5, 16).replace('T', ' ')} ${e.url} — ${e.message}`.slice(0, 160) : '—'; } catch { return '—'; } })()],
     ['sistema', (nav.userAgent.match(/OS [\d_]+/)?.[0] ?? nav.userAgent.slice(0, 60)).replace(/_/g, '.')],
   ];
   const panel = document.createElement('div');

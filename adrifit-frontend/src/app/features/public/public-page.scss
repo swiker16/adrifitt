@@ -8,8 +8,15 @@
 .hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
 
 /* Sex choice in the request form */
-.sex-options { display: flex; gap: 8px; flex-wrap: wrap; }
-.sex-option { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 999px; cursor: pointer;
-  border: 1.5px solid var(--border); background: var(--surface); font-weight: 600; font-size: .9rem; color: var(--text); }
-.sex-option input { accent-color: var(--brand); margin: 0; }
+.sex-options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.sex-option { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 10px 14px; border-radius: 14px; cursor: pointer;
+  border: 1.5px solid var(--border); background: var(--surface); font-weight: 600; font-size: .9rem; color: var(--text); line-height: 1.25; }
+.sex-option:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.sex-option span { min-width: 0; }
+/* Custom radio: same look on every phone */
+.sex-option input[type='radio'] {
+  appearance: none; -webkit-appearance: none; width: 20px; height: 20px; min-height: 0; padding: 0; margin: 0; flex-shrink: 0;
+  border-radius: 50%; border: 2px solid var(--ink-300); background: var(--surface);
+}
+.sex-option input[type='radio']:checked { border-color: var(--brand); background: var(--brand); box-shadow: inset 0 0 0 3px var(--surface); }
 .sex-option.on { border-color: var(--brand); background: var(--brand-50); }

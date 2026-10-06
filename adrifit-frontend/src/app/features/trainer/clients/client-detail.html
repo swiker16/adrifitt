@@ -809,6 +809,18 @@
          TAB: PROGRESO
     ════════════════════════════════════════ -->
     @if (activeTab() === 'progreso') {
+      <!-- Panel de cargas: sessions, weekly volume, records and the trend of every exercise -->
+      @if (!logsLoading() && workoutLogs().length > 0) {
+        <section class="panel">
+          <div class="panel-head">
+            <h2><mat-icon>monitoring</mat-icon> Panel de cargas</h2>
+          </div>
+          <div class="panel-body">
+            <app-loads-dashboard [logs]="workoutLogs()" [progress]="exerciseProgress()" (pick)="showExercise($event)" />
+          </div>
+        </section>
+      }
+
       <!-- Cargas: last session of every exercise -->
       <section class="panel loads">
         <div class="panel-head">

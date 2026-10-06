@@ -221,14 +221,17 @@
 
                             <!-- Alternativas -->
                             <div class="alts" formArrayName="alternatives">
+                              @if (getAlternatives(di, mi, fi).length > 0) {
+                                <span class="alts-title">Alternativas</span>
+                              }
                               @for (altCtrl of getAlternatives(di, mi, fi).controls; track ai; let ai = $index) {
                                 <div class="alt-row" [formGroupName]="ai">
                                   <mat-icon class="alt-icon">swap_horiz</mat-icon>
                                   <input type="text" formControlName="alternativeName" placeholder="Alternativa" class="a-name" />
-                                  <input type="number" formControlName="quantity" placeholder="Cant." min="0" step="0.1" />
-                                  <input type="text" formControlName="unit" placeholder="Unidad" />
+                                  <input type="number" formControlName="quantity" placeholder="Cant." min="0" step="0.1" class="a-qty" aria-label="Cantidad" />
+                                  <input type="text" formControlName="unit" placeholder="Unidad" class="a-unit" aria-label="Unidad" />
                                   <input type="text" formControlName="notes" placeholder="Notas" class="a-notes" />
-                                  <button type="button" class="icon-btn sm danger" title="Eliminar alternativa" (click)="removeAlternative(di, mi, fi, ai)">
+                                  <button type="button" class="icon-btn sm danger a-del" title="Eliminar alternativa" (click)="removeAlternative(di, mi, fi, ai)">
                                     <mat-icon>close</mat-icon>
                                   </button>
                                 </div>

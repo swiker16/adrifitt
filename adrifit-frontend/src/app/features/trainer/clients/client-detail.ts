@@ -28,6 +28,7 @@ import { ExerciseProgress, SetValue, WorkoutLog } from '../../../shared/models/w
 import { POSE_LABEL, ProgressPhoto } from '../../../shared/models/photo.model';
 import { ChartPoint, LineChart } from '../../../shared/components/line-chart';
 import { SecureImg } from '../../../shared/components/secure-img';
+import { LoadsDashboard } from '../../../shared/components/loads-dashboard';
 import { openBlob, saveBlob } from '../../../shared/utils/download';
 import { PlanPricingPicker } from './plan-pricing-picker';
 import { QuestionnaireView } from '../../../shared/components/questionnaire-view';
@@ -45,7 +46,7 @@ interface PhotoGroup {
 
 @Component({
   selector: 'app-client-detail',
-  imports: [RouterLink, DatePipe, DecimalPipe, FormsModule, MatIconModule, LineChart, SecureImg, PlanPricingPicker, QuestionnaireView],
+  imports: [RouterLink, DatePipe, DecimalPipe, FormsModule, MatIconModule, LineChart, SecureImg, PlanPricingPicker, QuestionnaireView, LoadsDashboard],
   templateUrl: './client-detail.html',
   styleUrl: './client-detail.scss',
 })
@@ -814,6 +815,12 @@ export class ClientDetail {
 
   // ── Workout logs ──────────────────────────────────────────────────────
 
+  /** A card of the loads panel: open that exercise's charts in "Entrenos". */
+  showExercise(name: string): void {
+    this.selectedExercise.set(name);
+    this.activeTab.set('entrenos');
+  }
+
   loadWorkoutLogs(): void {
     const clientId = Number(this.id());
     this.logsLoading.set(true);
@@ -909,10 +916,12 @@ export class ClientDetail {
       },
       error: (err) => {
         this.uploadingPhoto.set(false);
+        input.value = '';
         this.notify.error(err, 'No se pudo subir la foto.');
       },
+      // Cleared only now: on iPhone clearing the picker earlier can drop the file before it is sent.
+      complete: () => (input.value = ''),
     });
-    input.value = '';
   }
 
   deltaSign(val: number | null): string {

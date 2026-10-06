@@ -166,8 +166,20 @@
       }
     }
 
+    <!-- ── Loads dashboard ── -->
+    @if (logs().length > 0) {
+      <div class="panel mb">
+        <div class="panel-head wrap">
+          <h2><mat-icon class="h-icon">monitoring</mat-icon> Panel de cargas</h2>
+        </div>
+        <div class="loads-body">
+          <app-loads-dashboard [logs]="logs()" [progress]="strength()" (pick)="showExercise($event)" />
+        </div>
+      </div>
+    }
+
     <!-- ── Strength ── -->
-    <div class="panel mb">
+    <div class="panel mb" id="fuerza">
       <div class="panel-head wrap">
         <h2><mat-icon class="h-icon">trending_up</mat-icon> Fuerza</h2>
         @if (exerciseOptions().length > 0) {

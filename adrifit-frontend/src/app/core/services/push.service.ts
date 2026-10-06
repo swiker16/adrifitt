@@ -77,7 +77,7 @@ export class PushService {
   /** Re-sends the current browser subscription (e.g. after logging in with another account). */
   async resync(): Promise<void> {
     const sub = await this.currentSubscription();
-    if (!sub || Notification.permission !== 'granted') return;
+    if (!sub || !('Notification' in window) || Notification.permission !== 'granted') return;
     const json = sub.toJSON();
     await firstValueFrom(
       this.http.post(`${this.base}/subscriptions`, {

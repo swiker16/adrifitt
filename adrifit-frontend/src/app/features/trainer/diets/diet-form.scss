@@ -114,6 +114,7 @@
 .alt-row { display: grid; grid-template-columns: 20px 2fr 1fr 1fr 2fr 36px; gap: 8px; align-items: center; }
 .alt-row input { min-height: 36px; font-size: 0.84rem; background: var(--surface-2); }
 .alt-icon { font-size: 18px; width: 18px; height: 18px; color: var(--info); }
+.alts-title { font-size: 0.72rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--text-subtle); }
 .link-btn {
   align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; margin-left: -8px;
   border: none; background: none; border-radius: 8px; cursor: pointer; font: inherit; font-size: 0.82rem; font-weight: 600;
@@ -146,10 +147,20 @@
   .food-grid { padding-right: 0; }
   .c-name { grid-column: 1 / -1; padding-right: 40px; }
   .c-3, .c-m { grid-column: span 6; }
-  .alts { padding-left: 10px; margin-left: 0; }
-  .alt-row { grid-template-columns: 1fr 1fr 36px; }
+  .alts { padding-left: 0; margin-left: 0; border-left: none; }
+  /* one small card per alternative: name + delete / quantity + unit / notes */
+  .alt-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 36px;
+    grid-template-areas: 'name name del' 'qty unit unit' 'notes notes notes';
+    gap: 6px; padding: 8px; border: 1px solid var(--ink-100); border-left: 3px solid var(--info); border-radius: 12px; background: var(--surface);
+  }
   .alt-row .alt-icon { display: none; }
-  .alt-row .a-name, .alt-row .a-notes { grid-column: span 2; }
+  .alt-row .a-name { grid-area: name; }
+  .alt-row .a-qty { grid-area: qty; }
+  .alt-row .a-unit { grid-area: unit; }
+  .alt-row .a-notes { grid-area: notes; }
+  .alt-row .a-del { grid-area: del; }
+  .alt-row input { min-width: 0; width: 100%; padding-left: 10px; padding-right: 10px; }
 }
 @media (max-width: 640px) {
   .day-tabs { padding: 12px 16px; }

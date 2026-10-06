@@ -377,3 +377,6 @@ section[id] { scroll-margin-top: 80px; }
 }
 .get-app-link mat-icon { font-size: 20px; width: 20px; height: 20px; }
 .get-app-link:hover { text-decoration: underline; }
+
+/* Long contact address: wraps on narrow phones instead of widening the page */
+.contact-mail { overflow-wrap: anywhere; }

@@ -129,3 +129,8 @@
   .ba-grid { gap: 10px; padding: 14px; }
   .topbar-actions .btn { flex: 1; }
 }
+
+/* Panel de cargas */
+.loads-body { padding: 16px 20px 20px; }
+#fuerza { scroll-margin-top: 12px; }
+@media (max-width: 640px) { .loads-body { padding: 14px; } }

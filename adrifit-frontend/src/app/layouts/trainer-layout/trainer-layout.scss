@@ -1,11 +1,19 @@
 @use '../shell';
 
-/* Test account: always visible, so it is never mistaken for the real trainer's account. */
+/* Test account: always visible, so it is never mistaken for the real trainer's account.
+   Under the logo in the desktop sidebar and as a chip in the phone topbar, so it never covers the page. */
 .test-ribbon {
-  position: fixed; z-index: 300; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom, 0px));
-  transform: translateX(-50%); display: inline-flex; align-items: center; gap: 6px;
-  padding: 6px 12px; border-radius: 999px; white-space: nowrap;
-  background: #6d28d9; color: #fff; font-size: 0.78rem; font-weight: 700;
-  box-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.6); pointer-events: none;
+  display: flex; align-items: center; gap: 8px; margin: -6px 0 14px; padding: 8px 12px; border-radius: 12px;
+  background: #6d28d9; color: #fff; font-size: 0.8rem; font-weight: 700; line-height: 1.2;
 }
-.test-ribbon mat-icon { font-size: 16px; width: 16px; height: 16px; }
+.test-ribbon mat-icon { font-size: 18px; width: 18px; height: 18px; flex-shrink: 0; }
+.test-ribbon small { display: block; font-weight: 500; font-size: 0.72rem; opacity: .85; }
+.test-chip {
+  display: none; align-items: center; gap: 4px; margin: 0 8px 0 auto; padding: 4px 10px; border-radius: 999px;
+  background: #6d28d9; color: #fff; font-size: 0.74rem; font-weight: 700; white-space: nowrap;
+}
+.test-chip mat-icon { font-size: 15px; width: 15px; height: 15px; }
+@media (max-width: 860px) {
+  .test-ribbon { display: none; }
+  .test-chip { display: inline-flex; }
+}
