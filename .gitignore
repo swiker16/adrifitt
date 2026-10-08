@@ -4,3 +4,6 @@
 
 # Local Claude Code settings and agent worktrees
 /.claude/
+
+# Mockups and specs copied from Downloads (46 PNG, ~30 MB): local reference, not part of the app
+/docs/mockups/
