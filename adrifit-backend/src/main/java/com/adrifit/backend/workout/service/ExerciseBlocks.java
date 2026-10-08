@@ -26,6 +26,9 @@ public final class ExerciseBlocks {
             "^\\s*(\\d{1,2})\\s*[×xX*]\\s*" + REPS_PART + "\\s*(?:\\(?\\s*RIR\\s*(\\d{1,2})\\s*\\)?)?\\s*$");
     /** Same start with more text after it ("1 × 12 (15 RM)", "1 × 10 (RIR 2) · 1 × 12 (RIR 1)"). */
     private static final Pattern WARM_UP_START = Pattern.compile("^\\s*(\\d{1,2})\\s*[×xX*]\\s*" + REPS_PART);
+    /** "3 aproximaciones", "2 series ligeras": a count of sets (unlike "20 reps", which is reps). */
+    private static final Pattern LEADING_NUMBER = Pattern.compile("\\s*(\\d{1,2})\\s*(?:series?|aprox\\w*|tandas?)\\b",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS);
 
     private ExerciseBlocks() {
     }
@@ -105,7 +108,10 @@ public final class ExerciseBlocks {
             } else if (start.lookingAt()) {
                 out.add(warmUp(clamp(Integer.parseInt(start.group(1)), 1, 20), reps(start.group(2)), null, cut(warmUp, 300)));
             } else {
-                out.add(warmUp(1, null, null, cut(warmUp, 300)));
+                // Free text such as "3 aproximaciones progresivas": that count is still the sets.
+                Matcher lead = LEADING_NUMBER.matcher(warmUp);
+                int sets = lead.lookingAt() ? clamp(Integer.parseInt(lead.group(1)), 1, 20) : 1;
+                out.add(warmUp(sets, null, null, cut(warmUp, 300)));
             }
         }
         String approx = text(e.getApproxReps());

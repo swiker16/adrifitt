@@ -26,13 +26,15 @@
 /* ─── Exercise cards ─────────────────────────────────────────────────── */
 .ex-list { padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 14px; }
 .ex-card {
+  /* The header reflows by the card's own width (the sidebar stays down to 861 px). */
+  container-type: inline-size;
   display: flex; flex-direction: column; gap: 12px; min-width: 0;
   padding: 14px; border-radius: var(--radius-md); background: var(--surface-2); border: 1px solid var(--border);
 }
 
 .ex-head {
   display: grid; align-items: end; gap: 10px 12px;
-  grid-template-columns: 32px minmax(0, 1fr) minmax(150px, 220px) auto;
+  grid-template-columns: 32px minmax(160px, 1fr) minmax(130px, 200px) auto;
   grid-template-areas: 'num name muscle actions';
 }
 .ex-num {
@@ -244,8 +246,8 @@
 .type-fields { font-size: 0.8rem; color: var(--text-muted); line-height: 1.35; }
 .type-option .chev { color: var(--text-subtle); flex-shrink: 0; }
 
-/* ─── Narrow screens ─────────────────────────────────────────────────── */
-@media (max-width: 760px) {
+/* ─── Narrow cards (phones, or tablets with the sidebar) ──────────────── */
+@container (max-width: 560px) {
   .ex-head {
     grid-template-columns: 32px minmax(0, 1fr) auto;
     grid-template-areas: 'num ov actions' 'name name name' 'muscle muscle muscle';

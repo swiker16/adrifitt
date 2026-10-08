@@ -42,4 +42,14 @@ public record WorkoutExerciseRequest(
     public boolean isSetsOrBlocksGiven() {
         return sets != null || hasBlocks();
     }
+
+    /**
+     * Warm-ups are not logged: an exercise made only of them would leave the client a working set to
+     * log that the routine doesn't prescribe (mobility and the like fit in an "Otro" block).
+     */
+    @JsonIgnore
+    @AssertTrue(message = "Añade al menos un bloque de trabajo: el calentamiento no cuenta como serie")
+    public boolean isWorkBlockGiven() {
+        return !hasBlocks() || blocks.stream().anyMatch(b -> b != null && b.type() != BlockType.WARMUP);
+    }
 }

@@ -69,6 +69,10 @@ class BlockTextTest {
                 .isEqualTo(of(BlockType.WARMUP).sets(1).reps("12").note("1 × 12 (15 RM)").build());
         assertThat(ExerciseBlocks.fromLegacy(legacy("20 reps (RIR 3)")).get(0))
                 .isEqualTo(of(BlockType.WARMUP).sets(1).note("20 reps (RIR 3)").build());
+        assertThat(ExerciseBlocks.fromLegacy(legacy("3 aproximaciones progresivas")).get(0))
+                .isEqualTo(of(BlockType.WARMUP).sets(3).note("3 aproximaciones progresivas").build());
+        assertThat(ExerciseBlocks.fromLegacy(legacy("2 series ligeras")).get(0))
+                .isEqualTo(of(BlockType.WARMUP).sets(2).note("2 series ligeras").build());
     }
 
     private static WorkoutExercise legacy(String warmUp) {

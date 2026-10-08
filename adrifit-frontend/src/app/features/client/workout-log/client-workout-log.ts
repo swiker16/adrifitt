@@ -305,7 +305,7 @@ export class ClientWorkoutLog {
       rows: Array.from({ length: total }, (_, i) => ({ setNumber: i + 1, weight: '', reps: '', rir: '', done: false })),
       slots,
       workBlocks: blocks.filter(isWorkBlock),
-      warmUps: blocks.filter((b) => !isWorkBlock(b)).map((b) => `${blockSummary(b)} · no se registra`),
+      warmUps: blocks.filter((b) => !isWorkBlock(b)).map((b) => `${blockSummary(b)}${b.note ? ` (${b.note})` : ''} · no se registra`),
     };
   }
 

@@ -138,7 +138,7 @@ const FIELDS: Record<BlockType, FieldSpec[]> = {
   ],
   AMRAP: [
     { key: 'durationMin', label: 'Tiempo', kind: 'minutes', unit: 'min', min: 0.5, max: 60 },
-    { key: 'minReps', label: 'Reps mínimas', kind: 'int', min: 1, max: 500 },
+    { key: 'minReps', label: 'Reps mínimas', kind: 'int', min: 1, max: 200 },
     REST,
   ],
   OTHER: [{ ...SETS, label: 'Series (opcional)' }, { key: 'fields', label: 'Campos personalizados', kind: 'fields', wide: true }],
@@ -265,8 +265,12 @@ function blockValidator(ctrl: AbstractControl): ValidationErrors | null {
   return Object.keys(e).length ? { block: e } : null;
 }
 
-const atLeastOneBlock = (ctrl: AbstractControl): ValidationErrors | null =>
-  (ctrl as FormArray).length > 0 ? null : { noBlocks: true };
+/** Some block, and one that is logged: warm-ups alone would leave nothing to log (as the API checks). */
+const atLeastOneBlock = (ctrl: AbstractControl): ValidationErrors | null => {
+  const blocks = (ctrl as FormArray).controls;
+  if (blocks.length === 0) return { noBlocks: true };
+  return blocks.some((b) => b.get('type')?.value !== 'WARMUP') ? null : { noWorkBlock: true };
+};
 
 @Component({
   selector: 'app-workout-form',
@@ -471,7 +475,7 @@ export class WorkoutForm {
   private buildExerciseGroup(data?: ExerciseForm): FormGroup {
     const blocks = data?.blocks?.length ? data.blocks : [toForm(defaultBlock('NORMAL'))];
     const group = this.fb.group({
-      exerciseName: [data?.exerciseName ?? '', [Validators.required, Validators.maxLength(150)]],
+      exerciseName: [data?.exerciseName ?? '', [Validators.required, Validators.maxLength(255)]],
       muscleGroup: [data?.muscleGroup ?? ''],
       notes: [data?.notes ?? '', Validators.maxLength(1000)],
       blocks: this.fb.array(blocks.map((b) => this.buildBlockGroup(b)), atLeastOneBlock),

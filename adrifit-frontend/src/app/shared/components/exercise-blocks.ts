@@ -91,7 +91,8 @@ import { blockDetails, blockLabel, blockMeta, blockView } from '../utils/blocks'
     .main mat-icon { font-size: 20px; width: 20px; height: 20px; flex-shrink: 0; color: var(--blk-fg); }
     /* Segments split by thin bars; a bar that would start a wrapped line falls outside and is clipped. */
     .segs { display: flex; flex-wrap: wrap; column-gap: 21px; row-gap: 2px; min-width: 0; overflow: hidden; }
-    .seg { position: relative; white-space: nowrap; }
+    /* Short segments stay whole; a long one (many mini-sets, a long reps scheme) wraps instead of being cut. */
+    .seg { position: relative; max-width: 100%; overflow-wrap: anywhere; }
     .seg + .seg::before {
       content: ''; position: absolute; left: -11px; top: 18%; width: 1px; height: 64%; background: var(--blk-border);
     }

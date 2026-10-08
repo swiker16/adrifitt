@@ -72,8 +72,9 @@ public record ExerciseBlock(
         @Max(value = 600, message = "La isometría va de 1 a 600 segundos") Integer holdSeconds,
         @Min(value = 10, message = "El tiempo del AMRAP va de 10 segundos a 60 minutos")
         @Max(value = 3600, message = "El tiempo del AMRAP va de 10 segundos a 60 minutos") Integer durationSeconds,
-        @Min(value = 1, message = "Las reps mínimas van de 1 a 500")
-        @Max(value = 500, message = "Las reps mínimas van de 1 a 500") Integer minReps,
+        // Same ceiling as a logged set's reps, so a valid AMRAP can always be logged.
+        @Min(value = 1, message = "Las reps mínimas van de 1 a 200")
+        @Max(value = 200, message = "Las reps mínimas van de 1 a 200") Integer minReps,
 
         @Size(max = 6, message = "Máximo 6 campos personalizados por bloque")
         List<@NotNull @Valid CustomField> fields,

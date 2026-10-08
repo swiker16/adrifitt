@@ -137,6 +137,12 @@ class WorkoutBlocksIT extends AbstractIntegrationTest {
         assertBadRequest(List.of(block("SUPERSET", "sets", 3, "reps", "10")),
                 "exercises[0].blocks[0].partnerExercise", "Superset: indica el ejercicio B");
         assertBadRequest(List.of(block("AMRAP", "minReps", 20)), "exercises[0].blocks[0].durationSeconds", "AMRAP: indica el tiempo");
+        // A logged set takes up to 200 reps: an AMRAP asking for more could never be logged.
+        assertBadRequest(List.of(block("AMRAP", "durationSeconds", 600, "minReps", 250)),
+                "exercises[0].blocks[0].minReps", "Las reps mínimas van de 1 a 200");
+        // Warm-ups are not logged: an exercise needs a working block.
+        assertBadRequest(List.of(block("WARMUP", "sets", 2, "reps", "12")),
+                "exercises[0].workBlockGiven", "Añade al menos un bloque de trabajo: el calentamiento no cuenta como serie");
 
         List<Map<String, Object>> nine = new ArrayList<>();
         for (int i = 0; i < 9; i++) {
@@ -192,6 +198,35 @@ class WorkoutBlocksIT extends AbstractIntegrationTest {
         ResponseEntity<Map<String, Object>> saved = put("/api/workouts/" + workoutId, workout(resend.toArray(Map[]::new)), trainer);
         assertThat(saved.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(list(saved.getBody(), "exercises")).extracting(e -> e.get("sets")).containsExactly(4, 5, 3);
+    }
+
+    @Test
+    void freeTextWarmUp_keepsItsLeadingNumberAsTheSets() {
+        Map<String, Object> free = new HashMap<>(Map.of("exerciseName", "Sentadilla", "sets", 4, "orderIndex", 0,
+                "warmUpSets", "3 aproximaciones progresivas"));
+        Long workoutId = id(post("/api/workouts", workout(free), trainer));
+        List<Map<String, Object>> blocks = list(list(get("/api/workouts/" + workoutId, trainer).getBody(), "exercises").get(0), "blocks");
+        assertThat(blocks.get(0)).containsEntry("type", "WARMUP").containsEntry("sets", 3)
+                .containsEntry("note", "3 aproximaciones progresivas");
+    }
+
+    @Test
+    void savingWithoutBlocks_fromAnOlderApp_neverDropsTheStoredBlocks() {
+        Long workoutId = id(post("/api/workouts", workout(exercise("Jalón", 0, 1, null, firstFive())), trainer));
+        String stored = jdbc.queryForObject("SELECT blocks_json FROM workout_exercises WHERE exercise_name = 'Jalón'", String.class);
+
+        // The previous editor sends only the legacy columns.
+        Map<String, Object> legacy = new HashMap<>(Map.of("exerciseName", "Jalón", "sets", 7, "reps", 10, "orderIndex", 0));
+        ResponseEntity<Map<String, Object>> r = put("/api/workouts/" + workoutId, workout(legacy), trainer);
+        assertThat(r.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat((String) r.getBody().get("message")).contains("recarga la página");
+        assertThat(jdbc.queryForObject("SELECT blocks_json FROM workout_exercises WHERE exercise_name = 'Jalón'", String.class))
+                .isEqualTo(stored);
+
+        // A routine that never had blocks can still be saved that way.
+        Long legacyId = id(post("/api/workouts", workout(new HashMap<>(Map.of("exerciseName", "Remo", "sets", 3, "orderIndex", 0))), trainer));
+        assertThat(put("/api/workouts/" + legacyId, workout(new HashMap<>(Map.of("exerciseName", "Remo", "sets", 4, "orderIndex", 0))), trainer)
+                .getStatusCode()).isEqualTo(HttpStatus.OK);
     }
 
     @Test

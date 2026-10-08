@@ -76,11 +76,11 @@
                     <span class="ex-ov" aria-hidden="true">Ejercicio {{ ei + 1 }}</span>
                     <div class="cell c-name">
                       <label [for]="'ex-name-' + exId">Ejercicio *</label>
-                      <input [id]="'ex-name-' + exId" formControlName="exerciseName" list="ex-names" autocomplete="off" maxlength="150"
+                      <input [id]="'ex-name-' + exId" formControlName="exerciseName" list="ex-names" autocomplete="off" maxlength="255"
                         placeholder="Ej. Press banca"
                         [class.invalid]="exCtrl.get('exerciseName')?.invalid && (exCtrl.get('exerciseName')?.touched || attempted())">
                       @if (exCtrl.get('exerciseName')?.invalid && (exCtrl.get('exerciseName')?.touched || attempted())) {
-                        <span class="err">Indica el ejercicio</span>
+                        <span class="err">{{ exCtrl.get('exerciseName')?.hasError('maxlength') ? 'Máximo 255 caracteres' : 'Indica el ejercicio' }}</span>
                       }
                     </div>
                     <div class="cell c-muscle">
@@ -214,6 +214,8 @@
                   </div>
                   @if (blocksOf(exCtrl).errors?.['noBlocks'] && (attempted() || exCtrl.touched)) {
                     <span class="err blocks-err">Añade al menos un bloque.</span>
+                  } @else if (blocksOf(exCtrl).errors?.['noWorkBlock'] && (attempted() || exCtrl.touched)) {
+                    <span class="err blocks-err">Añade al menos un bloque de trabajo: el calentamiento no cuenta como serie.</span>
                   }
 
                   <button type="button" class="add-row add-block" (click)="openPicker(di, ei, $event)"

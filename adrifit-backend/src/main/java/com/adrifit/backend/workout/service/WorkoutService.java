@@ -109,6 +109,7 @@ public class WorkoutService {
     @Transactional
     public WorkoutResponse update(Long id, CreateWorkoutRequest request) {
         Workout workout = getOrThrow(id);
+        rejectSaveWithoutBlocks(workout, request);
         workout.setName(request.name());
         workout.setDescription(request.description());
         workout.setObjective(request.objective());
@@ -116,6 +117,22 @@ public class WorkoutService {
         workout.getExercises().clear();
         applyExercises(workout, request.exercises());
         return workoutMapper.toResponse(workoutRepository.save(workout));
+    }
+
+    /**
+     * The current editor always sends blocks. A save without any block for a routine that has them comes
+     * from an app still on the previous version (an open tab, an installed app not updated yet): saving
+     * it would silently turn every rest-pause, drop set, tempo... into plain series, so it is refused.
+     */
+    private static void rejectSaveWithoutBlocks(Workout workout, CreateWorkoutRequest request) {
+        if (request.exercises() == null || request.exercises().isEmpty()
+                || request.exercises().stream().anyMatch(WorkoutExerciseRequest::hasBlocks)) {
+            return;
+        }
+        if (workout.getExercises().stream().anyMatch(e -> e.getBlocksJson() != null && !e.getBlocksJson().isBlank())) {
+            throw new com.adrifit.backend.common.exception.BusinessException(
+                    "Esta rutina usa tipos de serie (bloques): recarga la página para actualizar la app y vuelve a guardarla.");
+        }
     }
 
     @Transactional
