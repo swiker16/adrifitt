@@ -57,6 +57,10 @@ El esquema lo gestiona **Flyway** (`src/main/resources/db/migration`) y Hibernat
 
 Una base de datos existente se actualiza sola al arrancar (`baseline-on-migrate`).
 
+Los números solo crecen: una migración nueva lleva siempre la versión más alta + 1. Si aparece una
+versión menor que la última ya aplicada, Flyway no deja arrancar esa base de datos (los tests no lo
+ven, porque H2 empieza vacía). `V21` se saltó y no se usa nunca (`MigrationVersionsTest` lo comprueba).
+
 > **Nota:** en la base de datos local las tablas `diets`, `diet_days`, `diet_meals`, `diet_foods`,
 > `diet_alternatives` y `client_diets` pertenecen al usuario `postgres` (se crearon a mano). La app
 > puede leer y escribir en ellas, pero no alterarlas en futuras migraciones (`V18` añade columnas a
