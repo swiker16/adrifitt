@@ -15,6 +15,7 @@ import com.adrifit.backend.report.dto.CoachFeedbackRequest;
 import com.adrifit.backend.report.dto.CreateWeeklyReportRequest;
 import com.adrifit.backend.report.dto.UpdateWeeklyReportRequest;
 import com.adrifit.backend.report.dto.WeeklyReportResponse;
+import com.adrifit.backend.photo.domain.PhotoPose;
 import com.adrifit.backend.photo.dto.PhotoDtos.PhotoResponse;
 import com.adrifit.backend.photo.service.ProgressPhotoService;
 import com.adrifit.backend.report.event.ReportReviewedEvent;
@@ -85,24 +86,45 @@ public class WeeklyReportService {
     }
 
     /**
-     * Client check-in: 4-6 photos, the weight and an optional comment. Nothing else is asked.
+     * Client check-in: 4-6 photos with their pose (parallel list, missing = OTHER), the weight, an
+     * optional comment and, also optional, energy (1-10) and diet / training adherence (0-100 %).
      */
     @Transactional
-    public WeeklyReportResponse submitForCurrentClient(java.math.BigDecimal weight, String comments,
+    public WeeklyReportResponse submitForCurrentClient(com.adrifit.backend.report.dto.SubmitReportRequest request,
                                                        List<org.springframework.web.multipart.MultipartFile> files,
+                                                       List<String> poses,
                                                        java.util.Map<String, java.math.BigDecimal> measurements) {
         Client client = clientService.getCurrentClient();
         java.util.Map<String, java.math.BigDecimal> measures = checkMeasurements(client, measurements);
+        java.math.BigDecimal weight = request.weight();
         if (weight == null || weight.compareTo(java.math.BigDecimal.valueOf(20)) < 0
                 || weight.compareTo(java.math.BigDecimal.valueOf(400)) > 0) {
             throw new BusinessException("Indica un peso válido (entre 20 y 400 kg)");
         }
-        String comment = comments == null || comments.isBlank() ? null : comments.trim();
+        String comment = request.comments() == null || request.comments().isBlank() ? null : request.comments().trim();
         if (comment != null && comment.length() > 1000) {
             throw new BusinessException("El comentario no puede superar los 1000 caracteres");
         }
-        List<org.springframework.web.multipart.MultipartFile> photos = files == null ? List.of()
-                : files.stream().filter(f -> f != null && !f.isEmpty()).toList();
+        // Same limits (and messages) as the trainer's form.
+        checkRange(request.energyLevel(), 1, 10, "El nivel de energía debe estar entre 1 y 10");
+        checkRange(request.dietAdherence(), 0, 100, "La adherencia a la dieta debe estar entre 0 y 100");
+        checkRange(request.trainingAdherence(), 0, 100, "La adherencia al entrenamiento debe estar entre 0 y 100");
+
+        // Each pose goes with the file in the same position, so they are paired before empty parts are dropped.
+        List<org.springframework.web.multipart.MultipartFile> given = files == null ? List.of() : files;
+        List<String> poseNames = poses == null ? List.of() : poses;
+        if (poseNames.size() > given.size()) {
+            throw new BusinessException("Hay más poses que fotos: indica una pose por foto");
+        }
+        List<org.springframework.web.multipart.MultipartFile> photos = new java.util.ArrayList<>();
+        List<PhotoPose> photoPoses = new java.util.ArrayList<>();
+        for (int i = 0; i < given.size(); i++) {
+            org.springframework.web.multipart.MultipartFile file = given.get(i);
+            if (file != null && !file.isEmpty()) {
+                photos.add(file);
+                photoPoses.add(parsePose(i < poseNames.size() ? poseNames.get(i) : null));
+            }
+        }
         if (photos.size() < MIN_PHOTOS || photos.size() > MAX_PHOTOS) {
             throw new BusinessException("El seguimiento necesita entre " + MIN_PHOTOS + " y " + MAX_PHOTOS
                     + " fotos (has enviado " + photos.size() + ")");
@@ -110,14 +132,35 @@ public class WeeklyReportService {
         WeeklyReport report = reportRepository.save(WeeklyReport.builder()
                 .client(client)
                 .weight(weight)
+                .energyLevel(request.energyLevel())
+                .dietAdherence(request.dietAdherence())
+                .trainingAdherence(request.trainingAdherence())
                 .comments(comment)
                 .measurementsJson(reportMapper.writeMeasurements(measures))
                 .build());
-        List<PhotoResponse> stored = photoService.storeForReport(client.getId(), report.getId(), photos,
+        List<PhotoResponse> stored = photoService.storeForReport(client.getId(), report.getId(), photos, photoPoses,
                 java.time.LocalDate.now(clock));
         events.publishEvent(new com.adrifit.backend.notification.event.NotificationEvents.ReportSubmitted(
                 client.getId(), report.getId()));
         return reportMapper.toResponse(report, stored);
+    }
+
+    private static void checkRange(Integer value, int min, int max, String message) {
+        if (value != null && (value < min || value > max)) {
+            throw new BusinessException(message);
+        }
+    }
+
+    /** FRONT, SIDE, BACK or OTHER (any case); nothing = OTHER. */
+    private static PhotoPose parsePose(String name) {
+        if (name == null || name.isBlank()) {
+            return PhotoPose.OTHER;
+        }
+        try {
+            return PhotoPose.valueOf(name.trim().toUpperCase(java.util.Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            throw new BusinessException("La pose «" + name.trim() + "» no es válida (FRONT, SIDE, BACK u OTHER)");
+        }
     }
 
     /** What the current client's check-in asks for (measurements only if the plan includes them). */

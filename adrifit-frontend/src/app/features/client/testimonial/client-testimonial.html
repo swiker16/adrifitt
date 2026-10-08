@@ -18,9 +18,13 @@
     <!-- Read-only published review -->
     <div class="card published">
       <div class="pub-head">
-        <span class="badge green">Publicada el {{ t.createdAt | date: 'dd/MM/yyyy' }}</span>
-        @if (!t.visible) {
-          <span class="badge gray">Oculta por el entrenador</span>
+        @if (t.pending) {
+          <span class="badge orange">Enviada el {{ t.createdAt | date: 'dd/MM/yyyy' }} · pendiente de aprobar</span>
+        } @else {
+          <span class="badge green">Publicada el {{ t.createdAt | date: 'dd/MM/yyyy' }}</span>
+          @if (!t.visible) {
+            <span class="badge gray">Oculta por el entrenador</span>
+          }
         }
       </div>
       <div class="stars-ro" [attr.aria-label]="t.rating + ' de 5 estrellas'">
@@ -37,7 +41,11 @@
       <p class="ro-note">
         <mat-icon>lock</mat-icon>
         Las reseñas no se pueden editar una vez publicadas.
-        @if (!t.visible) { Tu entrenador la ha ocultado, por lo que ahora no aparece en la web. }
+        @if (t.pending) {
+          Saldrá en la web cuando tu entrenador la apruebe.
+        } @else if (!t.visible) {
+          Tu entrenador la ha ocultado, por lo que ahora no aparece en la web.
+        }
       </p>
     </div>
   } @else {
@@ -116,7 +124,7 @@
         <blockquote class="preview">“{{ content().trim() }}”</blockquote>
         <div class="alert warn">
           <mat-icon>warning</mat-icon>
-          <div>Aparecerá en la página principal con tu nombre. <strong>No podrás editarla ni publicar otra.</strong></div>
+          <div>Aparecerá en la página principal con tu nombre cuando tu entrenador la apruebe. <strong>No podrás editarla ni publicar otra.</strong></div>
         </div>
       </div>
       <div class="modal-foot">

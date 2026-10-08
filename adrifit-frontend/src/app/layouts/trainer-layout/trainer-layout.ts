@@ -2,7 +2,7 @@ import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
-import { filter, interval, merge, startWith, switchMap } from 'rxjs';
+import { EMPTY, catchError, filter, interval, merge, startWith, switchMap } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { DashboardService } from '../../core/services/dashboard.service';
 import { DeviceSetupPrompt } from '../../shared/components/device-setup-prompt';
@@ -35,35 +35,40 @@ export class TrainerLayout {
   readonly overduePayments = signal(0);
   readonly pendingVideos = signal(0);
   readonly pendingLeads = signal(0);
+  readonly pendingTestimonials = signal(0);
   readonly totalBadges = computed(
     () => this.unreadMessages() + this.tasksDue() + this.pendingAnalyses() + this.overduePayments() + this.pendingVideos() + this.pendingLeads()
+      + this.pendingTestimonials()
   );
 
   constructor() {
-    // Sidebar badges: refreshed every minute and after each navigation.
+    // Sidebar badges: refreshed every minute and after each navigation. A failed request (offline,
+    // server restarting) is skipped inside the switchMap, so the next tick tries again.
     const navigations = this.router.events.pipe(filter((e) => e instanceof NavigationEnd));
+    const counts = () => this.dashboardService.getTrainerDashboard().pipe(catchError(() => EMPTY));
     interval(60000)
       .pipe(
         startWith(0),
-        switchMap(() => this.dashboardService.getTrainerDashboard()),
+        switchMap(counts),
         takeUntilDestroyed(this.destroyRef)
       )
-      .subscribe({ next: (d) => this.applyCounts(d), error: () => undefined });
+      .subscribe((d) => this.applyCounts(d));
     merge(navigations, this.dashboardService.changed$)
       .pipe(
-        switchMap(() => this.dashboardService.getTrainerDashboard()),
+        switchMap(counts),
         takeUntilDestroyed(this.destroyRef)
       )
-      .subscribe({ next: (d) => this.applyCounts(d), error: () => undefined });
+      .subscribe((d) => this.applyCounts(d));
   }
 
-  private applyCounts(d: { unreadMessages: number; tasksDue: number; pendingAnalyses: number; overduePaymentsCount: number; pendingVideos: number; pendingLeads: number }): void {
+  private applyCounts(d: { unreadMessages: number; tasksDue: number; pendingAnalyses: number; overduePaymentsCount: number; pendingVideos: number; pendingLeads: number; pendingTestimonials?: number }): void {
     this.unreadMessages.set(d.unreadMessages ?? 0);
     this.tasksDue.set(d.tasksDue ?? 0);
     this.pendingAnalyses.set(d.pendingAnalyses ?? 0);
     this.overduePayments.set(d.overduePaymentsCount ?? 0);
     this.pendingVideos.set(d.pendingVideos ?? 0);
     this.pendingLeads.set(d.pendingLeads ?? 0);
+    this.pendingTestimonials.set(d.pendingTestimonials ?? 0);
   }
 
   toggleMenu(): void { this.menuOpen.update(v => !v); }

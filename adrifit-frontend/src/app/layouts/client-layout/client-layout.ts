@@ -3,7 +3,7 @@ import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
-import { filter, interval, merge, startWith, switchMap } from 'rxjs';
+import { EMPTY, catchError, filter, interval, merge, startWith, switchMap } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { DashboardService } from '../../core/services/dashboard.service';
 import { DeviceSetupPrompt } from '../../shared/components/device-setup-prompt';
@@ -36,7 +36,8 @@ export class ClientLayout {
   constructor() {
     // Badges: refreshed every minute and after each navigation (skipped while the
     // temporary password has not been changed: every other endpoint is still reachable
-    // but the menu is not useful yet).
+    // but the menu is not useful yet). A failed request (offline, server restarting) is
+    // skipped inside the switchMap, so the next tick tries again.
     merge(
       interval(60000).pipe(startWith(0)),
       this.router.events.pipe(filter((e) => e instanceof NavigationEnd)),
@@ -44,16 +45,13 @@ export class ClientLayout {
     )
       .pipe(
         filter(() => !this.auth.mustChangePassword()),
-        switchMap(() => this.dashboardService.getClientDashboard()),
+        switchMap(() => this.dashboardService.getClientDashboard().pipe(catchError(() => EMPTY))),
         takeUntilDestroyed(this.destroyRef)
       )
-      .subscribe({
-        next: (d) => {
-          this.unreadMessages.set(d.unreadMessages ?? 0);
-          this.pendingPayments.set(d.pendingPayments ?? 0);
-          this.newVideos.set(d.newVideos ?? 0);
-        },
-        error: () => undefined,
+      .subscribe((d) => {
+        this.unreadMessages.set(d.unreadMessages ?? 0);
+        this.pendingPayments.set(d.pendingPayments ?? 0);
+        this.newVideos.set(d.newVideos ?? 0);
       });
   }
 

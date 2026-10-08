@@ -27,6 +27,8 @@ public record TrainerDashboardResponse(
         long pendingVideos,
         /** New client requests + answered questionnaires waiting for the trainer. */
         long pendingLeads,
+        /** Client reviews waiting for the trainer's approval (hidden from the landing until then). */
+        long pendingTestimonials,
         BigDecimal revenueThisMonth,
         BigDecimal monthlyRecurringRevenue,
 

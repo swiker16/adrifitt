@@ -60,6 +60,10 @@ public final class NotificationEvents {
     public record LeadReceived(Long leadId, String name, String objectivePreview) {
     }
 
+    /** A client wrote its review: hidden from the landing until the trainer approves it. */
+    public record TestimonialSubmitted(Long clientId, int rating) {
+    }
+
     /** A prospect answered the questionnaire. */
     public record QuestionnaireCompleted(Long leadId, String name, boolean healthFlag, boolean sandbox) {
     }

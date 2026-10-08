@@ -45,6 +45,18 @@ export interface CreateWeeklyReportRequest {
   comments?: string;
 }
 
+/** Optional data of the client's check-in besides weight, comment, photos and measurements. */
+export interface CheckInExtras {
+  /** Pose of each photo, in the same order as the files (missing = OTHER). */
+  poses?: import('./photo.model').PhotoPose[];
+  /** 1-10. */
+  energyLevel?: number | null;
+  /** 0-100 %. */
+  dietAdherence?: number | null;
+  /** 0-100 %. */
+  trainingAdherence?: number | null;
+}
+
 export interface CoachFeedbackRequest {
   coachFeedback: string;
 }

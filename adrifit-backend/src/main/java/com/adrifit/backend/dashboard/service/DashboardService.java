@@ -272,6 +272,7 @@ public class DashboardService {
                 taskService.countDueToday(),
                 videoService.countPendingReview(),
                 leadService.countPending(),
+                testimonialRepository.countByReviewedAtIsNull(),
                 revenueThisMonth, mrr,
                 clientsPerPlan,
                 pendingReviews, reportsWithoutFeedback, clientsWithoutWorkouts, upcomingRenewals,

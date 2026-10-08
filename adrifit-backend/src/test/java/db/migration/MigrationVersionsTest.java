@@ -17,8 +17,8 @@ import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
  */
 class MigrationVersionsTest {
 
-    /** Numbers skipped while higher ones were already written (V22, V23): never to be used. */
-    private static final Set<Integer> SKIPPED = Set.of(21);
+    /** Numbers skipped while higher ones were already written (V22, V23; V26): never to be used. */
+    private static final Set<Integer> SKIPPED = Set.of(21, 25);
 
     private static final Pattern VERSION = Pattern.compile("^V(\\d+)__");
 
@@ -30,7 +30,7 @@ class MigrationVersionsTest {
             Matcher m = VERSION.matcher(r.getFilename());
             if (m.find()) versions.add(Integer.parseInt(m.group(1)));
         }
-        assertThat(versions).as("scanned migrations").contains(1, 17, 20, 22, 23);
+        assertThat(versions).as("scanned migrations").contains(1, 17, 20, 22, 23, 26);
         assertThat(versions)
                 .as("a skipped version below the highest one; a new migration takes the highest + 1")
                 .doesNotContainAnyElementsOf(SKIPPED);

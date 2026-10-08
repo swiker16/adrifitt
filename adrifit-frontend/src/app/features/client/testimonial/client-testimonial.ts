@@ -110,7 +110,7 @@ export class ClientTestimonial {
         this.confirming.set(false);
         draftStore.clear('testimonial');
         this.mine.set(t);
-        this.notify.success('¡Gracias! Tu reseña se ha publicado.');
+        this.notify.success(t.visible ? '¡Gracias! Tu reseña se ha publicado.' : '¡Gracias! Tu reseña saldrá en la web cuando tu entrenador la apruebe.');
       },
       error: (err) => {
         this.saving.set(false);

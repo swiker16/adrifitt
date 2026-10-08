@@ -230,6 +230,9 @@ public class GlobalExceptionHandler {
             Map.entry("sets", "Series"), Map.entry("reps", "Repeticiones"), Map.entry("file", "Archivo"),
             Map.entry("files", "Archivos"), Map.entry("photos", "Fotos"), Map.entry("iban", "IBAN"),
             Map.entry("holder", "Titular"), Map.entry("billingPeriod", "Periodo de pago"), Map.entry("sex", "Sexo"),
+            // Check-in
+            Map.entry("energyLevel", "Nivel de energía"), Map.entry("dietAdherence", "Cumplimiento de la dieta"),
+            Map.entry("trainingAdherence", "Cumplimiento del entreno"), Map.entry("pose", "Pose"), Map.entry("poses", "Poses"),
             // Routines: exercises and their blocks (series types)
             Map.entry("exercises", "Ejercicios"), Map.entry("exerciseName", "Ejercicio"), Map.entry("orderIndex", "Orden"),
             Map.entry("dayNumber", "Día"), Map.entry("dayName", "Nombre del día"), Map.entry("warmUpSets", "Aproximaciones"),

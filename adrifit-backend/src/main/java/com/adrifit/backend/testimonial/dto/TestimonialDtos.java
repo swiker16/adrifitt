@@ -31,6 +31,8 @@ public final class TestimonialDtos {
             int rating,
             String content,
             boolean visible,
+            /* Not decided by the trainer yet (hidden until it is published). */
+            boolean pending,
             Instant createdAt
     ) {
     }

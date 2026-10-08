@@ -46,6 +46,25 @@ class DashboardIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void businessOverview_countsBankTransfersByMethod() {
+        String trainer = trainerToken();
+        Long anaId = createClient(trainer, "ana", "ana@mail.com", "ana12345");
+        Long bobId = createClient(trainer, "bob", "bob@mail.com", "bob12345", "Básica");
+        Long anaPayment = jdbc.queryForObject("SELECT id FROM payments WHERE client_id = ?", Long.class, anaId);
+        Long bobPayment = jdbc.queryForObject("SELECT id FROM payments WHERE client_id = ?", Long.class, bobId);
+        assertThat(post("/api/payments/" + anaPayment + "/transfer", Map.of(), trainer).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(post("/api/payments/" + bobPayment + "/cash", Map.of(), trainer).getStatusCode()).isEqualTo(HttpStatus.OK);
+
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> byMethod = (List<Map<String, Object>>) get("/api/dashboard/business", trainer).getBody()
+                .get("revenueByMethod");
+        Map<String, Object> transfer = byMethod.stream().filter(m -> "TRANSFER".equals(m.get("method"))).findFirst().orElseThrow();
+        assertThat(((Number) transfer.get("amount")).doubleValue()).isEqualTo(143.0);
+        assertThat(((Number) transfer.get("payments")).intValue()).isEqualTo(1);
+        assertThat(byMethod).extracting(m -> m.get("method")).containsExactlyInAnyOrder("TRANSFER", "CASH");
+    }
+
+    @Test
     void workoutPdf_clientOnlyOwnAndOnlyWithPlanFeature() {
         String trainer = trainerToken();
         Long anaId = createClient(trainer, "ana", "ana@mail.com", "ana12345", "Premium");

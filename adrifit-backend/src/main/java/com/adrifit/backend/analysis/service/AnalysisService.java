@@ -99,20 +99,20 @@ public class AnalysisService {
         }
 
         analysis = repository.save(analysis);
-        return mapper.toResponse(analysis, clientContentBaseUrl(analysis.getId()));
+        return mapper.toClientResponse(analysis, clientContentBaseUrl(analysis.getId()));
     }
 
     public List<AnalysisResponse> getMyAnalyses() {
         Long clientId = getCurrentClientId();
         return repository.findByClientIdAndActiveTrueOrderByUploadedAtDesc(clientId)
-                .stream().map(a -> mapper.toResponse(a, clientContentBaseUrl(a.getId()))).toList();
+                .stream().map(a -> mapper.toClientResponse(a, clientContentBaseUrl(a.getId()))).toList();
     }
 
     public AnalysisResponse getMyAnalysis(Long analysisId) {
         Long clientId = getCurrentClientId();
         ClientAnalysis a = repository.findByIdAndClientIdAndActiveTrue(analysisId, clientId)
                 .orElseThrow(() -> new ResourceNotFoundException("No se ha encontrado la analítica (puede que se haya eliminado)"));
-        return mapper.toResponse(a, clientContentBaseUrl(a.getId()));
+        return mapper.toClientResponse(a, clientContentBaseUrl(a.getId()));
     }
 
     public InputStream getContentForClient(Long analysisId) {
@@ -139,13 +139,13 @@ public class AnalysisService {
     public List<AnalysisResponse> getAnalysesForClient(Long clientId) {
         assertTrainerAccessToClient(clientId);
         return repository.findByClientIdAndActiveTrueOrderByUploadedAtDesc(clientId)
-                .stream().map(a -> mapper.toResponse(a, trainerContentBaseUrl(a.getId()))).toList();
+                .stream().map(a -> mapper.toTrainerResponse(a, trainerContentBaseUrl(a.getId()), null)).toList();
     }
 
     public AnalysisResponse getAnalysisForTrainer(Long analysisId) {
         ClientAnalysis a = getActiveOrThrow(analysisId);
         assertTrainerAccessToClient(a.getClientId());
-        return mapper.toResponse(a, trainerContentBaseUrl(a.getId()));
+        return mapper.toTrainerResponse(a, trainerContentBaseUrl(a.getId()), null);
     }
 
     public InputStream getContentForTrainer(Long analysisId) {
@@ -164,7 +164,7 @@ public class AnalysisService {
         if (request.trainerInternalNote() != null) {
             a.setTrainerInternalNote(request.trainerInternalNote());
         }
-        return mapper.toResponse(repository.save(a), trainerContentBaseUrl(a.getId()));
+        return mapper.toTrainerResponse(repository.save(a), trainerContentBaseUrl(a.getId()), null);
     }
 
     /** Trainer: every analysis of every client (optionally only the ones pending review). */
@@ -173,7 +173,7 @@ public class AnalysisService {
                 ? repository.findByStatusAndActiveTrueOrderByUploadedAtDesc(status)
                 : repository.findByActiveTrueOrderByUploadedAtDesc();
         java.util.Map<Long, String> names = new java.util.HashMap<>();
-        return list.stream().map(a -> mapper.toResponse(a, trainerContentBaseUrl(a.getId()),
+        return list.stream().map(a -> mapper.toTrainerResponse(a, trainerContentBaseUrl(a.getId()),
                 names.computeIfAbsent(a.getClientId(), id -> {
                     try {
                         com.adrifit.backend.client.domain.Client c = clientService.getEntityById(id);

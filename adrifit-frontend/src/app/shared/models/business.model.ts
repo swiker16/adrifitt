@@ -1,3 +1,5 @@
+import { PaymentMethod } from './payment.model';
+
 export interface MonthAmount {
   /** yyyy-MM */
   month: string;
@@ -6,7 +8,7 @@ export interface MonthAmount {
 }
 
 export interface MethodAmount {
-  method: 'CARD' | 'BIZUM' | 'CASH';
+  method: PaymentMethod;
   amount: number;
   payments: number;
 }

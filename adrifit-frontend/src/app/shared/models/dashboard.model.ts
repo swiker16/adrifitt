@@ -79,6 +79,8 @@ export interface TrainerDashboard {
   tasksDue: number;
   pendingVideos: number;
   pendingLeads: number;
+  /** Client reviews waiting for approval (hidden from the landing until then). */
+  pendingTestimonials: number;
   revenueThisMonth: number;
   monthlyRecurringRevenue: number;
 }

@@ -18,8 +18,8 @@ import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 /**
- * Review published by a client on the public landing page. Only clients can write them and only
- * once (unique client_id); they cannot be edited afterwards.
+ * Review written by a client for the public landing page. Only clients can write them and only
+ * once (unique client_id); they cannot be edited afterwards and only appear once the trainer approves them.
  */
 @Filter(name = com.adrifit.backend.common.space.SpaceFilterConfig.FILTER, condition = "client_id IN (SELECT sc.id FROM clients sc WHERE sc.sandbox = :sandbox)")
 @Entity
@@ -52,10 +52,17 @@ public class Testimonial {
     @Column(nullable = false, length = 1000)
     private String content;
 
-    /** The trainer can hide an inappropriate review from the landing (it cannot edit it). */
+    /**
+     * Shown on the landing. New reviews are hidden until the trainer approves them; the trainer can
+     * hide them again at any time (it cannot edit them).
+     */
     @Column(nullable = false)
     @Builder.Default
-    private boolean visible = true;
+    private boolean visible = false;
+
+    /** Last time the trainer published or hid it; null = waiting for the trainer's approval. */
+    @Column(name = "reviewed_at")
+    private Instant reviewedAt;
 
     @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)

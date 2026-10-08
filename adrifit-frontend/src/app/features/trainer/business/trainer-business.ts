@@ -49,7 +49,8 @@ export class TrainerBusiness {
 
   readonly methods = computed<(MethodAmount & { share: number })[]>(() => {
     const d = this.data();
-    const order: MethodAmount['method'][] = ['CARD', 'BIZUM', 'CASH'];
+    // Bank transfer is the main method (the only online one without a payment gateway).
+    const order: MethodAmount['method'][] = ['TRANSFER', 'CARD', 'BIZUM', 'CASH'];
     const list = order.map(
       (m) => d?.revenueByMethod.find((x) => x.method === m) ?? { method: m, amount: 0, payments: 0 },
     );
@@ -82,7 +83,7 @@ export class TrainerBusiness {
   }
 
   methodIcon(m: MethodAmount['method']): string {
-    return { CARD: 'credit_card', BIZUM: 'smartphone', CASH: 'payments' }[m];
+    return { TRANSFER: 'account_balance', CARD: 'credit_card', BIZUM: 'smartphone', CASH: 'payments' }[m];
   }
 
   abs(n: number): number {

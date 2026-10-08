@@ -1,6 +1,7 @@
 package com.adrifit.backend.analysis.dto;
 
 import com.adrifit.backend.analysis.domain.AnalysisStatus;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.Instant;
 import java.time.LocalDate;
 
@@ -11,6 +12,8 @@ public record AnalysisResponse(
         String title,
         LocalDate analysisDate,
         String clientComment,
+        /* Trainer only: left out of the JSON when empty, so client responses never carry the key. */
+        @JsonInclude(JsonInclude.Include.NON_NULL)
         String trainerInternalNote,
         Instant uploadedAt,
         Instant reviewedAt,

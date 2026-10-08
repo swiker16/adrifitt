@@ -96,6 +96,7 @@
       </a>
       <a routerLink="/trainer/testimonials" routerLinkActive="active" (click)="closeMenu()">
         <mat-icon>reviews</mat-icon> <span>Reseñas</span>
+        @if (pendingTestimonials() > 0) { <span class="nav-badge">{{ pendingTestimonials() }}</span> }
       </a>
       <a routerLink="/trainer/settings" routerLinkActive="active" (click)="closeMenu()">
         <mat-icon>settings</mat-icon> <span>Ajustes</span>

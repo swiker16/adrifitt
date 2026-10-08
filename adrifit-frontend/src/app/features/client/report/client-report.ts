@@ -348,7 +348,7 @@ export class ClientReport implements OnDestroy {
     if (this.savingEdit()) return;
     this.savingEdit.set(true);
     this.editError.set(null);
-    this.reportService.updateMine(r.id, parseDecimal(this.editWeight())!, this.editComments().trim() || null).subscribe({
+    this.reportService.updateMine(r, parseDecimal(this.editWeight())!, this.editComments().trim() || null).subscribe({
       next: (updated) => {
         this.savingEdit.set(false);
         this.history.update((h) => h.map((x) => (x.id === updated.id ? updated : x)));

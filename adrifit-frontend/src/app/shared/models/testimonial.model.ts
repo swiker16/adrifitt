@@ -10,6 +10,8 @@ export interface PublicTestimonial {
 export interface Testimonial extends PublicTestimonial {
   clientId: number;
   visible: boolean;
+  /** The trainer has not published or hidden it yet (it is not on the landing until approved). */
+  pending: boolean;
 }
 
 export interface CreateTestimonialRequest {

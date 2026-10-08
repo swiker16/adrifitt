@@ -156,6 +156,19 @@ class PushNotificationIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void newReviewAsksTheTrainerToApproveIt() throws Exception {
+        subscribe(client, CLIENT_PHONE);
+        subscribe(trainer, TRAINER_LAPTOP);
+
+        assertThat(post("/api/testimonials/me", Map.of("rating", 4, "content", "Muy contenta con el seguimiento"), client)
+                .getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        List<Sent> toTrainer = waitFor(TRAINER_LAPTOP, 1);
+        assertThat(toTrainer).hasSize(1);
+        assertThat(toTrainer.get(0).payload()).contains("Nueva reseña de Test", "4 de 5", "/trainer/testimonials");
+        assertThat(SENT.stream().filter(s -> s.endpoint().equals(CLIENT_PHONE))).isEmpty();
+    }
+
+    @Test
     void techniqueVideosNotifyBothWays() throws Exception {
         subscribe(client, CLIENT_PHONE);
         subscribe(trainer, TRAINER_LAPTOP);

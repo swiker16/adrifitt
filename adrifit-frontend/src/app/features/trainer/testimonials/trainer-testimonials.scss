@@ -42,6 +42,8 @@
   font-family: Georgia, serif; font-size: 5rem; line-height: 1; color: var(--brand-100);
 }
 .review.hidden-review { background: var(--surface-2); box-shadow: var(--shadow-xs); }
+.review.pending-review { border-color: var(--brand-400); }
+.pending-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .review.hidden-review .review-text, .review.hidden-review .stars { opacity: 0.55; }
 .review-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .review-text {
@@ -65,4 +67,6 @@
   .cards { grid-template-columns: 1fr; }
   .review { padding: 18px; }
   .review-foot .btn { width: 100%; min-height: 40px; }
+  .pending-actions { width: 100%; }
+  .pending-actions .btn { flex: 1; width: auto; }
 }

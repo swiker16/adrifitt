@@ -7,11 +7,17 @@ import org.springframework.stereotype.Component;
 @Component
 public class AnalysisMapper {
 
-    public AnalysisResponse toResponse(ClientAnalysis a, String baseUrl) {
-        return toResponse(a, baseUrl, null);
+    /** Client view: the trainer's internal note is never sent to the client. */
+    public AnalysisResponse toClientResponse(ClientAnalysis a, String baseUrl) {
+        return toResponse(a, baseUrl, null, null);
     }
 
-    public AnalysisResponse toResponse(ClientAnalysis a, String baseUrl, String clientName) {
+    /** Trainer view, with the internal note. */
+    public AnalysisResponse toTrainerResponse(ClientAnalysis a, String baseUrl, String clientName) {
+        return toResponse(a, baseUrl, clientName, a.getTrainerInternalNote());
+    }
+
+    private AnalysisResponse toResponse(ClientAnalysis a, String baseUrl, String clientName, String internalNote) {
         String downloadUrl = baseUrl + "/content?disposition=attachment";
         String viewUrl = baseUrl + "/content";
         return new AnalysisResponse(
@@ -21,7 +27,7 @@ public class AnalysisMapper {
                 a.getTitle(),
                 a.getAnalysisDate(),
                 a.getClientComment(),
-                a.getTrainerInternalNote(),
+                internalNote,
                 a.getUploadedAt(),
                 a.getReviewedAt(),
                 a.getStatus(),

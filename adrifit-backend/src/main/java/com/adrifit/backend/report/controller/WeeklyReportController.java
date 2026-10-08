@@ -28,7 +28,11 @@ public class WeeklyReportController {
         this.reportService = reportService;
     }
 
-    /** Client check-in: 4-6 photos ("files"), weight and an optional comment. */
+    /**
+     * Client check-in: 4-6 photos ("files") with their pose ("poses", in the same order: FRONT, SIDE,
+     * BACK or OTHER; a photo without one is OTHER), weight, an optional comment and, also optional,
+     * energy (1-10) and diet / training adherence (0-100 %).
+     */
     @PostMapping(value = "/api/reports", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasRole('CLIENT')")
     public ResponseEntity<WeeklyReportResponse> createMine(
@@ -36,9 +40,15 @@ public class WeeklyReportController {
             @org.springframework.web.bind.annotation.RequestParam(value = "comments", required = false) String comments,
             @org.springframework.web.bind.annotation.RequestParam(value = "files", required = false)
             List<org.springframework.web.multipart.MultipartFile> files,
+            @org.springframework.web.bind.annotation.RequestParam(value = "poses", required = false) List<String> poses,
+            @org.springframework.web.bind.annotation.RequestParam(value = "energyLevel", required = false) Integer energyLevel,
+            @org.springframework.web.bind.annotation.RequestParam(value = "dietAdherence", required = false) Integer dietAdherence,
+            @org.springframework.web.bind.annotation.RequestParam(value = "trainingAdherence", required = false) Integer trainingAdherence,
             /** Plans with measurements: JSON {"cintura": 72.5, ...} in cm. */
             @org.springframework.web.bind.annotation.RequestParam(value = "measurements", required = false) String measurements) {
-        WeeklyReportResponse created = reportService.submitForCurrentClient(weight, comments, files, parseMeasurements(measurements));
+        WeeklyReportResponse created = reportService.submitForCurrentClient(
+                new com.adrifit.backend.report.dto.SubmitReportRequest(weight, comments, energyLevel, dietAdherence, trainingAdherence),
+                files, poses, parseMeasurements(measurements));
         return ResponseEntity.created(URI.create("/api/reports/" + created.id())).body(created);
     }
 

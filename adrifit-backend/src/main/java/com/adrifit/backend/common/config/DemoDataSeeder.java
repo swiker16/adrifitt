@@ -228,7 +228,7 @@ public class DemoDataSeeder implements CommandLineRunner {
         testimonialRepository.save(Testimonial.builder().clientId(carlos.getId()).authorName("Carlos R.")
                 .planName(basic.getName()).rating(5)
                 .content("En un mes he cambiado mis hábitos por completo. El seguimiento es cercano y muy profesional.")
-                .visible(true).build());
+                .visible(true).reviewedAt(Instant.now(clock)).build());
 
         log.info("Demo data created -> users 'cliente' (Premium) and 'carlos' (Básica), password: {}", demoPassword);
     }

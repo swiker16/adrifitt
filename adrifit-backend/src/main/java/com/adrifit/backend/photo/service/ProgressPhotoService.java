@@ -63,15 +63,18 @@ public class ProgressPhotoService {
     }
 
     /**
-     * Photos sent together with a check-in report. Every file is validated before anything is
-     * stored, so an invalid photo rejects the whole report.
+     * Photos sent together with a check-in report, each with the pose in the same position of
+     * {@code poses} (OTHER when there is none). Every file is validated before anything is stored, so
+     * an invalid photo rejects the whole report.
      */
     @Transactional
-    public List<PhotoResponse> storeForReport(Long clientId, Long reportId, List<MultipartFile> files, LocalDate takenOn) {
+    public List<PhotoResponse> storeForReport(Long clientId, Long reportId, List<MultipartFile> files,
+                                              List<PhotoPose> poses, LocalDate takenOn) {
         List<String> types = files.stream().map(this::detectImageType).toList();
         List<PhotoResponse> stored = new java.util.ArrayList<>();
         for (int i = 0; i < files.size(); i++) {
-            stored.add(toResponse(store(clientId, reportId, files.get(i), types.get(i), takenOn, PhotoPose.OTHER, null)));
+            PhotoPose pose = i < poses.size() && poses.get(i) != null ? poses.get(i) : PhotoPose.OTHER;
+            stored.add(toResponse(store(clientId, reportId, files.get(i), types.get(i), takenOn, pose, null)));
         }
         return stored;
     }

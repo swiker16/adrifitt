@@ -14,6 +14,7 @@ import com.adrifit.backend.notification.event.NotificationEvents.PaymentOverdue;
 import com.adrifit.backend.notification.event.NotificationEvents.PaymentReceived;
 import com.adrifit.backend.notification.event.NotificationEvents.ReportSubmitted;
 import com.adrifit.backend.notification.event.NotificationEvents.ReviewDue;
+import com.adrifit.backend.notification.event.NotificationEvents.TestimonialSubmitted;
 import com.adrifit.backend.notification.event.NotificationEvents.VideoReviewed;
 import com.adrifit.backend.notification.event.NotificationEvents.VideoUploaded;
 import com.adrifit.backend.report.event.ReportReviewedEvent;
@@ -146,6 +147,14 @@ public class NotificationDispatcher {
         safely(() -> push.sendToTrainersInSpace(e.sandbox(), new PushMessage("📋 " + e.name() + " ha completado el cuestionario",
                 e.healthFlag() ? "Indica lesiones o condiciones médicas: revísalo con atención." : "Ya puedes revisarlo y decidir.",
                 "/trainer/leads?id=" + e.leadId(), "lead-" + e.leadId())));
+    }
+
+    @Async
+    @TransactionalEventListener(fallbackExecution = true)
+    public void onTestimonialSubmitted(TestimonialSubmitted e) {
+        safely(() -> push.sendToTrainersOf(e.clientId(), new PushMessage("⭐ Nueva reseña de " + name(e.clientId()),
+                e.rating() + " de 5 estrellas. No sale en la web hasta que la publiques.",
+                "/trainer/testimonials", "testimonial-" + e.clientId())));
     }
 
     @Async

@@ -19,4 +19,7 @@ public interface TestimonialRepository extends JpaRepository<Testimonial, Long> 
     List<Testimonial> findPublicReal();
 
     List<Testimonial> findAllByOrderByCreatedAtDesc();
+
+    /** Reviews waiting for the trainer's approval (of the current space). */
+    long countByReviewedAtIsNull();
 }
