@@ -1,3 +1,5 @@
+import { ExerciseBlock } from './workout.model';
+
 export interface WorkoutDay {
   dayNumber: number;
   dayName: string;
@@ -23,6 +25,9 @@ export interface TemplateExercise {
   notes: string | null;
   /** Values logged the last time this day was trained. */
   previous: SetValue[];
+  /** Blocks of the exercise: labels and targets of the rows (rows are still `sets`). */
+  blocks?: ExerciseBlock[] | null;
+  muscleGroup?: string | null;
 }
 
 export interface LogTemplate {

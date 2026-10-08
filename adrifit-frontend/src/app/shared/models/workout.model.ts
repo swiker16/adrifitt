@@ -1,6 +1,66 @@
+/** Series type of a block of an exercise (see shared/utils/blocks.ts for labels, colours and defaults). */
+export type BlockType =
+  | 'WARMUP'
+  | 'NORMAL'
+  | 'REST_PAUSE'
+  | 'DROP_SET'
+  | 'MYO_REPS'
+  | 'CLUSTER'
+  | 'SUPERSET'
+  | 'ISOMETRIC'
+  | 'AMRAP'
+  | 'OTHER';
+
+/** Label/value pair of an "Otro" block. */
+export interface CustomField {
+  label: string;
+  value?: string | null;
+}
+
+/**
+ * One block of an exercise ("Calentamiento 1 × 12 RIR 3", "Rest-pause 5 + 5 + 5"…). Flat: each type
+ * uses only some fields; the API omits the empty ones.
+ */
+export interface ExerciseBlock {
+  type: BlockType;
+  title?: string | null;
+  subtitle?: string | null;
+  sets?: number | null;
+  /** "12", "8-10", "12/10/8". */
+  reps?: string | null;
+  rir?: number | null;
+  restSeconds?: number | null;
+  /** Seconds of the concentric (↑) and eccentric (↓) phases. */
+  tempoUp?: number | null;
+  tempoDown?: number | null;
+  /** Rest-pause: reps of each mini-set (5 + 5 + 5). */
+  miniSets?: number[] | null;
+  /** Rest between mini-sets (rest-pause, myo-reps) or the short rest of a cluster. */
+  miniRestSeconds?: number | null;
+  sameWeight?: boolean | null;
+  rirFinal?: number | null;
+  dropPercent?: number | null;
+  drops?: number | null;
+  finalReps?: string | null;
+  activationReps?: string | null;
+  /** Myo-reps mini-sets / cluster mini-sets per series. */
+  miniSetCount?: number | null;
+  miniReps?: string | null;
+  /** Superset: exercise B and its reps (reps = exercise A). */
+  partnerExercise?: string | null;
+  partnerReps?: string | null;
+  holdSeconds?: number | null;
+  /** AMRAP time. */
+  durationSeconds?: number | null;
+  minReps?: number | null;
+  fields?: CustomField[] | null;
+  note?: string | null;
+}
+
 export interface WorkoutExercise {
   id?: number;
   exerciseName: string;
+  /** Series that are logged: derived from the blocks by the server (warm-ups don't count). */
   sets: number;
   reps: number | null;
   rir?: number | null;
@@ -11,6 +71,9 @@ export interface WorkoutExercise {
   dayName?: string | null;
   warmUpSets?: string | null;
   approxReps?: string | null;
+  muscleGroup?: string | null;
+  /** Always present in responses (derived from the legacy fields for old exercises). */
+  blocks?: ExerciseBlock[] | null;
 }
 
 export interface Workout {

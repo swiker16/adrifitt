@@ -1,0 +1,423 @@
+import { BlockType, ExerciseBlock } from '../models/workout.model';
+
+/**
+ * Blocks (series types) of a routine exercise: names, colours, defaults and the Spanish texts shown in
+ * the app. The routine PDF writes the same lines (backend workout/service/BlockText): keep both in step.
+ */
+
+type BlockField = Exclude<keyof ExerciseBlock, 'type' | 'title' | 'subtitle' | 'note'>;
+
+export interface BlockTypeMeta {
+  type: BlockType;
+  label: string;
+  /** Shown when the block has no subtitle of its own. */
+  subtitle: string;
+  /** Short code of its rows in the workout log ("RP 1", "S 2"…). */
+  code: string;
+  /** Material icon. */
+  icon: string;
+  /** Colour classes (styles.scss): set --blk, --blk-bg, --blk-fg and --blk-border. */
+  cls: string;
+  /** Fields listed in the type picker. */
+  fieldsText: string;
+  /** Fields of ExerciseBlock the type uses (title, subtitle and note: all of them). */
+  fields: BlockField[];
+}
+
+export const BLOCK_TYPE_ORDER: BlockType[] = [
+  'WARMUP', 'NORMAL', 'REST_PAUSE', 'DROP_SET', 'MYO_REPS', 'CLUSTER', 'SUPERSET', 'ISOMETRIC', 'AMRAP', 'OTHER',
+];
+
+export const BLOCK_TYPES: Record<BlockType, BlockTypeMeta> = {
+  WARMUP: {
+    type: 'WARMUP', label: 'Calentamiento', subtitle: 'Activación del músculo y técnica', code: 'C',
+    icon: 'local_fire_department', cls: 'blk blk-warmup', fieldsText: 'Series · Reps · RIR · Descanso',
+    fields: ['sets', 'reps', 'rir', 'restSeconds'],
+  },
+  NORMAL: {
+    type: 'NORMAL', label: 'Serie normal', subtitle: 'Volumen y control', code: 'S',
+    icon: 'fitness_center', cls: 'blk blk-normal', fieldsText: 'Series · Reps · RIR · Descanso · Tempo',
+    fields: ['sets', 'reps', 'rir', 'restSeconds', 'tempoUp', 'tempoDown'],
+  },
+  REST_PAUSE: {
+    type: 'REST_PAUSE', label: 'Rest-pause', subtitle: 'Alta intensidad', code: 'RP',
+    icon: 'pause_circle', cls: 'blk blk-rest-pause',
+    fieldsText: 'Series · Mini-series · Descanso entre mini-series · Mismo peso · RIR final · Descanso',
+    fields: ['sets', 'miniSets', 'miniRestSeconds', 'sameWeight', 'rirFinal', 'restSeconds'],
+  },
+  DROP_SET: {
+    type: 'DROP_SET', label: 'Drop set', subtitle: 'Al fallo bajando el peso', code: 'DS',
+    icon: 'trending_down', cls: 'blk blk-drop-set',
+    fieldsText: 'Series · Reps iniciales · % de reducción · Nº de bajadas · Reps finales · Descanso',
+    fields: ['sets', 'reps', 'dropPercent', 'drops', 'finalReps', 'restSeconds'],
+  },
+  MYO_REPS: {
+    type: 'MYO_REPS', label: 'Myo-reps', subtitle: 'Activación y mini-series', code: 'MR',
+    icon: 'bolt', cls: 'blk blk-myo-reps', fieldsText: 'Activación · Mini-series · Reps por mini-serie · Descanso · Series',
+    fields: ['sets', 'activationReps', 'miniSetCount', 'miniReps', 'miniRestSeconds'],
+  },
+  CLUSTER: {
+    type: 'CLUSTER', label: 'Cluster', subtitle: 'Fuerza con pausas cortas', code: 'CL',
+    icon: 'scatter_plot', cls: 'blk blk-cluster',
+    fieldsText: 'Series · Mini-series por serie · Reps por mini-serie · Descanso corto · Descanso largo',
+    fields: ['sets', 'miniSetCount', 'miniReps', 'miniRestSeconds', 'restSeconds'],
+  },
+  SUPERSET: {
+    type: 'SUPERSET', label: 'Superset', subtitle: 'Dos ejercicios sin descanso', code: 'SS',
+    icon: 'link', cls: 'blk blk-superset', fieldsText: 'Ejercicio B · Series · Reps A · Reps B · Descanso',
+    fields: ['partnerExercise', 'sets', 'reps', 'partnerReps', 'restSeconds'],
+  },
+  ISOMETRIC: {
+    type: 'ISOMETRIC', label: 'Isométrica', subtitle: 'Mantén la contracción', code: 'ISO',
+    icon: 'timer', cls: 'blk blk-isometric', fieldsText: 'Tiempo · Series · Descanso',
+    fields: ['holdSeconds', 'sets', 'restSeconds'],
+  },
+  AMRAP: {
+    type: 'AMRAP', label: 'AMRAP', subtitle: 'Máximas reps en el tiempo', code: 'AMRAP',
+    icon: 'all_inclusive', cls: 'blk blk-amrap', fieldsText: 'Tiempo · Reps mínimas · Descanso',
+    fields: ['durationSeconds', 'minReps', 'restSeconds'],
+  },
+  OTHER: {
+    type: 'OTHER', label: 'Otro', subtitle: 'Método personalizado', code: 'O',
+    icon: 'tune', cls: 'blk blk-other', fieldsText: 'Campos personalizados (nombre y valor)',
+    fields: ['sets', 'fields'],
+  },
+};
+
+export const BLOCK_TYPE_LIST: BlockTypeMeta[] = BLOCK_TYPE_ORDER.map((t) => BLOCK_TYPES[t]);
+
+export const MUSCLE_GROUPS = [
+  'Pecho', 'Espalda', 'Hombro', 'Bíceps', 'Tríceps', 'Antebrazo', 'Cuádriceps', 'Femoral', 'Glúteo', 'Aductores',
+  'Gemelo', 'Abdomen', 'Cuerpo completo', 'Cardio', 'Otro',
+];
+
+export const MAX_BLOCKS = 8;
+
+/** Reps as the trainer writes them: "12", "8-10", "12/10/8". */
+export const REPS_PATTERN = /^\s*(\d{1,3}(\s*[-/]\s*\d{1,3})*)?\s*$/;
+
+export function blockMeta(type: BlockType | null | undefined): BlockTypeMeta {
+  return BLOCK_TYPES[type ?? 'OTHER'] ?? BLOCK_TYPES.OTHER;
+}
+
+export function isWorkBlock(b: ExerciseBlock): boolean {
+  return b.type !== 'WARMUP';
+}
+
+/** Series that are logged: the warm-ups don't count, a block without series counts as one (at least 1). */
+export function workSets(blocks: ExerciseBlock[] | null | undefined): number {
+  const n = (blocks ?? []).filter(isWorkBlock).reduce((sum, b) => sum + (b.sets ?? 1), 0);
+  return Math.max(1, n);
+}
+
+/** Starting values of a new block of that type. */
+export function defaultBlock(type: BlockType): ExerciseBlock {
+  switch (type) {
+    case 'WARMUP': return { type, sets: 1, reps: '12', rir: 3, restSeconds: 90 };
+    case 'NORMAL': return { type, sets: 3, reps: '10', rir: 2, restSeconds: 90 };
+    case 'REST_PAUSE':
+      return { type, sets: 2, miniSets: [5, 5, 5], miniRestSeconds: 15, sameWeight: true, rirFinal: 0, restSeconds: 120 };
+    case 'DROP_SET':
+      return { type, sets: 2, reps: '10', dropPercent: 20, drops: 2, finalReps: 'al fallo', restSeconds: 90 };
+    case 'MYO_REPS': return { type, sets: 1, activationReps: '12-15', miniSetCount: 4, miniReps: '3-5', miniRestSeconds: 5 };
+    case 'CLUSTER': return { type, sets: 3, miniSetCount: 4, miniReps: '3', miniRestSeconds: 15, restSeconds: 120 };
+    case 'SUPERSET': return { type, partnerExercise: '', sets: 3, reps: '10', partnerReps: '12', restSeconds: 90 };
+    case 'ISOMETRIC': return { type, holdSeconds: 30, sets: 3, restSeconds: 60 };
+    case 'AMRAP': return { type, durationSeconds: 300, minReps: 30, restSeconds: 120 };
+    case 'OTHER': return { type, fields: [{ label: '', value: '' }] };
+  }
+}
+
+/** Only the fields the block's type uses, without empty values (what the API stores). */
+export function cleanBlock(b: ExerciseBlock): ExerciseBlock {
+  const meta = blockMeta(b.type);
+  const out: ExerciseBlock = { type: b.type };
+  const text = (v: unknown) => (typeof v === 'string' && v.trim() !== '' ? v.trim() : null);
+  if (text(b.title)) out.title = text(b.title);
+  if (text(b.subtitle)) out.subtitle = text(b.subtitle);
+  for (const f of meta.fields) {
+    const v = b[f];
+    if (v === null || v === undefined || (typeof v === 'string' && v.trim() === '')) continue;
+    if (Array.isArray(v) && v.length === 0) continue;
+    (out as unknown as Record<string, unknown>)[f] = typeof v === 'string' ? v.trim() : v;
+  }
+  if (out.fields) {
+    out.fields = out.fields
+      .filter((f) => (f.label ?? '').trim() !== '')
+      .map((f) => ({ label: f.label.trim(), value: (f.value ?? '').trim() || null }));
+    if (!out.fields.length) delete out.fields;
+  }
+  if (text(b.note)) out.note = text(b.note);
+  return out;
+}
+
+// ── Texts ─────────────────────────────────────────────────────────────────
+
+/** Rest between series: "90 s" up to two minutes, then "3 min", "2 min 30 s". */
+export function restText(seconds: number | null | undefined): string {
+  if (seconds == null) return '';
+  return seconds <= 120 ? `${seconds} s` : minutes(seconds);
+}
+
+/** A length of time: "45 s", "5 min", "1 min 30 s". */
+export function durationText(seconds: number | null | undefined): string {
+  if (seconds == null) return '';
+  return seconds < 60 ? `${seconds} s` : minutes(seconds);
+}
+
+function minutes(seconds: number): string {
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  return s ? `${m} min ${s} s` : `${m} min`;
+}
+
+function series(sets: number | null | undefined): string | null {
+  return sets == null ? null : `${sets} ${sets === 1 ? 'serie' : 'series'}`;
+}
+
+function setsReps(sets: number | null | undefined, reps: string | null | undefined): string | null {
+  if (sets != null && reps) return `${sets} × ${reps}`;
+  return reps ? `${reps} reps` : series(sets);
+}
+
+function tempo(up: number | null | undefined, down: number | null | undefined): string | null {
+  if (up == null && down == null) return null;
+  return `tempo ${up != null ? up + '″↑' : ''} ${down != null ? down + '″↓' : ''}`.trim();
+}
+
+function has(s: string | null | undefined): s is string {
+  return !!s && s.trim() !== '';
+}
+
+/** The block's title, else its type ("Superset con Curl martillo" for a superset without title). */
+export function blockLabel(b: ExerciseBlock): string {
+  if (has(b.title)) return b.title.trim();
+  if (b.type === 'SUPERSET' && has(b.partnerExercise)) return `Superset con ${b.partnerExercise.trim()}`;
+  return blockMeta(b.type).label;
+}
+
+/** The block's subtitle, else the type's ("Alta intensidad · Mismo peso"…). */
+export function blockSubtitle(b: ExerciseBlock): string {
+  if (has(b.subtitle)) return b.subtitle.trim();
+  const meta = blockMeta(b.type);
+  return b.type === 'REST_PAUSE' && b.sameWeight ? `${meta.subtitle} · Mismo peso` : meta.subtitle;
+}
+
+/** Everything but the label: "2 × 12 · RIR 1 · tempo 2″↑ 5″↓ · 120 s". */
+export function blockDetails(b: ExerciseBlock): string {
+  const p: (string | null)[] = [];
+  const rest = b.restSeconds != null ? restText(b.restSeconds) : null;
+  switch (b.type) {
+    case 'WARMUP':
+      p.push(setsReps(b.sets, b.reps), b.rir != null ? `RIR ${b.rir}` : null, rest);
+      break;
+    case 'NORMAL':
+      p.push(setsReps(b.sets, b.reps), b.rir != null ? `RIR ${b.rir}` : null, tempo(b.tempoUp, b.tempoDown), rest);
+      break;
+    case 'REST_PAUSE':
+      p.push(
+        series(b.sets),
+        b.miniSets?.length ? `${b.miniSets.join('+')} reps` : null,
+        b.miniRestSeconds != null ? `${b.miniRestSeconds} s entre mini-series` : null,
+        b.sameWeight ? 'mismo peso' : null,
+        b.rirFinal != null ? `RIR final ${b.rirFinal}` : null,
+        rest,
+      );
+      break;
+    case 'DROP_SET':
+      p.push(
+        setsReps(b.sets, b.reps),
+        b.dropPercent != null ? `−${b.dropPercent} %${b.drops != null ? ' × ' + b.drops : ''}` : null,
+        has(b.finalReps) ? `reps finales ${b.finalReps.trim()}` : null,
+        rest,
+      );
+      break;
+    case 'MYO_REPS':
+      p.push(
+        b.sets != null && b.sets > 1 ? series(b.sets) : null,
+        has(b.activationReps) ? `activación ${b.activationReps}` : null,
+        b.miniSetCount != null && has(b.miniReps)
+          ? `${b.miniSetCount} × ${b.miniReps}`
+          : b.miniSetCount != null
+            ? `${b.miniSetCount} mini-series`
+            : has(b.miniReps) ? `${b.miniReps} reps por mini-serie` : null,
+        b.miniRestSeconds != null ? `${b.miniRestSeconds} s` : null,
+      );
+      break;
+    case 'CLUSTER':
+      p.push(
+        series(b.sets),
+        b.miniSetCount != null && has(b.miniReps)
+          ? `${b.miniSetCount} × ${b.miniReps} reps`
+          : has(b.miniReps) ? `${b.miniReps} reps por mini-serie` : null,
+        b.miniRestSeconds != null && rest
+          ? `${b.miniRestSeconds} s / ${rest}`
+          : b.miniRestSeconds != null ? `${b.miniRestSeconds} s entre mini-series` : rest,
+      );
+      break;
+    case 'SUPERSET': {
+      if (has(b.title) && has(b.partnerExercise)) p.push(`con ${b.partnerExercise.trim()}`);
+      const reps = has(b.reps) && has(b.partnerReps) ? `${b.reps} + ${b.partnerReps}` : has(b.reps) ? b.reps : b.partnerReps;
+      p.push(setsReps(b.sets, reps), rest);
+      break;
+    }
+    case 'ISOMETRIC':
+      p.push(b.holdSeconds != null ? `${b.sets != null ? b.sets + ' × ' : ''}${b.holdSeconds} s` : series(b.sets), rest);
+      break;
+    case 'AMRAP':
+      p.push(
+        b.durationSeconds != null ? durationText(b.durationSeconds) : null,
+        b.minReps != null ? `mín. ${b.minReps} reps` : null,
+        rest,
+      );
+      break;
+    case 'OTHER':
+      p.push(series(b.sets));
+      for (const f of b.fields ?? []) p.push(has(f.value) ? `${f.label}: ${f.value.trim()}` : f.label);
+      break;
+  }
+  return p.filter((x): x is string => has(x)).join(' · ');
+}
+
+/** "Calentamiento: 1 × 12 · RIR 1 · 90 s" (same line as the PDF). */
+export function blockSummary(b: ExerciseBlock): string {
+  const details = blockDetails(b);
+  return details ? `${blockLabel(b)}: ${details}` : blockLabel(b);
+}
+
+// ── Display of a block card ───────────────────────────────────────────────
+
+export interface BlockView {
+  label: string;
+  subtitle: string;
+  cls: string;
+  icon: string;
+  /** "2 series" badge (none for blocks without series, like an AMRAP). */
+  badge: string | null;
+  /** Big line, shown as separated segments ("12 reps | RIR 1"). */
+  main: string[];
+  /** Small icon before the big line (timer for rest-pause, isometric, AMRAP). */
+  mainIcon: string | null;
+  /** Secondary lines under the big one. */
+  subs: string[];
+  /** Footer: tempo and rest between series. */
+  tempo: string | null;
+  rest: string | null;
+}
+
+export function blockView(b: ExerciseBlock): BlockView {
+  const meta = blockMeta(b.type);
+  const v: BlockView = {
+    label: blockLabel(b), subtitle: blockSubtitle(b), cls: meta.cls, icon: meta.icon,
+    badge: series(b.sets), main: [], mainIcon: null, subs: [], tempo: null,
+    rest: b.restSeconds != null ? restText(b.restSeconds) : null,
+  };
+  const push = (arr: string[], ...items: (string | null | undefined | false)[]) =>
+    items.forEach((i) => { if (i) arr.push(i); });
+  switch (b.type) {
+    case 'WARMUP':
+      push(v.main, b.sets != null && has(b.reps) ? `${b.sets} × ${b.reps}` : has(b.reps) ? `${b.reps} reps` : null,
+        b.rir != null && `RIR ${b.rir}`, v.rest && `Descanso ${v.rest}`);
+      v.rest = null;
+      break;
+    case 'NORMAL':
+      push(v.main, has(b.reps) && `${b.reps} reps`, b.rir != null && `RIR ${b.rir}`);
+      if (b.tempoUp != null || b.tempoDown != null) {
+        v.tempo = [b.tempoUp != null ? `${b.tempoUp}″ ↑` : '', b.tempoDown != null ? `${b.tempoDown}″ ↓` : '']
+          .filter(Boolean).join(' · ');
+      }
+      break;
+    case 'REST_PAUSE':
+      v.mainIcon = 'timer';
+      push(v.main, b.miniSets?.length ? `${b.miniSets.join(' + ')} reps` : null);
+      push(v.subs, [b.miniRestSeconds != null ? `${b.miniRestSeconds} s entre mini-series` : '', b.sameWeight ? 'Mismo peso' : '']
+        .filter(Boolean).join(' · '), b.rirFinal != null && `RIR final ${b.rirFinal}`);
+      break;
+    case 'DROP_SET':
+      push(v.main, has(b.reps) && `${b.reps} reps`,
+        b.dropPercent != null && `−${b.dropPercent} %${b.drops != null ? ' × ' + b.drops : ''}`);
+      push(v.subs, has(b.finalReps) && `Reps finales: ${b.finalReps.trim()}`);
+      break;
+    case 'MYO_REPS':
+      push(v.main, has(b.activationReps) && `Activación ${b.activationReps} reps`);
+      push(v.subs,
+        b.miniSetCount != null && has(b.miniReps) ? `${b.miniSetCount} mini-series × ${b.miniReps} reps`
+          : b.miniSetCount != null ? `${b.miniSetCount} mini-series` : has(b.miniReps) && `${b.miniReps} reps por mini-serie`,
+        b.miniRestSeconds != null && `${b.miniRestSeconds} s entre mini-series`);
+      break;
+    case 'CLUSTER':
+      push(v.main, b.miniSetCount != null && has(b.miniReps) ? `${b.miniSetCount} × ${b.miniReps} reps`
+        : has(b.miniReps) && `${b.miniReps} reps por mini-serie`);
+      push(v.subs, b.miniSetCount != null && 'Mini-series por serie',
+        b.miniRestSeconds != null && `${b.miniRestSeconds} s entre mini-series`);
+      break;
+    case 'SUPERSET':
+      push(v.main, has(b.reps) && `A: ${b.reps} reps`, has(b.partnerReps) && `B: ${b.partnerReps} reps`);
+      push(v.subs, has(b.partnerExercise) && has(b.title) && `Con ${b.partnerExercise.trim()}`);
+      break;
+    case 'ISOMETRIC':
+      v.mainIcon = 'timer';
+      push(v.main, b.holdSeconds != null && `${b.holdSeconds} s de contracción`);
+      break;
+    case 'AMRAP':
+      v.mainIcon = 'timer';
+      push(v.main, b.durationSeconds != null && durationText(b.durationSeconds), b.minReps != null && `mín. ${b.minReps} reps`);
+      break;
+    case 'OTHER':
+      for (const f of b.fields ?? []) push(v.subs, has(f.value) ? `${f.label}: ${f.value.trim()}` : f.label);
+      break;
+  }
+  return v;
+}
+
+// ── Workout log rows ──────────────────────────────────────────────────────
+
+export interface SetSlot {
+  /** "RP", "S"… (null: plain "Serie"). */
+  code: string | null;
+  /** Number within its code (RP 1, RP 2, S 1…). */
+  index: number;
+  block: ExerciseBlock | null;
+  /** Target reps of that row for the input placeholder ("12", "8-10"…). */
+  reps: string | null;
+}
+
+/**
+ * One slot per logged row: the working blocks expanded in order (RP 1, RP 2, S 1, S 2…). Always
+ * `total` slots (the series the server counts), padded with plain "Serie n" if needed.
+ */
+export function setSlots(blocks: ExerciseBlock[] | null | undefined, total: number): SetSlot[] {
+  const slots: SetSlot[] = [];
+  const perCode = new Map<string, number>();
+  for (const b of (blocks ?? []).filter(isWorkBlock)) {
+    const code = blockMeta(b.type).code;
+    for (let i = 0; i < (b.sets ?? 1); i++) {
+      const n = (perCode.get(code) ?? 0) + 1;
+      perCode.set(code, n);
+      slots.push({ code, index: n, block: b, reps: rowReps(b, i) });
+    }
+  }
+  const out = slots.slice(0, total);
+  for (let i = out.length; i < total; i++) out.push({ code: null, index: i + 1, block: null, reps: null });
+  return out;
+}
+
+function rowReps(b: ExerciseBlock, i: number): string | null {
+  const nth = (r: string | null | undefined) => {
+    if (!has(r)) return null;
+    const parts = r.split('/');
+    return parts.length > 1 ? parts[Math.min(i, parts.length - 1)].trim() : r.trim();
+  };
+  switch (b.type) {
+    case 'REST_PAUSE': return b.miniSets?.length ? String(b.miniSets.reduce((s, n) => s + n, 0)) : null;
+    case 'MYO_REPS': return nth(b.activationReps);
+    case 'CLUSTER': {
+      const per = Number(String(b.miniReps ?? '').match(/\d+/)?.[0]);
+      return b.miniSetCount != null && per ? String(b.miniSetCount * per) : null;
+    }
+    case 'AMRAP': return b.minReps != null ? String(b.minReps) : null;
+    case 'ISOMETRIC':
+    case 'OTHER': return null;
+    default: return nth(b.reps);
+  }
+}
