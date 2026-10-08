@@ -69,7 +69,22 @@
   display: grid; place-items: center; font-family: 'Sora', sans-serif; font-weight: 700; font-size: 0.85rem;
 }
 .ex-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
-.ex-name { font-family: 'Sora', sans-serif; font-weight: 700; font-size: 1rem; letter-spacing: -0.02em; line-height: 1.25; }
+.ex-title { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-height: 32px; }
+.ex-name {
+  font-family: 'Sora', sans-serif; font-weight: 700; font-size: 1rem; letter-spacing: -0.02em; line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.muscle-chip {
+  padding: 2px 9px; border-radius: 999px; background: var(--brand-50); color: var(--brand-fg);
+  font-size: 0.72rem; font-weight: 700; line-height: 1.5; white-space: nowrap;
+}
+/* Warm-up of the exercise: a reminder, it is not logged */
+.warm-line {
+  display: flex; align-items: flex-start; gap: 6px; padding: 7px 10px; border-radius: 10px;
+  background: var(--blk-bg); color: var(--blk-fg); font-size: 0.82rem; font-weight: 600; line-height: 1.4;
+  mat-icon { font-size: 16px; width: 16px; height: 16px; flex-shrink: 0; margin-top: 1px; }
+  span { min-width: 0; overflow-wrap: anywhere; }
+}
 .ex-target { display: flex; gap: 6px; flex-wrap: wrap; }
 .chip {
   display: inline-flex; align-items: center; gap: 4px; background: var(--ink-100); border-radius: 999px;
@@ -77,8 +92,9 @@
 }
 .chip mat-icon { font-size: 14px; width: 14px; height: 14px; color: var(--brand); }
 .ex-notes { display: flex; align-items: flex-start; gap: 6px; color: var(--text-muted); font-size: 0.84rem; }
+.ex-notes span { min-width: 0; white-space: pre-line; overflow-wrap: anywhere; }
 .ex-notes mat-icon { font-size: 16px; width: 16px; height: 16px; flex-shrink: 0; margin-top: 2px; color: var(--text-subtle); }
-.copy-btn { flex-shrink: 0; min-height: 38px; }
+.copy-btn { flex-shrink: 0; min-height: 40px; }
 
 /* ── Set rows ── */
 .sets { padding: 0 14px 12px; }
@@ -99,6 +115,8 @@
   font-family: 'Sora', sans-serif; font-weight: 700; font-size: 0.98rem;
   small { font-family: 'Inter', sans-serif; font-size: 0.58rem; font-weight: 600; color: var(--text-subtle); margin-bottom: 2px; letter-spacing: 0.02em; }
 }
+/* Row of a block (RP 1, S 2…): in the colour of its type */
+.set-label.blk { background: var(--blk-bg); color: var(--blk-fg); small { color: var(--blk-fg); font-weight: 700; opacity: 0.85; } }
 .set-row.done .set-label { background: var(--surface); color: var(--success); small { color: var(--success); opacity: 0.8; } }
 
 .in {
@@ -206,9 +224,18 @@ select.in {
   .day-card { min-height: 84px; }
   .log-head { padding: 14px 16px; }
   .date-inline { width: 100%; }
-  .ex-head { padding: 14px 14px 8px; }
+  /* Number, name and copy button in a row; the blocks, warm-up and notes below, as wide as the card. */
+  .ex-head {
+    display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; gap: 8px 10px;
+    padding: 14px 14px 8px;
+  }
+  .ex-info { display: contents; }
+  .ex-num { grid-area: 1 / 1; }
+  .ex-title { grid-area: 1 / 2; }
+  .copy-btn { grid-area: 1 / 3; }
+  .ex-info > :not(.ex-title) { grid-column: 1 / -1; }
   .copy-label { display: none; }
-  .copy-btn { padding: 8px 10px; }
+  .copy-btn { padding: 8px 10px; min-width: 40px; }
   .sets { padding: 0 8px 10px; }
   .set-row { grid-template-columns: 46px minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr) 42px; gap: 6px; padding: 4px; }
   .in { height: 42px; font-size: 1rem; }

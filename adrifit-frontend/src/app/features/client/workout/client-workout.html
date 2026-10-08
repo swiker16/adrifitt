@@ -59,86 +59,85 @@
       </a>
     </div>
 
-    <!-- Vista por días (si los ejercicios tienen dayNumber) -->
-    @if (groupedByDay().length > 0) {
-      @for (day of groupedByDay(); track day.dayNumber) {
-        <div class="panel day-panel">
-          <div class="panel-head day-head">
-            <div class="day-title">
-              <div class="day-badge">Día {{ day.dayNumber }}</div>
-              <h2>{{ day.dayName }}</h2>
-            </div>
+    @if (groupedByDay().length === 0) {
+      <div class="panel"><div class="empty"><mat-icon>list_alt</mat-icon><p>Tu rutina todavía no tiene ejercicios.</p></div></div>
+    }
+
+    @for (day of groupedByDay(); track day.dayNumber) {
+      @let doneN = doneCount(day);
+      @let total = day.exercises.length;
+      @let complete = allDone(day);
+      <section class="panel day-panel" [attr.aria-labelledby]="'day-title-' + day.dayNumber">
+        <div class="panel-head day-head">
+          <div class="day-title">
+            @if (day.dayNumber > 0) { <div class="day-badge">Día {{ day.dayNumber }}</div> }
+            <h2 [id]="'day-title-' + day.dayNumber">{{ day.dayName }}</h2>
+          </div>
+          @if (day.dayNumber > 0) {
             <a class="btn btn-sm btn-outline" routerLink="/client/workout-log" [queryParams]="{ day: day.dayNumber }">
               <mat-icon>edit_note</mat-icon> Registrar este día
             </a>
-          </div>
-          <div class="table-wrap">
-            <table class="ex-table">
-              <thead>
-                <tr>
-                  <th>Ejercicio</th>
-                  <th>Aproximaciones</th>
-                  <th class="center">Reps aprox.</th>
-                  <th class="center">Series</th>
-                  <th class="center">Reps</th>
-                  <th class="center">RIR</th>
-                  <th class="center">Descanso</th>
-                  <th>Notas</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (ex of day.exercises; track $index; let i = $index) {
-                  <tr>
-                    <td class="ex-name-cell"><span class="ex-idx">{{ i + 1 }}</span><span class="ex-name">{{ ex.exerciseName }}</span><a class="tech-btn" routerLink="/client/videos" [queryParams]="{ exercise: ex.exerciseName }" [attr.aria-label]="'Enviar vídeo de técnica de ' + ex.exerciseName" title="Enviar vídeo de técnica"><mat-icon>videocam</mat-icon></a></td>
-                    <td class="warm-cell" data-label="Aproximaciones">{{ ex.warmUpSets || '—' }}</td>
-                    <td class="center" data-label="Reps aprox.">{{ ex.approxReps || '—' }}</td>
-                    <td class="center metric" data-label="Series">{{ ex.sets }}</td>
-                    <td class="center metric" data-label="Reps">{{ ex.reps || '—' }}</td>
-                    <td class="center metric" data-label="RIR">{{ ex.rir ?? '—' }}</td>
-                    <td class="center" data-label="Descanso">{{ restText(ex.restSeconds) }}</td>
-                    <td class="notes-cell" [class.no-notes]="!ex.notes" data-label="Notas">{{ ex.notes || '—' }}</td>
-                  </tr>
-                }
-              </tbody>
-            </table>
+          }
+          <div class="day-progress" [class.complete]="complete">
+            <div class="bar" aria-hidden="true"><span [style.width.%]="total ? (doneN * 100) / total : 0"></span></div>
+            <span class="count" aria-live="polite">
+              @if (complete) { <mat-icon aria-hidden="true">check_circle</mat-icon> }
+              {{ doneN }}/{{ total }} completados
+            </span>
           </div>
         </div>
-      }
-    } @else {
-      <!-- Vista plana (sin días definidos) -->
-      <div class="panel">
-        <div class="panel-head"><h2>Ejercicios</h2></div>
-        <div class="table-wrap">
-          <table class="ex-table">
-            <thead>
-              <tr>
-                <th>Ejercicio</th>
-                <th>Aproximaciones</th>
-                <th class="center">Reps aprox.</th>
-                <th class="center">Series</th>
-                <th class="center">Reps</th>
-                <th class="center">RIR</th>
-                <th class="center">Descanso</th>
-                <th>Notas</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (ex of clientWorkout()!.workout.exercises; track $index; let i = $index) {
-                <tr>
-                  <td class="ex-name-cell"><span class="ex-idx">{{ i + 1 }}</span><span class="ex-name">{{ ex.exerciseName }}</span><a class="tech-btn" routerLink="/client/videos" [queryParams]="{ exercise: ex.exerciseName }" [attr.aria-label]="'Enviar vídeo de técnica de ' + ex.exerciseName" title="Enviar vídeo de técnica"><mat-icon>videocam</mat-icon></a></td>
-                  <td class="warm-cell" data-label="Aproximaciones">{{ ex.warmUpSets || '—' }}</td>
-                  <td class="center" data-label="Reps aprox.">{{ ex.approxReps || '—' }}</td>
-                  <td class="center metric" data-label="Series">{{ ex.sets }}</td>
-                  <td class="center metric" data-label="Reps">{{ ex.reps || '—' }}</td>
-                  <td class="center metric" data-label="RIR">{{ ex.rir ?? '—' }}</td>
-                  <td class="center" data-label="Descanso">{{ restText(ex.restSeconds) }}</td>
-                  <td class="notes-cell" [class.no-notes]="!ex.notes" data-label="Notas">{{ ex.notes || '—' }}</td>
-                </tr>
+
+        @if (complete) {
+          <div class="day-done" role="status">
+            <span class="dd-ico" aria-hidden="true"><mat-icon>emoji_events</mat-icon></span>
+            <div class="dd-text">
+              <strong>¡Has completado todos los ejercicios!</strong>
+              <span>Apunta los pesos y el RIR para seguir tu progreso.</span>
+            </div>
+            @if (day.dayNumber > 0) {
+              <a class="btn btn-success" routerLink="/client/workout-log" [queryParams]="{ day: day.dayNumber }">
+                <mat-icon>edit_note</mat-icon> Registrar entreno
+              </a>
+            } @else {
+              <a class="btn btn-success" routerLink="/client/workout-log"><mat-icon>edit_note</mat-icon> Registrar entreno</a>
+            }
+          </div>
+        }
+
+        <div class="ex-grid">
+          @for (ex of day.exercises; track ex.id ?? $index; let i = $index) {
+            @let ticked = isDone(day, ex);
+            <article class="ex-card" [class.done]="ticked" [attr.aria-labelledby]="'ex-name-' + day.dayNumber + '-' + i">
+              <header class="ex-head">
+                <span class="ex-idx" aria-hidden="true">
+                  @if (ticked) { <mat-icon>check</mat-icon> } @else { {{ i + 1 }} }
+                </span>
+                <div class="ex-titles">
+                  <h3 class="ex-name" [id]="'ex-name-' + day.dayNumber + '-' + i">{{ ex.exerciseName }}</h3>
+                  @if (ex.muscleGroup) {
+                    <span class="muscle-chip"><mat-icon aria-hidden="true">accessibility_new</mat-icon>{{ ex.muscleGroup }}</span>
+                  }
+                </div>
+                <a class="tech-btn" routerLink="/client/videos" [queryParams]="{ exercise: ex.exerciseName }"
+                  [attr.aria-label]="'Enviar vídeo de técnica de ' + ex.exerciseName" title="Enviar vídeo de técnica">
+                  <mat-icon>videocam</mat-icon>
+                </a>
+              </header>
+
+              <app-exercise-blocks [blocks]="ex.blocks" [label]="'Bloques de ' + ex.exerciseName" />
+
+              @if (ex.notes) {
+                <div class="ex-notes"><mat-icon aria-hidden="true">notes</mat-icon><span>{{ ex.notes }}</span></div>
               }
-            </tbody>
-          </table>
+
+              <button type="button" class="done-btn" [class.on]="ticked" [attr.aria-pressed]="ticked" (click)="toggleDone(day, ex)">
+                <mat-icon aria-hidden="true">{{ ticked ? 'check_circle' : 'radio_button_unchecked' }}</mat-icon>
+                {{ ticked ? 'Completado' : 'Marcar como completado' }}
+              </button>
+            </article>
+          }
         </div>
-      </div>
+      </section>
     }
   }
 </div>
