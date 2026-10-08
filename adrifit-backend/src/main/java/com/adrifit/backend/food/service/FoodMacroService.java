@@ -1,6 +1,5 @@
 package com.adrifit.backend.food.service;
 
-import com.adrifit.backend.common.exception.ExternalServiceException;
 import com.adrifit.backend.food.dto.FoodResponse;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -11,26 +10,20 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Semaphore;
 import org.springframework.stereotype.Service;
 
 /**
- * Finds each diet food in Open Food Facts and calculates kcal and macros for its quantity. Nothing
- * is stored: the caller writes the macros into the diet food.
+ * Finds each diet food in the local food catalog (Open Food Facts data, see FoodCatalog) and
+ * calculates kcal and macros for its quantity. Nothing is stored: the caller writes the macros into
+ * the diet food.
  *
- * <p>Open Food Facts has many products per food and some labels are loaded wrong, so the values
- * are chosen carefully: only products whose name starts with the searched food (or, failing that,
+ * <p>The catalog has many products per food and some labels are loaded wrong, so the values are
+ * chosen carefully: only products whose name starts with the searched food (or, failing that,
  * contains all its words), and of the first five of those the median of each value.
  */
 @Service
 public class FoodMacroService {
 
-    /** Open Food Facts limits searches per minute: only two at a time. */
-    private static final int PARALLEL_REQUESTS = 2;
     private static final int PAGE_SIZE = 15;
     private static final int CANDIDATES = 5;
 
@@ -46,47 +39,17 @@ public class FoodMacroService {
     public record Result(Status status, Match match, Macros macros) {
     }
 
-    private final OpenFoodFactsClient off;
+    private final FoodCatalog catalog;
 
-    public FoodMacroService(OpenFoodFactsClient off) {
-        this.off = off;
+    public FoodMacroService(FoodCatalog catalog) {
+        this.catalog = catalog;
     }
 
-    /**
-     * Product for each distinct name (key = the name as given). Names without a product are absent.
-     * If Open Food Facts itself fails the error is thrown so the trainer sees why.
-     */
+    /** Product for each distinct name (key = the name as given, trimmed). Names without a product are absent. */
     public Map<String, Match> resolve(Collection<String> names) {
-        List<String> distinct = names.stream().filter(Objects::nonNull).map(String::trim)
-                .filter(s -> !s.isEmpty()).distinct().toList();
         Map<String, Match> result = new HashMap<>();
-        if (distinct.isEmpty()) {
-            return result;
-        }
-        Semaphore slots = new Semaphore(PARALLEL_REQUESTS);
-        try (ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {
-            Map<String, CompletableFuture<Optional<Match>>> futures = new HashMap<>();
-            for (String name : distinct) {
-                futures.put(name, CompletableFuture.supplyAsync(() -> {
-                    slots.acquireUninterruptibly();
-                    try {
-                        return lookup(name);
-                    } finally {
-                        slots.release();
-                    }
-                }, pool));
-            }
-            for (var e : futures.entrySet()) {
-                try {
-                    e.getValue().join().ifPresent(m -> result.put(e.getKey(), m));
-                } catch (CompletionException ex) {
-                    if (ex.getCause() instanceof ExternalServiceException ese) {
-                        throw ese;
-                    }
-                    throw ex;
-                }
-            }
-        }
+        names.stream().filter(Objects::nonNull).map(String::trim).filter(s -> !s.isEmpty()).distinct()
+                .forEach(name -> lookup(name).ifPresent(m -> result.put(name, m)));
         return result;
     }
 
@@ -111,9 +74,10 @@ public class FoodMacroService {
                 f.fat().multiply(r).setScale(1, RoundingMode.HALF_UP)));
     }
 
-    private Optional<Match> lookup(String name) {
+    /** The catalog product (or median of products) for a diet food name. */
+    public Optional<Match> lookup(String name) {
         FoodSearchTerms.Term term = FoodSearchTerms.forFood(name);
-        return pick(term.query(), off.search(term.query(), PAGE_SIZE)).map(f -> new Match(f, term.unitGrams()));
+        return pick(term.query(), catalog.search(term.query(), null, PAGE_SIZE)).map(f -> new Match(f, term.unitGrams()));
     }
 
     /** The product that best represents the searched food (see class comment). */
@@ -140,9 +104,9 @@ public class FoodMacroService {
         }
         // Median of each value: a wrongly loaded label (or a cooked / fried variant) among the
         // first products does not move the result.
-        return Optional.of(new FoodResponse(null, top.get(0).name(), "Mediana de " + top.size() + " productos",
+        return Optional.of(new FoodResponse(null, top.get(0).name(), "Mediana de " + top.size() + " productos", null, null,
                 median(top, FoodResponse::kcal), median(top, FoodResponse::protein),
-                median(top, FoodResponse::carbs), median(top, FoodResponse::fat), null));
+                median(top, FoodResponse::carbs), median(top, FoodResponse::fat), false));
     }
 
     private static BigDecimal median(List<FoodResponse> products, java.util.function.Function<FoodResponse, BigDecimal> value) {

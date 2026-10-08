@@ -3,8 +3,9 @@ package com.adrifit.backend.food.controller;
 import com.adrifit.backend.food.dto.FoodMacrosRequest;
 import com.adrifit.backend.food.dto.FoodMacrosResponse;
 import com.adrifit.backend.food.dto.FoodResponse;
+import com.adrifit.backend.food.dto.SupermarketResponse;
+import com.adrifit.backend.food.service.FoodCatalog;
 import com.adrifit.backend.food.service.FoodMacroService;
-import com.adrifit.backend.food.service.OpenFoodFactsClient;
 import jakarta.validation.Valid;
 import java.util.ArrayList;
 import java.util.List;
@@ -18,33 +19,35 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Food data for the diet form, always from Open Food Facts. Nothing is stored. */
+/** Food data for the diet editor, from the local food catalog (Open Food Facts data, nothing is asked outside). */
 @RestController
 @RequestMapping("/api/foods")
 @PreAuthorize("hasRole('TRAINER')")
 public class FoodController {
 
-    private final OpenFoodFactsClient off;
+    private final FoodCatalog catalog;
     private final FoodMacroService macros;
 
-    public FoodController(OpenFoodFactsClient off, FoodMacroService macros) {
-        this.off = off;
+    public FoodController(FoodCatalog catalog, FoodMacroService macros) {
+        this.catalog = catalog;
         this.macros = macros;
     }
 
-    /** Products for a text, to pick one by hand (explicit search, never while typing). */
+    /** Type-ahead: products for what is written (2+ characters), optionally only from one supermarket chain. */
     @GetMapping("/search")
-    public ResponseEntity<List<FoodResponse>> search(@RequestParam String q,
-                                                     @RequestParam(defaultValue = "10") int limit) {
-        String query = q.trim();
-        if (query.length() < 2) {
-            return ResponseEntity.ok(List.of());
-        }
-        int n = Math.max(1, Math.min(limit, 25));
-        return ResponseEntity.ok(off.search(query, n * 2).stream().limit(n).toList());
+    public ResponseEntity<List<FoodResponse>> search(@RequestParam(defaultValue = "") String q,
+                                                     @RequestParam(required = false) String supermarket,
+                                                     @RequestParam(defaultValue = "" + FoodCatalog.DEFAULT_LIMIT) int limit) {
+        return ResponseEntity.ok(catalog.search(q, supermarket, limit));
     }
 
-    /** Macros from Open Food Facts for diet foods (name + quantity + unit). */
+    /** Supermarket chains of the catalog, for the search filter. */
+    @GetMapping("/supermarkets")
+    public ResponseEntity<List<SupermarketResponse>> supermarkets() {
+        return ResponseEntity.ok(catalog.supermarkets());
+    }
+
+    /** Macros from the food catalog for diet foods (name + quantity + unit). */
     @PostMapping("/macros")
     public ResponseEntity<FoodMacrosResponse> macros(@Valid @RequestBody FoodMacrosRequest request) {
         Map<String, FoodMacroService.Match> found = macros.resolve(

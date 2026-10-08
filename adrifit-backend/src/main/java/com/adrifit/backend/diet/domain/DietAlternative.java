@@ -42,6 +42,25 @@ public class DietAlternative {
     @Column(length = 50)
     private String unit;
 
+    /** Kcal and macros of the alternative for its quantity: shown next to it, never added to the totals. */
+    @Column(precision = 7, scale = 2)
+    private BigDecimal calories;
+
+    @Column(name = "protein_grams", precision = 6, scale = 2)
+    private BigDecimal proteinGrams;
+
+    @Column(name = "carbs_grams", precision = 6, scale = 2)
+    private BigDecimal carbsGrams;
+
+    @Column(name = "fat_grams", precision = 6, scale = 2)
+    private BigDecimal fatGrams;
+
+    @Column(length = 200)
+    private String brand;
+
+    @Column(length = 200)
+    private String supermarket;
+
     @Column(length = 500)
     private String notes;
 

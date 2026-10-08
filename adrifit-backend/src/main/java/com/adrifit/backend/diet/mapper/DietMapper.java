@@ -142,6 +142,8 @@ public class DietMapper {
         return new DietFoodResponse(
                 food.getId(),
                 food.getFoodName(),
+                food.getBrand(),
+                food.getSupermarket(),
                 food.getQuantity(),
                 food.getUnit(),
                 food.getCalories(),
@@ -158,8 +160,14 @@ public class DietMapper {
         return new DietAlternativeResponse(
                 alt.getId(),
                 alt.getAlternativeName(),
+                alt.getBrand(),
+                alt.getSupermarket(),
                 alt.getQuantity(),
                 alt.getUnit(),
+                alt.getCalories(),
+                alt.getProteinGrams(),
+                alt.getCarbsGrams(),
+                alt.getFatGrams(),
                 alt.getNotes(),
                 alt.getOrderIndex()
         );

@@ -88,8 +88,8 @@ public class DietController {
     }
 
     /**
-     * Fills the foods' kcal and macros from Open Food Facts, queried first, outside any
-     * transaction, and then the diet is updated.
+     * Fills the kcal and macros of the foods and alternatives from the food catalog: the products are
+     * looked up first, outside any transaction, and then the diet is updated.
      */
     @PostMapping("/api/trainer/diets/{dietId}/macros")
     @PreAuthorize("hasRole('TRAINER')")

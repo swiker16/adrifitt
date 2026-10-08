@@ -8,6 +8,8 @@ import java.util.List;
 public record DietFoodRequest(
         Long id,
         @NotBlank @Size(max = 200) String foodName,
+        @Size(max = 200) String brand,
+        @Size(max = 200) String supermarket,
         BigDecimal quantity,
         @Size(max = 50) String unit,
         BigDecimal calories,

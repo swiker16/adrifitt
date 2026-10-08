@@ -3,17 +3,21 @@ package com.adrifit.backend.food.dto;
 import java.math.BigDecimal;
 
 /**
- * A product from Open Food Facts with its label values per 100 g (100 ml for drinks). Nothing is
- * stored: the diet copies the macros for the chosen quantity into the diet food.
+ * A product of the local food catalog (Open Food Facts) with its label values per 100 g (100 ml for
+ * drinks). The diet copies the macros for the chosen quantity into the diet food.
  */
 public record FoodResponse(
-        /** Barcode (Open Food Facts product code). */
-        String code,
+        Long id,
         String name,
         String brand,
+        /** Chains where it was seen ("Consum, Alcampo"); may be out of date. */
+        String supermarket,
+        /** Package size ("500 g"). */
+        String quantity,
         BigDecimal kcal,
         BigDecimal protein,
         BigDecimal carbs,
         BigDecimal fat,
-        BigDecimal fiber
+        /** The kcal don't match the macros on the label: check it on the package. */
+        boolean needsReview
 ) {}

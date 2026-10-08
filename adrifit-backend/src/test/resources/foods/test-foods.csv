@@ -1,0 +1,27 @@
+﻿codigo_barras;nombre;marca;supermercado;cantidad;kcal_100g;proteinas_100g;carbohidratos_100g;grasas_100g;revisar
+8480000100011;Pechuga de pollo;Hacendado;Mercadona;500 g;104;21,5;1,0;1,5;
+8480000100028;Pechuga de pollo finas lonchas;Hacendado;Mercadona;250 g;84;16,9;1,3;1,2;
+8410000000031;Pechuga de pollo marinada;Marca X;Carrefour;;900;90,0;90,0;90,0;si
+8410000000048;Nuggets de pechuga de pollo;Marca Y;Lidl;;250;14,0;18,0;13,0;
+8480000100035;COPOS DE AVENA;Hacendado;Mercadona;500 g;380;13,0;60,0;7,0;si
+8410000000055;Huevos frescos L;Eroski;Eroski;12 uds;143;12,6;0,7;9,5;
+8410000000062;Salmón fresco;;Mercadona;;216;18,7;0,0;15,7;
+8410000000079;Mini panettone;Marca P;;;472;8,0;52,0;24,0;
+8410000000086;Plátano de Canarias;Plátano de Canarias IGP;"Consum, Alcampo";1 kg;95;1,2;20,8;0,2;
+8410087044101;"&quot;Miguelitos&quot; rellenos de crema";Dulcesol;;;429;3,5;51,0;23,0;
+8410000000093;Jamón serrano;Navidul;"Mercadona, El Corte Inglés";100 g;241;31,0;0,5;13,0;
+8410000000109;Ñoquis de patata;Rana;Lidl;500 g;160;4,5;33,0;0,8;
+8410000000116;Galletas María;Fontaneda;Dia;800 g;440;7,0;72,0;14,0;si
+8410000000123;Galletas de avena;Gullón;Carrefour;;455;8,0;65,0;17,0;
+8410000000130;Pollo asado;;MERCADONA;;190;25,0;0,0;10,0;
+8410000000147;Repollo;;Alcampo;;25;1,3;5,8;0,1;
+8410000000154;Sardinas en aceite de oliva;Isabel;Carrefour;;208;24,0;0,0;12,0;
+8410000000161;Pechuga de pavo;Campofrío;Dia;;105;22,0;1,0;1,5;
+8480000100042;Arroz largo;Hacendado;Mercadona;1 kg;350;7,0;77,0;0,9;
+8410000000178;"Tomate frito; receta ""casera""";Orlando;;;80;1,5;9,0;4,0;
+8400000000999;;Marca sin producto;;;100;1,0;1,0;1,0;
+8400000000888;Producto sin datos;;;;;1,0;1,0;1,0;
+8480000100059;Copos de avena;Hacendado;Mercadona;500 g;372;13,5;58,7;7,0;
+8410000000185;Huevos frescos L;Eroski;Eroski;12 uds;143;12,6;0,7;9,5;
+8410000000192;"Leche
+entera";Pascual;Eroski;1 l;63;3,1;4,7;3,6;
