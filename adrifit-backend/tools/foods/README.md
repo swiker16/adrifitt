@@ -13,7 +13,7 @@ externo: ni la búsqueda ni los datos de los usuarios salen de nuestros servidor
   [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/) y sus contenidos
   individuales bajo la [Database Contents License (DbCL) 1.0](https://opendatacommons.org/licenses/dbcl/1-0/).
 - Nuestra tabla es una **base de datos derivada**: se publica gratis y bajo la misma licencia en
-  `GET /api/public/foods/dataset` (descarga `.csv.gz`) y se explica en la página pública
+  `GET /api/public/foods/dataset` (descarga `.zip` con el CSV y un LEEME.txt con la licencia) y se explica en la página pública
   `/datos-alimentos` de la app. La atribución "Open Food Facts · ODbL" aparece en el buscador del
   editor de dietas, en las dietas (entrenador y cliente) y en el PDF.
 
@@ -70,11 +70,17 @@ duplicados. Además calcula:
 
 Inserta en bloques de 250 filas (unos segundos con todo el catálogo) y **solo si la tabla no tiene
 aún filas de Open Food Facts** (`source = 'OFF'`): cambiar `FOODS_CSV` después del primer arranque no
-recarga nada. Para cargar un extracto nuevo: `DELETE FROM food_products WHERE source = 'OFF';`,
-`DELETE FROM flyway_schema_history WHERE version = '17';`, define `FOODS_CSV` (y `FOODS_DATA_DATE`
-con la fecha del extracto) y reinicia.
+recarga nada. La primera carga la hace la migración V17; las siguientes las hace la app al arrancar
+(`FoodCatalogLoader`) siempre que la tabla no tenga filas `OFF`. Para cargar un extracto nuevo:
 
-En PostgreSQL la migración intenta crear las extensiones `pg_trgm` y `unaccent` y un índice GIN de
+1. `DELETE FROM food_products WHERE source = 'OFF';`
+2. define `FOODS_CSV` con el fichero nuevo (y `FOODS_DATA_DATE` con la fecha del extracto);
+3. reinicia el backend: importa el fichero al arrancar.
+
+No borres la fila de V17 de `flyway_schema_history`: V18 y siguientes ya están aplicadas y Flyway no
+arrancaría. Lo mismo sirve para un servidor que arrancó con `FOODS_CSV=none` y quiere el catálogo.
+
+En PostgreSQL la migración intenta crear la extensión `pg_trgm` y un índice GIN de
 trigramas sobre `search_text` (acelera los `LIKE '%…%'` y ordena por parecido). Si el usuario de la
 base de datos no puede crear extensiones, la app arranca igual (búsqueda algo más lenta) y deja un
 aviso en el log. Un superusuario puede crearlo después:

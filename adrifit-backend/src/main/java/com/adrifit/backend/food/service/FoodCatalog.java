@@ -72,11 +72,14 @@ public class FoodCatalog {
         sql.append(" ORDER BY needs_review, CASE WHEN search_text LIKE ? THEN 0 WHEN (' ' || search_text) LIKE ? THEN 1 ELSE 2 END");
         args.add(q + "%");
         args.add("% " + tokens.get(0) + "%");
+        // Products seen in a known chain first on every database; similarity only breaks ties after that
+        // (search_text includes brand and chain, so on its own it would favour products without them).
+        sql.append(", CASE WHEN supermarket IS NULL THEN 1 ELSE 0 END");
         if (trigram()) {
             sql.append(", similarity(search_text, ?) DESC");
             args.add(q);
         }
-        sql.append(", CASE WHEN supermarket IS NULL THEN 1 ELSE 0 END, LENGTH(name), name, id LIMIT ?");
+        sql.append(", LENGTH(name), name, id LIMIT ?");
         args.add(Math.max(1, Math.min(limit, MAX_LIMIT)));
         return jdbc.query(sql.toString(), (rs, n) -> toFood(rs), args.toArray());
     }

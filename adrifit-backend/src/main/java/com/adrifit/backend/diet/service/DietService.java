@@ -178,17 +178,19 @@ public class DietService {
 
     /**
      * Names to look up in the food catalog: the foods and alternatives without macros, or all of them when
-     * {@code overwrite}.
+     * {@code overwrite} except the ones picked from the catalog (they carry that product's own values).
      */
     public List<String> foodNamesToFill(Long id, boolean overwrite) {
         return macroItemsOf(getOrThrow(id)).stream()
-                .filter(i -> overwrite || !i.hasMacros())
+                .filter(i -> !i.hasMacros() || (overwrite && !i.picked()))
                 .map(MacroItem::name).distinct().toList();
     }
 
     /**
      * Writes kcal and macros from the catalog matches (by name) for each food's and alternative's quantity.
-     * The ones that already have macros are kept unless {@code overwrite}.
+     * The ones that already have macros are kept unless {@code overwrite}; a product picked from the
+     * catalog (it has a brand or supermarket) is always kept: a median of similar products would put
+     * other brands' values next to its brand.
      */
     @Transactional
     public DietMacrosResponse applyFoodMacros(Long id, boolean overwrite, Map<String, FoodMacroService.Match> matches,
@@ -198,7 +200,7 @@ public class DietService {
         int calculated = 0;
         Set<String> missing = new LinkedHashSet<>();
         for (MacroItem item : items) {
-            if (item.hasMacros() && !overwrite) {
+            if (item.hasMacros() && (!overwrite || item.picked())) {
                 calculated++;
                 continue;
             }
@@ -217,7 +219,7 @@ public class DietService {
     }
 
     /** A diet food or one of its alternatives: both get kcal and macros the same way. */
-    private record MacroItem(String name, BigDecimal quantity, String unit, boolean hasMacros,
+    private record MacroItem(String name, BigDecimal quantity, String unit, boolean hasMacros, boolean picked,
                              Consumer<FoodMacroService.Macros> write) {
     }
 
@@ -226,7 +228,8 @@ public class DietService {
         List<MacroItem> items = new ArrayList<>();
         diet.getDays().stream().flatMap(d -> d.getMeals().stream()).flatMap(m -> m.getFoods().stream()).forEach(f -> {
             items.add(new MacroItem(f.getFoodName(), f.getQuantity(), f.getUnit(),
-                    anyMacro(f.getCalories(), f.getProteinGrams(), f.getCarbsGrams(), f.getFatGrams()), m -> {
+                    anyMacro(f.getCalories(), f.getProteinGrams(), f.getCarbsGrams(), f.getFatGrams()),
+                    f.getBrand() != null || f.getSupermarket() != null, m -> {
                 f.setCalories(m.calories());
                 f.setProteinGrams(m.protein());
                 f.setCarbsGrams(m.carbs());
@@ -234,7 +237,8 @@ public class DietService {
             }));
             for (DietAlternative a : f.getAlternatives()) {
                 items.add(new MacroItem(a.getAlternativeName(), a.getQuantity(), a.getUnit(),
-                        anyMacro(a.getCalories(), a.getProteinGrams(), a.getCarbsGrams(), a.getFatGrams()), m -> {
+                        anyMacro(a.getCalories(), a.getProteinGrams(), a.getCarbsGrams(), a.getFatGrams()),
+                        a.getBrand() != null || a.getSupermarket() != null, m -> {
                     a.setCalories(m.calories());
                     a.setProteinGrams(m.protein());
                     a.setCarbsGrams(m.carbs());

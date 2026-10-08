@@ -32,11 +32,11 @@ import { PublicFrame } from './public-frame';
             <div><dt>Productos</dt><dd>{{ i.products | number }}</dd></div>
           }
         </dl>
-        <a class="btn btn-primary btn-lg btn-block download" [href]="downloadUrl" download="alimentos-open-food-facts-es.csv.gz">
+        <a class="btn btn-primary btn-lg btn-block download" [href]="downloadUrl" download="alimentos-open-food-facts-es.zip">
           <mat-icon>download</mat-icon> Descargar la base de datos
         </a>
-        <p class="hint">Fichero CSV comprimido (.csv.gz, unos 3 MB): UTF-8, separador «;», coma decimal y valores por 100 g.
-          Gratis y bajo la misma licencia ODbL.</p>
+        <p class="hint">Fichero .zip (unos 3 MB) con el CSV (UTF-8, separador «;», coma decimal y valores por 100 g)
+          y un LEEME.txt con la licencia. Gratis y bajo la misma licencia ODbL.</p>
       </section>
 
       <section class="card legal" aria-labelledby="fd-legal">

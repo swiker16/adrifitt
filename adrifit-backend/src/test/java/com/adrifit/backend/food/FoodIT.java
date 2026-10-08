@@ -2,6 +2,7 @@ package com.adrifit.backend.food;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.adrifit.backend.food.catalog.FoodCatalogLoader;
 import com.adrifit.backend.food.catalog.FoodCsv;
 import com.adrifit.backend.food.catalog.FoodCsvImporter;
 import com.adrifit.backend.support.AbstractIntegrationTest;
@@ -9,13 +10,16 @@ import com.lowagie.text.pdf.PdfReader;
 import com.lowagie.text.pdf.parser.PdfTextExtractor;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.io.InputStreamReader;
+import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.zip.GZIPInputStream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -60,6 +64,20 @@ class FoodIT extends AbstractIntegrationTest {
         assertThat(count("SELECT COUNT(*) FROM information_schema.columns WHERE LOWER(table_name) = 'food_products'")).isEqualTo(13);
         assertThat(count("SELECT COUNT(*) FROM information_schema.columns WHERE LOWER(table_name) = 'food_products' "
                 + "AND (LOWER(column_name) LIKE '%barra%' OR LOWER(column_name) IN ('barcode', 'code'))")).isZero();
+    }
+
+    @Autowired
+    FoodCatalogLoader loader;
+
+    @Test
+    void startupLoader_reloadsAnEmptiedCatalog_withoutTouchingFlyway() {
+        // A newer extract: the OFF rows are deleted and the app restarted (V17 already ran).
+        jdbc.update("DELETE FROM food_products WHERE source = 'OFF'");
+        loader.run(null);
+        assertThat(count("SELECT COUNT(*) FROM food_products WHERE source = 'OFF'")).isEqualTo(SAMPLE_PRODUCTS);
+        // Usual startup: the catalog is there, nothing is imported twice.
+        loader.run(null);
+        assertThat(count("SELECT COUNT(*) FROM food_products WHERE source = 'OFF'")).isEqualTo(SAMPLE_PRODUCTS);
     }
 
     @Test
@@ -228,6 +246,26 @@ class FoodIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void recalculating_keepsTheProductsPickedFromTheCatalog() {
+        String trainer = trainerToken();
+        // Picked in the editor: brand + supermarket and that product's own label values.
+        Map<String, Object> oats = new HashMap<>(Map.of("foodName", "Copos de avena", "brand", "Hacendado", "supermarket", "Mercadona",
+                "quantity", 70, "unit", "g", "calories", 123, "orderIndex", 0));
+        oats.put("alternatives", List.of(Map.of("alternativeName", "Pechuga de pavo", "brand", "Campofrío",
+                "quantity", 100, "unit", "g", "calories", 50)));
+        Map<String, Object> diet = Map.of("name", "Dieta elegidos", "days", List.of(Map.of("name", "Día 1", "meals",
+                List.of(Map.of("name", "Comida", "foods", List.of(oats))))));
+        Long dietId = id(post("/api/trainer/diets", diet, trainer));
+
+        var res = post("/api/trainer/diets/" + dietId + "/macros?overwrite=true", null, trainer);
+        assertThat(res.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(res.getBody()).containsEntry("calculated", 2).containsEntry("total", 2);
+        Map<String, Object> food = foodsOf(get("/api/trainer/diets/" + dietId, trainer).getBody()).get(0);
+        assertThat(num(food, "calories")).isEqualTo(123.0);
+        assertThat(num(((List<Map<String, Object>>) food.get("alternatives")).get(0), "calories")).isEqualTo(50.0);
+    }
+
+    @Test
     void alternativesKeepTheirMacros_andFoodsTheirBrandAndSupermarket() {
         String trainer = trainerToken();
         Map<String, Object> rice = new HashMap<>(Map.of("foodName", "Arroz largo", "brand", "Hacendado", "supermarket", "Mercadona",
@@ -302,26 +340,29 @@ class FoodIT extends AbstractIntegrationTest {
     // ── Public dataset (ODbL) ────────────────────────────────────────────
 
     @Test
-    void dataset_isPublic_gzipCsv_withTheWholeCatalogAndNoBarcodes() throws IOException {
+    void dataset_isPublic_zipWithCsvAndLicence_withTheWholeCatalogAndNoBarcodes() throws IOException {
         ResponseEntity<byte[]> res = rest.exchange("/api/public/foods/dataset", HttpMethod.GET, new HttpEntity<>(new HttpHeaders()), byte[].class);
         assertThat(res.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(res.getHeaders().getContentType()).hasToString("application/gzip");
+        assertThat(res.getHeaders().getContentType()).hasToString("application/zip");
         assertThat(res.getHeaders().getFirst(HttpHeaders.CONTENT_DISPOSITION))
-                .contains("attachment").contains("alimentos-open-food-facts-es.csv.gz");
+                .contains("attachment").contains("alimentos-open-food-facts-es.zip");
         assertThat(res.getHeaders().getFirst("X-License")).isEqualTo("ODbL-1.0");
 
-        String csv;
-        try (GZIPInputStream in = new GZIPInputStream(new ByteArrayInputStream(res.getBody()))) {
-            csv = new String(in.readAllBytes(), StandardCharsets.UTF_8);
-        }
+        Map<String, String> files = unzip(res.getBody());
+        assertThat(files).containsOnlyKeys("LEEME.txt", "alimentos_espana.csv");
+        // ODbL 4.2: the licence travels with the database.
+        assertThat(files.get("LEEME.txt")).contains("Contiene información de Open Food Facts")
+                .contains("https://opendatacommons.org/licenses/odbl/1-0/")
+                .contains("https://opendatacommons.org/licenses/dbcl/1-0/")
+                .contains("2026-10-07").contains("Productos: " + SAMPLE_PRODUCTS);
+        String csv = files.get("alimentos_espana.csv");
         assertThat(csv).startsWith("﻿nombre;marca;supermercado;cantidad;kcal_100g;proteinas_100g;carbohidratos_100g;grasas_100g;revisar\r\n");
         assertThat(csv).doesNotContain("codigo_barras").doesNotContain("8410087044101");
         assertThat(csv).contains("\"\"\"Miguelitos\"\" rellenos de crema\";Dulcesol;;;429;3,5;51;23;\r\n");
         assertThat(csv).contains("Jamón serrano;Navidul;Mercadona, El Corte Inglés;100 g;241;31;0,5;13;\r\n");
         assertThat(csv).contains("Galletas María;Fontaneda;Dia;800 g;440;7;72;14;si\r\n");
         // Same format as the shipped file: it can be imported again as it is.
-        List<FoodCsv.Product> back = FoodCsvImporter.readAll(() -> new InputStreamReader(
-                new GZIPInputStream(new ByteArrayInputStream(res.getBody())), StandardCharsets.UTF_8));
+        List<FoodCsv.Product> back = FoodCsvImporter.readAll(() -> new StringReader(csv));
         assertThat(back).hasSize(SAMPLE_PRODUCTS);
 
         // Second download: same bytes (built once).
@@ -342,6 +383,16 @@ class FoodIT extends AbstractIntegrationTest {
     }
 
     // ── helpers ──────────────────────────────────────────────────────────
+
+    private static Map<String, String> unzip(byte[] zip) throws IOException {
+        Map<String, String> files = new LinkedHashMap<>();
+        try (ZipInputStream in = new ZipInputStream(new ByteArrayInputStream(zip), StandardCharsets.UTF_8)) {
+            for (ZipEntry e; (e = in.getNextEntry()) != null; ) {
+                files.put(e.getName(), new String(in.readAllBytes(), StandardCharsets.UTF_8));
+            }
+        }
+        return files;
+    }
 
     private List<Map<String, Object>> search(String query, String token) {
         ResponseEntity<List<Map<String, Object>>> res = getList("/api/foods/search?q=" + query, token);

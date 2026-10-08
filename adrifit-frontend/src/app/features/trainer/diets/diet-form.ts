@@ -105,8 +105,12 @@ export class DietForm {
         const chosen = this.supermarket();
         if (chosen && !list.some((s) => chainKey(s.name) === chainKey(chosen))) this.setSupermarket(null);
       },
-      // Without the list the search still works, on every supermarket.
-      error: () => this.supermarkets.set([]),
+      // Without the list the search still works, on every supermarket (a remembered chain could not be
+      // seen nor changed in the empty select, so it is dropped too).
+      error: () => {
+        this.supermarkets.set([]);
+        this.setSupermarket(null);
+      },
     });
 
     const id = this.route.snapshot.paramMap.get('id');
@@ -502,7 +506,8 @@ export class DietForm {
       brand: [f.brand ?? null],
       supermarket: [f.supermarket ?? null],
       quantity: [f.quantity ?? null],
-      unit: [f.unit ?? ''],
+      // On blur: while typing "lata" the "l" alone would be read as a litre and recalculate.
+      unit: this.fb.control(f.unit ?? '', { updateOn: 'blur' }),
       calories: [f.calories ?? null],
       proteinGrams: [f.proteinGrams ?? null],
       carbsGrams: [f.carbsGrams ?? null],
@@ -520,7 +525,7 @@ export class DietForm {
       brand: [a.brand ?? null],
       supermarket: [a.supermarket ?? null],
       quantity: [a.quantity ?? null],
-      unit: [a.unit ?? ''],
+      unit: this.fb.control(a.unit ?? '', { updateOn: 'blur' }),
       calories: [a.calories ?? null],
       proteinGrams: [a.proteinGrams ?? null],
       carbsGrams: [a.carbsGrams ?? null],
@@ -539,5 +544,27 @@ export class DietForm {
     merge(fg.get('quantity')!.valueChanges, fg.get('unit')!.valueChanges)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.recalc(fg));
+    // Our own patches don't emit: these are the trainer's corrections (e.g. from the package label),
+    // which become the new per-100 g reference so a later quantity change keeps them in proportion.
+    merge(...['calories', 'proteinGrams', 'carbsGrams', 'fatGrams'].map((c) => fg.get(c)!.valueChanges))
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.rebase(fg));
+  }
+
+  /** Per-100 g reference from the macros as they are now typed (kept when the quantity can't be converted). */
+  private rebase(fg: FormGroup): void {
+    const v = fg.getRawValue();
+    const old = this.refs.get(fg);
+    const grams = toGrams(v.quantity === '' || v.quantity == null ? null : +v.quantity, v.unit, old?.unitGrams);
+    if (grams == null) return;
+    const n = (x: unknown) => (x === '' || x == null ? 0 : +x || 0);
+    const m = { calories: n(v.calories), protein: n(v.proteinGrams), carbs: n(v.carbsGrams), fat: n(v.fatGrams) };
+    if (!(m.calories || m.protein || m.carbs || m.fat)) {
+      this.refs.delete(fg);
+    } else {
+      const k = 100 / grams;
+      this.refs.set(fg, { kcal: m.calories * k, protein: m.protein * k, carbs: m.carbs * k, fat: m.fat * k, unitGrams: old?.unitGrams });
+    }
+    this.refVersion.update((x) => x + 1);
   }
 }

@@ -22,7 +22,9 @@ import org.slf4j.LoggerFactory;
  * app still works (sequential scan) and a warning is logged.
  *
  * <p>The rows come from the file in the Flyway placeholder {@code foodsCsv} (FOODS_CSV; by default
- * the one shipped in the jar, {@code none} = empty catalog). See tools/foods/README.md.
+ * the one shipped in the jar, {@code none} = empty catalog). Later loads (a newer extract, or a
+ * server first started with {@code none}) are done at startup by FoodCatalogLoader. See
+ * tools/foods/README.md.
  */
 public class V17__food_products extends BaseJavaMigration {
 
@@ -64,7 +66,6 @@ public class V17__food_products extends BaseJavaMigration {
         Savepoint savepoint = c.getAutoCommit() ? null : c.setSavepoint("food_products_trgm");
         try (Statement st = c.createStatement()) {
             st.execute("CREATE EXTENSION IF NOT EXISTS pg_trgm");
-            st.execute("CREATE EXTENSION IF NOT EXISTS unaccent");
             st.execute("CREATE INDEX IF NOT EXISTS idx_food_products_search_trgm ON food_products USING gin (search_text gin_trgm_ops)");
             if (savepoint != null) {
                 c.releaseSavepoint(savepoint);

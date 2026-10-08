@@ -18,6 +18,8 @@ const CACHE_SIZE = 150;
 const MIN_CHARS = 2;
 const LIMIT = 12;
 let nextId = 0;
+/** Mouse or trackpad (not a touch screen). */
+const FINE_POINTER = () => typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches;
 
 function cacheKey(q: Query): string {
   return `${q.supermarket ?? ''}\u0001${q.q.toLowerCase()}`;
@@ -28,8 +30,10 @@ function cacheKey(q: Query): string {
  * our backend). Writing is free: a name that isn't in the catalog is fine. Picking a product emits
  * `picked` (the form copies its values); editing the text by hand emits `typed`.
  *
- * Keyboard: ↓/↑ move through the results, Enter picks, Esc closes, Tab picks the one reached with the
- * arrows. Touch and mouse: tapping a result never blurs the input. On phones the input is scrolled up
+ * Keyboard: ↓/↑ move through the results, Enter picks the highlighted one (the first, with a mouse; on
+ * touch screens nothing until the arrows are used, so the keyboard's Intro keeps a name written by
+ * hand), Esc closes, Tab picks the one reached with the arrows. Touch and mouse: tapping a result never
+ * blurs the input. On phones the input is scrolled up
  * when the list opens so the keyboard doesn't cover it; the list never goes beyond the screen.
  */
 @Component({
@@ -68,7 +72,7 @@ function cacheKey(q: Query): string {
                   </div>
                   @if (meta(p); as m) { <div class="fc-meta">{{ m }}</div> }
                 </div>
-                <div class="fc-macros" aria-label="Por 100 gramos">
+                <div class="fc-macros">
                   <b>{{ p.kcal | number:'1.0-0' }} kcal</b>
                   <span>P {{ p.protein | number:'1.0-1' }} · HC {{ p.carbs | number:'1.0-1' }} · G {{ p.fat | number:'1.0-1' }}</span>
                   <small>por 100 g</small>
@@ -203,17 +207,29 @@ export class FoodCombobox {
       this.loading.set(false);
       if (q.q !== this.text()) return;
       this.results.set(foods);
-      this.active.set(foods.length ? 0 : -1);
+      // With a mouse/keyboard Enter takes the first result; on touch screens the keyboard's Intro only
+      // closes the list, so a name written by hand is never swapped for a product.
+      this.active.set(foods.length && FINE_POINTER() ? 0 : -1);
       this.keyboardMoved = false;
-      const wasOpen = this.open();
+      // Answer for an input the user already left (a tap on another row): keep it, don't open it.
+      if (document.activeElement !== this.field().nativeElement) this.dismissed.set(true);
       this.answered.set(q.q);
-      if (!wasOpen && this.open()) this.opened();
     });
 
-    // Another supermarket chosen while searching: search again.
+    // Every time the list opens (results, typing again, ↓): size and place it for where the input is now.
+    let wasOpen = false;
+    effect(() => {
+      const open = this.open();
+      if (open && !wasOpen) untracked(() => this.opened());
+      wasOpen = open;
+    });
+
+    // Another supermarket chosen: earlier results no longer apply; search again if the user is in this input.
     effect(() => {
       const supermarket = this.supermarket();
       untracked(() => {
+        this.answered.set(null);
+        this.results.set([]);
         if (this.focused() && this.text().length >= MIN_CHARS) this.queries.next({ q: this.text(), supermarket });
       });
     });
@@ -276,7 +292,6 @@ export class FoodCombobox {
           // Reopen what was there, or search what is written.
           if (this.answered() === this.text() && this.text().length >= MIN_CHARS) {
             this.dismissed.set(false);
-            this.opened();
           } else if (this.text().length >= MIN_CHARS) {
             this.dismissed.set(false);
             this.queries.next({ q: this.text(), supermarket: this.supermarket() });

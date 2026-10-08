@@ -6,8 +6,11 @@ import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.util.List;
 
-/** Diet foods (as written in the diet) to look up in the food catalog. */
-public record FoodMacrosRequest(@NotNull @Size(max = 300) List<@Valid @NotNull Item> items) {
+/**
+ * Diet foods and alternatives (as written in the diet) to look up in the food catalog. A long weekly
+ * diet can have a few hundred rows; names are looked up once each.
+ */
+public record FoodMacrosRequest(@NotNull @Size(max = 2000) List<@Valid @NotNull Item> items) {
 
     public record Item(@Size(max = 200) String foodName, BigDecimal quantity, @Size(max = 50) String unit) {
     }

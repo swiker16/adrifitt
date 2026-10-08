@@ -33,11 +33,14 @@ export class DietDetails {
     });
   }
 
-  /** Foods and alternatives of the diet still without kcal/macros. */
+  /**
+   * Foods and alternatives still without kcal/macros that filling can fix: a row without a quantity
+   * ("o pan integral") never gets macros, so it doesn't count.
+   */
   missingMacros(): number {
     return (this.diet()?.days ?? []).flatMap((d) => d.meals ?? []).flatMap((m) => m.foods ?? [])
       .flatMap((f) => [f, ...(f.alternatives ?? [])])
-      .filter((x) => !this.hasMacros(x)).length;
+      .filter((x) => !this.hasMacros(x) && x.quantity != null && +x.quantity > 0).length;
   }
 
   hasMacros(x: { calories?: number; proteinGrams?: number; carbsGrams?: number; fatGrams?: number }): boolean {
@@ -53,7 +56,7 @@ export class DietDetails {
   fillMacros(overwrite = false): void {
     const id = this.diet()?.id;
     if (!id) return;
-    if (overwrite && !confirm('Se volverán a calcular con la base de alimentos las kcal y macros de todos los alimentos y alternativas, también los que escribiste a mano. ¿Continuar?')) return;
+    if (overwrite && !confirm('Se volverán a calcular con la base de alimentos las kcal y macros de los alimentos y alternativas, también los que escribiste a mano (los elegidos de un supermercado se mantienen). ¿Continuar?')) return;
     this.filling.set(true);
     this.fillError.set('');
     this.dietService.fillMacros(id, overwrite).subscribe({

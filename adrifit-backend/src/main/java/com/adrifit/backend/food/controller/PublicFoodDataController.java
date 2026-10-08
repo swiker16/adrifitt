@@ -29,12 +29,12 @@ public class PublicFoodDataController {
     @GetMapping("/dataset")
     public ResponseEntity<byte[]> dataset() {
         return ResponseEntity.ok()
-                .contentType(MediaType.parseMediaType("application/gzip"))
+                .contentType(MediaType.parseMediaType("application/zip"))
                 .header(HttpHeaders.CONTENT_DISPOSITION,
                         ContentDisposition.attachment().filename(FoodDataset.FILE_NAME).build().toString())
                 .header("X-License", FoodDataset.LICENSE_ID)
                 .cacheControl(CacheControl.maxAge(Duration.ofHours(1)).cachePublic())
-                .body(dataset.gzip());
+                .body(dataset.zip());
     }
 
     @GetMapping("/dataset/info")

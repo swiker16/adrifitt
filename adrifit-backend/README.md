@@ -256,7 +256,7 @@ Todas las rutas protegidas requieren `Authorization: Bearer <token>`.
 | Push | `GET /api/push/public-key`, `GET /api/push/status`, `POST /api/push/subscriptions(/remove)`, `POST /api/push/test` | ídem |
 | Passkeys | `GET /api/passkeys`, `POST /api/passkeys/register/options|finish`, `DELETE /api/passkeys/{id}` · login: `POST /api/auth/passkey/options|finish` | ídem |
 | Paneles | `GET /api/dashboard/trainer`, `GET /api/dashboard/business` | `GET /api/dashboard/client` |
-| Alimentos | `GET /api/foods/search?q=&supermarket=&limit=` (mientras se escribe), `GET /api/foods/supermarkets`, `POST /api/foods/macros`, `POST /api/trainer/diets/{id}/macros(?overwrite=true)` | — · público (ODbL): `GET /api/public/foods/dataset` (`.csv.gz`), `GET /api/public/foods/dataset/info` |
+| Alimentos | `GET /api/foods/search?q=&supermarket=&limit=` (mientras se escribe), `GET /api/foods/supermarkets`, `POST /api/foods/macros`, `POST /api/trainer/diets/{id}/macros(?overwrite=true)` | — · público (ODbL): `GET /api/public/foods/dataset` (`.zip` con el CSV y LEEME.txt), `GET /api/public/foods/dataset/info` |
 | Rutinas, dietas, planes, seguimientos, analíticas | endpoints existentes (`/api/workouts`, `/api/trainer/diets`, `/api/plans`, `/api/reports`, `/api/analyses`) | ídem en su versión de cliente |
 
 Errores: `{ status, error, message, path, fieldErrors }` — 400 validación, 401 sin sesión, 402 pago rechazado,
