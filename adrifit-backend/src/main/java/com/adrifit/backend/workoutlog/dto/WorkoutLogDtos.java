@@ -1,5 +1,6 @@
 package com.adrifit.backend.workoutlog.dto;
 
+import com.adrifit.backend.workout.dto.ExerciseBlock;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
@@ -42,7 +43,10 @@ public final class WorkoutLogDtos {
             Integer restSeconds,
             String notes,
             /* Values of the last time this day was logged (to help the client progress). */
-            List<SetValue> previous
+            List<SetValue> previous,
+            /* Blocks of the exercise (warm-up, rest-pause…): labels and targets of the rows. Rows are still {@code sets}. */
+            List<ExerciseBlock> blocks,
+            String muscleGroup
     ) {
     }
 

@@ -7,6 +7,7 @@ import com.adrifit.backend.common.exception.ResourceNotFoundException;
 import com.adrifit.backend.workout.domain.ClientWorkout;
 import com.adrifit.backend.workout.domain.Workout;
 import com.adrifit.backend.workout.domain.WorkoutExercise;
+import com.adrifit.backend.workout.mapper.WorkoutMapper;
 import com.adrifit.backend.workout.repository.ClientWorkoutRepository;
 import com.adrifit.backend.workoutlog.domain.WorkoutLog;
 import com.adrifit.backend.workoutlog.domain.WorkoutLogSet;
@@ -51,13 +52,16 @@ public class WorkoutLogService {
     private final WorkoutLogRepository repository;
     private final ClientWorkoutRepository clientWorkoutRepository;
     private final ClientService clientService;
+    private final WorkoutMapper workoutMapper;
 
     public WorkoutLogService(WorkoutLogRepository repository,
                              ClientWorkoutRepository clientWorkoutRepository,
-                             ClientService clientService) {
+                             ClientService clientService,
+                             WorkoutMapper workoutMapper) {
         this.repository = repository;
         this.clientWorkoutRepository = clientWorkoutRepository;
         this.clientService = clientService;
+        this.workoutMapper = workoutMapper;
     }
 
     // ── Client ──────────────────────────────────────────────────────────────
@@ -91,7 +95,8 @@ public class WorkoutLogService {
                 .map(e -> new TemplateExercise(e.getId(), e.getExerciseName(), e.getSets(), e.getReps(), e.getApproxReps(),
                         e.getRir(), e.getRestSeconds(), e.getNotes(),
                         previous.getOrDefault(key(e.getId(), e.getExerciseName()),
-                                previous.getOrDefault(nameKey(e.getExerciseName()), List.of()))))
+                                previous.getOrDefault(nameKey(e.getExerciseName()), List.of())),
+                        workoutMapper.blocks(e), e.getMuscleGroup()))
                 .toList();
         return new LogTemplateResponse(workout.getId(), workout.getName(), dayNumber,
                 dayName(exercises, dayNumber), items);
