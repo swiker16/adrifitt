@@ -5,6 +5,7 @@ import com.adrifit.backend.client.domain.Client;
 import com.adrifit.backend.client.repository.ClientRepository;
 import com.adrifit.backend.common.exception.BusinessException;
 import com.adrifit.backend.common.exception.ResourceNotFoundException;
+import com.adrifit.backend.common.security.IpKeys;
 import com.adrifit.backend.common.security.SecureTokens;
 import com.adrifit.backend.common.security.SlidingWindowLimiter;
 import com.adrifit.backend.email.domain.EmailType;
@@ -66,7 +67,7 @@ public class PasswordResetService {
     /** E-mail or username. Sends the link when the account exists; says nothing otherwise. */
     @Transactional
     public void request(String emailOrUsername, String ip) {
-        if (!perIp.tryAcquire(ip)) {
+        if (!perIp.tryAcquire(IpKeys.of(ip))) {
             throw new BusinessException("Demasiados intentos seguidos. Espera un rato y vuelve a intentarlo.");
         }
         String id = emailOrUsername == null ? "" : emailOrUsername.trim();

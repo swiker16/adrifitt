@@ -218,7 +218,10 @@ direcciones (SSRF). Una suscripción guardada antes con otro host no se borra, p
   «Demasiados intentos fallidos. Espera N minutos…»), aunque la contraseña sea la buena. Entrar bien pone a cero el
   contador del usuario (no el de la IP). Cuentan también las contraseñas mal escritas al cambiarla o al crear una
   passkey. Las passkeys y «¿Has olvidado tu contraseña?» siguen funcionando durante el bloqueo. Los contadores
-  están en memoria (una instancia; se reinician al arrancar).
+  están en memoria (una instancia; se reinician al arrancar). Cada intento cuenta como fallo desde que llega,
+  antes de comprobar la contraseña, así que muchas peticiones a la vez tampoco pasan del límite; si la contraseña
+  es buena se descuenta. Las cuentas que existen nunca se olvidan para hacer sitio (los usuarios inventados van
+  aparte, con tope), así que llenar la memoria de nombres falsos no desbloquea una cuenta.
 - **Una contraseña nueva cierra las sesiones**: cambiarla, restablecerla con el enlace, activar la cuenta o que el
   entrenador le genere una contraseña temporal sube `users.token_version`; el JWT lleva esa versión (`tv`) y el filtro rechaza (401)
   los emitidos antes. Quien la cambia en *Ajustes* recibe una sesión nueva en la respuesta y sigue dentro; el resto
@@ -226,7 +229,8 @@ direcciones (SSRF). Una suscripción guardada antes con otro host no se borra, p
   siguiente contraseña nueva.
 - **IP del cliente**: `request.getRemoteAddr()` con `server.forward-headers-strategy=native` (ver *Proxy inverso*);
   una `X-Forwarded-For` escrita por el navegador no cambia la IP. Los límites por IP (login, solicitudes,
-  recuperar contraseña, errores de la app) guardan como mucho 10.000 IPs cada uno.
+  recuperar contraseña, errores de la app) guardan como mucho 10.000 IPs cada uno y cuentan las IPv6 por su
+  red /64 (cambiar de dirección dentro de ella no da intentos nuevos).
 
 ## Passkeys (Face ID, huella, Windows Hello)
 

@@ -1,5 +1,6 @@
 package com.adrifit.backend.common;
 
+import com.adrifit.backend.common.security.IpKeys;
 import com.adrifit.backend.common.security.SlidingWindowLimiter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.constraints.Size;
@@ -34,10 +35,10 @@ public class ClientErrorController {
         this.perIp = new SlidingWindowLimiter(MAX_PER_IP_PER_HOUR, Duration.ofHours(1), MAX_IPS, clock);
     }
 
-    /** IP: the connection's, or the one the reverse proxy reports (server.forward-headers-strategy). */
+    /** IP: the connection's, or the one the reverse proxy reports (server.forward-headers-strategy); IPv6 per /64. */
     @PostMapping("/api/public/client-errors")
     public ResponseEntity<Void> report(@RequestBody ClientError e, HttpServletRequest request) {
-        if (perIp.tryAcquire(request.getRemoteAddr())) {
+        if (perIp.tryAcquire(IpKeys.of(request.getRemoteAddr()))) {
             log.warn("App error on {} [{}]: {}\n{}", clip(e.url(), 300), clip(e.userAgent(), 400), clip(e.message(), 600),
                     clip(e.stack(), 2100));
         }

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.adrifit.backend.support.TestClock;
 import java.time.Duration;
+import java.time.Instant;
 import org.junit.jupiter.api.Test;
 
 /** Per-key limits kept in memory: sliding window, and bounded whatever the number of keys. */
@@ -31,34 +32,59 @@ class SlidingWindowLimiterTest {
     }
 
     @Test
-    void record_countsFailures_andResetForgetsThem() {
+    void resetForgetsTheKey_andExpiredKeysAreDropped() {
         SlidingWindowLimiter limiter = new SlidingWindowLimiter(2, Duration.ofMinutes(15), 100, clock);
 
-        limiter.record("ana");
+        limiter.tryAcquire("ana");
         assertThat(limiter.isLimited("ana")).isFalse();
-        limiter.record("ana");
-        limiter.record("ana");   // over the limit: still limited, memory stays at the limit
+        limiter.tryAcquire("ana");
+        assertThat(limiter.tryAcquire("ana")).isFalse();   // over the limit: still limited, memory stays at the limit
         assertThat(limiter.isLimited("ana")).isTrue();
 
         limiter.reset("ana");
         assertThat(limiter.isLimited("ana")).isFalse();
 
-        limiter.record("luis");
-        limiter.record("luis");
+        limiter.tryAcquire("luis");
+        limiter.tryAcquire("luis");
         clock.advance(Duration.ofMinutes(15));
         assertThat(limiter.isLimited("luis")).isFalse();
         assertThat(limiter.size()).isZero();   // expired keys are dropped when looked at
     }
 
     @Test
+    void reserve_countsLikeTryAcquire_andReleaseGivesThatSlotBack() {
+        SlidingWindowLimiter limiter = new SlidingWindowLimiter(2, Duration.ofMinutes(15), 100, clock);
+
+        Instant first = limiter.reserve("1.1.1.1");
+        clock.advance(Duration.ofMinutes(5));
+        Instant second = limiter.reserve("1.1.1.1");
+        assertThat(first).isNotNull();
+        assertThat(second).isNotNull();
+        assertThat(limiter.reserve("1.1.1.1")).isNull();
+        assertThat(limiter.retryAfter("1.1.1.1")).isEqualTo(Duration.ofMinutes(10));
+
+        // The second one is taken back: the first still counts, with its own time.
+        limiter.release("1.1.1.1", second);
+        assertThat(limiter.isLimited("1.1.1.1")).isFalse();
+        assertThat(limiter.reserve("1.1.1.1")).isNotNull();
+        assertThat(limiter.retryAfter("1.1.1.1")).isEqualTo(Duration.ofMinutes(10));
+
+        // Releasing an event that already left the window (or another key's) changes nothing.
+        clock.advance(Duration.ofMinutes(15));
+        limiter.release("1.1.1.1", first);
+        limiter.release("2.2.2.2", first);
+        assertThat(limiter.size()).isZero();
+    }
+
+    @Test
     void memoryIsBounded_droppingTheLeastRecentlyUsedKeys() {
         SlidingWindowLimiter limiter = new SlidingWindowLimiter(1, Duration.ofHours(1), 3, clock);
 
-        limiter.record("a");
-        limiter.record("b");
-        limiter.record("c");
+        limiter.tryAcquire("a");
+        limiter.tryAcquire("b");
+        limiter.tryAcquire("c");
         assertThat(limiter.isLimited("a")).isTrue();   // "a" used again: "b" is now the oldest
-        limiter.record("d");
+        limiter.tryAcquire("d");
 
         assertThat(limiter.size()).isEqualTo(3);
         assertThat(limiter.isLimited("b")).isFalse();
@@ -67,7 +93,7 @@ class SlidingWindowLimiterTest {
 
         // A flood of new keys never grows the map past its cap.
         for (int i = 0; i < 10_000; i++) {
-            limiter.record("10.0." + (i / 250) + "." + (i % 250));
+            limiter.tryAcquire("10.0." + (i / 250) + "." + (i % 250));
         }
         assertThat(limiter.size()).isEqualTo(3);
     }
@@ -77,11 +103,11 @@ class SlidingWindowLimiterTest {
         SlidingWindowLimiter limiter = new SlidingWindowLimiter(1, Duration.ofHours(1), 10, clock);
         String huge = "x".repeat(100_000);
 
-        limiter.record(huge);
+        limiter.tryAcquire(huge);
         assertThat(limiter.isLimited(huge)).isTrue();
         assertThat(limiter.isLimited("x".repeat(99_999))).isFalse();
 
-        limiter.record(null);
+        limiter.tryAcquire(null);
         assertThat(limiter.isLimited(" ")).isTrue();
     }
 }

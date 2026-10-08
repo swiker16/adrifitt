@@ -11,7 +11,8 @@ import java.util.Map;
 /**
  * Events per key (an IP, a username, an account) in a sliding time window, for rate limits kept in
  * memory. Memory is bounded whatever the traffic: at most {@code maxKeys} keys (the least recently
- * used one is dropped first) and at most {@code limit} timestamps per key. Thread-safe.
+ * used one is dropped first, so a cap only suits keys whose eviction gives nothing away: see
+ * LoginAttempts) and at most {@code limit} timestamps per key. Thread-safe.
  */
 public class SlidingWindowLimiter {
 
@@ -40,21 +41,29 @@ public class SlidingWindowLimiter {
 
     /** Records the event unless the key has already reached the limit (then nothing is recorded). */
     public synchronized boolean tryAcquire(String key) {
-        Deque<Instant> times = current(key, true);
-        if (times.size() >= limit) {
-            return false;
-        }
-        times.addLast(clock.instant());
-        return true;
+        return reserve(key) != null;
     }
 
-    /** Records the event (e.g. a failed attempt) whatever the count. */
-    public synchronized void record(String key) {
+    /**
+     * Like {@link #tryAcquire}, but returns the event recorded so it can be taken back with
+     * {@link #release} (e.g. an attempt counted before knowing how it ends); null at the limit.
+     */
+    public synchronized Instant reserve(String key) {
         Deque<Instant> times = current(key, true);
         if (times.size() >= limit) {
-            times.pollFirst();
+            return null;
         }
-        times.addLast(clock.instant());
+        Instant now = clock.instant();
+        times.addLast(now);
+        return now;
+    }
+
+    /** Takes back one event returned by {@link #reserve} (nothing if it has already left the window). */
+    public synchronized void release(String key, Instant event) {
+        Deque<Instant> times = current(key, false);
+        if (times != null && times.removeLastOccurrence(event) && times.isEmpty()) {
+            events.remove(normalize(key));
+        }
     }
 
     /** The key has reached the limit in the current window. */

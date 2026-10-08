@@ -74,6 +74,17 @@ class PasswordResetIT extends AbstractIntegrationTest {
         assertThat(forgotFrom(ip + ", 198.51.100.4").getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
     }
 
+    @Test
+    void ipv6_countsPerSlash64_soRotatingAddressesDoesNotHelp() {
+        // Random /64 (the limit lives as long as the server).
+        String net = "2001:db8:" + Integer.toHexString((int) (Math.random() * 0xffff)) + ":"
+                + Integer.toHexString((int) (Math.random() * 0xffff)) + ":";
+        for (int i = 0; i < 10; i++) {
+            assertThat(forgotFrom(net + "0:0:0:" + Integer.toHexString(i + 1)).getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
+        }
+        assertThat(forgotFrom(net + "abcd:ef01:2345:6789").getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+    }
+
     private ResponseEntity<Map<String, Object>> forgotFrom(String forwardedFor) {
         org.springframework.http.HttpHeaders headers = new org.springframework.http.HttpHeaders();
         headers.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);

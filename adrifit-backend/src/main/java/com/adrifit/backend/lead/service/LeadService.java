@@ -8,6 +8,7 @@ import com.adrifit.backend.client.repository.ClientRepository;
 import com.adrifit.backend.client.service.ClientOnboardingService;
 import com.adrifit.backend.common.exception.BusinessException;
 import com.adrifit.backend.common.exception.ResourceNotFoundException;
+import com.adrifit.backend.common.security.IpKeys;
 import com.adrifit.backend.common.security.SecureTokens;
 import com.adrifit.backend.common.security.SlidingWindowLimiter;
 import com.adrifit.backend.email.domain.EmailType;
@@ -374,7 +375,7 @@ public class LeadService {
     // ── Helpers ─────────────────────────────────────────────────────────────
 
     private void rateLimit(String ip) {
-        if (!submissionsByIp.tryAcquire(ip)) {
+        if (!submissionsByIp.tryAcquire(IpKeys.of(ip))) {
             throw new BusinessException("Has enviado demasiadas solicitudes. Inténtalo más tarde.");
         }
     }

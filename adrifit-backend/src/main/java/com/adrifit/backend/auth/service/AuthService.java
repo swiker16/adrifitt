@@ -53,15 +53,16 @@ public class AuthService {
     /** @param ip client address, for the attempt limits (see LoginAttempts) */
     public AuthResponse login(LoginRequest request, String ip) {
         String username = request.username().trim();
-        attempts.checkAllowed(username, ip);
+        // Counted before the password is checked, so parallel requests can't all get past the limit.
+        LoginAttempts.Attempt attempt = attempts.start(username, userRepository.existsByUsernameIgnoreCase(username), ip);
         try {
             authenticationManager.authenticate(
                     new UsernamePasswordAuthenticationToken(username, request.password()));
         } catch (AuthenticationException e) {
-            attempts.failed(username, ip);
+            attempts.failed(attempt);
             throw e;
         }
-        attempts.succeeded(username);
+        attempts.succeeded(attempt);
 
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado"));
@@ -111,11 +112,11 @@ public class AuthService {
      * passkey). Wrong answers count like failed logins, so a stolen session can't be used to guess it.
      */
     public void confirmPassword(User user, String rawPassword, String ip, String wrongMessage) {
-        attempts.checkAllowed(user.getUsername(), ip);
+        LoginAttempts.Attempt attempt = attempts.start(user.getUsername(), true, ip);
         if (rawPassword == null || !passwordEncoder.matches(rawPassword, user.getPassword())) {
-            attempts.failed(user.getUsername(), ip);
+            attempts.failed(attempt);
             throw new BusinessException(wrongMessage);
         }
-        attempts.succeeded(user.getUsername());
+        attempts.succeeded(attempt);
     }
 }
