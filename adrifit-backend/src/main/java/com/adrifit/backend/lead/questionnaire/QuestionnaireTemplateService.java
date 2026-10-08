@@ -11,6 +11,7 @@ import com.adrifit.backend.lead.questionnaire.QuestionnaireTemplates.Type;
 import com.adrifit.backend.measure.BodyMeasures;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.security.SecureRandom;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -56,9 +57,11 @@ public class QuestionnaireTemplateService {
 
     private final AppSettingRepository settings;
     private final ObjectMapper json;
+    private final Clock clock;
 
     public QuestionnaireTemplateService(AppSettingRepository settings, ObjectMapper json,
-            com.adrifit.backend.common.space.SpaceContext space) {
+            com.adrifit.backend.common.space.SpaceContext space, Clock clock) {
+        this.clock = clock;
         this.space = space;
         this.settings = settings;
         this.json = json;
@@ -92,7 +95,7 @@ public class QuestionnaireTemplateService {
         Template current = byId(id).orElse(base);
         Template edited = build(base, current, request);
         try {
-            settings.save(new AppSetting(KEY + id, json.writeValueAsString(edited), Instant.now()));
+            settings.save(new AppSetting(KEY + id, json.writeValueAsString(edited), Instant.now(clock)));
         } catch (Exception e) {
             throw new IllegalStateException(e);
         }

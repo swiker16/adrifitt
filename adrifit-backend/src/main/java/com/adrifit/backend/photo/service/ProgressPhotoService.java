@@ -14,6 +14,7 @@ import com.adrifit.backend.photo.dto.PhotoDtos.PhotoResponse;
 import com.adrifit.backend.photo.repository.ProgressPhotoRepository;
 import java.io.IOException;
 import java.io.InputStream;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -32,11 +33,14 @@ public class ProgressPhotoService {
     private final FileStorageService storage;
     private final ClientService clientService;
     private final SpaceGuard spaceGuard;
+    private final Clock clock;
 
     public ProgressPhotoService(ProgressPhotoRepository repository,
                                 FileStorageService storage,
                                 ClientService clientService,
-                                SpaceGuard spaceGuard) {
+                                SpaceGuard spaceGuard,
+                                Clock clock) {
+        this.clock = clock;
         this.spaceGuard = spaceGuard;
         this.repository = repository;
         this.storage = storage;
@@ -47,9 +51,9 @@ public class ProgressPhotoService {
     public PhotoResponse uploadMine(MultipartFile file, LocalDate takenOn, PhotoPose pose, String notes) {
         Client client = clientService.getCurrentClient();
         if (takenOn == null) {
-            takenOn = LocalDate.now();
+            takenOn = LocalDate.now(clock);
         }
-        if (takenOn.isAfter(LocalDate.now())) {
+        if (takenOn.isAfter(LocalDate.now(clock))) {
             throw new BusinessException("La fecha de la foto no puede ser futura");
         }
         if (notes != null && notes.length() > 500) {

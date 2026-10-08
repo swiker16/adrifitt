@@ -16,6 +16,7 @@ import com.adrifit.backend.payment.domain.PaymentStatus;
 import com.adrifit.backend.payment.dto.PaymentDtos.BizumPaymentRequest;
 import com.adrifit.backend.payment.dto.PaymentDtos.CardPaymentRequest;
 import com.adrifit.backend.payment.dto.PaymentDtos.CreatePaymentRequest;
+import com.adrifit.backend.payment.dto.PaymentDtos.PaymentMethodsResponse;
 import com.adrifit.backend.payment.dto.PaymentDtos.PaymentResponse;
 import com.adrifit.backend.payment.dto.PaymentDtos.PaymentSummaryResponse;
 import com.adrifit.backend.payment.gateway.PaymentGateway;
@@ -27,15 +28,18 @@ import com.adrifit.backend.subscription.event.SubscriptionChargeEvent;
 import com.adrifit.backend.subscription.event.SubscriptionClosedEvent;
 import com.adrifit.backend.subscription.event.SubscriptionPriceChangedEvent;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
@@ -45,6 +49,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class PaymentService {
 
+    private static final Logger log = LoggerFactory.getLogger(PaymentService.class);
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     private final PaymentRepository paymentRepository;
@@ -56,6 +61,7 @@ public class PaymentService {
     private final String currency;
     private final org.springframework.context.ApplicationEventPublisher events;
     private final com.adrifit.backend.common.space.SpaceGuard spaceGuard;
+    private final Clock clock;
 
     public PaymentService(PaymentRepository paymentRepository,
                           PaymentGateway gateway,
@@ -65,7 +71,9 @@ public class PaymentService {
                           EmailTemplates emailTemplates,
                           @Value("${adrifit.payments.currency:EUR}") String currency,
                           org.springframework.context.ApplicationEventPublisher events,
-                          com.adrifit.backend.common.space.SpaceGuard spaceGuard) {
+                          com.adrifit.backend.common.space.SpaceGuard spaceGuard,
+                          Clock clock) {
+        this.clock = clock;
         this.spaceGuard = spaceGuard;
         this.events = events;
         this.paymentRepository = paymentRepository;
@@ -83,6 +91,12 @@ public class PaymentService {
     @Transactional
     public void onSubscriptionCharge(SubscriptionChargeEvent event) {
         if (event.amount() == null || event.amount().signum() <= 0) {
+            return;
+        }
+        // One charge per subscription period (also a unique index, V22): a repeated run never charges twice.
+        if (paymentRepository.existsBySubscriptionIdAndPeriodStart(event.subscriptionId(), event.periodStart())) {
+            log.warn("Subscription {} already has a charge for the period starting {}: not charged again",
+                    event.subscriptionId(), event.periodStart());
             return;
         }
         String concept = "Plan " + event.planName() + " · " + event.periodStart().format(DATE)
@@ -154,7 +168,7 @@ public class PaymentService {
                 .amount(request.amount())
                 .currency(currency)
                 .status(PaymentStatus.PENDING)
-                .dueDate(request.dueDate() != null ? request.dueDate() : LocalDate.now())
+                .dueDate(request.dueDate() != null ? request.dueDate() : LocalDate.now(clock))
                 .build());
         notifyDue(payment);
         return toResponse(payment, client);
@@ -194,32 +208,45 @@ public class PaymentService {
     public PaymentResponse refund(Long id) {
         Payment payment = getOrThrow(id);
         requireStatus(payment, PaymentStatus.PAID, "Solo se pueden devolver pagos cobrados");
-        // Cash and transfers are returned by the trainer outside the app: only card / Bizum go through the gateway.
-        if (payment.getMethod() != PaymentMethod.CASH && payment.getMethod() != PaymentMethod.TRANSFER) {
+        // Cash and transfers are returned by the trainer outside the app: only card / Bizum go through the
+        // gateway, and only while there is one that charges them (without it they are returned by hand too).
+        if (payment.getMethod() != null && gateway.supports(payment.getMethod())) {
             GatewayResult result = gateway.refund(payment.getProviderReference(), payment.getAmount(), payment.getCurrency());
             if (!result.success()) {
                 throw new PaymentFailedException("No se pudo realizar la devolución: " + result.failureReason());
             }
         }
         payment.setStatus(PaymentStatus.REFUNDED);
-        payment.setRefundedAt(Instant.now());
+        payment.setRefundedAt(Instant.now(clock));
         return toResponse(paymentRepository.save(payment));
     }
 
     public PaymentSummaryResponse summary() {
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(clock);
         List<Payment> pending = paymentRepository.findByStatus(PaymentStatus.PENDING);
         List<Payment> overdue = pending.stream().filter(p -> p.getDueDate().isBefore(today)).toList();
-        Instant monthStart = today.withDayOfMonth(1).atStartOfDay(ZoneId.systemDefault()).toInstant();
+        Instant monthStart = today.withDayOfMonth(1).atStartOfDay(clock.getZone()).toInstant();
         // Up to the start of next month, not "now": a payment made a moment ago can be stored with a
         // timestamp rounded a microsecond past this call's now() and would be left out.
-        Instant nextMonthStart = today.withDayOfMonth(1).plusMonths(1).atStartOfDay(ZoneId.systemDefault()).toInstant();
+        Instant nextMonthStart = today.withDayOfMonth(1).plusMonths(1).atStartOfDay(clock.getZone()).toInstant();
         List<Payment> paidThisMonth = paymentRepository.findByStatusAndPaidAtBetween(PaymentStatus.PAID, monthStart, nextMonthStart);
         return new PaymentSummaryResponse(
                 pending.size(), sum(pending),
                 overdue.size(), sum(overdue),
                 paidThisMonth.size(), sum(paidThisMonth),
                 gateway.mode());
+    }
+
+    /** How clients can pay from the app: bank transfer always; card and Bizum only with a gateway that charges them. */
+    public PaymentMethodsResponse methods() {
+        List<PaymentMethod> methods = new ArrayList<>();
+        for (PaymentMethod method : List.of(PaymentMethod.CARD, PaymentMethod.BIZUM)) {
+            if (gateway.supports(method)) {
+                methods.add(method);
+            }
+        }
+        methods.add(PaymentMethod.TRANSFER);
+        return new PaymentMethodsResponse(gateway.mode(), methods);
     }
 
     // ── Client ──────────────────────────────────────────────────────────────
@@ -241,7 +268,7 @@ public class PaymentService {
     public PaymentResponse notifyMyTransfer(Long id) {
         Payment payment = getMinePending(id);
         if (payment.getTransferNotifiedAt() == null) {
-            payment.setTransferNotifiedAt(Instant.now());
+            payment.setTransferNotifiedAt(Instant.now(clock));
             paymentRepository.save(payment);
             events.publishEvent(new com.adrifit.backend.notification.event.NotificationEvents.TransferNotified(
                     payment.getClientId(), payment.getId(), payment.getAmount(), payment.getConcept()));
@@ -251,6 +278,7 @@ public class PaymentService {
 
     @Transactional(noRollbackFor = PaymentFailedException.class)
     public PaymentResponse payMineWithCard(Long id, CardPaymentRequest request) {
+        requireOnline(PaymentMethod.CARD, "El pago con tarjeta no está disponible. Puedes pagar por transferencia bancaria.");
         Payment payment = getMinePending(id);
         GatewayResult result = gateway.chargeCard(
                 new CardDetails(request.cardNumber(), request.expMonth(), request.expYear(), request.cvc(), request.holderName()),
@@ -262,6 +290,7 @@ public class PaymentService {
 
     @Transactional(noRollbackFor = PaymentFailedException.class)
     public PaymentResponse payMineWithBizum(Long id, BizumPaymentRequest request) {
+        requireOnline(PaymentMethod.BIZUM, "El pago con Bizum no está disponible. Puedes pagar por transferencia bancaria.");
         Payment payment = getMinePending(id);
         GatewayResult result = gateway.chargeBizum(request.phone(), payment.getAmount(), payment.getCurrency(), payment.getConcept());
         String phone = TestPaymentGateway.normalizePhone(request.phone());
@@ -271,8 +300,15 @@ public class PaymentService {
 
     // ── internals ───────────────────────────────────────────────────────────
 
+    /** Card and Bizum need a real gateway: without one (PAYMENTS_MODE=transfer) they are refused. */
+    private void requireOnline(PaymentMethod method, String message) {
+        if (!gateway.supports(method)) {
+            throw new BusinessException(message);
+        }
+    }
+
     private PaymentResponse settle(Payment payment, PaymentMethod method, GatewayResult result) {
-        payment.setLastAttemptAt(Instant.now());
+        payment.setLastAttemptAt(Instant.now(clock));
         if (!result.success()) {
             payment.setFailedAttempts(payment.getFailedAttempts() + 1);
             payment.setLastFailureReason(result.failureReason());
@@ -289,7 +325,7 @@ public class PaymentService {
 
     private void markPaid(Payment payment, String reference) {
         payment.setStatus(PaymentStatus.PAID);
-        payment.setPaidAt(Instant.now());
+        payment.setPaidAt(Instant.now(clock));
         payment.setProviderReference(reference);
         paymentRepository.save(payment);
         events.publishEvent(new com.adrifit.backend.notification.event.NotificationEvents.ClientNotice(
@@ -384,7 +420,7 @@ public class PaymentService {
     }
 
     private PaymentResponse toResponse(Payment p, Client client) {
-        boolean overdue = p.getStatus() == PaymentStatus.PENDING && p.getDueDate().isBefore(LocalDate.now());
+        boolean overdue = p.getStatus() == PaymentStatus.PENDING && p.getDueDate().isBefore(LocalDate.now(clock));
         return new PaymentResponse(
                 p.getId(), p.getClientId(),
                 client != null ? client.getFirstName() + " " + client.getLastName() : null,

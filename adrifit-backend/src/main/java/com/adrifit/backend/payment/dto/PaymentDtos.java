@@ -73,6 +73,10 @@ public final class PaymentDtos {
     public record TrainerNoteRequest(@Size(max = 500) String notes) {
     }
 
+    /** How clients can pay from the app (card and Bizum only with a real gateway; transfer always). */
+    public record PaymentMethodsResponse(String gatewayMode, java.util.List<PaymentMethod> methods) {
+    }
+
     public record PaymentSummaryResponse(
             long pendingCount,
             BigDecimal pendingAmount,

@@ -6,6 +6,7 @@ import com.adrifit.backend.common.settings.AppSettingRepository;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.math.BigInteger;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.Locale;
 import org.springframework.stereotype.Service;
@@ -40,9 +41,11 @@ public class BankDetailsService {
     }
 
     private final AppSettingRepository settings;
+    private final Clock clock;
 
     public BankDetailsService(AppSettingRepository settings,
-            com.adrifit.backend.common.space.SpaceContext space) {
+            com.adrifit.backend.common.space.SpaceContext space, Clock clock) {
+        this.clock = clock;
         this.space = space;
         this.settings = settings;
     }
@@ -76,7 +79,7 @@ public class BankDetailsService {
         AppSetting s = settings.findById(key).orElseGet(AppSetting::new);
         s.setKey(key);
         s.setValue(value);
-        s.setUpdatedAt(Instant.now());
+        s.setUpdatedAt(Instant.now(clock));
         settings.save(s);
     }
 

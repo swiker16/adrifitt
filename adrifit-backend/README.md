@@ -109,6 +109,8 @@ Los clientes de demo usan `DEMO_PASSWORD` (o una aleatoria que aparece en el log
 - `JWT_SECRET`: clave propia (`openssl rand -base64 64`). Sin ella las sesiones se invalidan en cada reinicio.
 - `DB_PASSWORD` y el resto de datos de la base de datos.
 - `TRAINER_PASSWORD` antes del **primer** arranque (o usa la del log y cámbiala en *Ajustes*).
+- `PAYMENTS_MODE`: déjala sin definir (o `transfer`). Con `PAYMENTS_MODE=test` la app **no arranca** fuera de los
+  perfiles `local` y `test`, porque la pasarela simulada da por cobrados pagos que no existen.
 
 ## Tests
 
@@ -120,15 +122,20 @@ Tests de integración (`*IT`) con Spring Boot + H2 en modo PostgreSQL, aplicando
 Flyway que producción: auth, clientes, suscripciones, cobros, mensajería, workout log, fotos,
 reseñas, tareas/revisiones, dashboards y seguridad (IDOR en PDFs, acceso entre clientes).
 
-## Modo test: pagos y emails
+## Pagos y emails
 
-- **Pagos** (`PAYMENTS_MODE=test`): `TestPaymentGateway` valida los datos como una pasarela real pero no mueve dinero.
+- **Pagos sin pasarela** (`PAYMENTS_MODE=transfer`, el valor por defecto): los clientes pagan por **transferencia**
+  a la cuenta del entrenador y él la confirma; el efectivo lo registra el entrenador. Tarjeta y Bizum se rechazan
+  (409) y `GET /api/payments/methods` devuelve solo `TRANSFER`, así que la app no los ofrece. Las devoluciones de
+  pagos con tarjeta o Bizum antiguos se anotan sin pasar por ninguna pasarela (el dinero se devuelve aparte).
+- **Pagos simulados** (`PAYMENTS_MODE=test`, solo perfiles `local` y `test`; en cualquier otro la app no arranca):
+  `TestPaymentGateway` valida los datos como una pasarela real pero no mueve dinero.
   Nunca se guarda el número de tarjeta ni el CVC (solo marca y últimos 4 dígitos).
   - Tarjeta `4242 4242 4242 4242` → aprobada (y cualquier otra tarjeta válida)
   - Tarjeta `4000 0000 0000 0002` → rechazada · `4000 0000 0000 9995` → fondos insuficientes
   - Bizum: cualquier móvil español → aprobado, salvo `600 000 000` → rechazado
   - Efectivo: solo lo registra el entrenador.
-  Para usar una pasarela real basta con implementar `PaymentGateway` (Stripe, Redsys…).
+  Para usar una pasarela real basta con implementar `PaymentGateway` (Stripe, Redsys…) y elegirla en `PaymentGatewayConfig`.
 - **Emails** (`MAIL_MODE=test`): se generan y guardan en la bandeja de salida (sección *Emails* del entrenador),
   no se envían. Con `MAIL_MODE=smtp` y `MAIL_HOST/MAIL_PORT/MAIL_USERNAME/MAIL_PASSWORD` se envían por SMTP.
 
@@ -198,14 +205,23 @@ passkeys en *Perfil* (cliente) o *Ajustes* (entrenador). En producción hay que 
 
 ## Tareas programadas
 
-Cada día (`JOBS_DAILY_CRON`, por defecto 06:00) se ejecuta:
-1. **Renovaciones**: cada suscripción activa cuyo periodo ha vencido genera el cobro del mes siguiente;
-   si el cliente la canceló, se cierra sin cobrar.
+Cada día (`JOBS_DAILY_CRON`, por defecto 06:00 hora de España, `Europe/Madrid`) se ejecuta:
+1. **Renovaciones**: cada suscripción activa cuyo periodo ha vencido genera el cobro del periodo siguiente;
+   si el cliente la canceló, se cierra sin cobrar. Los periodos se cuentan siempre desde la fecha de inicio
+   (31 ene → 28/29 feb → 31 mar → 30 abr…), y cada periodo se cobra una sola vez (índice único en
+   `payments(subscription_id, period_start)`). Cada suscripción se renueva en su propia transacción: si una
+   falla, se registra en el log y el resto sigue.
 2. **Revisiones**: crea una tarea de revisión para el entrenador y envía un recordatorio al cliente
    cuando le toca revisión según la frecuencia de su plan. Dar feedback a su seguimiento la completa.
 3. **Recordatorios de pago**: notificación push a los clientes con cobros vencidos (días 1, 3, 7 y 14).
 
-El entrenador también puede lanzarlas desde la app (`POST /api/jobs/daily/run`).
+El entrenador también puede lanzarlas desde la app (`POST /api/jobs/daily/run`). Nunca se ejecutan dos a la vez
+(bloqueo en memoria y, en PostgreSQL, un *advisory lock* para varias instancias): si ya hay una en marcha, la
+programada se salta y la manual responde 409. Si un paso falla, los siguientes se ejecutan igual (los
+recordatorios salen aunque falle una renovación) y la respuesta lo indica en `errors`.
+
+Todas las fechas de negocio («hoy», vencimientos, recordatorios) son de España (`Europe/Madrid`), sea cual sea
+la zona horaria del servidor: los servicios usan el `Clock` de `ClockConfig`.
 
 ## Configuración (variables de entorno)
 
@@ -222,7 +238,7 @@ El entrenador también puede lanzarlas desde la app (`POST /api/jobs/daily/run`)
 | `STORAGE_BASE_DIR` | `uploads` | Fotos y analíticas |
 | `MAIL_MODE` | `test` | `test` o `smtp` |
 | `MAIL_FROM`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` | | SMTP |
-| `PAYMENTS_MODE` | `test` | Pasarela de pagos |
+| `PAYMENTS_MODE` | `transfer` (`test` en perfil `local`) | `transfer`: solo transferencia (sin pasarela). `test`: tarjeta y Bizum simulados, solo en los perfiles `local` y `test` (en otro perfil la app no arranca) |
 | `JOBS_DAILY_CRON` | `0 0 6 * * *` | Tareas diarias |
 | `LEADS_NOTIFY_EMAIL` | (vacío) | Email que recibe los avisos de solicitudes nuevas |
 | `VIDEOS_MAX_SIZE_MB` | `200` | Tamaño máximo de un vídeo de técnica |
@@ -244,7 +260,7 @@ Todas las rutas protegidas requieren `Authorization: Bearer <token>`.
 | Auth | `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/change-password` | ídem |
 | Clientes | `GET/POST /api/clients`, `GET/PUT/DELETE /api/clients/{id}`, `POST /api/clients/{id}/reset-password` | `GET /api/clients/me` |
 | Suscripciones | `PUT /api/clients/{id}/subscription`, `PATCH …/subscription/status`, `GET …/subscription(/history)` | `GET /api/subscriptions/me(/history)`, `POST …/me/change-plan`, `…/me/cancel`, `…/me/resume` |
-| Cobros | `GET/POST /api/payments`, `GET /api/payments/summary`, `POST /api/payments/{id}/cash|cancel|refund` | `GET /api/payments/me`, `POST /api/payments/me/{id}/card|bizum` |
+| Cobros | `GET/POST /api/payments`, `GET /api/payments/summary`, `POST /api/payments/{id}/cash|transfer|cancel|refund` | `GET /api/payments/me`, `POST /api/payments/me/{id}/transfer-sent`, `POST /api/payments/me/{id}/card|bizum` (solo con pasarela) · ambos: `GET /api/payments/methods`, `GET /api/payments/bank-details` |
 | Mensajes | `GET /api/messages/conversations`, `GET/POST /api/messages/clients/{id}`, `…/read`, `GET /api/messages/unread-count` | `GET/POST /api/messages/me`, `POST …/me/read`, `GET …/me/unread-count` |
 | Workout log | `GET /api/clients/{id}/workout-logs(/progress)` | `GET /api/workout-logs/me/days`, `…/me/template?dayNumber=`, CRUD `/api/workout-logs/me`, `…/me/progress` |
 | Fotos | `GET /api/clients/{id}/photos`, `PATCH /api/photos/{id}/comment` | `POST/GET /api/photos/me`, `DELETE /api/photos/me/{id}`; contenido: `GET /api/photos/{id}/content` |

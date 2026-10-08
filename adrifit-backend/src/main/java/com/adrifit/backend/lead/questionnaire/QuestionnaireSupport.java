@@ -10,6 +10,7 @@ import com.adrifit.backend.plan.domain.BillingPeriod;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.Period;
 import java.time.format.DateTimeFormatter;
@@ -37,8 +38,10 @@ public class QuestionnaireSupport {
 
     private final ObjectMapper json;
     private final QuestionnaireTemplateService templates;
+    private final Clock clock;
 
-    public QuestionnaireSupport(ObjectMapper json, QuestionnaireTemplateService templates) {
+    public QuestionnaireSupport(ObjectMapper json, QuestionnaireTemplateService templates, Clock clock) {
+        this.clock = clock;
         this.json = json;
         this.templates = templates;
     }
@@ -153,7 +156,7 @@ public class QuestionnaireSupport {
         Template template = formOf(q);
         List<QuestionnaireView.Item> personal = new ArrayList<>();
         if (q.birthDate() != null) {
-            personal.add(item("Edad", Period.between(q.birthDate(), LocalDate.now()).getYears() + " años (" + q.birthDate().format(DATE) + ")"));
+            personal.add(item("Edad", Period.between(q.birthDate(), LocalDate.now(clock)).getYears() + " años (" + q.birthDate().format(DATE) + ")"));
         }
         if (q.sex() != null) {
             personal.add(item("Sexo", switch (q.sex()) {

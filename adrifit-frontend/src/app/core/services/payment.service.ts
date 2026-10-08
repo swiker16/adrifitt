@@ -9,6 +9,7 @@ import {
   PaymentStatus,
   PaymentSummary,
   BankDetails,
+  PaymentMethods,
 } from '../../shared/models/payment.model';
 import { API_BASE_URL } from '../config/api.config';
 
@@ -32,6 +33,11 @@ export class PaymentService {
 
   create(request: CreatePaymentRequest): Observable<Payment> {
     return this.http.post<Payment>(`${this.base}/payments`, request);
+  }
+
+  /** Methods clients can pay with from the app (only transfer without a real gateway). */
+  methods(): Observable<PaymentMethods> {
+    return this.http.get<PaymentMethods>(`${this.base}/payments/methods`);
   }
 
   /** Trainer's account where clients pay by bank transfer. */
@@ -75,6 +81,7 @@ export class PaymentService {
     return this.http.post<Payment>(`${this.base}/payments/me/${id}/transfer-sent`, {});
   }
 
+  /** Card and Bizum: only when `methods()` lists them (refused with 409 without a real gateway). */
   payWithCard(id: number, request: CardPaymentRequest): Observable<Payment> {
     return this.http.post<Payment>(`${this.base}/payments/me/${id}/card`, request);
   }

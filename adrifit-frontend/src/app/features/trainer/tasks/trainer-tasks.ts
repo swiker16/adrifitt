@@ -7,6 +7,7 @@ import { TaskService } from '../../../core/services/task.service';
 import { ClientService } from '../../../core/services/client.service';
 import { NotifyService } from '../../../core/services/notify.service';
 import {
+  dailyJobErrors,
   ReviewScheduleItem,
   ReviewState,
   SaveTaskRequest,
@@ -231,6 +232,8 @@ export class TrainerTasks {
         this.notify.success(
           `Tareas diarias ejecutadas: ${r.subscriptionsProcessed} suscripciones procesadas, ${r.reviewTasksCreated} tareas de revisión creadas.`,
         );
+        const failed = dailyJobErrors(r);
+        if (failed) this.notify.error(failed);
         this.loadSchedule();
         this.loadTasks();
       },

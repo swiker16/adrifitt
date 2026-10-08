@@ -41,9 +41,9 @@ import com.adrifit.backend.workoutlog.domain.WorkoutLogSet;
 import com.adrifit.backend.workoutlog.repository.WorkoutLogRepository;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import org.slf4j.Logger;
@@ -89,6 +89,7 @@ public class DemoDataSeeder implements CommandLineRunner {
     private final WorkoutMapper workoutMapper;
     /** DEMO_PASSWORD or a random one (printed in the log): never a known default. */
     private final String demoPassword;
+    private final Clock clock;
 
     public DemoDataSeeder(@Value("${adrifit.seed.demo-data:false}") boolean enabled,
                           @Value("${adrifit.seed.demo-password:}") String demoPassword,
@@ -107,7 +108,9 @@ public class DemoDataSeeder implements CommandLineRunner {
                           TestimonialRepository testimonialRepository,
                           PasswordEncoder passwordEncoder,
                           JdbcTemplate jdbc,
-                          WorkoutMapper workoutMapper) {
+                          WorkoutMapper workoutMapper,
+                          Clock clock) {
+        this.clock = clock;
         this.enabled = enabled;
         this.demoPassword = demoPassword == null || demoPassword.isBlank()
                 ? com.adrifit.backend.common.security.RandomPasswords.generate(12) : demoPassword;
@@ -142,7 +145,7 @@ public class DemoDataSeeder implements CommandLineRunner {
         }
         Plan basic = plans.get(0);
         Plan premium = plans.get(plans.size() - 1);
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(clock);
 
         // ── Laura (Premium) ──
         Client laura = createClient("cliente", demoPassword, "laura@demo.adrifitt.app", "Laura", "Martín",
@@ -157,13 +160,13 @@ public class DemoDataSeeder implements CommandLineRunner {
                 .concept("Plan " + premium.getName() + " · primer mes").amount(lauraSub.effectivePrice()).currency("EUR")
                 .status(PaymentStatus.PAID).method(PaymentMethod.CARD).cardBrand("VISA").cardLast4("4242")
                 .providerReference("test_card_demo0001").dueDate(lauraStart).periodStart(lauraStart)
-                .periodEnd(lauraStart.plusMonths(1)).paidAt(lauraStart.atStartOfDay(ZoneId.systemDefault()).toInstant().plusSeconds(3600))
+                .periodEnd(lauraStart.plusMonths(1)).paidAt(lauraStart.atStartOfDay(clock.getZone()).toInstant().plusSeconds(3600))
                 .build());
 
         Workout workout = createWorkout();
         clientWorkoutRepository.save(ClientWorkout.builder().clientId(laura.getId()).workout(workout).active(true).build());
         Diet diet = createDiet(trainer.getId());
-        clientDietRepository.save(ClientDiet.builder().client(laura).diet(diet).assignedAt(Instant.now())
+        clientDietRepository.save(ClientDiet.builder().client(laura).diet(diet).assignedAt(Instant.now(clock))
                 .startDate(lauraStart).active(true).trainerNotes("Bebe al menos 2,5 L de agua al día.").build());
 
         double[] weights = {68.4, 67.9, 67.3, 66.8};
@@ -176,9 +179,9 @@ public class DemoDataSeeder implements CommandLineRunner {
                     .trainingAdherence(90).comments(i == weights.length - 1 ? "Semana muy buena, más energía en los entrenos." : "Bien en general.")
                     .coachFeedback(reviewed ? "¡Buen progreso! Mantén la proteína alta y sube carga en básicos." : null)
                     .status(reviewed ? ReportStatus.REVIEWED : ReportStatus.PENDING)
-                    .reviewedAt(reviewed ? Instant.now().minus((long) (weights.length - i) * 7 - 1, ChronoUnit.DAYS) : null)
+                    .reviewedAt(reviewed ? Instant.now(clock).minus((long) (weights.length - i) * 7 - 1, ChronoUnit.DAYS) : null)
                     .build());
-            backdate("weekly_reports", report.getId(), Instant.now().minus((long) (weights.length - 1 - i) * 7, ChronoUnit.DAYS));
+            backdate("weekly_reports", report.getId(), Instant.now(clock).minus((long) (weights.length - 1 - i) * 7, ChronoUnit.DAYS));
         }
 
         List<WorkoutExercise> day1 = workout.getExercises().stream().filter(e -> e.getDayNumber() == 1).toList();
@@ -199,7 +202,7 @@ public class DemoDataSeeder implements CommandLineRunner {
         }
 
         messageRepository.save(Message.builder().clientId(laura.getId()).senderUserId(trainer.getId()).senderRole(Role.TRAINER)
-                .content("¡Hola Laura! Ya tienes tu rutina y tu dieta. Cualquier duda me escribes por aquí.").readAt(Instant.now()).build());
+                .content("¡Hola Laura! Ya tienes tu rutina y tu dieta. Cualquier duda me escribes por aquí.").readAt(Instant.now(clock)).build());
         messageRepository.save(Message.builder().clientId(laura.getId()).senderUserId(laura.getUserId()).senderRole(Role.CLIENT)
                 .content("¡Gracias! ¿Puedo cambiar el arroz de la comida por patata?").build());
 
@@ -214,14 +217,14 @@ public class DemoDataSeeder implements CommandLineRunner {
                 .clientId(carlos.getId()).subscriptionId(carlosSub.getId())
                 .concept("Plan " + basic.getName() + " · primer mes").amount(basic.getMonthlyPrice()).currency("EUR")
                 .status(PaymentStatus.PAID).method(PaymentMethod.CASH).dueDate(carlosStart).periodStart(carlosStart)
-                .periodEnd(carlosStart.plusMonths(1)).paidAt(carlosStart.atStartOfDay(ZoneId.systemDefault()).toInstant())
+                .periodEnd(carlosStart.plusMonths(1)).paidAt(carlosStart.atStartOfDay(clock.getZone()).toInstant())
                 .build());
         paymentRepository.save(Payment.builder()
                 .clientId(carlos.getId()).subscriptionId(carlosSub.getId())
                 .concept("Plan " + basic.getName() + " · segundo mes").amount(basic.getMonthlyPrice()).currency("EUR")
                 .status(PaymentStatus.PENDING).dueDate(carlosStart.plusMonths(1)).periodStart(carlosStart.plusMonths(1))
                 .periodEnd(carlosStart.plusMonths(2)).build());
-        backdate("clients", carlos.getId(), Instant.now().minus(35, ChronoUnit.DAYS));
+        backdate("clients", carlos.getId(), Instant.now(clock).minus(35, ChronoUnit.DAYS));
         testimonialRepository.save(Testimonial.builder().clientId(carlos.getId()).authorName("Carlos R.")
                 .planName(basic.getName()).rating(5)
                 .content("En un mes he cambiado mis hábitos por completo. El seguimiento es cercano y muy profesional.")

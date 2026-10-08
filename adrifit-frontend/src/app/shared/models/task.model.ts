@@ -44,6 +44,18 @@ export interface ReviewScheduleItem {
 export interface DailyJobResult {
   subscriptionsProcessed: number;
   reviewTasksCreated: number;
+  paymentRemindersSent: number;
+  reviewRemindersSent: number;
+  /** Renewals or steps that failed (the rest still ran); they are retried on the next run. */
+  errors: number;
+}
+
+/** Warning for a daily run where something failed, or null when everything went fine. */
+export function dailyJobErrors(result: DailyJobResult): string | null {
+  if (!result.errors) return null;
+  return result.errors === 1
+    ? 'Una parte de las tareas diarias no se ha podido completar. Se reintentará en la próxima ejecución.'
+    : `${result.errors} partes de las tareas diarias no se han podido completar. Se reintentarán en la próxima ejecución.`;
 }
 
 export const TASK_TYPE_LABEL: Record<TaskType, string> = {

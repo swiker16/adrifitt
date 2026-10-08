@@ -1,4 +1,7 @@
 spring:
+  # The simulated payment gateway (adrifit.payments.mode=test) only starts in the local and test profiles.
+  profiles:
+    active: test
   datasource:
     url: "jdbc:h2:mem:adrifit;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH"
     driver-class-name: org.h2.Driver

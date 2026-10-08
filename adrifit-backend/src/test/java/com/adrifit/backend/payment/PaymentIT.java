@@ -32,6 +32,15 @@ class PaymentIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void simulatedGateway_offersCardBizumAndTransfer() {
+        ResponseEntity<Map<String, Object>> methods = get("/api/payments/methods", client);
+
+        assertThat(methods.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(methods.getBody()).containsEntry("gatewayMode", "test")
+                .containsEntry("methods", List.of("CARD", "BIZUM", "TRANSFER"));
+    }
+
+    @Test
     void clientSeesOwnPendingCharge() {
         ResponseEntity<List<Map<String, Object>>> mine = getList("/api/payments/me", client);
 

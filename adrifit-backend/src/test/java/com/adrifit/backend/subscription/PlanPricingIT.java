@@ -58,9 +58,12 @@ class PlanPricingIT extends AbstractIntegrationTest {
         assertThat(((Number) get("/api/dashboard/trainer", trainer).getBody().get("monthlyRecurringRevenue")).doubleValue())
                 .isEqualTo(85.0);
 
-        // Renewals keep the special price.
-        jdbc.update("UPDATE subscriptions SET renewal_date = ? WHERE client_id = ?", LocalDate.now(), clientId);
-        jdbc.update("UPDATE payments SET status = 'CANCELLED' WHERE client_id = ?", clientId);
+        // Renewals keep the special price. The first charge is moved one month back, as if that period had
+        // already gone by (each period is charged only once).
+        LocalDate today = LocalDate.now();
+        jdbc.update("UPDATE subscriptions SET renewal_date = ? WHERE client_id = ?", today, clientId);
+        jdbc.update("UPDATE payments SET status = 'CANCELLED', period_start = ?, period_end = ? WHERE client_id = ?",
+                today.minusMonths(1), today, clientId);
         post("/api/jobs/daily/run", Map.of(), trainer);
         assertThat(pendingAmount(clientId)).isEqualByComparingTo("85");
     }

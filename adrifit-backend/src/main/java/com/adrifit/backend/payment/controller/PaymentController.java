@@ -4,6 +4,7 @@ import com.adrifit.backend.payment.domain.PaymentStatus;
 import com.adrifit.backend.payment.dto.PaymentDtos.BizumPaymentRequest;
 import com.adrifit.backend.payment.dto.PaymentDtos.CardPaymentRequest;
 import com.adrifit.backend.payment.dto.PaymentDtos.CreatePaymentRequest;
+import com.adrifit.backend.payment.dto.PaymentDtos.PaymentMethodsResponse;
 import com.adrifit.backend.payment.dto.PaymentDtos.PaymentResponse;
 import com.adrifit.backend.payment.dto.PaymentDtos.PaymentSummaryResponse;
 import com.adrifit.backend.payment.dto.PaymentDtos.TrainerNoteRequest;
@@ -51,6 +52,13 @@ public class PaymentController {
     @PreAuthorize("hasRole('TRAINER')")
     public ResponseEntity<PaymentResponse> create(@Valid @RequestBody CreatePaymentRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(paymentService.create(request));
+    }
+
+    /** How clients can pay from the app (without a real gateway, only bank transfer). */
+    @GetMapping("/api/payments/methods")
+    @PreAuthorize("hasAnyRole('TRAINER','CLIENT')")
+    public ResponseEntity<PaymentMethodsResponse> methods() {
+        return ResponseEntity.ok(paymentService.methods());
     }
 
     /** Where clients pay by bank transfer (the trainer's account). */

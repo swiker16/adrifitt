@@ -3,6 +3,7 @@ package com.adrifit.backend.video.service;
 import com.adrifit.backend.common.security.JwtProperties;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
@@ -21,14 +22,16 @@ public class VideoLinkSigner {
     static final Duration TTL = Duration.ofHours(3);
 
     private final SecretKeySpec key;
+    private final Clock clock;
 
-    public VideoLinkSigner(JwtProperties jwt) {
+    public VideoLinkSigner(JwtProperties jwt, Clock clock) {
+        this.clock = clock;
         // Derived from the JWT secret with a purpose prefix: stable across restarts, never equal to it.
         this.key = new SecretKeySpec(("video-link:" + jwt.getSecret()).getBytes(StandardCharsets.UTF_8), "HmacSHA256");
     }
 
     public Instant expiry() {
-        return Instant.now().plus(TTL);
+        return Instant.now(clock).plus(TTL);
     }
 
     public String sign(long videoId, long expiresEpochSecond) {
@@ -43,7 +46,7 @@ public class VideoLinkSigner {
     }
 
     public boolean isValid(long videoId, long expiresEpochSecond, String signature) {
-        if (signature == null || Instant.now().getEpochSecond() > expiresEpochSecond) {
+        if (signature == null || Instant.now(clock).getEpochSecond() > expiresEpochSecond) {
             return false;
         }
         return MessageDigest.isEqual(sign(videoId, expiresEpochSecond).getBytes(StandardCharsets.UTF_8),

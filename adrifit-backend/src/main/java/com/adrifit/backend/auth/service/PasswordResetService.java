@@ -11,6 +11,7 @@ import com.adrifit.backend.email.service.EmailService;
 import com.adrifit.backend.email.service.EmailTemplates;
 import com.adrifit.backend.user.domain.User;
 import com.adrifit.backend.user.repository.UserRepository;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayDeque;
@@ -46,9 +47,12 @@ public class PasswordResetService {
     private final EmailService emailService;
     private final EmailTemplates templates;
     private final Map<String, Deque<Instant>> attempts = new ConcurrentHashMap<>();
+    private final Clock clock;
 
     public PasswordResetService(UserRepository users, ClientRepository clients, PasswordEncoder passwordEncoder,
-                                AuthService authService, EmailService emailService, EmailTemplates templates) {
+                                AuthService authService, EmailService emailService, EmailTemplates templates,
+                                Clock clock) {
+        this.clock = clock;
         this.users = users;
         this.clients = clients;
         this.passwordEncoder = passwordEncoder;
@@ -74,7 +78,7 @@ public class PasswordResetService {
         User user = found.get();
         String token = SecureTokens.generate();
         user.setResetTokenHash(SecureTokens.hash(token));
-        user.setResetExpiresAt(Instant.now().plus(VALIDITY));
+        user.setResetExpiresAt(Instant.now(clock).plus(VALIDITY));
         users.save(user);
         Optional<Client> client = clients.findByUserId(user.getId());
         String firstName = client.map(Client::getFirstName).orElse(user.getUsername());
@@ -115,14 +119,14 @@ public class PasswordResetService {
         }
         User user = users.findByResetTokenHash(SecureTokens.hash(token))
                 .orElseThrow(() -> new ResourceNotFoundException("Este enlace no es válido o ya se ha usado. Pide uno nuevo."));
-        if (user.getResetExpiresAt() == null || user.getResetExpiresAt().isBefore(Instant.now())) {
+        if (user.getResetExpiresAt() == null || user.getResetExpiresAt().isBefore(Instant.now(clock))) {
             throw new BusinessException("Este enlace ha caducado (dura 1 hora). Pide uno nuevo desde «¿Has olvidado tu contraseña?».");
         }
         return user;
     }
 
     private boolean allowed(String key, int max) {
-        Instant now = Instant.now();
+        Instant now = Instant.now(clock);
         Deque<Instant> times = attempts.computeIfAbsent(key, k -> new ArrayDeque<>());
         synchronized (times) {
             while (!times.isEmpty() && times.peekFirst().isBefore(now.minus(Duration.ofHours(1)))) {

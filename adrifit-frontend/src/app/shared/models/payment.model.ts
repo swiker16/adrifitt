@@ -37,6 +37,15 @@ export interface BankDetails {
   example: boolean;
 }
 
+/**
+ * How clients can pay from the app. Without a real gateway (production default) only `TRANSFER`:
+ * Tarjeta and Bizum must be shown only when they are listed here (otherwise the server refuses them).
+ */
+export interface PaymentMethods {
+  gatewayMode: string;
+  methods: PaymentMethod[];
+}
+
 export interface PaymentSummary {
   pendingCount: number;
   pendingAmount: number;

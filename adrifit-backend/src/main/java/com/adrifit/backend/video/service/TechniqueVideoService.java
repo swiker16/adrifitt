@@ -18,6 +18,7 @@ import com.adrifit.backend.video.dto.VideoDtos.VideoResponse;
 import com.adrifit.backend.video.repository.TechniqueVideoRepository;
 import java.io.IOException;
 import java.io.InputStream;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
@@ -50,6 +51,7 @@ public class TechniqueVideoService {
     private final ApplicationEventPublisher events;
     private final long maxBytes;
     private final SpaceGuard spaceGuard;
+    private final Clock clock;
 
     public TechniqueVideoService(TechniqueVideoRepository repository,
                                  ClientRepository clientRepository,
@@ -58,7 +60,9 @@ public class TechniqueVideoService {
                                  VideoLinkSigner signer,
                                  ApplicationEventPublisher events,
                                  @Value("${adrifit.videos.max-size-mb:200}") long maxSizeMb,
-                                 SpaceGuard spaceGuard) {
+                                 SpaceGuard spaceGuard,
+                                 Clock clock) {
+        this.clock = clock;
         this.spaceGuard = spaceGuard;
         this.repository = repository;
         this.clientRepository = clientRepository;
@@ -165,7 +169,7 @@ public class TechniqueVideoService {
             throw new BusinessException("Solo se corrigen los vídeos enviados por el cliente");
         }
         video.setFeedback(feedback.trim());
-        video.setReviewedAt(Instant.now());
+        video.setReviewedAt(Instant.now(clock));
         video.setClientSeenAt(null);
         repository.save(video);
         events.publishEvent(new VideoReviewed(video.getClientId(), video.getExerciseName()));
@@ -176,7 +180,7 @@ public class TechniqueVideoService {
     @Transactional
     public void markSeenByCurrentClient() {
         Long clientId = clientService.getCurrentClientId();
-        Instant now = Instant.now();
+        Instant now = Instant.now(clock);
         repository.findByClientIdOrderByCreatedAtDesc(clientId).stream()
                 .filter(TechniqueVideoService::isNewForClient)
                 .forEach(v -> v.setClientSeenAt(now));

@@ -11,6 +11,7 @@ import com.adrifit.backend.user.domain.Role;
 import com.adrifit.backend.user.domain.User;
 import com.adrifit.backend.user.repository.UserRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -39,6 +40,7 @@ public class PushNotificationService {
     private final VapidKeyService vapidKeys;
     private final ObjectMapper objectMapper;
     private final boolean enabled;
+    private final Clock clock;
 
     public PushNotificationService(PushSubscriptionRepository repository,
                                    UserRepository userRepository,
@@ -46,7 +48,9 @@ public class PushNotificationService {
                                    WebPushSender sender,
                                    VapidKeyService vapidKeys,
                                    ObjectMapper objectMapper,
-                                   @Value("${adrifit.push.enabled:true}") boolean enabled) {
+                                   @Value("${adrifit.push.enabled:true}") boolean enabled,
+                                   Clock clock) {
+        this.clock = clock;
         this.repository = repository;
         this.userRepository = userRepository;
         this.clientRepository = clientRepository;
@@ -128,7 +132,7 @@ public class PushNotificationService {
                 int status = sender.send(sub.getEndpoint(), sub.getP256dh(), sub.getAuth(), payload);
                 if (status >= 200 && status < 300) {
                     sub.setFailureCount(0);
-                    sub.setLastSuccessAt(Instant.now());
+                    sub.setLastSuccessAt(Instant.now(clock));
                     repository.save(sub);
                     delivered++;
                 } else if (status == 404 || status == 410) {

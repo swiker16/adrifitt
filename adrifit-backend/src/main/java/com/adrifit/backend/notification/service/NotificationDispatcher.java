@@ -18,6 +18,7 @@ import com.adrifit.backend.notification.event.NotificationEvents.VideoReviewed;
 import com.adrifit.backend.notification.event.NotificationEvents.VideoUploaded;
 import com.adrifit.backend.report.event.ReportReviewedEvent;
 import com.adrifit.backend.user.domain.Role;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import org.slf4j.Logger;
@@ -38,8 +39,10 @@ public class NotificationDispatcher {
 
     private final PushNotificationService push;
     private final ClientRepository clientRepository;
+    private final Clock clock;
 
-    public NotificationDispatcher(PushNotificationService push, ClientRepository clientRepository) {
+    public NotificationDispatcher(PushNotificationService push, ClientRepository clientRepository, Clock clock) {
+        this.clock = clock;
         this.push = push;
         this.clientRepository = clientRepository;
     }
@@ -101,7 +104,7 @@ public class NotificationDispatcher {
     @TransactionalEventListener(fallbackExecution = true)
     public void onReviewDue(ReviewDue e) {
         safely(() -> {
-            String when = e.reviewDate().isAfter(LocalDate.now()) ? "mañana (" + e.reviewDate().format(DATE) + ")" : "hoy";
+            String when = e.reviewDate().isAfter(LocalDate.now(clock)) ? "mañana (" + e.reviewDate().format(DATE) + ")" : "hoy";
             push.sendToClient(e.clientId(), new PushMessage("📅 Toca revisión",
                     "Tu revisión es " + when + ". Envía tus fotos y tu peso para que tu entrenador ajuste el plan.",
                     "/client/report", "review"));

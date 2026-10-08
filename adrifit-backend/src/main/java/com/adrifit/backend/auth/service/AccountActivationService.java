@@ -8,6 +8,7 @@ import com.adrifit.backend.common.security.SecureTokens;
 import com.adrifit.backend.lead.dto.LeadDtos.ActivationInfo;
 import com.adrifit.backend.user.domain.User;
 import com.adrifit.backend.user.repository.UserRepository;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -27,9 +28,12 @@ public class AccountActivationService {
     private final ClientRepository clientRepository;
     private final PasswordEncoder passwordEncoder;
     private final AuthService authService;
+    private final Clock clock;
 
     public AccountActivationService(UserRepository userRepository, ClientRepository clientRepository,
-                                    PasswordEncoder passwordEncoder, AuthService authService) {
+                                    PasswordEncoder passwordEncoder, AuthService authService,
+                                    Clock clock) {
+        this.clock = clock;
         this.userRepository = userRepository;
         this.clientRepository = clientRepository;
         this.passwordEncoder = passwordEncoder;
@@ -41,7 +45,7 @@ public class AccountActivationService {
     public String issue(User user) {
         String token = SecureTokens.generate();
         user.setActivationTokenHash(SecureTokens.hash(token));
-        user.setActivationExpiresAt(Instant.now().plus(VALIDITY));
+        user.setActivationExpiresAt(Instant.now(clock).plus(VALIDITY));
         userRepository.save(user);
         return token;
     }
@@ -77,7 +81,7 @@ public class AccountActivationService {
         }
         User user = userRepository.findByActivationTokenHash(SecureTokens.hash(token))
                 .orElseThrow(() -> new ResourceNotFoundException("Este enlace no es válido o ya se ha usado"));
-        if (user.getActivationExpiresAt() == null || user.getActivationExpiresAt().isBefore(Instant.now())) {
+        if (user.getActivationExpiresAt() == null || user.getActivationExpiresAt().isBefore(Instant.now(clock))) {
             throw new BusinessException("Este enlace ha caducado. Pide a tu entrenador que te envíe uno nuevo.");
         }
         return user;

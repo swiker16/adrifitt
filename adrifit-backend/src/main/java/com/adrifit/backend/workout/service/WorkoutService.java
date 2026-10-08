@@ -18,6 +18,7 @@ import com.adrifit.backend.workout.dto.WorkoutResponse;
 import com.adrifit.backend.workout.mapper.WorkoutMapper;
 import com.adrifit.backend.workout.repository.ClientWorkoutRepository;
 import com.adrifit.backend.workout.repository.WorkoutRepository;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -37,6 +38,7 @@ public class WorkoutService {
     private final UserService userService;
     private final SubscriptionService subscriptionService;
     private final com.adrifit.backend.common.space.SpaceGuard spaceGuard;
+    private final Clock clock;
 
     public WorkoutService(WorkoutRepository workoutRepository,
                           ClientWorkoutRepository clientWorkoutRepository,
@@ -44,7 +46,9 @@ public class WorkoutService {
                           ClientService clientService,
                           UserService userService,
                           SubscriptionService subscriptionService,
-                          com.adrifit.backend.common.space.SpaceGuard spaceGuard) {
+                          com.adrifit.backend.common.space.SpaceGuard spaceGuard,
+                          Clock clock) {
+        this.clock = clock;
         this.spaceGuard = spaceGuard;
         this.workoutRepository = workoutRepository;
         this.clientWorkoutRepository = clientWorkoutRepository;
@@ -189,7 +193,7 @@ public class WorkoutService {
 
         clientWorkoutRepository.findByClientIdAndActiveTrue(clientId).ifPresent(cw -> {
             cw.setActive(false);
-            cw.setEndDate(LocalDate.now());
+            cw.setEndDate(LocalDate.now(clock));
             clientWorkoutRepository.save(cw);
         });
 

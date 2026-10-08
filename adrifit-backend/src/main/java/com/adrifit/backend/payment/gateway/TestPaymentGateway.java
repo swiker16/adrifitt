@@ -1,12 +1,12 @@
 package com.adrifit.backend.payment.gateway;
 
+import com.adrifit.backend.payment.domain.PaymentMethod;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.YearMonth;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.stereotype.Component;
 
 /**
  * Simulated gateway: validates the data like a real one would, but never moves money.
@@ -18,9 +18,10 @@ import org.springframework.stereotype.Component;
  *   <li>4000 0000 0000 9995 → insufficient funds</li>
  * </ul>
  * Bizum: any Spanish mobile (6xx/7xx) is approved except 600 000 000, which is rejected.
+ *
+ * <p>It approves payments that never happen, so it only runs in the local and test profiles
+ * (PAYMENTS_MODE=test, see {@link PaymentGatewayConfig}).
  */
-@Component
-@ConditionalOnProperty(name = "adrifit.payments.mode", havingValue = "test", matchIfMissing = true)
 public class TestPaymentGateway implements PaymentGateway {
 
     private static final Logger log = LoggerFactory.getLogger(TestPaymentGateway.class);
@@ -28,6 +29,17 @@ public class TestPaymentGateway implements PaymentGateway {
     public static final String DECLINED_CARD = "4000000000000002";
     public static final String NO_FUNDS_CARD = "4000000000009995";
     public static final String REJECTED_BIZUM_PHONE = "600000000";
+
+    private final Clock clock;
+
+    public TestPaymentGateway(Clock clock) {
+        this.clock = clock;
+    }
+
+    @Override
+    public boolean supports(PaymentMethod method) {
+        return method == PaymentMethod.CARD || method == PaymentMethod.BIZUM;
+    }
 
     @Override
     public GatewayResult chargeCard(CardDetails card, BigDecimal amount, String currency, String description) {
@@ -42,7 +54,7 @@ public class TestPaymentGateway implements PaymentGateway {
             return GatewayResult.failed("La fecha de caducidad no es válida", brand, last4);
         }
         int year = card.expYear() < 100 ? 2000 + card.expYear() : card.expYear();
-        if (YearMonth.of(year, card.expMonth()).isBefore(YearMonth.now())) {
+        if (YearMonth.of(year, card.expMonth()).isBefore(YearMonth.now(clock))) {
             return GatewayResult.failed("La tarjeta está caducada", brand, last4);
         }
         if (card.cvc() == null || !card.cvc().matches("\\d{3,4}")) {

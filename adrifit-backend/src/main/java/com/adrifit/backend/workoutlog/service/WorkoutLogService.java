@@ -24,6 +24,7 @@ import com.adrifit.backend.workoutlog.dto.WorkoutLogDtos.WorkoutLogResponse;
 import com.adrifit.backend.workoutlog.repository.WorkoutLogRepository;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -53,11 +54,14 @@ public class WorkoutLogService {
     private final ClientWorkoutRepository clientWorkoutRepository;
     private final ClientService clientService;
     private final WorkoutMapper workoutMapper;
+    private final Clock clock;
 
     public WorkoutLogService(WorkoutLogRepository repository,
                              ClientWorkoutRepository clientWorkoutRepository,
                              ClientService clientService,
-                             WorkoutMapper workoutMapper) {
+                             WorkoutMapper workoutMapper,
+                             Clock clock) {
+        this.clock = clock;
         this.repository = repository;
         this.clientWorkoutRepository = clientWorkoutRepository;
         this.clientService = clientService;
@@ -287,7 +291,7 @@ public class WorkoutLogService {
     }
 
     private void validateDate(LocalDate date) {
-        if (date.isAfter(LocalDate.now())) {
+        if (date.isAfter(LocalDate.now(clock))) {
             throw new BusinessException("No puedes registrar entrenamientos en fechas futuras");
         }
     }

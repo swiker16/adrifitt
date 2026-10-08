@@ -21,6 +21,7 @@ import com.adrifit.backend.subscription.event.SubscriptionChargeEvent;
 import com.adrifit.backend.subscription.event.SubscriptionClosedEvent;
 import com.adrifit.backend.subscription.mapper.SubscriptionMapper;
 import com.adrifit.backend.subscription.repository.SubscriptionRepository;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -32,10 +33,15 @@ import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Subscriptions are monthly: a new period starts every month on {@code renewalDate}, and each
+ * Subscriptions are billed every month, quarter, half-year or year: a new period starts on
+ * {@code renewalDate} (counted from {@code billingAnchorDate}, see {@link BillingCalendar}), and each
  * period generates a charge (see payment module). Only one subscription per client is "current"
  * ({@code active=true}); the rest are history.
  */
@@ -55,6 +61,10 @@ public class SubscriptionService {
     private final ApplicationEventPublisher events;
     private final EmailService emailService;
     private final EmailTemplates emailTemplates;
+    private final Clock clock;
+    /** Renewals: one transaction per subscription, whatever the caller does. */
+    private final TransactionTemplate renewalTransaction;
+    private final TransactionTemplate readTransaction;
 
     public SubscriptionService(SubscriptionRepository subscriptionRepository,
                                SubscriptionMapper subscriptionMapper,
@@ -62,7 +72,14 @@ public class SubscriptionService {
                                PlanService planService,
                                ApplicationEventPublisher events,
                                EmailService emailService,
-                               EmailTemplates emailTemplates) {
+                               EmailTemplates emailTemplates,
+                               Clock clock,
+                               PlatformTransactionManager transactionManager) {
+        this.clock = clock;
+        this.renewalTransaction = new TransactionTemplate(transactionManager);
+        this.renewalTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        this.readTransaction = new TransactionTemplate(transactionManager);
+        this.readTransaction.setReadOnly(true);
         this.subscriptionRepository = subscriptionRepository;
         this.subscriptionMapper = subscriptionMapper;
         this.clientService = clientService;
@@ -110,14 +127,17 @@ public class SubscriptionService {
     public SubscriptionResponse updateStatus(Long clientId, SubscriptionStatus status) {
         clientService.getEntityById(clientId);
         Subscription current = getActiveOrThrow(clientId);
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(clock);
         switch (status) {
             case ACTIVE -> {
                 current.setStatus(SubscriptionStatus.ACTIVE);
                 current.setCancelAtPeriodEnd(false);
                 current.setCancelledAt(null);
                 if (current.getRenewalDate().isBefore(today)) {
+                    // Reactivated after its renewal date: a new period starts today and the next ones
+                    // are counted from today.
                     current.setRenewalDate(today);
+                    current.setBillingAnchorDate(today);
                 }
             }
             case PAUSED -> current.setStatus(SubscriptionStatus.PAUSED);
@@ -180,7 +200,7 @@ public class SubscriptionService {
             throw new BusinessException("La suscripción ya está cancelada");
         }
         sub.setCancelAtPeriodEnd(true);
-        sub.setCancelledAt(Instant.now());
+        sub.setCancelledAt(Instant.now(clock));
         Subscription saved = subscriptionRepository.save(sub);
         events.publishEvent(new com.adrifit.backend.notification.event.NotificationEvents.ClientNotice(client.getId(),
                 "Suscripción cancelada",
@@ -238,39 +258,71 @@ public class SubscriptionService {
 
     /**
      * Rolls over every ACTIVE subscription whose period ended: either closes it (cancelled by the
-     * client) or opens the next monthly period and publishes its charge.
-     *
-     * @return number of subscriptions processed
+     * client) or opens the next periods and publishes their charges. Each subscription is renewed in
+     * its own transaction: one that fails is logged and rolled back, the rest go on.
      */
-    @Transactional
-    public int processRenewals(LocalDate today) {
-        List<Subscription> due = subscriptionRepository
-                .findByStatusAndRenewalDateLessThanEqualOrderByRenewalDateAsc(SubscriptionStatus.ACTIVE, today);
-        for (Subscription sub : due) {
-            if (sub.isCancelAtPeriodEnd()) {
-                close(sub, sub.getRenewalDate());
-                subscriptionRepository.save(sub);
-                events.publishEvent(new com.adrifit.backend.notification.event.NotificationEvents.ClientNotice(sub.getClientId(),
-                        "Tu suscripción ha finalizado",
-                        "Tu plan " + sub.getPlan().getName() + " ha terminado. ¡Te esperamos de vuelta cuando quieras!",
-                        "/client/subscription", "subscription"));
-                continue;
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public RenewalRun processRenewals(LocalDate today) {
+        // In a transaction like every query, so a trainer's manual run stays in his space.
+        List<Long> due = readTransaction.execute(status -> subscriptionRepository
+                .findByStatusAndRenewalDateLessThanEqualOrderByRenewalDateAsc(SubscriptionStatus.ACTIVE, today)
+                .stream().map(Subscription::getId).toList());
+        int processed = 0;
+        int failed = 0;
+        for (Long id : due) {
+            try {
+                if (Boolean.TRUE.equals(renewalTransaction.execute(status -> renew(id, today)))) {
+                    processed++;
+                }
+            } catch (RuntimeException ex) {
+                failed++;
+                log.error("Renewal of subscription {} failed (rolled back, the others go on)", id, ex);
             }
-            int renewals = 0;
-            while (!sub.getRenewalDate().isAfter(today) && renewals < MAX_RENEWALS_PER_RUN) {
-                LocalDate periodStart = sub.getRenewalDate();
-                LocalDate periodEnd = periodStart.plusMonths(sub.getBillingPeriod().months());
-                sub.setRenewalDate(periodEnd);
-                events.publishEvent(new SubscriptionChargeEvent(sub.getClientId(), sub.getId(),
-                        sub.getPlan().getName(), sub.effectivePrice(), periodStart, periodEnd));
-                renewals++;
-            }
+        }
+        if (processed > 0 || failed > 0) {
+            log.info("Processed {} subscription renewals ({} failed)", processed, failed);
+        }
+        return new RenewalRun(processed, failed);
+    }
+
+    /** Renewals of one daily run: subscriptions renewed or closed, and those that failed. */
+    public record RenewalRun(int processed, int failed) {
+    }
+
+    /** @return false when the subscription no longer needs it (changed since it was listed). */
+    private boolean renew(Long id, LocalDate today) {
+        Subscription sub = subscriptionRepository.findById(id).orElse(null);
+        if (sub == null || sub.getStatus() != SubscriptionStatus.ACTIVE || sub.getRenewalDate().isAfter(today)) {
+            return false;
+        }
+        if (sub.isCancelAtPeriodEnd()) {
+            close(sub, sub.getRenewalDate());
             subscriptionRepository.save(sub);
+            events.publishEvent(new com.adrifit.backend.notification.event.NotificationEvents.ClientNotice(sub.getClientId(),
+                    "Tu suscripción ha finalizado",
+                    "Tu plan " + sub.getPlan().getName() + " ha terminado. ¡Te esperamos de vuelta cuando quieras!",
+                    "/client/subscription", "subscription"));
+            return true;
         }
-        if (!due.isEmpty()) {
-            log.info("Processed {} subscription renewals", due.size());
+        BillingPeriod period = sub.getBillingPeriod();
+        if (!BillingCalendar.isOnSchedule(sub.getBillingAnchorDate(), period, sub.getRenewalDate())) {
+            // Only after a manual change in the database: periods are counted from this renewal on, so
+            // the next one is a whole period away.
+            log.warn("Subscription {}: renewal date {} is not on the schedule of its anchor {}; re-anchored to it",
+                    sub.getId(), sub.getRenewalDate(), sub.getBillingAnchorDate());
+            sub.setBillingAnchorDate(sub.getRenewalDate());
         }
-        return due.size();
+        int renewals = 0;
+        while (!sub.getRenewalDate().isAfter(today) && renewals < MAX_RENEWALS_PER_RUN) {
+            LocalDate periodStart = sub.getRenewalDate();
+            LocalDate periodEnd = BillingCalendar.nextRenewalAfter(sub.getBillingAnchorDate(), period, periodStart);
+            sub.setRenewalDate(periodEnd);
+            events.publishEvent(new SubscriptionChargeEvent(sub.getClientId(), sub.getId(),
+                    sub.getPlan().getName(), sub.effectivePrice(), periodStart, periodEnd));
+            renewals++;
+        }
+        subscriptionRepository.save(sub);
+        return true;
     }
 
     @EventListener
@@ -286,7 +338,7 @@ public class SubscriptionService {
         if (customPrice == null && plan.priceFor(period) == null) {
             throw new BusinessException("El plan " + plan.getName() + " no tiene modalidad " + period.label());
         }
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(clock);
         subscriptionRepository.findByClientIdAndActiveTrue(client.getId()).ifPresent(current -> {
             close(current, today);
             subscriptionRepository.save(current);
@@ -297,7 +349,8 @@ public class SubscriptionService {
                 .clientId(client.getId())
                 .plan(plan)
                 .startDate(today)
-                .renewalDate(today.plusMonths(period.months()))
+                .billingAnchorDate(today)
+                .renewalDate(BillingCalendar.periodStart(today, period, 1))
                 .billingPeriod(period)
                 .customPrice(customPrice)
                 .customPriceNote(customPriceNote)
@@ -315,7 +368,7 @@ public class SubscriptionService {
         sub.setActive(false);
         sub.setStatus(SubscriptionStatus.CANCELLED);
         if (sub.getCancelledAt() == null) {
-            sub.setCancelledAt(Instant.now());
+            sub.setCancelledAt(Instant.now(clock));
         }
         events.publishEvent(new SubscriptionClosedEvent(sub.getClientId(), sub.getId()));
     }

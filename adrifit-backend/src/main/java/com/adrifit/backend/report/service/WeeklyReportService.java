@@ -20,6 +20,7 @@ import com.adrifit.backend.photo.service.ProgressPhotoService;
 import com.adrifit.backend.report.event.ReportReviewedEvent;
 import com.adrifit.backend.report.mapper.WeeklyReportMapper;
 import com.adrifit.backend.report.repository.WeeklyReportRepository;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import org.springframework.context.ApplicationEventPublisher;
@@ -40,6 +41,7 @@ public class WeeklyReportService {
     private final ProgressPhotoService photoService;
     private final com.adrifit.backend.subscription.repository.SubscriptionRepository subscriptions;
     private final com.adrifit.backend.common.space.SpaceGuard spaceGuard;
+    private final Clock clock;
 
     public static final int MIN_PHOTOS = 4;
     public static final int MAX_PHOTOS = 6;
@@ -52,7 +54,9 @@ public class WeeklyReportService {
                                ApplicationEventPublisher events,
                                ProgressPhotoService photoService,
                                com.adrifit.backend.subscription.repository.SubscriptionRepository subscriptions,
-                               com.adrifit.backend.common.space.SpaceGuard spaceGuard) {
+                               com.adrifit.backend.common.space.SpaceGuard spaceGuard,
+                               Clock clock) {
+        this.clock = clock;
         this.spaceGuard = spaceGuard;
         this.photoService = photoService;
         this.subscriptions = subscriptions;
@@ -110,7 +114,7 @@ public class WeeklyReportService {
                 .measurementsJson(reportMapper.writeMeasurements(measures))
                 .build());
         List<PhotoResponse> stored = photoService.storeForReport(client.getId(), report.getId(), photos,
-                java.time.LocalDate.now());
+                java.time.LocalDate.now(clock));
         events.publishEvent(new com.adrifit.backend.notification.event.NotificationEvents.ReportSubmitted(
                 client.getId(), report.getId()));
         return reportMapper.toResponse(report, stored);
@@ -211,7 +215,7 @@ public class WeeklyReportService {
         boolean firstReview = report.getStatus() != ReportStatus.REVIEWED;
         report.setCoachFeedback(request.coachFeedback());
         report.setStatus(ReportStatus.REVIEWED);
-        report.setReviewedAt(Instant.now());
+        report.setReviewedAt(Instant.now(clock));
         WeeklyReport saved = reportRepository.save(report);
 
         Client client = report.getClient();

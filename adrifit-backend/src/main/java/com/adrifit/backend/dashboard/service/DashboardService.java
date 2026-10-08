@@ -39,11 +39,11 @@ import com.adrifit.backend.workoutlog.repository.WorkoutLogRepository;
 import com.adrifit.backend.workoutlog.service.WorkoutLogService;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
-import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
@@ -62,8 +62,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional(readOnly = true)
 public class DashboardService {
-
-    private static final ZoneId ZONE = ZoneId.systemDefault();
 
     private final ClientRepository clientRepository;
     private final ClientService clientService;
@@ -84,6 +82,7 @@ public class DashboardService {
     private final TestimonialRepository testimonialRepository;
     private final TechniqueVideoService videoService;
     private final LeadService leadService;
+    private final Clock clock;
 
     public DashboardService(ClientRepository clientRepository,
                             ClientService clientService,
@@ -103,7 +102,9 @@ public class DashboardService {
                             ProgressPhotoService photoService,
                             TestimonialRepository testimonialRepository,
                             TechniqueVideoService videoService,
-                            LeadService leadService) {
+                            LeadService leadService,
+                            Clock clock) {
+        this.clock = clock;
         this.clientRepository = clientRepository;
         this.clientService = clientService;
         this.clientMapper = clientMapper;
@@ -128,11 +129,11 @@ public class DashboardService {
     // ── Trainer ─────────────────────────────────────────────────────────────
 
     public TrainerDashboardResponse getTrainerDashboard() {
-        LocalDate today = LocalDate.now();
-        Instant weekStart = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).atStartOfDay(ZONE).toInstant();
+        LocalDate today = LocalDate.now(clock);
+        Instant weekStart = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).atStartOfDay(clock.getZone()).toInstant();
         Instant weekEnd = weekStart.plus(7, ChronoUnit.DAYS);
-        Instant monthStart = today.withDayOfMonth(1).atStartOfDay(ZONE).toInstant();
-        Instant now = Instant.now();
+        Instant monthStart = today.withDayOfMonth(1).atStartOfDay(clock.getZone()).toInstant();
+        Instant now = Instant.now(clock);
 
         Map<Long, Client> clients = clientRepository.findAll().stream()
                 .collect(Collectors.toMap(Client::getId, Function.identity()));
@@ -281,9 +282,9 @@ public class DashboardService {
     // ── Business overview ───────────────────────────────────────────────────
 
     public BusinessOverviewResponse getBusinessOverview() {
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(clock);
         YearMonth thisMonth = YearMonth.from(today);
-        Instant now = Instant.now();
+        Instant now = Instant.now(clock);
 
         List<Subscription> activeSubs = subscriptionRepository.findByStatus(SubscriptionStatus.ACTIVE);
         long paused = subscriptionRepository.countByStatus(SubscriptionStatus.PAUSED);
@@ -291,7 +292,7 @@ public class DashboardService {
                 SubscriptionStatus.CANCELLED, today.minusDays(30), today);
         BigDecimal mrr = activeSubs.stream().map(Subscription::monthlyEquivalent).reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        Instant from12 = thisMonth.minusMonths(11).atDay(1).atStartOfDay(ZONE).toInstant();
+        Instant from12 = thisMonth.minusMonths(11).atDay(1).atStartOfDay(clock.getZone()).toInstant();
         List<Payment> paid12 = paymentRepository.findByStatusAndPaidAtBetween(PaymentStatus.PAID, from12, now);
         List<Payment> refunded12 = paymentRepository.findByStatus(PaymentStatus.REFUNDED).stream()
                 .filter(p -> p.getPaidAt() != null && !p.getPaidAt().isBefore(from12)).toList();
@@ -301,7 +302,7 @@ public class DashboardService {
             byMonth.put(thisMonth.minusMonths(i), new ArrayList<>());
         }
         for (Payment p : paid12) {
-            YearMonth ym = YearMonth.from(LocalDate.ofInstant(p.getPaidAt(), ZONE));
+            YearMonth ym = YearMonth.from(LocalDate.ofInstant(p.getPaidAt(), clock.getZone()));
             byMonth.computeIfPresent(ym, (k, list) -> {
                 list.add(p);
                 return list;
@@ -338,7 +339,7 @@ public class DashboardService {
         }
         for (Client c : clientRepository.findAll()) {
             if (c.getCreatedAt() != null) {
-                newClients.computeIfPresent(YearMonth.from(LocalDate.ofInstant(c.getCreatedAt(), ZONE)), (k, v) -> v + 1);
+                newClients.computeIfPresent(YearMonth.from(LocalDate.ofInstant(c.getCreatedAt(), clock.getZone())), (k, v) -> v + 1);
             }
         }
 
@@ -364,7 +365,7 @@ public class DashboardService {
     public ClientDashboardResponse getClientDashboard() {
         Client client = clientService.getCurrentClient();
         Long clientId = client.getId();
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(clock);
 
         List<WeeklyReportResponse> reports = reportService.findByClientId(clientId);
         WeeklyReportResponse latest = reports.isEmpty() ? null : reports.get(0);

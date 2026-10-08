@@ -28,6 +28,7 @@ import com.adrifit.backend.diet.repository.ClientDietRepository;
 import com.adrifit.backend.diet.repository.DietRepository;
 import com.adrifit.backend.user.service.UserService;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -52,13 +53,16 @@ public class DietService {
     private final ClientService clientService;
     private final UserService userService;
     private final com.adrifit.backend.common.space.SpaceGuard spaceGuard;
+    private final Clock clock;
 
     public DietService(DietRepository dietRepository,
                        ClientDietRepository clientDietRepository,
                        DietMapper dietMapper,
                        ClientService clientService,
                        UserService userService,
-                       com.adrifit.backend.common.space.SpaceGuard spaceGuard) {
+                       com.adrifit.backend.common.space.SpaceGuard spaceGuard,
+                       Clock clock) {
+        this.clock = clock;
         this.spaceGuard = spaceGuard;
         this.dietRepository = dietRepository;
         this.clientDietRepository = clientDietRepository;
@@ -273,15 +277,15 @@ public class DietService {
 
         clientDietRepository.findByClient_IdAndActiveTrue(clientId).ifPresent(cd -> {
             cd.setActive(false);
-            cd.setEndDate(LocalDate.now());
+            cd.setEndDate(LocalDate.now(clock));
             clientDietRepository.save(cd);
         });
 
         ClientDiet cd = ClientDiet.builder()
                 .client(client)
                 .diet(diet)
-                .assignedAt(Instant.now())
-                .startDate(request.startDate() != null ? request.startDate() : LocalDate.now())
+                .assignedAt(Instant.now(clock))
+                .startDate(request.startDate() != null ? request.startDate() : LocalDate.now(clock))
                 .active(true)
                 .trainerNotes(request.trainerNotes())
                 .build();

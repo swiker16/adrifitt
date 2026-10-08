@@ -15,6 +15,7 @@ import com.adrifit.backend.subscription.domain.SubscriptionStatus;
 import com.adrifit.backend.subscription.repository.SubscriptionRepository;
 import com.adrifit.backend.user.domain.User;
 import com.adrifit.backend.user.repository.UserRepository;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -57,6 +58,7 @@ public class EmailService {
     private final String from;
     private final org.springframework.jdbc.core.JdbcTemplate jdbc;
     private final com.adrifit.backend.common.space.SpaceGuard spaceGuard;
+    private final Clock clock;
 
     public EmailService(EmailMessageRepository repository,
                         EmailSender sender,
@@ -67,7 +69,9 @@ public class EmailService {
                         PlatformTransactionManager transactionManager,
                         org.springframework.jdbc.core.JdbcTemplate jdbc,
                         com.adrifit.backend.common.space.SpaceGuard spaceGuard,
-                        @Value("${adrifit.mail.from:AdriFitt <no-reply@adrifitt.app>}") String from) {
+                        @Value("${adrifit.mail.from:AdriFitt <no-reply@adrifitt.app>}") String from,
+                        Clock clock) {
+        this.clock = clock;
         this.jdbc = jdbc;
         this.spaceGuard = spaceGuard;
         this.repository = repository;
@@ -150,7 +154,7 @@ public class EmailService {
             try {
                 sender.deliver(from, message.getToAddress(), message.getSubject(), htmlBody);
                 message.setStatus("test".equals(sender.mode()) ? EmailStatus.TEST_CAPTURED : EmailStatus.SENT);
-                message.setSentAt(Instant.now());
+                message.setSentAt(Instant.now(clock));
             } catch (RuntimeException ex) {
                 log.warn("Email {} to {} failed: {}", emailId, message.getToAddress(), ex.getMessage());
                 message.setStatus(EmailStatus.FAILED);

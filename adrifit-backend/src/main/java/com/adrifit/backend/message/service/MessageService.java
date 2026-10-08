@@ -15,6 +15,7 @@ import com.adrifit.backend.subscription.service.SubscriptionService;
 import com.adrifit.backend.user.domain.Role;
 import com.adrifit.backend.user.domain.User;
 import com.adrifit.backend.user.service.UserService;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -44,13 +45,16 @@ public class MessageService {
     private final SubscriptionService subscriptionService;
     private final UserService userService;
     private final org.springframework.context.ApplicationEventPublisher events;
+    private final Clock clock;
 
     public MessageService(MessageRepository repository,
                           ClientService clientService,
                           ClientRepository clientRepository,
                           SubscriptionService subscriptionService,
                           UserService userService,
-                          org.springframework.context.ApplicationEventPublisher events) {
+                          org.springframework.context.ApplicationEventPublisher events,
+                          Clock clock) {
+        this.clock = clock;
         this.events = events;
         this.repository = repository;
         this.clientService = clientService;
@@ -81,7 +85,7 @@ public class MessageService {
     @Transactional
     public void markMineRead() {
         Client client = clientService.getCurrentClient();
-        repository.markRead(client.getId(), Role.TRAINER, Instant.now());
+        repository.markRead(client.getId(), Role.TRAINER, Instant.now(clock));
     }
 
     public long countMyUnread() {
@@ -154,7 +158,7 @@ public class MessageService {
 
     @Transactional
     public void markClientConversationRead(Long clientId) {
-        repository.markRead(clientId, Role.CLIENT, Instant.now());
+        repository.markRead(clientId, Role.CLIENT, Instant.now(clock));
     }
 
     public long countTrainerUnread() {

@@ -10,3 +10,6 @@ spring:
 adrifit:
   seed:
     demo-data: ${SEED_DEMO_DATA:true}
+  payments:
+    # Local demo: simulated card/Bizum gateway (only allowed in the local and test profiles).
+    mode: ${PAYMENTS_MODE:test}

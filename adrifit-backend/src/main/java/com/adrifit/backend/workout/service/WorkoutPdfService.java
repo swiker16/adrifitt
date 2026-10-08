@@ -23,6 +23,7 @@ import com.lowagie.text.pdf.PdfPTable;
 import com.lowagie.text.pdf.PdfWriter;
 import java.awt.Color;
 import java.io.ByteArrayOutputStream;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -47,8 +48,10 @@ public class WorkoutPdfService {
     private final WorkoutService workoutService;
     private final ClientService clientService;
     private final WorkoutMapper workoutMapper;
+    private final Clock clock;
 
-    public WorkoutPdfService(WorkoutService workoutService, ClientService clientService, WorkoutMapper workoutMapper) {
+    public WorkoutPdfService(WorkoutService workoutService, ClientService clientService, WorkoutMapper workoutMapper, Clock clock) {
+        this.clock = clock;
         this.workoutService = workoutService;
         this.clientService = clientService;
         this.workoutMapper = workoutMapper;
@@ -108,7 +111,7 @@ public class WorkoutPdfService {
             doc.add(title);
 
             Font metaFont = FontFactory.getFont(FontFactory.HELVETICA, 10, GRAY);
-            String date = LocalDate.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+            String date = LocalDate.now(clock).format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
             Paragraph meta = new Paragraph(
                     "Cliente: " + client.getFirstName() + " " + client.getLastName()
                     + "   ·   Generado: " + date, metaFont);

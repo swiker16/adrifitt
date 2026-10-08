@@ -11,8 +11,8 @@ import com.adrifit.backend.subscription.dto.AssignPlanRequest;
 import com.adrifit.backend.subscription.dto.SubscriptionResponse;
 import com.adrifit.backend.subscription.service.SubscriptionService;
 import com.adrifit.backend.user.repository.UserRepository;
+import java.time.Clock;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,13 +29,16 @@ public class ClientOnboardingService {
     private final EmailTemplates emailTemplates;
     private final AccountActivationService activationService;
     private final UserRepository userRepository;
+    private final Clock clock;
 
     public ClientOnboardingService(ClientService clientService,
                                    SubscriptionService subscriptionService,
                                    EmailService emailService,
                                    EmailTemplates emailTemplates,
                                    AccountActivationService activationService,
-                                   UserRepository userRepository) {
+                                   UserRepository userRepository,
+                                   Clock clock) {
+        this.clock = clock;
         this.clientService = clientService;
         this.subscriptionService = subscriptionService;
         this.emailService = emailService;
@@ -65,7 +68,7 @@ public class ClientOnboardingService {
         Client client = clientService.getEntityById(clientId);
         var user = userRepository.findById(client.getUserId()).orElseThrow();
         String token = activationService.issue(user);
-        LocalDate expiresOn = LocalDate.now(ZoneId.of("Europe/Madrid")).plusDays(AccountActivationService.VALIDITY.toDays());
+        LocalDate expiresOn = LocalDate.now(clock).plusDays(AccountActivationService.VALIDITY.toDays());
         emailService.sendToClient(clientId, EmailType.ACCOUNT_ACTIVATION, "Activa tu cuenta de AdriFitt",
                 emailTemplates.accountActivation(client.getFirstName(), username, planName,
                         emailTemplates.link("/activar/" + token), expiresOn, personalMessage));

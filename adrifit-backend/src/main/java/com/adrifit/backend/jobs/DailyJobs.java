@@ -1,9 +1,14 @@
 package com.adrifit.backend.jobs;
 
+import com.adrifit.backend.common.config.ClockConfig;
+import com.adrifit.backend.common.exception.BusinessException;
 import com.adrifit.backend.payment.service.PaymentService;
 import com.adrifit.backend.subscription.service.SubscriptionService;
+import com.adrifit.backend.subscription.service.SubscriptionService.RenewalRun;
 import com.adrifit.backend.task.service.TaskService;
+import java.time.Clock;
 import java.time.LocalDate;
+import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -11,8 +16,12 @@ import org.springframework.stereotype.Component;
 
 /**
  * Daily housekeeping: subscription renewals (monthly charges / end of cancelled subscriptions)
- * and periodic review reminders. Runs on {@code adrifit.jobs.daily-cron} and can also be launched
- * by the trainer from the app.
+ * and periodic review reminders. Runs on {@code adrifit.jobs.daily-cron} (Spanish time) and can also
+ * be launched by the trainer from the app; never twice at the same time ({@link JobLock}).
+ *
+ * <p>Each step runs on its own: one that fails is logged and the next ones still run (payment and
+ * review reminders go out even if a renewal fails), and each subscription is renewed in its own
+ * transaction.
  */
 @Component
 public class DailyJobs {
@@ -22,33 +31,59 @@ public class DailyJobs {
     private final SubscriptionService subscriptionService;
     private final TaskService taskService;
     private final PaymentService paymentService;
+    private final JobLock lock;
+    private final Clock clock;
 
-    public DailyJobs(SubscriptionService subscriptionService, TaskService taskService, PaymentService paymentService) {
+    public DailyJobs(SubscriptionService subscriptionService, TaskService taskService, PaymentService paymentService,
+                     JobLock lock, Clock clock) {
         this.subscriptionService = subscriptionService;
         this.taskService = taskService;
         this.paymentService = paymentService;
+        this.lock = lock;
+        this.clock = clock;
     }
 
-    @Scheduled(cron = "${adrifit.jobs.daily-cron:0 0 6 * * *}")
+    @Scheduled(cron = "${adrifit.jobs.daily-cron:0 0 6 * * *}", zone = ClockConfig.ZONE)
     public void scheduledRun() {
         try {
-            run(LocalDate.now());
+            if (lock.runExclusively(() -> runSteps(LocalDate.now(clock))).isEmpty()) {
+                log.warn("Daily jobs skipped: another run is still in progress");
+            }
         } catch (RuntimeException ex) {
             log.error("Daily jobs failed", ex);
         }
     }
 
+    /** Runs the daily jobs for {@code today}; refused (409) while another run is in progress. */
     public DailyJobResult run(LocalDate today) {
-        int renewals = subscriptionService.processRenewals(today);
-        int reviewReminders = taskService.remindUpcomingReviews(today);
-        int reviews = taskService.generateReviewTasks(today);
-        int reminders = paymentService.remindOverdue(today);
-        log.info("Daily jobs done: {} renewals, {} review tasks, {} review reminders, {} payment reminders",
-                renewals, reviews, reviewReminders, reminders);
-        return new DailyJobResult(renewals, reviews, reminders, reviewReminders);
+        return lock.runExclusively(() -> runSteps(today)).orElseThrow(() -> new BusinessException(
+                "Las tareas diarias ya se están ejecutando. Espera un momento y vuelve a intentarlo."));
     }
 
+    private DailyJobResult runSteps(LocalDate today) {
+        int[] failedSteps = {0};
+        RenewalRun renewals = step("renewals", failedSteps, () -> subscriptionService.processRenewals(today), new RenewalRun(0, 0));
+        int reviewReminders = step("review reminders", failedSteps, () -> taskService.remindUpcomingReviews(today), 0);
+        int reviews = step("review tasks", failedSteps, () -> taskService.generateReviewTasks(today), 0);
+        int reminders = step("payment reminders", failedSteps, () -> paymentService.remindOverdue(today), 0);
+        int errors = renewals.failed() + failedSteps[0];
+        log.info("Daily jobs done: {} renewals, {} review tasks, {} review reminders, {} payment reminders, {} errors",
+                renewals.processed(), reviews, reviewReminders, reminders, errors);
+        return new DailyJobResult(renewals.processed(), reviews, reminders, reviewReminders, errors);
+    }
+
+    private static <T> T step(String name, int[] failedSteps, Supplier<T> step, T fallback) {
+        try {
+            return step.get();
+        } catch (RuntimeException ex) {
+            failedSteps[0]++;
+            log.error("Daily jobs: step '{}' failed, going on with the next ones", name, ex);
+            return fallback;
+        }
+    }
+
+    /** {@code errors}: subscriptions whose renewal failed plus steps that failed (details in the log). */
     public record DailyJobResult(int subscriptionsProcessed, int reviewTasksCreated, int paymentRemindersSent,
-                                 int reviewRemindersSent) {
+                                 int reviewRemindersSent, int errors) {
     }
 }

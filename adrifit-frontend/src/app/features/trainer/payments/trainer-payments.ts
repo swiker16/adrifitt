@@ -15,6 +15,7 @@ import {
   PaymentStatus,
   PaymentSummary,
 } from '../../../shared/models/payment.model';
+import { dailyJobErrors } from '../../../shared/models/task.model';
 import { isoDate } from '../../../shared/utils/download';
 
 type StatusFilter = PaymentStatus | 'ALL';
@@ -260,6 +261,8 @@ export class TrainerPayments {
         this.notify.success(
           `Renovaciones procesadas: ${r.subscriptionsProcessed} · Revisiones creadas: ${r.reviewTasksCreated}`,
         );
+        const failed = dailyJobErrors(r);
+        if (failed) this.notify.error(failed);
         this.load();
         this.loadSummary();
       },

@@ -152,6 +152,9 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <configuration>
+                    <!-- Tests run in the business time zone (ClockConfig), so their "today" is the app's
+                         whatever the machine or CI zone is. -->
+                    <argLine>-Duser.timezone=Europe/Madrid</argLine>
                     <includes>
                         <include>**/*Test.java</include>
                         <include>**/*Tests.java</include>

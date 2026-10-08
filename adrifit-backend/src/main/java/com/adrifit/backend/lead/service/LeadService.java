@@ -32,10 +32,10 @@ import com.adrifit.backend.user.domain.Role;
 import com.adrifit.backend.user.domain.User;
 import com.adrifit.backend.user.repository.UserRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.EnumSet;
@@ -56,7 +56,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class LeadService {
 
     static final Duration QUESTIONNAIRE_VALIDITY = Duration.ofDays(14);
-    private static final ZoneId ZONE = ZoneId.of("Europe/Madrid");
     /** Contact form submissions allowed per IP and hour (spam protection). */
     private static final int MAX_PER_HOUR = 10;
     private static final EnumSet<LeadStatus> OPEN =
@@ -80,6 +79,7 @@ public class LeadService {
     private final com.adrifit.backend.lead.questionnaire.QuestionnaireTemplateService questionnaireTemplates;
     private final String notifyEmail;
     private final Map<String, Deque<Instant>> submissionsByIp = new ConcurrentHashMap<>();
+    private final Clock clock;
 
     public LeadService(LeadRepository repository, PlanRepository planRepository, UserRepository userRepository,
                        ClientRepository clientRepository, SubscriptionRepository subscriptionRepository,
@@ -90,7 +90,9 @@ public class LeadService {
                        com.adrifit.backend.common.space.SpaceContext space,
                        com.adrifit.backend.common.space.SpaceGuard spaceGuard,
                        com.adrifit.backend.lead.questionnaire.QuestionnaireTemplateService questionnaireTemplates,
-                       @Value("${adrifit.leads.notify-email:}") String notifyEmail) {
+                       @Value("${adrifit.leads.notify-email:}") String notifyEmail,
+                       Clock clock) {
+        this.clock = clock;
         this.spaceGuard = spaceGuard;
         this.questionnaires = questionnaires;
         this.questionnaireTemplates = questionnaireTemplates;
@@ -145,7 +147,7 @@ public class LeadService {
                 .preferredPlanId(planId)
                 .sex(request.sex())
                 .status(LeadStatus.NEW)
-                .consentAt(Instant.now())
+                .consentAt(Instant.now(clock))
                 .build());
 
         emailService.queue(null, email, lead.fullName(), EmailType.LEAD_RECEIVED, "Hemos recibido tu solicitud",
@@ -189,8 +191,8 @@ public class LeadService {
         if (lead.getSex() == null) {
             lead.setSex(clean.sex());
         }
-        lead.setQuestionnaireCompletedAt(Instant.now());
-        lead.setHealthConsentAt(Instant.now());
+        lead.setQuestionnaireCompletedAt(Instant.now(clock));
+        lead.setHealthConsentAt(Instant.now(clock));
         lead.setStatus(LeadStatus.QUESTIONNAIRE_COMPLETED);
         // The link stays readable ("ya lo has enviado") until the decision, but accepts no more answers.
         repository.save(lead);
@@ -235,9 +237,9 @@ public class LeadService {
             throw new BusinessException("Solo se envía el cuestionario a solicitudes nuevas o pendientes de responder");
         }
         String token = SecureTokens.generate();
-        Instant expires = Instant.now().plus(QUESTIONNAIRE_VALIDITY);
+        Instant expires = Instant.now(clock).plus(QUESTIONNAIRE_VALIDITY);
         lead.setQuestionnaireTokenHash(SecureTokens.hash(token));
-        lead.setQuestionnaireSentAt(Instant.now());
+        lead.setQuestionnaireSentAt(Instant.now(clock));
         lead.setQuestionnaireExpiresAt(expires);
         lead.setStatus(LeadStatus.QUESTIONNAIRE_SENT);
         lead.setQuestionnaireTemplate(template != null ? template : suggestedTemplate(lead));
@@ -246,7 +248,7 @@ public class LeadService {
         emailService.queue(null, lead.getEmail(), lead.fullName(), EmailType.QUESTIONNAIRE_INVITE,
                 "Cuéntanos más sobre ti · AdriFitt",
                 templates.questionnaireInvite(lead.getFirstName(), templates.link("/cuestionario/" + token),
-                        LocalDate.ofInstant(expires, ZONE), message));
+                        LocalDate.ofInstant(expires, clock.getZone()), message));
         return toDetail(lead);
     }
 
@@ -259,7 +261,7 @@ public class LeadService {
         lead.setStatus(LeadStatus.REJECTED);
         lead.setQuestionnaireTokenHash(null);
         lead.setDecisionMessage(blankToNull(message));
-        lead.setDecidedAt(Instant.now());
+        lead.setDecidedAt(Instant.now(clock));
         repository.save(lead);
         emailService.queue(null, lead.getEmail(), lead.fullName(), EmailType.LEAD_REJECTED, "Sobre tu solicitud en AdriFitt",
                 templates.leadRejected(lead.getFirstName(), message));
@@ -295,13 +297,13 @@ public class LeadService {
             clientRepository.save(c);
         });
         photos.copyToClient(lead.getId(), created.client().id(),
-                lead.getQuestionnaireCompletedAt() != null ? LocalDate.ofInstant(lead.getQuestionnaireCompletedAt(), ZONE) : LocalDate.now());
+                lead.getQuestionnaireCompletedAt() != null ? LocalDate.ofInstant(lead.getQuestionnaireCompletedAt(), clock.getZone()) : LocalDate.now(clock));
 
         lead.setStatus(LeadStatus.ACCEPTED);
         lead.setQuestionnaireTokenHash(null);
         lead.setClientId(created.client().id());
         lead.setDecisionMessage(blankToNull(request.message()));
-        lead.setDecidedAt(Instant.now());
+        lead.setDecidedAt(Instant.now(clock));
         repository.save(lead);
         return toDetail(lead);
     }
@@ -373,7 +375,7 @@ public class LeadService {
 
     private void rateLimit(String ip) {
         String key = ip == null ? "?" : ip;
-        Instant cutoff = Instant.now().minus(Duration.ofHours(1));
+        Instant cutoff = Instant.now(clock).minus(Duration.ofHours(1));
         Deque<Instant> times = submissionsByIp.computeIfAbsent(key, k -> new ArrayDeque<>());
         synchronized (times) {
             while (!times.isEmpty() && times.peekFirst().isBefore(cutoff)) {
@@ -382,7 +384,7 @@ public class LeadService {
             if (times.size() >= MAX_PER_HOUR) {
                 throw new BusinessException("Has enviado demasiadas solicitudes. Inténtalo más tarde.");
             }
-            times.addLast(Instant.now());
+            times.addLast(Instant.now(clock));
         }
     }
 
@@ -403,8 +405,8 @@ public class LeadService {
         return repository.findByQuestionnaireTokenHash(SecureTokens.hash(token)).orElse(null);
     }
 
-    private static boolean isExpired(Lead lead) {
-        return lead.getQuestionnaireExpiresAt() != null && lead.getQuestionnaireExpiresAt().isBefore(Instant.now());
+    private boolean isExpired(Lead lead) {
+        return lead.getQuestionnaireExpiresAt() != null && lead.getQuestionnaireExpiresAt().isBefore(Instant.now(clock));
     }
 
     private Lead getOrThrow(Long id) {

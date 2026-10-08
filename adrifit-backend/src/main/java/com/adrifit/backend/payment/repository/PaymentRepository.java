@@ -3,6 +3,7 @@ package com.adrifit.backend.payment.repository;
 import com.adrifit.backend.payment.domain.Payment;
 import com.adrifit.backend.payment.domain.PaymentStatus;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 
@@ -23,4 +24,6 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
     List<Payment> findByStatus(PaymentStatus status);
 
     List<Payment> findByClientId(Long clientId);
+
+    boolean existsBySubscriptionIdAndPeriodStart(Long subscriptionId, LocalDate periodStart);
 }

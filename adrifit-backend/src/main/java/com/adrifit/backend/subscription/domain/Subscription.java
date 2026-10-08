@@ -14,6 +14,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -58,6 +59,13 @@ public class Subscription {
     @Column(name = "renewal_date", nullable = false)
     private LocalDate renewalDate;
 
+    /**
+     * Day the billing periods are counted from (see BillingCalendar): the start date, or the day the
+     * trainer reactivated it after its renewal date had passed. Renewals stay on its day of the month.
+     */
+    @Column(name = "billing_anchor_date", nullable = false)
+    private LocalDate billingAnchorDate;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private SubscriptionStatus status;
@@ -98,6 +106,13 @@ public class Subscription {
     @LastModifiedDate
     @Column(name = "updated_at")
     private Instant updatedAt;
+
+    @PrePersist
+    void defaultBillingAnchor() {
+        if (billingAnchorDate == null) {
+            billingAnchorDate = startDate;
+        }
+    }
 
     /** Amount charged every billing period (special price if any, else the plan price). */
     public java.math.BigDecimal effectivePrice() {

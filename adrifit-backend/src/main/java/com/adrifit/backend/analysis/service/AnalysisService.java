@@ -16,6 +16,7 @@ import com.adrifit.backend.common.storage.FileStorageService;
 import com.adrifit.backend.user.service.UserService;
 import java.io.IOException;
 import java.io.InputStream;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
@@ -41,13 +42,16 @@ public class AnalysisService {
     private final ClientService clientService;
     private final UserService userService;
     private final SpaceGuard spaceGuard;
+    private final Clock clock;
 
     public AnalysisService(ClientAnalysisRepository repository,
                            FileStorageService storage,
                            AnalysisMapper mapper,
                            ClientService clientService,
                            UserService userService,
-                           SpaceGuard spaceGuard) {
+                           SpaceGuard spaceGuard,
+                           Clock clock) {
+        this.clock = clock;
         this.spaceGuard = spaceGuard;
         this.repository = repository;
         this.storage = storage;
@@ -76,7 +80,7 @@ public class AnalysisService {
                 .contentType("application/pdf")
                 .fileSize(file.getSize())
                 .storageProvider(storage.providerName())
-                .uploadedAt(Instant.now())
+                .uploadedAt(Instant.now(clock))
                 .status(AnalysisStatus.UPLOADED)
                 .active(true)
                 .build();
@@ -155,7 +159,7 @@ public class AnalysisService {
         ClientAnalysis a = getActiveOrThrow(analysisId);
         assertTrainerAccessToClient(a.getClientId());
         a.setStatus(AnalysisStatus.REVIEWED);
-        a.setReviewedAt(Instant.now());
+        a.setReviewedAt(Instant.now(clock));
         a.setReviewedByUserId(userService.getCurrentUser().getId());
         if (request.trainerInternalNote() != null) {
             a.setTrainerInternalNote(request.trainerInternalNote());

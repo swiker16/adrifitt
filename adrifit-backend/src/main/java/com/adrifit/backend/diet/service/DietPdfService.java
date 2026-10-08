@@ -29,8 +29,8 @@ import com.lowagie.text.pdf.PdfWriter;
 import java.awt.Color;
 import java.io.ByteArrayOutputStream;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -49,10 +49,13 @@ public class DietPdfService {
     private final ClientService clientService;
     private final ClientDietRepository clientDietRepository;
     private final SubscriptionService subscriptionService;
+    private final Clock clock;
 
     public DietPdfService(ClientService clientService,
                           ClientDietRepository clientDietRepository,
-                          SubscriptionService subscriptionService) {
+                          SubscriptionService subscriptionService,
+                          Clock clock) {
+        this.clock = clock;
         this.clientService = clientService;
         this.clientDietRepository = clientDietRepository;
         this.subscriptionService = subscriptionService;
@@ -117,9 +120,9 @@ public class DietPdfService {
         doc.add(title);
 
         Font metaFont = FontFactory.getFont(FontFactory.HELVETICA, 10, GRAY);
-        String date = LocalDate.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+        String date = LocalDate.now(clock).format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
         String assignedStr = cd.getAssignedAt() != null
-                ? LocalDate.ofInstant(cd.getAssignedAt(), ZoneId.systemDefault())
+                ? LocalDate.ofInstant(cd.getAssignedAt(), clock.getZone())
                     .format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
                 : "—";
         doc.add(new Paragraph("Cliente: " + client.getFirstName() + " " + client.getLastName()

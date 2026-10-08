@@ -1,13 +1,18 @@
 package com.adrifit.backend.payment.gateway;
 
+import com.adrifit.backend.payment.domain.PaymentMethod;
 import java.math.BigDecimal;
 
 /**
- * Payment provider abstraction. The platform ships with {@link TestPaymentGateway}
- * (PAYMENTS_MODE=test); a real provider (Stripe, Redsys...) only needs to implement this interface
- * and be activated with its own mode value.
+ * Payment provider abstraction, chosen with PAYMENTS_MODE (see {@link PaymentGatewayConfig}):
+ * {@link TransferOnlyPaymentGateway} (transfer, the default: no card or Bizum) or the simulated
+ * {@link TestPaymentGateway} (test, only in the local and test profiles). A real provider (Stripe,
+ * Redsys...) only needs to implement this interface and be activated with its own mode value.
  */
 public interface PaymentGateway {
+
+    /** The gateway can charge this method (CARD or BIZUM); transfers and cash never go through it. */
+    boolean supports(PaymentMethod method);
 
     GatewayResult chargeCard(CardDetails card, BigDecimal amount, String currency, String description);
 

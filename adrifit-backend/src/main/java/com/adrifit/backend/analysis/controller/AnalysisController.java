@@ -6,6 +6,7 @@ import com.adrifit.backend.analysis.dto.UploadAnalysisRequest;
 import com.adrifit.backend.analysis.service.AnalysisService;
 import java.io.InputStream;
 import java.net.URI;
+import java.time.Clock;
 import java.util.List;
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.http.HttpHeaders;
@@ -26,8 +27,10 @@ import org.springframework.web.multipart.MultipartFile;
 public class AnalysisController {
 
     private final AnalysisService service;
+    private final Clock clock;
 
-    public AnalysisController(AnalysisService service) {
+    public AnalysisController(AnalysisService service, Clock clock) {
+        this.clock = clock;
         this.service = service;
     }
 
@@ -55,7 +58,7 @@ public class AnalysisController {
             throw new com.adrifit.backend.common.exception.BusinessException(
                     "La fecha de la analítica no es válida. Elígela de nuevo en el calendario.");
         }
-        if (date.isAfter(java.time.LocalDate.now())) {
+        if (date.isAfter(java.time.LocalDate.now(clock))) {
             throw new com.adrifit.backend.common.exception.BusinessException("La fecha de la analítica no puede ser futura.");
         }
         UploadAnalysisRequest request = new UploadAnalysisRequest(title.trim(), date, clientComment);

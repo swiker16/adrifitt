@@ -31,6 +31,7 @@ import com.yubico.webauthn.data.UserVerificationRequirement;
 import com.yubico.webauthn.exception.AssertionFailedException;
 import com.yubico.webauthn.exception.RegistrationFailedException;
 import java.security.SecureRandom;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -66,6 +67,7 @@ public class PasskeyService {
 
     private final Map<String, Pending<PublicKeyCredentialCreationOptions>> registrations = new ConcurrentHashMap<>();
     private final Map<String, Pending<AssertionRequest>> assertions = new ConcurrentHashMap<>();
+    private final Clock clock;
 
     private record Pending<T>(T request, Long userId, Instant expiresAt) {
     }
@@ -74,7 +76,9 @@ public class PasskeyService {
                           PasskeyCredentialRepository credentials,
                           UserRepository userRepository,
                           AuthService authService,
-                          ObjectMapper objectMapper) {
+                          ObjectMapper objectMapper,
+                          Clock clock) {
+        this.clock = clock;
         this.relyingParty = relyingParty;
         this.credentials = credentials;
         this.userRepository = userRepository;
@@ -106,7 +110,7 @@ public class PasskeyService {
                 .timeout(120_000L)
                 .build());
         String requestId = UUID.randomUUID().toString();
-        registrations.put(requestId, new Pending<>(options, user.getId(), Instant.now().plus(CEREMONY_TTL)));
+        registrations.put(requestId, new Pending<>(options, user.getId(), Instant.now(clock).plus(CEREMONY_TTL)));
         try {
             return new CeremonyOptions(requestId, publicKey(options.toCredentialsCreateJson()));
         } catch (Exception e) {
@@ -117,7 +121,7 @@ public class PasskeyService {
     @Transactional
     public PasskeyResponse finishRegistration(User user, String requestId, JsonNode credential, String name, String userAgent) {
         Pending<PublicKeyCredentialCreationOptions> pending = registrations.remove(requestId);
-        if (pending == null || pending.expiresAt().isBefore(Instant.now()) || !pending.userId().equals(user.getId())) {
+        if (pending == null || pending.expiresAt().isBefore(Instant.now(clock)) || !pending.userId().equals(user.getId())) {
             throw new BusinessException("La solicitud ha caducado. Vuelve a intentarlo.");
         }
         RegistrationResult result;
@@ -173,7 +177,7 @@ public class PasskeyService {
                 .timeout(120_000L)
                 .build());
         String requestId = UUID.randomUUID().toString();
-        assertions.put(requestId, new Pending<>(request, null, Instant.now().plus(CEREMONY_TTL)));
+        assertions.put(requestId, new Pending<>(request, null, Instant.now(clock).plus(CEREMONY_TTL)));
         try {
             return new CeremonyOptions(requestId, publicKey(request.toCredentialsGetJson()));
         } catch (Exception e) {
@@ -184,7 +188,7 @@ public class PasskeyService {
     @Transactional
     public AuthResponse finishAssertion(String requestId, JsonNode credential) {
         Pending<AssertionRequest> pending = assertions.remove(requestId);
-        if (pending == null || pending.expiresAt().isBefore(Instant.now())) {
+        if (pending == null || pending.expiresAt().isBefore(Instant.now(clock))) {
             throw new BadCredentialsException("expired");
         }
         AssertionResult result;
@@ -206,7 +210,7 @@ public class PasskeyService {
                 .orElseThrow(() -> new BadCredentialsException("passkey"));
         stored.setSignatureCount(result.getSignatureCount());
         stored.setBackedUp(result.isBackedUp());
-        stored.setLastUsedAt(Instant.now());
+        stored.setLastUsedAt(Instant.now(clock));
         credentials.save(stored);
         User user = userRepository.findById(stored.getUserId()).orElseThrow(() -> new BadCredentialsException("passkey"));
         return authService.issueToken(user);
@@ -219,7 +223,7 @@ public class PasskeyService {
     }
 
     private void purgeExpired() {
-        Instant now = Instant.now();
+        Instant now = Instant.now(clock);
         registrations.values().removeIf(p -> p.expiresAt().isBefore(now));
         assertions.values().removeIf(p -> p.expiresAt().isBefore(now));
     }

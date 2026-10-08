@@ -88,11 +88,13 @@ adrifit:
     mode: ${MAIL_MODE:test}
     from: ${MAIL_FROM:AdriFitt <no-reply@adrifitt.app>}
   payments:
-    # test -> simulated card/Bizum gateway (no real money is moved).
-    mode: ${PAYMENTS_MODE:test}
+    # transfer -> no payment gateway: clients pay by bank transfer (card and Bizum are refused).
+    # test -> simulated card/Bizum gateway (approves fake payments): only allowed with the local or
+    # test profile, the app refuses to start with it anywhere else. See PaymentGatewayConfig.
+    mode: ${PAYMENTS_MODE:transfer}
     currency: EUR
   jobs:
-    # Daily job: subscription renewals, charges and review reminders.
+    # Daily job: subscription renewals, charges and review reminders (Spanish time, Europe/Madrid).
     daily-cron: ${JOBS_DAILY_CRON:0 0 6 * * *}
   seed:
     # Creates a demo client with routine, diet, reports, logs... (only if it does not exist).
