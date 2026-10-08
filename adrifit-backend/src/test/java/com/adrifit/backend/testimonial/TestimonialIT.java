@@ -67,8 +67,9 @@ class TestimonialIT extends AbstractIntegrationTest {
     }
 
     @Test
-    void reviewsWrittenBeforeApprovalExisted_keepTheirVisibility() {
-        // Rows created before V26 got reviewed_at = created_at: decided, so not pending.
+    void decidedReview_isNotPending_andStaysOnTheLanding() {
+        // A row with reviewed_at, like the ones V26 marks as decided (V26TestimonialsNeedApprovalTest
+        // checks the migration itself).
         String trainer = trainerToken();
         Long clientId = createClient(trainer, "ana", "ana@mail.com", "ana12345");
         jdbc.update("INSERT INTO testimonials (client_id, author_name, rating, content, visible, reviewed_at, created_at) "
