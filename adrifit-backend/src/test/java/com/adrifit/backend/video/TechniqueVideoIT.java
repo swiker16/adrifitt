@@ -81,10 +81,12 @@ class TechniqueVideoIT extends AbstractIntegrationTest {
         assertThat(partial.getStatusCode()).isEqualTo(HttpStatus.PARTIAL_CONTENT);
         assertThat(partial.getBody()).hasSize(100);
         assertThat(partial.getHeaders().getFirst(HttpHeaders.CONTENT_RANGE)).isEqualTo("bytes 0-99/5000");
+        assertThat(partial.getHeaders().getCacheControl()).as("not kept in the browser cache").contains("no-store");
 
         ResponseEntity<byte[]> full = rest.getForEntity(url, byte[].class);
         assertThat(full.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(full.getBody()).isEqualTo(bytes);
+        assertThat(full.getHeaders().getCacheControl()).contains("no-store");
 
         // Tampered or foreign signatures look like a missing video.
         assertThat(rest.getForEntity(url.replace("sig=", "sig=x"), byte[].class).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);

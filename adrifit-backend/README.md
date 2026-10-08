@@ -7,7 +7,7 @@ emails, revisiones y tareas, reseñas e información de negocio.
 ## Stack
 
 - Java 21 · Spring Boot 3.5 · Spring Security + JWT · Spring Data JPA
-- PostgreSQL (producción) · H2 (tests y perfil `local`)
+- PostgreSQL (producción) · H2 (tests y perfil `local`; solo entra en el jar con el perfil Maven `h2`)
 - Flyway (migraciones versionadas) · OpenPDF · Spring Mail
 - Maven (wrapper incluido)
 
@@ -94,7 +94,16 @@ $env:JAVA_HOME="C:\Program Files\Java\jdk-21.0.11"
 .\mvnw.cmd spring-boot:run
 
 # Sin PostgreSQL: H2 en fichero (./data) + datos de demo
-.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local"
+.\mvnw.cmd -Ph2 spring-boot:run "-Dspring-boot.run.profiles=local"
+```
+
+H2 es una dependencia solo de los tests: el jar normal (`.\mvnw.cmd -DskipTests package`, el de producción) no
+la lleva. El perfil Maven `h2` la añade para el modo local (`run.ps1 -Local` ya lo usa). Jar ejecutable con H2
+para una demo sin PostgreSQL:
+
+```powershell
+.\mvnw.cmd -Ph2 -DskipTests package
+java -jar target\adrifit-backend-0.0.1-SNAPSHOT-h2.jar --spring.profiles.active=local
 ```
 
 Configuración privada: copia `.env.example` a `.env` (git lo ignora) y rellena `DB_PASSWORD` y `JWT_SECRET`;
@@ -129,6 +138,9 @@ Los clientes de demo usan `DEMO_PASSWORD` (o una aleatoria que aparece en el log
 ```powershell
 .\mvnw.cmd test
 ```
+
+GitHub Actions (`.github/workflows/ci.yml`) ejecuta `./mvnw verify` (Java 21) y la build de producción del
+front (`npm ci` + `ng build`) en cada push y pull request.
 
 Tests de integración (`*IT`) con Spring Boot + H2 en modo PostgreSQL, aplicando las mismas migraciones
 Flyway que producción: auth, clientes, suscripciones, cobros, mensajería, workout log, fotos,
@@ -184,6 +196,8 @@ cada cliente. Ambos reciben notificación push.
   corta duración** (HMAC, 3 h): `<video>` no puede enviar el JWT y el token no debe ir en URLs.
   El streaming admite peticiones `Range` (206), necesarias para avanzar en el vídeo y para Safari/iOS.
 - Al borrar un cliente se borran sus vídeos. Detrás de un proxy (nginx) sube `client_max_body_size` a 210m.
+- Vídeos, fotos de progreso y fotos del cuestionario se sirven con `Cache-Control: private, no-store`: no se quedan
+  en la caché del navegador al cerrar sesión (la app guarda en memoria las fotos ya vistas durante la sesión).
 
 ## Notificaciones push (PWA)
 

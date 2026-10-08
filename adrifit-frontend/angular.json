@@ -39,7 +39,10 @@
             "allowedCommonJsDependencies": [
               "qrcode",
               "dijkstrajs"
-            ]
+            ],
+            "security": {
+              "autoCsp": true
+            }
           },
           "configurations": {
             "production": {

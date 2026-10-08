@@ -1,10 +1,12 @@
 import { Component, OnDestroy, effect, inject, input, signal, untracked } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Subscription } from 'rxjs';
+import { sessionImages } from '../../core/pwa/api-cache';
 
 /**
  * <img> for API resources that require the Authorization header (progress photos).
  * `src` is the API path returned by the backend, e.g. "/api/photos/3/content".
+ * The API sends them with "no-store"; the ones already shown this session come from memory.
  */
 @Component({
   selector: 'app-secure-img',
@@ -47,8 +49,16 @@ export class SecureImg implements OnDestroy {
       untracked(() => {
         this.release();
         this.failed.set(false);
+        const seen = sessionImages.get(path);
+        if (seen) {
+          this.url.set(URL.createObjectURL(seen));
+          return;
+        }
         this.sub = this.http.get(path, { responseType: 'blob' }).subscribe({
-          next: (blob) => this.url.set(URL.createObjectURL(blob)),
+          next: (blob) => {
+            sessionImages.put(path, blob);
+            this.url.set(URL.createObjectURL(blob));
+          },
           error: () => this.failed.set(true),
         });
       });

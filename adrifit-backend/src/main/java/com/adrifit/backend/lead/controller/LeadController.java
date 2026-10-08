@@ -62,7 +62,8 @@ public class LeadController {
         return ResponseEntity.ok()
                 .contentType(org.springframework.http.MediaType.parseMediaType(content.contentType()))
                 .contentLength(content.size())
-                .header(org.springframework.http.HttpHeaders.CACHE_CONTROL, "private, max-age=3600")
+                // Not kept in the browser cache after logging out (like the progress photos).
+                .header(org.springframework.http.HttpHeaders.CACHE_CONTROL, "private, no-store")
                 .body(content.resource());
     }
 

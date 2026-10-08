@@ -65,9 +65,11 @@ public class ProgressPhotoController {
     @PreAuthorize("hasAnyRole('TRAINER','CLIENT')")
     public ResponseEntity<InputStreamResource> content(@PathVariable Long id) {
         ProgressPhoto photo = service.getAccessible(id);
+        // no-store: body photos must not stay in the browser cache after logging out (the app keeps
+        // them in memory for the session, see secure-img.ts).
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(photo.getContentType()))
-                .header(HttpHeaders.CACHE_CONTROL, "private, max-age=3600")
+                .header(HttpHeaders.CACHE_CONTROL, "private, no-store")
                 .body(new InputStreamResource(service.openContent(photo)));
     }
 

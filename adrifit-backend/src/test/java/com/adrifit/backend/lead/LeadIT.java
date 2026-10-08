@@ -260,8 +260,9 @@ class LeadIT extends AbstractIntegrationTest {
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> photos = (List<Map<String, Object>>) view.get("photos");
         assertThat(photos).hasSize(3);
-        assertThat(rest.exchange((String) photos.get(0).get("url"), HttpMethod.GET, auth(trainer), byte[].class).getStatusCode())
-                .isEqualTo(HttpStatus.OK);
+        ResponseEntity<byte[]> leadPhoto = rest.exchange((String) photos.get(0).get("url"), HttpMethod.GET, auth(trainer), byte[].class);
+        assertThat(leadPhoto.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(leadPhoto.getHeaders().getCacheControl()).as("not kept in the browser cache").contains("no-store");
         assertThat(rest.exchange((String) photos.get(0).get("url"), HttpMethod.GET, auth(null), byte[].class).getStatusCode())
                 .isEqualTo(HttpStatus.UNAUTHORIZED);
 

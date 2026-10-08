@@ -29,8 +29,8 @@
   ],
   "dataGroups": [
     {
-      "name": "public-api",
-      "urls": ["/api/plans", "/api/public/**"],
+      "name": "public-content",
+      "urls": ["/api/public/testimonials", "/api/public/foods/dataset/info"],
       "cacheConfig": { "strategy": "freshness", "maxSize": 20, "maxAge": "1d", "timeout": "4s" }
     }
   ]

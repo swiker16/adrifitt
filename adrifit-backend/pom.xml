@@ -7,7 +7,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>3.5.0</version>
+        <version>3.5.16</version>
         <relativePath/>
     </parent>
 
@@ -94,11 +94,12 @@
             <artifactId>spring-security-test</artifactId>
             <scope>test</scope>
         </dependency>
-        <!-- H2: tests and the "local" profile (run without PostgreSQL) -->
+        <!-- H2: tests only. The "local" Spring profile (run without PostgreSQL) needs the Maven
+             profile "h2", which adds it at runtime: run.ps1 -Local, or mvnw -Ph2 ... -->
         <dependency>
             <groupId>com.h2database</groupId>
             <artifactId>h2</artifactId>
-            <scope>runtime</scope>
+            <scope>test</scope>
         </dependency>
 
         <!-- Web Push (PWA notifications, VAPID + aes128gcm) -->
@@ -113,10 +114,12 @@
             <artifactId>jose4j</artifactId>
             <version>0.9.6</version>
         </dependency>
+        <!-- Bouncy Castle provider for web-push (VapidKeyService): web-push needs one but doesn't
+             declare it, so this is the only copy on the classpath -->
         <dependency>
             <groupId>org.bouncycastle</groupId>
             <artifactId>bcprov-jdk18on</artifactId>
-            <version>1.78.1</version>
+            <version>1.86</version>
         </dependency>
 
         <!-- Passkeys (WebAuthn relying party) -->
@@ -164,5 +167,28 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <!-- H2 at runtime, for the "local" Spring profile (demo without PostgreSQL):
+               run.ps1 -Local
+               mvnw -Ph2 spring-boot:run -Dspring-boot.run.profiles=local
+               mvnw -Ph2 -DskipTests package   (target/adrifit-backend-0.0.1-SNAPSHOT-h2.jar)
+             Production builds (no -Ph2) don't ship H2. The jar gets its own name: Spring Boot keeps an
+             existing repackaged jar when nothing changed, so with the same name a later build without
+             -Ph2 (and without clean) would leave the H2 one in place. -->
+        <profile>
+            <id>h2</id>
+            <build>
+                <finalName>${project.artifactId}-${project.version}-h2</finalName>
+            </build>
+            <dependencies>
+                <dependency>
+                    <groupId>com.h2database</groupId>
+                    <artifactId>h2</artifactId>
+                    <scope>runtime</scope>
+                </dependency>
+            </dependencies>
+        </profile>
+    </profiles>
 
 </project>

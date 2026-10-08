@@ -1,5 +1,7 @@
-# Local profile: runs without PostgreSQL using an H2 file database.
-#   mvnw spring-boot:run -Dspring-boot.run.profiles=local
+# Local profile: runs without PostgreSQL using an H2 file database. H2 is only a test dependency:
+# the Maven profile "h2" adds it at runtime (run.ps1 -Local does it).
+#   mvnw -Ph2 spring-boot:run -Dspring-boot.run.profiles=local
+#   mvnw -Ph2 -DskipTests package   ->  java -jar target/adrifit-backend-0.0.1-SNAPSHOT-h2.jar --spring.profiles.active=local
 spring:
   datasource:
     url: ${DB_URL:jdbc:h2:file:./data/adrifit;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;AUTO_SERVER=TRUE}

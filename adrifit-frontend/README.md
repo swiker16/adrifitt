@@ -26,7 +26,14 @@ npm run build      # dist/adrifit-frontend/browser
 ```
 
 La build de producción incluye el **service worker** (`ngsw-config.json`): la app se puede instalar
-(“Añadir a pantalla de inicio”), arranca sin conexión y cachea la landing y los planes.
+(“Añadir a pantalla de inicio”) y arranca sin conexión. De la API solo guarda datos públicos sin token
+(`/api/public/testimonials` y `/api/public/foods/dataset/info`): nunca los planes (`/api/plans`) ni las páginas con
+token (cuestionario, activación, contraseña). Al cerrar sesión se vacían esas cachés (`core/pwa/api-cache.ts`) y se
+olvidan las fotos que la app guardaba en memoria; la API envía datos, fotos y vídeos con `no-store`, así que la
+caché del navegador no guarda nada de la sesión.
+
+La app deja hacer zoom (pellizcar), también instalada; los campos usan 16 px en pantallas táctiles para que el
+iPhone no amplíe al escribir.
 
 Para probar la PWA completa en local (service worker, notificaciones push, instalación):
 
@@ -35,6 +42,17 @@ npm run start:pwa   # build + http://localhost:4300 con proxy de /api a :8080 (A
 ```
 
 `ng serve` no activa el service worker, así que las notificaciones solo funcionan con la build.
+
+### Content-Security-Policy
+
+`src/index.html` lleva una política para todo (scripts y conexiones solo del propio dominio, Google Fonts,
+imágenes `blob:`/`data:`/https, vídeos `blob:`, service worker, sin `<object>`), y la build de producción añade otra
+solo para scripts (`security.autoCsp` en `angular.json`): los scripts en línea de `index.html` se permiten por su
+hash. Ese script tiene que ir **en una sola línea** (en una copia de Windows los saltos de línea pasan a CRLF y el
+hash que calcula Angular deja de coincidir con el que comprueba el navegador). Si algún día se añade un dominio
+externo (imágenes, API, analítica…), hay que añadirlo a la política de `index.html`. En producción, el proxy puede
+añadir además la cabecera `Content-Security-Policy: frame-ancestors 'none'` (no funciona en `<meta>`) para que nadie
+pueda meter la app en un iframe.
 
 ### Clientes nuevos: solicitud → cuestionario → activación
 

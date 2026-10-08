@@ -128,9 +128,11 @@ public class TechniqueVideoController {
         TechniqueVideo video = service.getBySignedLink(id, exp, sig);
         // iPhone .mov files use an MP4-compatible container: Chrome only plays them announced as video/mp4.
         String type = !download && "video/quicktime".equals(video.getContentType()) ? "video/mp4" : video.getContentType();
+        // no-store: the video must not stay in the browser cache after logging out (seeking still
+        // works, the player asks for ranges).
         ResponseEntity.BodyBuilder response = ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(type))
-                .header(HttpHeaders.CACHE_CONTROL, "private, max-age=3600");
+                .header(HttpHeaders.CACHE_CONTROL, "private, no-store");
         if (download) {
             String key = video.getStorageKey();
             String name = video.getExerciseName().replaceAll("[^\\p{L}\\p{N} _-]", "").trim().replace(' ', '-')

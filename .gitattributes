@@ -1,0 +1,2 @@
+# The Unix Maven wrapper (CI runs ./mvnw on Linux) must keep LF line endings in every checkout.
+adrifit-backend/mvnw text eol=lf

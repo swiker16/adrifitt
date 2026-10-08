@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { Observable, tap } from 'rxjs';
 import { API_BASE_URL } from '../config/api.config';
+import { clearApiDataCaches, sessionImages } from '../pwa/api-cache';
 import {
   AuthResponse,
   ChangePasswordRequest,
@@ -96,6 +97,7 @@ export class AuthService {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
     this._user.set(null);
+    this.forgetSessionData();
     // Expired session: the login screen explains why the user is there.
     this.router.navigateByUrl(expired ? '/login?sesion=caducada' : '/login');
   }
@@ -116,6 +118,8 @@ export class AuthService {
   }
 
   private storeSession(res: AuthResponse): void {
+    // Another account signing in on this device without logging out first.
+    if (this._user()?.userId !== res.userId) this.forgetSessionData();
     localStorage.setItem(TOKEN_KEY, res.token);
     this.saveUser({
       userId: res.userId,
@@ -124,6 +128,12 @@ export class AuthService {
       mustChangePassword: res.mustChangePassword,
       sandbox: res.sandbox === true,
     });
+  }
+
+  /** What a session leaves on the device: photos kept in memory and the service worker's API answers. */
+  private forgetSessionData(): void {
+    sessionImages.clear();
+    void clearApiDataCaches();
   }
 
   private saveUser(user: StoredUser): void {

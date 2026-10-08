@@ -2,29 +2,22 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
+  <!-- Content Security Policy. Production builds add a second, stricter one for scripts (angular.json
+       "security.autoCsp"): only the inline scripts of this page, by their hash, and the app's files
+       they load. Both apply, so here script-src only keeps scripts on this origin. Styles need
+       'unsafe-inline' (Angular adds each component's styles to the page). Images: photos come as
+       blob: and data: URLs, and the email previews show the logo from APP_PUBLIC_URL (https). -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <title>AdriFitt — Entrenamiento personal. Resultados reales.</title>
   <base href="/">
-  <script>
-    // Apply the saved theme before the app loads (no white flash in dark mode). See ThemeService.
-    (function () {
-      var mode = 'system';
-      try { mode = localStorage.getItem('adrifit_theme') || 'system'; } catch (e) {}
-      var dark = mode === 'dark' || (mode === 'system' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
-      document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
-    })();
-    // Keep the browser's install prompt (Android/desktop Chrome, Edge) for our own "Descargar la app" button.
-    window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.__installPrompt = e; });
-    // Installed app: no pinch zoom. Safari ignores user-scalable=no, so its gesture events are cancelled.
-    (function () {
-      var standalone = window.navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
-      if (!standalone) return;
-      ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (t) {
-        document.addEventListener(t, function (e) { e.preventDefault(); }, { passive: false });
-      });
-      document.addEventListener('touchmove', function (e) { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
-    })();
-  </script>
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <!-- Before the app loads: apply the saved theme (no white flash in dark mode, see ThemeService) and keep
+       the browser's install prompt (Android/desktop Chrome, Edge) for our own "Descargar la app" button.
+       Keep the script on ONE line: the build allows it by the hash of its text (CSP), and Angular hashes
+       the text as written in this file; with line breaks a Windows checkout (CRLF) hashes a different
+       text than the browser runs, and the script is blocked. -->
+  <script>(function () { var mode = 'system'; try { mode = localStorage.getItem('adrifit_theme') || 'system'; } catch (e) {} var dark = mode === 'dark' || (mode === 'system' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches); document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light'); })(); window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.__installPrompt = e; });</script>
+  <!-- Zoom allowed (accessibility). Fields use 16 px text on touch screens, so iPhone doesn't zoom in on them. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="Entrenamiento personal online: rutina, dieta, seguimiento y chat con tu entrenador.">
   <meta name="theme-color" content="#080B0F">
   <meta name="mobile-web-app-capable" content="yes">

@@ -30,7 +30,8 @@ if (Test-Path $envFile) {
     Write-Warning 'No hay .env: copia .env.example a .env y rellena DB_PASSWORD y JWT_SECRET.'
 }
 if ($Local) {
-    & .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local"
+    # -Ph2: H2 is only a test dependency; the Maven profile "h2" adds it for this run.
+    & .\mvnw.cmd -Ph2 spring-boot:run "-Dspring-boot.run.profiles=local"
 } else {
     & .\mvnw.cmd spring-boot:run
 }
