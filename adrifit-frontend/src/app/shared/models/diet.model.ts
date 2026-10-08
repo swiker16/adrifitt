@@ -1,8 +1,16 @@
 export interface DietAlternative {
   id: number;
   alternativeName: string;
+  /** Brand / supermarket of the catalog product it was picked from. */
+  brand?: string;
+  supermarket?: string;
   quantity?: number;
   unit?: string;
+  /** Own kcal and macros: shown next to it, never added to the totals. */
+  calories?: number;
+  proteinGrams?: number;
+  carbsGrams?: number;
+  fatGrams?: number;
   notes?: string;
   orderIndex: number;
 }
@@ -10,6 +18,9 @@ export interface DietAlternative {
 export interface DietFood {
   id: number;
   foodName: string;
+  /** Brand / supermarket of the catalog product it was picked from. */
+  brand?: string;
+  supermarket?: string;
   quantity?: number;
   unit?: string;
   calories?: number;
@@ -119,6 +130,8 @@ export interface CreateDietMealRequest {
 export interface CreateDietFoodRequest {
   id?: number;
   foodName: string;
+  brand?: string;
+  supermarket?: string;
   quantity?: number;
   unit?: string;
   calories?: number;
@@ -133,8 +146,14 @@ export interface CreateDietFoodRequest {
 export interface CreateDietAlternativeRequest {
   id?: number;
   alternativeName: string;
+  brand?: string;
+  supermarket?: string;
   quantity?: number;
   unit?: string;
+  calories?: number;
+  proteinGrams?: number;
+  carbsGrams?: number;
+  fatGrams?: number;
   notes?: string;
   orderIndex?: number;
 }
@@ -145,7 +164,7 @@ export interface AssignDietRequest {
   trainerNotes?: string;
 }
 
-/** Result of filling a diet's macros from Open Food Facts. */
+/** Result of filling a diet's macros (foods and alternatives) from the food catalog. */
 export interface DietMacrosResult {
   diet: Diet;
   calculated: number;

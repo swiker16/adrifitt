@@ -1,5 +1,5 @@
 /**
- * Nutrients per 100 g of a food (from Open Food Facts, or deduced from a row that already has macros) and,
+ * Nutrients per 100 g of a food (from the food catalog, or deduced from a row that already has macros) and,
  * when known, the weight of one unit so "ud" can be converted.
  */
 export interface Per100 { kcal: number; protein: number; carbs: number; fat: number; unitGrams?: number | null; }

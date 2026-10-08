@@ -1,5 +1,5 @@
 import { Component, inject } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { AuthService } from '../../../core/auth/auth.service';
 import { QuickNavService } from '../../../core/services/quick-nav.service';
@@ -9,7 +9,7 @@ import { PasswordCard } from '../../../shared/components/password-card';
 /** Client settings: the same as the trainer's, without the bank account. */
 @Component({
   selector: 'app-client-settings',
-  imports: [DeviceSettings, MatIconModule, PasswordCard],
+  imports: [DeviceSettings, MatIconModule, PasswordCard, RouterLink],
   template: `
     <div class="topbar">
       <div>
@@ -48,6 +48,18 @@ import { PasswordCard } from '../../../shared/components/password-card';
             </div>
           </section>
           <app-device-settings class="device-settings" />
+
+          <h2 class="settings-section">Información</h2>
+          <a routerLink="/datos-alimentos" class="block link-block">
+            <header class="block-head">
+              <div class="ico"><mat-icon>restaurant</mat-icon></div>
+              <div>
+                <h3>Acerca de los datos de alimentos</h3>
+                <p>Open Food Facts (ODbL): de dónde salen los alimentos y los macros de tu dieta.</p>
+              </div>
+              <mat-icon class="chev" aria-hidden="true">chevron_right</mat-icon>
+            </header>
+          </a>
         }
       </div>
     </div>

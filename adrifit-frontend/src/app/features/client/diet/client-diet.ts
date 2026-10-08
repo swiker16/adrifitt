@@ -1,5 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { DietService } from '../../../core/services/diet.service';
 import { ClientDiet, DietDay } from '../../../shared/models/diet.model';
@@ -8,7 +9,7 @@ import { saveBlob } from '../../../shared/utils/download';
 
 @Component({
   selector: 'app-client-diet',
-  imports: [DecimalPipe, MatIconModule],
+  imports: [DecimalPipe, MatIconModule, RouterLink],
   templateUrl: './client-diet.html',
   styleUrl: './client-diet.scss',
 })
@@ -30,6 +31,11 @@ export class ClientDietView {
         this.loading.set(false);
       },
     });
+  }
+
+  /** "Hacendado · Mercadona": brand and supermarket of the product the trainer picked. */
+  origin(x: { brand?: string; supermarket?: string }): string {
+    return [x.brand, x.supermarket].filter((v) => !!v).join(' · ');
   }
 
   activeDay(): DietDay | null {

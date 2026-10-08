@@ -45,31 +45,45 @@
 
 .foods { display: flex; flex-direction: column; gap: 8px; }
 .food {
-  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  display: flex; flex-direction: column; gap: 8px;
   padding: 12px 14px; border-radius: var(--radius-md); background: var(--surface-2); border: 1px solid var(--ink-100);
 }
+.food-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .food-main { min-width: 0; flex: 1; }
-.food-name { font-weight: 600; font-size: 0.92rem; }
+.food-name { font-weight: 600; font-size: 0.92rem; overflow-wrap: anywhere; }
 .food-qty { margin-left: 6px; font-weight: 500; font-size: 0.82rem; color: var(--text-muted); }
-.food-note { font-size: 0.82rem; color: var(--text-muted); margin-top: 2px; }
-.alts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.alt-chip {
-  display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px;
-  background: var(--surface); border: 1px solid var(--border); font-size: 0.76rem; color: var(--text-muted);
-  mat-icon { font-size: 14px; width: 14px; height: 14px; color: var(--info); }
+.food-origin {
+  display: flex; align-items: center; gap: 4px; margin-top: 2px; font-size: 0.78rem; color: var(--text-muted); overflow-wrap: anywhere;
+  mat-icon { flex-shrink: 0; font-size: 14px; width: 14px; height: 14px; color: var(--text-subtle); }
 }
+.food-note { font-size: 0.82rem; color: var(--text-muted); margin-top: 2px; }
+/* Alternatives: same layout and macros as the food, indented under it */
+.alt-row { padding: 8px 0 0 12px; border-top: 1px dashed var(--border); }
+.alt-row .food-name { font-weight: 500; font-size: 0.88rem; }
+.alt-icon { font-size: 16px; width: 16px; height: 16px; margin-right: 2px; vertical-align: -3px; color: var(--info); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .food-macros { display: flex; gap: 4px; flex-shrink: 0; }
 .food-macros span {
   min-width: 58px; text-align: center; font-size: 0.68rem; color: var(--text-subtle); font-weight: 600; line-height: 1.25;
   b { display: block; font-family: 'Sora', sans-serif; font-size: 0.88rem; color: var(--text); letter-spacing: -0.02em; }
 }
+.alt-row .food-macros span b { font-size: 0.82rem; color: var(--text-muted); }
+
+/* Where the food data comes from (ODbL attribution) */
+.data-note {
+  display: flex; align-items: flex-start; gap: 8px; margin: 14px 2px 0; font-size: 0.8rem; line-height: 1.5; color: var(--text-subtle);
+  mat-icon { flex-shrink: 0; font-size: 17px; width: 17px; height: 17px; margin-top: 1px; }
+  a { color: var(--text-muted); text-decoration: underline; text-underline-offset: 2px; }
+  a:hover { color: var(--brand-fg); }
+}
 
 @media (max-width: 760px) {
   .meal { padding: 16px; }
   .meal-macros { margin-left: 0; width: 100%; }
-  .food { flex-direction: column; align-items: stretch; gap: 10px; }
+  .food-row { flex-direction: column; align-items: stretch; gap: 10px; }
   .food-macros { display: grid; grid-template-columns: repeat(4, 1fr); padding-top: 10px; border-top: 1px dashed var(--border); }
   .food-macros span { min-width: 0; }
+  .alt-row { padding-left: 8px; }
 }
 @media (max-width: 640px) {
   .topbar-actions > .btn-outline { flex: 1 1 40%; }
