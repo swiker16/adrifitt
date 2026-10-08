@@ -9,12 +9,13 @@ import { apiErrorMessage } from '../../../shared/utils/download';
 import { Workout, WorkoutExercise } from '../../../shared/models/workout.model';
 import { Client } from '../../../shared/models/client.model';
 import { FormsModule } from '@angular/forms';
+import { ExerciseBlocks } from '../../../shared/components/exercise-blocks';
 
 export interface DayGroup { dayNumber: number; dayName: string; exercises: WorkoutExercise[]; }
 
 @Component({
   selector: 'app-workout-details',
-  imports: [RouterLink, DatePipe, NgTemplateOutlet, FormsModule, MatIconModule],
+  imports: [RouterLink, DatePipe, NgTemplateOutlet, FormsModule, MatIconModule, ExerciseBlocks],
   templateUrl: './workout-details.html',
   styleUrl: './workout-details.scss',
 })
