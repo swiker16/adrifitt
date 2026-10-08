@@ -224,7 +224,21 @@ public class GlobalExceptionHandler {
             Map.entry("planId", "Plan"), Map.entry("clientId", "Cliente"), Map.entry("objective", "Objetivo"),
             Map.entry("sets", "Series"), Map.entry("reps", "Repeticiones"), Map.entry("file", "Archivo"),
             Map.entry("files", "Archivos"), Map.entry("photos", "Fotos"), Map.entry("iban", "IBAN"),
-            Map.entry("holder", "Titular"), Map.entry("billingPeriod", "Periodo de pago"), Map.entry("sex", "Sexo"));
+            Map.entry("holder", "Titular"), Map.entry("billingPeriod", "Periodo de pago"), Map.entry("sex", "Sexo"),
+            // Routines: exercises and their blocks (series types)
+            Map.entry("exercises", "Ejercicios"), Map.entry("exerciseName", "Ejercicio"), Map.entry("orderIndex", "Orden"),
+            Map.entry("dayNumber", "Día"), Map.entry("dayName", "Nombre del día"), Map.entry("warmUpSets", "Aproximaciones"),
+            Map.entry("approxReps", "Reps aprox."), Map.entry("muscleGroup", "Grupo muscular"), Map.entry("blocks", "Bloques"),
+            Map.entry("type", "Tipo"), Map.entry("subtitle", "Subtítulo"), Map.entry("rir", "RIR"),
+            Map.entry("restSeconds", "Descanso"), Map.entry("tempoUp", "Tempo concéntrico"), Map.entry("tempoDown", "Tempo excéntrico"),
+            Map.entry("miniSets", "Mini-series"), Map.entry("miniRestSeconds", "Descanso entre mini-series"),
+            Map.entry("sameWeight", "Mismo peso"), Map.entry("rirFinal", "RIR final"), Map.entry("dropPercent", "% de reducción"),
+            Map.entry("drops", "Bajadas"), Map.entry("finalReps", "Reps finales"), Map.entry("activationReps", "Reps de activación"),
+            Map.entry("miniSetCount", "Mini-series por serie"), Map.entry("miniReps", "Reps por mini-serie"),
+            Map.entry("partnerExercise", "Ejercicio B"), Map.entry("partnerReps", "Reps B"),
+            Map.entry("holdSeconds", "Tiempo de contracción"), Map.entry("durationSeconds", "Tiempo"),
+            Map.entry("minReps", "Reps mínimas"), Map.entry("fields", "Campos"), Map.entry("label", "Etiqueta"),
+            Map.entry("value", "Valor"), Map.entry("note", "Nota"));
 
     /** Human name of a request field ("birthDate" → "Fecha de nacimiento", "dayNumber" → "Day number"). */
     static String label(String field) {

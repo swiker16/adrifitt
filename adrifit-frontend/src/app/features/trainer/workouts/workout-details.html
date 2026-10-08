@@ -17,14 +17,13 @@
   <div class="ex-row">
     <span class="ex-num">{{ i + 1 }}</span>
     <div class="ex-main">
-      <div class="ex-name">{{ ex.exerciseName }}</div>
-      @if (ex.notes) { <div class="ex-notes"><mat-icon>notes</mat-icon>{{ ex.notes }}</div> }
-    </div>
-    <div class="ex-stats">
-      <div class="st"><b>{{ ex.sets }}</b><span>Series</span></div>
-      <div class="st"><b>{{ ex.reps ?? '—' }}</b><span>Reps</span></div>
-      <div class="st"><b>{{ ex.warmUpSets || '—' }}</b><span>Aprox.</span></div>
-      <div class="st"><b>{{ ex.approxReps || '—' }}</b><span>Reps aprox.</span></div>
+      <div class="ex-title">
+        <span class="ex-name">{{ ex.exerciseName }}</span>
+        @if (ex.muscleGroup) { <span class="muscle-chip"><mat-icon aria-hidden="true">accessibility_new</mat-icon>{{ ex.muscleGroup }}</span> }
+        <span class="ex-sets" title="Series que registra el cliente (el calentamiento no cuenta)">{{ ex.sets }} {{ ex.sets === 1 ? 'serie' : 'series' }}</span>
+      </div>
+      <app-exercise-blocks [blocks]="ex.blocks" compact [label]="'Bloques de ' + ex.exerciseName" />
+      @if (ex.notes) { <div class="ex-notes"><mat-icon>notes</mat-icon><span>{{ ex.notes }}</span></div> }
     </div>
   </div>
 </ng-template>

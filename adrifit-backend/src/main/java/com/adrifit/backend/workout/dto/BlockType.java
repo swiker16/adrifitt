@@ -1,0 +1,40 @@
+package com.adrifit.backend.workout.dto;
+
+import java.util.Set;
+
+/**
+ * Series type of a block of a routine exercise. Each type uses a subset of the (flat) fields of
+ * {@link ExerciseBlock}; title, subtitle and note are common to all of them. The service drops the
+ * fields a type does not use before storing a block.
+ */
+public enum BlockType {
+    WARMUP("Calentamiento", "sets", "reps", "rir", "restSeconds"),
+    NORMAL("Serie normal", "sets", "reps", "rir", "restSeconds", "tempoUp", "tempoDown"),
+    REST_PAUSE("Rest-pause", "sets", "miniSets", "miniRestSeconds", "sameWeight", "rirFinal", "restSeconds"),
+    DROP_SET("Drop set", "sets", "reps", "dropPercent", "drops", "finalReps", "restSeconds"),
+    MYO_REPS("Myo-reps", "sets", "activationReps", "miniSetCount", "miniReps", "miniRestSeconds"),
+    CLUSTER("Cluster", "sets", "miniSetCount", "miniReps", "miniRestSeconds", "restSeconds"),
+    SUPERSET("Superset", "partnerExercise", "sets", "reps", "partnerReps", "restSeconds"),
+    ISOMETRIC("Isométrica", "holdSeconds", "sets", "restSeconds"),
+    AMRAP("AMRAP", "durationSeconds", "minReps", "restSeconds"),
+    /** Free method: label/value pairs (and optionally the number of series it counts for). */
+    OTHER("Otro", "sets", "fields");
+
+    private final String label;
+    private final Set<String> fields;
+
+    BlockType(String label, String... fields) {
+        this.label = label;
+        this.fields = Set.of(fields);
+    }
+
+    /** Spanish name ("Rest-pause", "Serie normal"…). */
+    public String label() {
+        return label;
+    }
+
+    /** Whether blocks of this type use the given field of {@link ExerciseBlock}. */
+    public boolean uses(String field) {
+        return fields.contains(field);
+    }
+}

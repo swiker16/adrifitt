@@ -432,6 +432,33 @@ input[type='checkbox'], input[type='radio'], input[type='range'] { accent-color:
 .badge.gray { background: var(--ink-100); color: var(--ink-600); }
 .badge.violet { background: var(--violet-bg); color: var(--violet-fg); }
 
+/* Routine blocks (series types): one colour per type, applied as "blk blk-<type>" (shared/utils/blocks.ts).
+   --blk is the solid colour (number circle, accent bar; white text on it); the tints are mixed with the
+   surface and the text, so they follow the light and dark themes on their own. */
+.blk {
+  --blk: #64748B;
+  --blk-bg: color-mix(in srgb, var(--blk) 12%, var(--surface));
+  --blk-soft: color-mix(in srgb, var(--blk) 5%, var(--surface));
+  --blk-border: color-mix(in srgb, var(--blk) 30%, var(--surface));
+  --blk-fg: color-mix(in srgb, var(--blk) 70%, var(--text));
+}
+.blk-warmup { --blk: #2563EB; }
+.blk-normal { --blk: #15803D; }
+.blk-rest-pause { --blk: #7C3AED; }
+.blk-drop-set { --blk: #C2410C; }
+.blk-myo-reps { --blk: #DB2777; }
+.blk-cluster { --blk: #0E7490; }
+.blk-superset { --blk: #A16207; }
+.blk-isometric { --blk: #4F46E5; }
+.blk-amrap { --blk: #DC2626; }
+.blk-other { --blk: #64748B; }
+html[data-theme='dark'] .blk {
+  --blk-bg: color-mix(in srgb, var(--blk) 22%, var(--surface));
+  --blk-soft: color-mix(in srgb, var(--blk) 8%, var(--surface));
+  --blk-border: color-mix(in srgb, var(--blk) 42%, var(--surface));
+  --blk-fg: color-mix(in srgb, var(--blk) 45%, var(--text));
+}
+
 /* Modal (desktop dialog, phone bottom sheet) */
 .modal-backdrop {
   position: fixed; inset: 0; z-index: 1000;

@@ -31,6 +31,9 @@ import com.adrifit.backend.user.repository.UserRepository;
 import com.adrifit.backend.workout.domain.ClientWorkout;
 import com.adrifit.backend.workout.domain.Workout;
 import com.adrifit.backend.workout.domain.WorkoutExercise;
+import com.adrifit.backend.workout.dto.BlockType;
+import com.adrifit.backend.workout.dto.ExerciseBlock;
+import com.adrifit.backend.workout.mapper.WorkoutMapper;
 import com.adrifit.backend.workout.repository.ClientWorkoutRepository;
 import com.adrifit.backend.workout.repository.WorkoutRepository;
 import com.adrifit.backend.workoutlog.domain.WorkoutLog;
@@ -83,6 +86,7 @@ public class DemoDataSeeder implements CommandLineRunner {
     private final TestimonialRepository testimonialRepository;
     private final PasswordEncoder passwordEncoder;
     private final JdbcTemplate jdbc;
+    private final WorkoutMapper workoutMapper;
     /** DEMO_PASSWORD or a random one (printed in the log): never a known default. */
     private final String demoPassword;
 
@@ -102,7 +106,8 @@ public class DemoDataSeeder implements CommandLineRunner {
                           MessageRepository messageRepository,
                           TestimonialRepository testimonialRepository,
                           PasswordEncoder passwordEncoder,
-                          JdbcTemplate jdbc) {
+                          JdbcTemplate jdbc,
+                          WorkoutMapper workoutMapper) {
         this.enabled = enabled;
         this.demoPassword = demoPassword == null || demoPassword.isBlank()
                 ? com.adrifit.backend.common.security.RandomPasswords.generate(12) : demoPassword;
@@ -121,6 +126,7 @@ public class DemoDataSeeder implements CommandLineRunner {
         this.testimonialRepository = testimonialRepository;
         this.passwordEncoder = passwordEncoder;
         this.jdbc = jdbc;
+        this.workoutMapper = workoutMapper;
     }
 
     @Override
@@ -238,22 +244,53 @@ public class DemoDataSeeder implements CommandLineRunner {
                 .description("Rutina de fuerza con progresión de cargas. Descansa 2-3 min en básicos.")
                 .daysPerWeek(4).build();
         Object[][] exercises = {
-                {1, "Torso A", "Press banca", 4, 8, 2}, {1, "Torso A", "Remo con barra", 4, 10, 2},
-                {1, "Torso A", "Press militar mancuernas", 3, 10, 2}, {1, "Torso A", "Jalón al pecho", 3, 12, 1},
-                {2, "Pierna A", "Sentadilla", 4, 8, 2}, {2, "Pierna A", "Peso muerto rumano", 3, 10, 2},
-                {2, "Pierna A", "Prensa", 3, 12, 1}, {2, "Pierna A", "Curl femoral", 3, 12, 1},
-                {3, "Torso B", "Press inclinado mancuernas", 4, 10, 2}, {3, "Torso B", "Dominadas asistidas", 4, 8, 2},
-                {3, "Torso B", "Elevaciones laterales", 3, 15, 1},
-                {4, "Pierna B", "Hip thrust", 4, 10, 2}, {4, "Pierna B", "Zancadas", 3, 12, 2},
-                {4, "Pierna B", "Extensión de cuádriceps", 3, 15, 1},
+                {1, "Torso A", "Press banca", "Pecho", 4, 8, 2}, {1, "Torso A", "Remo con barra", "Espalda", 4, 10, 2},
+                {1, "Torso A", "Press militar mancuernas", "Hombro", 3, 10, 2}, {1, "Torso A", "Jalón al pecho", "Espalda", 3, 12, 1},
+                {2, "Pierna A", "Sentadilla", "Cuádriceps", 4, 8, 2}, {2, "Pierna A", "Peso muerto rumano", "Femoral", 3, 10, 2},
+                {2, "Pierna A", "Prensa", "Cuádriceps", 3, 12, 1}, {2, "Pierna A", "Curl femoral", "Femoral", 3, 12, 1},
+                {3, "Torso B", "Press inclinado mancuernas", "Pecho", 4, 10, 2}, {3, "Torso B", "Dominadas asistidas", "Espalda", 4, 8, 2},
+                {3, "Torso B", "Elevaciones laterales", "Hombro", 3, 15, 1},
+                {4, "Pierna B", "Hip thrust", "Glúteo", 4, 10, 2}, {4, "Pierna B", "Zancadas", "Glúteo", 3, 12, 2},
+                {4, "Pierna B", "Extensión de cuádriceps", "Cuádriceps", 3, 15, 1},
         };
         int order = 0;
         for (Object[] e : exercises) {
-            w.getExercises().add(WorkoutExercise.builder().workout(w).dayNumber((Integer) e[0]).dayName((String) e[1])
-                    .exerciseName((String) e[2]).sets((Integer) e[3]).reps((Integer) e[4]).rir((Integer) e[5])
-                    .restSeconds(120).orderIndex(order++).build());
+            WorkoutExercise exercise = WorkoutExercise.builder().workout(w).dayNumber((Integer) e[0]).dayName((String) e[1])
+                    .exerciseName((String) e[2]).muscleGroup((String) e[3]).sets((Integer) e[4]).reps((Integer) e[5])
+                    .rir((Integer) e[6]).restSeconds(120).orderIndex(order++).build();
+            List<ExerciseBlock> blocks = demoBlocks(exercise.getExerciseName());
+            if (blocks != null) {
+                // Sets, reps, RIR… are derived from the blocks, so the demo logs below stay valid.
+                workoutMapper.applyBlocks(exercise, blocks);
+            }
+            w.getExercises().add(exercise);
         }
         return workoutRepository.save(w);
+    }
+
+    /** A few exercises with typed blocks (warm-up, rest-pause, drop set, superset) to show them in the app. */
+    private static List<ExerciseBlock> demoBlocks(String exercise) {
+        return switch (exercise) {
+            case "Press banca" -> List.of(
+                    ExerciseBlock.builder().type(BlockType.WARMUP).sets(1).reps("12").rir(3).restSeconds(90).build(),
+                    ExerciseBlock.builder().type(BlockType.NORMAL).title("Serie convencional").subtitle("Volumen y control")
+                            .sets(3).reps("8").rir(2).tempoUp(1).tempoDown(3).restSeconds(150).build());
+            case "Jalón al pecho" -> List.of(
+                    ExerciseBlock.builder().type(BlockType.WARMUP).sets(1).reps("12").rir(1).restSeconds(90).build(),
+                    ExerciseBlock.builder().type(BlockType.REST_PAUSE).subtitle("Alta intensidad · Mismo peso").sets(2)
+                            .miniSets(List.of(5, 5, 5)).miniRestSeconds(15).sameWeight(true).rirFinal(0).restSeconds(120).build(),
+                    ExerciseBlock.builder().type(BlockType.NORMAL).title("Serie convencional").subtitle("Volumen y control")
+                            .sets(2).reps("12").rir(1).tempoUp(2).tempoDown(5).restSeconds(120).build());
+            case "Curl femoral" -> List.of(
+                    ExerciseBlock.builder().type(BlockType.SUPERSET).partnerExercise("Elevación de gemelos de pie").sets(3)
+                            .reps("12").partnerReps("15").restSeconds(90).build());
+            case "Elevaciones laterales" -> List.of(
+                    ExerciseBlock.builder().type(BlockType.WARMUP).sets(1).reps("15").rir(3).restSeconds(60).build(),
+                    ExerciseBlock.builder().type(BlockType.NORMAL).sets(2).reps("12-15").rir(1).restSeconds(60).build(),
+                    ExerciseBlock.builder().type(BlockType.DROP_SET).sets(1).reps("12").dropPercent(20).drops(2)
+                            .finalReps("al fallo").restSeconds(90).note("Baja el peso sin descansar").build());
+            default -> null;
+        };
     }
 
     private Diet createDiet(Long trainerId) {

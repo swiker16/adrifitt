@@ -154,6 +154,8 @@ public class WorkoutService {
                     .dayName(e.getDayName())
                     .warmUpSets(e.getWarmUpSets())
                     .approxReps(e.getApproxReps())
+                    .blocksJson(e.getBlocksJson())
+                    .muscleGroup(e.getMuscleGroup())
                     .build();
             copy.getExercises().add(ex);
         });
@@ -201,25 +203,35 @@ public class WorkoutService {
         return getOrThrow(id);
     }
 
+    /**
+     * Exercises with blocks store them and get the legacy columns derived from them (the sets sent are
+     * ignored); exercises without blocks (older app versions) are stored as sent.
+     */
     private void applyExercises(Workout workout, List<WorkoutExerciseRequest> requests) {
         if (requests == null) return;
         List<WorkoutExercise> list = new ArrayList<>();
         for (int i = 0; i < requests.size(); i++) {
             WorkoutExerciseRequest r = requests.get(i);
-            list.add(WorkoutExercise.builder()
+            WorkoutExercise exercise = WorkoutExercise.builder()
                     .workout(workout)
-                    .exerciseName(r.exerciseName())
-                    .sets(r.sets())
-                    .reps(r.reps())
-                    .rir(r.rir())
-                    .restSeconds(r.restSeconds())
+                    .exerciseName(r.exerciseName().trim())
+                    .muscleGroup(r.muscleGroup() == null || r.muscleGroup().isBlank() ? null : r.muscleGroup().trim())
                     .notes(r.notes())
                     .orderIndex(r.orderIndex() != null ? r.orderIndex() : i)
                     .dayNumber(r.dayNumber())
                     .dayName(r.dayName())
-                    .warmUpSets(r.warmUpSets())
-                    .approxReps(r.approxReps())
-                    .build());
+                    .build();
+            if (r.hasBlocks()) {
+                workoutMapper.applyBlocks(exercise, r.blocks());
+            } else {
+                exercise.setSets(r.sets());
+                exercise.setReps(r.reps());
+                exercise.setRir(r.rir());
+                exercise.setRestSeconds(r.restSeconds());
+                exercise.setWarmUpSets(r.warmUpSets());
+                exercise.setApproxReps(r.approxReps());
+            }
+            list.add(exercise);
         }
         workout.getExercises().addAll(list);
     }
