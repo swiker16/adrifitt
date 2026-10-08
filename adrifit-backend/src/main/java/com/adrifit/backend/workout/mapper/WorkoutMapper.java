@@ -4,13 +4,30 @@ import com.adrifit.backend.workout.domain.ClientWorkout;
 import com.adrifit.backend.workout.domain.Workout;
 import com.adrifit.backend.workout.domain.WorkoutExercise;
 import com.adrifit.backend.workout.dto.ClientWorkoutResponse;
+import com.adrifit.backend.workout.dto.ExerciseBlock;
 import com.adrifit.backend.workout.dto.WorkoutExerciseResponse;
 import com.adrifit.backend.workout.dto.WorkoutResponse;
+import com.adrifit.backend.workout.service.ExerciseBlocks;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
+import java.util.Objects;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 @Component
 public class WorkoutMapper {
+
+    private static final Logger log = LoggerFactory.getLogger(WorkoutMapper.class);
+    private static final TypeReference<List<ExerciseBlock>> BLOCKS = new TypeReference<>() {
+    };
+
+    private final ObjectMapper json;
+
+    public WorkoutMapper(ObjectMapper json) {
+        this.json = json;
+    }
 
     public WorkoutExerciseResponse toExerciseResponse(WorkoutExercise e) {
         return new WorkoutExerciseResponse(
@@ -25,8 +42,41 @@ public class WorkoutMapper {
                 e.getDayNumber(),
                 e.getDayName(),
                 e.getWarmUpSets(),
-                e.getApproxReps()
+                e.getApproxReps(),
+                e.getMuscleGroup(),
+                blocks(e)
         );
+    }
+
+    /**
+     * The exercise's blocks: the stored ones or, for exercises saved without blocks, derived from the
+     * legacy columns. A broken stored value never breaks a read: it falls back to the derived ones.
+     */
+    public List<ExerciseBlock> blocks(WorkoutExercise e) {
+        String stored = e.getBlocksJson();
+        if (stored != null && !stored.isBlank()) {
+            try {
+                List<ExerciseBlock> blocks = json.readValue(stored, BLOCKS);
+                if (blocks != null && !blocks.isEmpty() && blocks.stream().allMatch(b -> b != null && b.type() != null)) {
+                    return blocks;
+                }
+                log.warn("Exercise {} has no usable blocks stored; showing them derived from its columns", e.getId());
+            } catch (Exception ex) {
+                log.warn("Exercise {} has unreadable blocks ({}); showing them derived from its columns", e.getId(), ex.getMessage());
+            }
+        }
+        return ExerciseBlocks.fromLegacy(e);
+    }
+
+    /** Stores the blocks (only the fields of each type) and derives the legacy columns from them. */
+    public void applyBlocks(WorkoutExercise e, List<ExerciseBlock> blocks) {
+        List<ExerciseBlock> clean = blocks.stream().filter(Objects::nonNull).map(ExerciseBlocks::sanitize).toList();
+        try {
+            e.setBlocksJson(json.writeValueAsString(clean));
+        } catch (Exception ex) {
+            throw new IllegalStateException("Could not store the blocks of an exercise", ex);
+        }
+        ExerciseBlocks.deriveLegacyColumns(e, clean);
     }
 
     public WorkoutResponse toResponse(Workout w) {

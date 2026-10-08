@@ -51,13 +51,17 @@ El esquema lo gestiona **Flyway** (`src/main/resources/db/migration`) y Hibernat
 | `V1__initial_schema.sql` | Esquema original. En bases de datos creadas antes de Flyway se marca como *baseline*. |
 | `V2__schema_review_and_new_modules.sql` | Corrige la deriva del antiguo `ddl-auto=update` (UNIQUE obsoleto en `subscriptions.client_id`, columna huérfana `clients.status`), añade FKs e índices que faltaban y crea las tablas nuevas. |
 | `V3__one_current_subscription_per_client` (Java) | Índice único parcial en PostgreSQL: solo una suscripción *actual* por cliente. |
+| `V4` – `V16` | Catálogo de planes y periodos de cobro, push y passkeys, vídeos de técnica, solicitudes y cuestionarios, plantillas de Adri (Java), transferencias, medidas, espacio de pruebas y recuperación de contraseña. `V9`/`V10` quedaron vacías / borran la antigua tabla `foods`. |
+| `V17__food_products` (Java) | Base de alimentos local (`food_products`) con los productos de Open Food Facts vendidos en España (ODbL): crea la tabla, en PostgreSQL intenta el índice de trigramas (`pg_trgm`) y carga el fichero de `FOODS_CSV` (por defecto el incluido en el jar, ~183.000 productos, unos segundos; solo la primera vez). Detalles y cómo regenerar el fichero: [`tools/foods/README.md`](tools/foods/README.md). |
+| `V18__diet_food_details.sql` | Marca y supermercado en los alimentos y alternativas de las dietas; kcal y macros propios en las alternativas. |
 
 Una base de datos existente se actualiza sola al arrancar (`baseline-on-migrate`).
 
 > **Nota:** en la base de datos local las tablas `diets`, `diet_days`, `diet_meals`, `diet_foods`,
 > `diet_alternatives` y `client_diets` pertenecen al usuario `postgres` (se crearon a mano). La app
-> puede leer y escribir en ellas, pero no alterarlas en futuras migraciones. Para corregirlo, ejecuta
-> como `postgres`:
+> puede leer y escribir en ellas, pero no alterarlas en futuras migraciones (`V18` añade columnas a
+> `diet_foods` y `diet_alternatives` y fallaría). Para corregirlo, ejecuta como `postgres` antes de
+> arrancar:
 >
 > ```sql
 > ALTER TABLE diets OWNER TO adrifit;       ALTER TABLE diet_days OWNER TO adrifit;
@@ -228,6 +232,8 @@ El entrenador también puede lanzarlas desde la app (`POST /api/jobs/daily/run`)
 | `WEBAUTHN_RP_ID` | `localhost` | Dominio de las passkeys |
 | `WEBAUTHN_ORIGINS` | `http://localhost:4200,http://localhost:4300` | Orígenes permitidos |
 | `SEED_DEMO_DATA` | `false` (`true` en perfil `local`) | Datos de demo |
+| `FOODS_CSV` | `classpath:foods/alimentos_espana.csv.gz` | Fichero de la base de alimentos que carga `V17` la primera vez (`classpath:`, `file:` o ruta, gzip o no; `none` = vacía). Ver [`tools/foods/README.md`](tools/foods/README.md) |
+| `FOODS_DATA_DATE` | `2026-10-07` | Fecha del extracto de Open Food Facts (se muestra en `/datos-alimentos`) |
 
 ## API (resumen)
 
@@ -250,6 +256,7 @@ Todas las rutas protegidas requieren `Authorization: Bearer <token>`.
 | Push | `GET /api/push/public-key`, `GET /api/push/status`, `POST /api/push/subscriptions(/remove)`, `POST /api/push/test` | ídem |
 | Passkeys | `GET /api/passkeys`, `POST /api/passkeys/register/options|finish`, `DELETE /api/passkeys/{id}` · login: `POST /api/auth/passkey/options|finish` | ídem |
 | Paneles | `GET /api/dashboard/trainer`, `GET /api/dashboard/business` | `GET /api/dashboard/client` |
+| Alimentos | `GET /api/foods/search?q=&supermarket=&limit=` (mientras se escribe), `GET /api/foods/supermarkets`, `POST /api/foods/macros`, `POST /api/trainer/diets/{id}/macros(?overwrite=true)` | — · público (ODbL): `GET /api/public/foods/dataset` (`.zip` con el CSV y LEEME.txt), `GET /api/public/foods/dataset/info` |
 | Rutinas, dietas, planes, seguimientos, analíticas | endpoints existentes (`/api/workouts`, `/api/trainer/diets`, `/api/plans`, `/api/reports`, `/api/analyses`) | ídem en su versión de cliente |
 
 Errores: `{ status, error, message, path, fieldErrors }` — 400 validación, 401 sin sesión, 402 pago rechazado,

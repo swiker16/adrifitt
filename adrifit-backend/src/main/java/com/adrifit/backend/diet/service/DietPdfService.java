@@ -14,6 +14,7 @@ import com.adrifit.backend.diet.domain.DietDay;
 import com.adrifit.backend.diet.domain.DietFood;
 import com.adrifit.backend.diet.domain.DietMeal;
 import com.adrifit.backend.diet.repository.ClientDietRepository;
+import com.lowagie.text.Chunk;
 import com.lowagie.text.Document;
 import com.lowagie.text.Element;
 import com.lowagie.text.Font;
@@ -194,40 +195,87 @@ public class DietPdfService {
         }
 
         Font rowFont = FontFactory.getFont(FontFactory.HELVETICA, 8, DARK);
+        Font subFont = FontFactory.getFont(FontFactory.HELVETICA, 7, GRAY);
         boolean alt = false;
         for (DietFood food : meal.getFoods()) {
             Color bg = alt ? LIGHT : Color.WHITE;
-            addCell(table, food.getFoodName(), rowFont, bg);
+            addCell(table, nameWithOrigin(food.getFoodName(), food.getBrand(), food.getSupermarket(), rowFont, subFont), bg);
             addCell(table, fmtQty(food.getQuantity(), food.getUnit()), rowFont, bg);
             addCell(table, fmtNum(food.getCalories()), rowFont, bg);
             addCell(table, fmtNum(food.getProteinGrams()), rowFont, bg);
             addCell(table, fmtNum(food.getCarbsGrams()), rowFont, bg);
             addCell(table, fmtNum(food.getFatGrams()), rowFont, bg);
-            addCell(table, buildAltNotes(food), rowFont, bg);
+            addCell(table, buildAltNotes(food, rowFont, subFont), bg);
             alt = !alt;
         }
         doc.add(table);
     }
 
-    private String buildAltNotes(DietFood food) {
-        StringBuilder sb = new StringBuilder();
-        if (food.getNotes() != null && !food.getNotes().isBlank()) sb.append(food.getNotes());
+    /** "Arroz largo" and, below in small gray, "Hacendado · Mercadona" when it was picked from the catalog. */
+    private Phrase nameWithOrigin(String name, String brand, String supermarket, Font font, Font subFont) {
+        Phrase p = new Phrase(name != null ? name : "—", font);
+        String origin = origin(brand, supermarket);
+        if (origin != null) {
+            p.add(new Chunk("\n" + origin, subFont));
+        }
+        return p;
+    }
+
+    private static String origin(String brand, String supermarket) {
+        String b = brand == null || brand.isBlank() ? null : brand.strip();
+        String s = supermarket == null || supermarket.isBlank() ? null : supermarket.strip();
+        if (b == null && s == null) return null;
+        return b == null ? s : s == null ? b : b + " · " + s;
+    }
+
+    /** Notes, then each alternative with its quantity, kcal and macros (and brand · supermarket below). */
+    private Phrase buildAltNotes(DietFood food, Font font, Font subFont) {
+        Phrase p = new Phrase();
+        p.setFont(font);
+        if (food.getNotes() != null && !food.getNotes().isBlank()) p.add(new Chunk(food.getNotes(), font));
         if (food.getAlternatives() != null) {
             for (DietAlternative a : food.getAlternatives()) {
-                if (sb.length() > 0) sb.append(" / ");
-                sb.append(a.getAlternativeName());
+                if (!p.isEmpty()) p.add(new Chunk("\n", font));
+                // Helvetica (WinAnsi) has the bullet but no arrows.
+                StringBuilder sb = new StringBuilder("• ").append(a.getAlternativeName());
                 if (a.getQuantity() != null) sb.append(" ").append(fmtQty(a.getQuantity(), a.getUnit()));
+                String macros = altMacros(a);
+                if (macros != null) sb.append(" · ").append(macros);
+                p.add(new Chunk(sb.toString(), font));
+                String origin = origin(a.getBrand(), a.getSupermarket());
+                if (origin != null) p.add(new Chunk("\n   " + origin, subFont));
             }
         }
-        return sb.length() > 0 ? sb.toString() : "—";
+        if (p.isEmpty()) p.add(new Chunk("—", font));
+        return p;
+    }
+
+    private String altMacros(DietAlternative a) {
+        if (a.getCalories() == null && a.getProteinGrams() == null && a.getCarbsGrams() == null && a.getFatGrams() == null) {
+            return null;
+        }
+        return fmtNum(a.getCalories()) + " kcal · P " + fmtNum(a.getProteinGrams()) + " · HC " + fmtNum(a.getCarbsGrams())
+                + " · G " + fmtNum(a.getFatGrams());
     }
 
     private void addFooter(Document doc) throws Exception {
         Font footFont = FontFactory.getFont(FontFactory.HELVETICA, 8, GRAY);
+        Paragraph source = new Paragraph("Contiene información de Open Food Facts (ODbL). Valores orientativos.", footFont);
+        source.setAlignment(Element.ALIGN_CENTER);
+        source.setSpacingBefore(24);
+        doc.add(source);
         Paragraph footer = new Paragraph("Generado por AdriFitt · adrifitt.app", footFont);
         footer.setAlignment(Element.ALIGN_CENTER);
-        footer.setSpacingBefore(24);
+        footer.setSpacingBefore(4);
         doc.add(footer);
+    }
+
+    private void addCell(PdfPTable table, Phrase phrase, Color bg) {
+        PdfPCell cell = new PdfPCell(phrase);
+        cell.setBackgroundColor(bg);
+        cell.setPadding(5);
+        cell.setBorder(Rectangle.NO_BORDER);
+        table.addCell(cell);
     }
 
     private void addCell(PdfPTable table, String text, Font font, Color bg) {

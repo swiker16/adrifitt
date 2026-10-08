@@ -43,61 +43,202 @@
         </div>
       </section>
 
+      <datalist id="ex-names">
+        @for (n of exerciseNames(); track n) { <option [value]="n"></option> }
+      </datalist>
+
       <!-- Días -->
       <div class="days" formArrayName="days">
-        @for (dayCtrl of days.controls; track $index; let di = $index) {
+        @for (dayCtrl of days.controls; track dayCtrl; let di = $index) {
           <section class="section day" [formGroupName]="di">
             <div class="day-head">
               <span class="day-num">D{{ di + 1 }}</span>
               <div class="day-name">
                 <span class="overline">Día {{ di + 1 }}</span>
-                <input formControlName="dayName" placeholder="Nombre del día (ej. Pecho y Tríceps)" aria-label="Nombre del día">
+                <input formControlName="dayName" placeholder="Nombre del día (ej. Pecho y Tríceps)" aria-label="Nombre del día"
+                  [class.invalid]="dayCtrl.get('dayName')?.invalid && (dayCtrl.get('dayName')?.touched || attempted())">
               </div>
               <span class="badge gray">{{ dayExercises(di).length }} ejerc.</span>
               @if (days.length > 1) {
-                <button type="button" class="icon-btn sm danger" title="Eliminar día" (click)="removeDay(di)">
+                <button type="button" class="icon-btn sm danger" title="Eliminar día" [attr.aria-label]="'Eliminar el día ' + (di + 1)" (click)="removeDay(di)">
                   <mat-icon>delete</mat-icon>
                 </button>
               }
             </div>
 
-            <div class="ex-editor" formArrayName="exercises">
-              <div class="ex-grid ex-header" aria-hidden="true">
-                <span>#</span>
-                <span>Ejercicio *</span>
-                <span title="Series de calentamiento previas">Aproximaciones</span>
-                <span title="Rango de repeticiones objetivo, ej: 8-10">Reps aprox.</span>
-                <span title="Número de series efectivas">Series</span>
-                <span title="Repeticiones por serie">Reps</span>
-                <span title="Repeticiones en recámara (0 = al fallo)">RIR</span>
-                <span title="Descanso entre series, en segundos">Desc. (s)</span>
-                <span title="Técnica, tempo, drop sets, series por serie...">Notas</span>
-                <span></span>
-              </div>
-              @for (exCtrl of dayExercises(di).controls; track $index; let ei = $index) {
-                <div class="ex-grid ex-item" [formGroupName]="ei">
-                  <span class="ex-num">{{ ei + 1 }}</span>
-                  <div class="cell c-name">
-                    <label>Ejercicio *</label>
-                    <input formControlName="exerciseName" placeholder="Ej. Press banca"
-                      [class.invalid]="exCtrl.get('exerciseName')?.invalid && exCtrl.get('exerciseName')?.touched">
-                    @if (exCtrl.get('exerciseName')?.invalid && exCtrl.get('exerciseName')?.touched) {
-                      <span class="err">Obligatorio</span>
+            <div class="ex-list" formArrayName="exercises">
+              @for (exCtrl of dayExercises(di).controls; track exCtrl; let ei = $index) {
+                @let exId = di + '-' + ei;
+                <article class="ex-card" [formGroupName]="ei" [attr.data-ex]="exId" [attr.aria-label]="'Ejercicio ' + (ei + 1)">
+                  <!-- Cabecera del ejercicio -->
+                  <div class="ex-head">
+                    <span class="ex-num" aria-hidden="true">{{ ei + 1 }}</span>
+                    <span class="ex-ov" aria-hidden="true">Ejercicio {{ ei + 1 }}</span>
+                    <div class="cell c-name">
+                      <label [for]="'ex-name-' + exId">Ejercicio *</label>
+                      <input [id]="'ex-name-' + exId" formControlName="exerciseName" list="ex-names" autocomplete="off" maxlength="255"
+                        placeholder="Ej. Press banca"
+                        [class.invalid]="exCtrl.get('exerciseName')?.invalid && (exCtrl.get('exerciseName')?.touched || attempted())">
+                      @if (exCtrl.get('exerciseName')?.invalid && (exCtrl.get('exerciseName')?.touched || attempted())) {
+                        <span class="err">{{ exCtrl.get('exerciseName')?.hasError('maxlength') ? 'Máximo 255 caracteres' : 'Indica el ejercicio' }}</span>
+                      }
+                    </div>
+                    <div class="cell c-muscle">
+                      <label [for]="'ex-muscle-' + exId">Grupo muscular</label>
+                      <div class="muscle-select" [class.set]="!!exCtrl.value.muscleGroup">
+                        <mat-icon aria-hidden="true">accessibility_new</mat-icon>
+                        <select [id]="'ex-muscle-' + exId" formControlName="muscleGroup">
+                          <option value="">Sin indicar</option>
+                          @for (m of muscleGroups; track m) { <option [value]="m">{{ m }}</option> }
+                          @if (exCtrl.value.muscleGroup && !muscleGroups.includes(exCtrl.value.muscleGroup)) {
+                            <option [value]="exCtrl.value.muscleGroup">{{ exCtrl.value.muscleGroup }}</option>
+                          }
+                        </select>
+                      </div>
+                    </div>
+                    <div class="ex-actions">
+                      <button type="button" class="icon-btn sm" [disabled]="ei === 0" (click)="moveUp(di, ei)" title="Subir" [attr.aria-label]="'Subir el ejercicio ' + (ei + 1)"><mat-icon>arrow_upward</mat-icon></button>
+                      <button type="button" class="icon-btn sm" [disabled]="ei === dayExercises(di).length - 1" (click)="moveDown(di, ei)" title="Bajar" [attr.aria-label]="'Bajar el ejercicio ' + (ei + 1)"><mat-icon>arrow_downward</mat-icon></button>
+                      <button type="button" class="icon-btn sm danger" (click)="removeExerciseFromDay(di, ei)" title="Eliminar ejercicio" [attr.aria-label]="'Eliminar el ejercicio ' + (ei + 1)"><mat-icon>delete</mat-icon></button>
+                    </div>
+                  </div>
+
+                  <!-- Bloques -->
+                  <div class="blocks-head">
+                    <h3>Bloques de la sesión</h3>
+                    <span class="sets-count" title="Series que el cliente registra (el calentamiento no cuenta)">
+                      {{ exerciseSets(exCtrl) }} {{ exerciseSets(exCtrl) === 1 ? 'serie efectiva' : 'series efectivas' }}
+                    </span>
+                  </div>
+
+                  <div class="blocks" formArrayName="blocks">
+                    @for (bg of blocksOf(exCtrl).controls; track bg; let bi = $index) {
+                      @let m = meta(bg);
+                      <section class="bk" [class]="m.cls" [formGroupName]="bi" [attr.aria-label]="'Bloque ' + (bi + 1) + ': ' + m.label">
+                        <div class="bk-head">
+                          <span class="bk-num" aria-hidden="true">{{ bi + 1 }}</span>
+                          <input class="bk-title" formControlName="title" maxlength="60" [placeholder]="m.label"
+                            [attr.aria-label]="'Título del bloque ' + (bi + 1)">
+                          <input class="bk-sub" formControlName="subtitle" maxlength="120" [placeholder]="defaultSubtitle(bg)"
+                            [attr.aria-label]="'Subtítulo del bloque ' + (bi + 1)">
+                          <div class="bk-menu-wrap">
+                            <button type="button" class="icon-btn sm" aria-haspopup="menu" [attr.aria-expanded]="openMenu() === bg"
+                              [attr.aria-label]="'Más acciones del bloque ' + (bi + 1)" title="Más acciones" (click)="toggleMenu(bg, $event)">
+                              <mat-icon>more_vert</mat-icon>
+                            </button>
+                            @if (openMenu() === bg) {
+                              <div class="bk-menu" role="menu" [attr.aria-label]="'Acciones del bloque ' + (bi + 1)"
+                                (click)="$event.stopPropagation()" (keydown)="onMenuKey($event)">
+                                <button type="button" role="menuitem" [disabled]="bi === 0" (click)="moveBlock(exCtrl, bi, -1)"><mat-icon>arrow_upward</mat-icon> Subir</button>
+                                <button type="button" role="menuitem" [disabled]="bi === blocksOf(exCtrl).length - 1" (click)="moveBlock(exCtrl, bi, 1)"><mat-icon>arrow_downward</mat-icon> Bajar</button>
+                                <button type="button" role="menuitem" [disabled]="blocksOf(exCtrl).length >= maxBlocks" (click)="duplicateBlock(exCtrl, bi)"><mat-icon>content_copy</mat-icon> Duplicar</button>
+                                <button type="button" role="menuitem" class="danger" (click)="removeBlock(exCtrl, bi)"><mat-icon>delete</mat-icon> Eliminar</button>
+                              </div>
+                            }
+                          </div>
+                          <button type="button" class="icon-btn sm danger bk-del" (click)="removeBlock(exCtrl, bi)"
+                            title="Eliminar bloque" [attr.aria-label]="'Eliminar el bloque ' + (bi + 1)"><mat-icon>delete</mat-icon></button>
+                          <div class="bk-type">
+                            <label [for]="fid(bg, 'type')">Tipo de serie</label>
+                            <div class="type-select">
+                              <span class="type-ico" aria-hidden="true"><mat-icon>{{ m.icon }}</mat-icon></span>
+                              <select [id]="fid(bg, 'type')" (change)="setType(bg, $event)">
+                                @for (t of blockTypes; track t.type) {
+                                  <option [value]="t.type" [selected]="t.type === m.type">{{ t.label }}</option>
+                                }
+                              </select>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div class="bk-fields">
+                          @for (f of specs(bg); track f.key) {
+                            @let e = err(bg, f.key);
+                            @switch (f.kind) {
+                              @case ('switch') {
+                                <label class="f wide switch-row">
+                                  <input type="checkbox" class="switch" role="switch" [formControlName]="f.key">
+                                  <span>{{ f.label }}</span>
+                                </label>
+                              }
+                              @case ('fields') {
+                                <div class="f wide custom" formArrayName="fields">
+                                  <span class="f-label" [id]="fid(bg, 'fields')">{{ f.label }}</span>
+                                  @for (fc of fieldsOf(bg).controls; track fc; let fi = $index) {
+                                    <div class="custom-row" [formGroupName]="fi" role="group" [attr.aria-labelledby]="fid(bg, 'fields')">
+                                      <input formControlName="label" maxlength="40" placeholder="Nombre (ej. Cadencia)"
+                                        [attr.aria-label]="'Nombre del campo ' + (fi + 1)">
+                                      <input formControlName="value" maxlength="80" placeholder="Valor (ej. Explosiva)"
+                                        [attr.aria-label]="'Valor del campo ' + (fi + 1)">
+                                      <button type="button" class="icon-btn sm danger" (click)="removeField(bg, fi)"
+                                        [attr.aria-label]="'Quitar el campo ' + (fi + 1)" title="Quitar campo"><mat-icon>close</mat-icon></button>
+                                    </div>
+                                  }
+                                  @if (fieldsOf(bg).length < 6) {
+                                    <button type="button" class="btn btn-light btn-sm add-field" (click)="addField(bg)"><mat-icon>add</mat-icon> Añadir campo</button>
+                                  }
+                                  @if (e) { <span class="err">{{ e }}</span> }
+                                </div>
+                              }
+                              @default {
+                                <div class="f" [class.wide]="f.wide">
+                                  <label [for]="fid(bg, f.key)">{{ f.label }}</label>
+                                  <div class="affix" [class.has-unit]="!!f.unit">
+                                    @if (f.kind === 'int' || f.kind === 'minutes') {
+                                      <input [id]="fid(bg, f.key)" type="number" [attr.inputmode]="f.kind === 'minutes' ? 'decimal' : 'numeric'"
+                                        [attr.min]="f.min" [attr.max]="f.max" [attr.step]="f.kind === 'minutes' ? 0.5 : 1"
+                                        [formControlName]="f.key" [class.invalid]="!!e" [attr.aria-invalid]="!!e" placeholder="—">
+                                    } @else {
+                                      <input [id]="fid(bg, f.key)" type="text" autocomplete="off" [formControlName]="f.key"
+                                        [attr.list]="f.key === 'partnerExercise' ? 'ex-names' : null"
+                                        [attr.maxlength]="f.key === 'partnerExercise' ? 200 : 30"
+                                        [placeholder]="f.placeholder ?? ''" [class.invalid]="!!e" [attr.aria-invalid]="!!e">
+                                    }
+                                    @if (f.unit) { <span class="unit" aria-hidden="true">{{ f.unit }}</span> }
+                                  </div>
+                                  @if (e) { <span class="err">{{ e }}</span> }
+                                </div>
+                              }
+                            }
+                          }
+                          <div class="f wide">
+                            <label [for]="fid(bg, 'note')">Nota del bloque</label>
+                            <input [id]="fid(bg, 'note')" type="text" formControlName="note" maxlength="300" autocomplete="off"
+                              placeholder="Opcional (ej. sin soltar la barra entre mini-series)">
+                          </div>
+                        </div>
+
+                        <p class="bk-preview"><mat-icon aria-hidden="true">visibility</mat-icon><span>{{ preview(bg) }}</span></p>
+                      </section>
                     }
                   </div>
-                  <div class="cell"><label>Aproximaciones</label><input formControlName="warmUpSets" placeholder="Ej. 2×5 50kg"></div>
-                  <div class="cell"><label>Reps aprox.</label><input formControlName="approxReps" placeholder="Ej. 8-10"></div>
-                  <div class="cell"><label>Series</label><input type="number" formControlName="sets" min="1" class="num"></div>
-                  <div class="cell"><label>Reps</label><input type="number" formControlName="reps" min="1" placeholder="—" class="num"></div>
-                  <div class="cell"><label>RIR</label><input type="number" formControlName="rir" min="0" max="10" placeholder="—" class="num" aria-label="RIR"></div>
-                  <div class="cell"><label>Desc. (s)</label><input type="number" formControlName="restSeconds" min="0" max="900" step="15" placeholder="—" class="num" aria-label="Descanso en segundos"></div>
-                  <div class="cell c-notes"><label>Notas</label><textarea formControlName="notes" rows="1" placeholder="Ej. RIR 1, 1, 0 · explosiva · negativa 4″"></textarea></div>
-                  <div class="ex-actions">
-                    <button type="button" class="icon-btn sm" [disabled]="ei === 0" (click)="moveUp(di, ei)" title="Subir"><mat-icon>arrow_upward</mat-icon></button>
-                    <button type="button" class="icon-btn sm" [disabled]="ei === dayExercises(di).length - 1" (click)="moveDown(di, ei)" title="Bajar"><mat-icon>arrow_downward</mat-icon></button>
-                    <button type="button" class="icon-btn sm danger" (click)="removeExerciseFromDay(di, ei)" title="Eliminar"><mat-icon>delete</mat-icon></button>
+                  @if (blocksOf(exCtrl).errors?.['noBlocks'] && (attempted() || exCtrl.touched)) {
+                    <span class="err blocks-err">Añade al menos un bloque.</span>
+                  } @else if (blocksOf(exCtrl).errors?.['noWorkBlock'] && (attempted() || exCtrl.touched)) {
+                    <span class="err blocks-err">Añade al menos un bloque de trabajo: el calentamiento no cuenta como serie.</span>
+                  }
+
+                  <button type="button" class="add-row add-block" (click)="openPicker(di, ei, $event)"
+                    [disabled]="blocksOf(exCtrl).length >= maxBlocks" aria-haspopup="dialog">
+                    <mat-icon>add</mat-icon>
+                    {{ blocksOf(exCtrl).length >= maxBlocks ? 'Máximo ' + maxBlocks + ' bloques' : 'Añadir bloque' }}
+                  </button>
+
+                  <!-- Notas -->
+                  <div class="ex-notes">
+                    <button type="button" class="notes-toggle" (click)="toggleNotes(exCtrl)" [attr.aria-expanded]="isNotesOpen(exCtrl)"
+                      [attr.aria-controls]="isNotesOpen(exCtrl) ? 'ex-notes-' + exId : null">
+                      <mat-icon aria-hidden="true">notes</mat-icon>
+                      <span class="nt">Notas del ejercicio</span>
+                      @if (!isNotesOpen(exCtrl) && exCtrl.value.notes) { <span class="notes-peek">{{ exCtrl.value.notes }}</span> }
+                      <mat-icon class="chev" aria-hidden="true">{{ isNotesOpen(exCtrl) ? 'expand_less' : 'expand_more' }}</mat-icon>
+                    </button>
+                    @if (isNotesOpen(exCtrl)) {
+                      <textarea [id]="'ex-notes-' + exId" formControlName="notes" rows="2" maxlength="1000" aria-label="Notas del ejercicio"
+                        placeholder="Técnica, sensaciones, indicaciones… (ej. contrae 2″ arriba)"></textarea>
+                    }
                   </div>
-                </div>
+                </article>
               }
               <button type="button" class="add-row" (click)="addExerciseToDay(di)">
                 <mat-icon>add</mat-icon> Añadir ejercicio
@@ -113,7 +254,7 @@
 
       <div class="save-bar">
         @if (serverError()) {
-          <span class="save-msg err">{{ serverError() }}</span>
+          <span class="save-msg err" role="alert">{{ serverError() }}</span>
         } @else {
           <span class="save-msg">{{ days.length }} día{{ days.length !== 1 ? 's' : '' }} de entrenamiento</span>
         }
@@ -125,3 +266,33 @@
     </form>
   }
 </div>
+
+<!-- Tipos de serie (diálogo en escritorio, hoja inferior en el móvil) -->
+@if (picker()) {
+  <div class="modal-backdrop" (click)="closePicker()">
+    <div class="modal picker" role="dialog" aria-modal="true" aria-labelledby="picker-title"
+      (click)="$event.stopPropagation()" (keydown)="trapFocus($event)">
+      <div class="modal-head">
+        <h2 id="picker-title">Tipos de serie</h2>
+        <button type="button" class="modal-close" (click)="closePicker()" aria-label="Cerrar"><mat-icon>close</mat-icon></button>
+      </div>
+      <div class="modal-body">
+        <p class="picker-hint">Elige cómo se hace el bloque. Después puedes cambiar el tipo y sus valores.</p>
+        <ul class="type-list">
+          @for (t of blockTypes; track t.type) {
+            <li>
+              <button type="button" class="type-option" [class]="t.cls" (click)="pickType(t.type)">
+                <span class="type-tile" aria-hidden="true"><mat-icon>{{ t.icon }}</mat-icon></span>
+                <span class="type-text">
+                  <span class="type-name">{{ t.label }}</span>
+                  <span class="type-fields">{{ t.fieldsText }}</span>
+                </span>
+                <mat-icon class="chev" aria-hidden="true">chevron_right</mat-icon>
+              </button>
+            </li>
+          }
+        </ul>
+      </div>
+    </div>
+  </div>
+}

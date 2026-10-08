@@ -17,5 +17,11 @@
   &:checked { background: var(--brand); }
   &:checked::after { transform: translateX(20px); }
 }
+/* A card that is a link (e.g. "Acerca de los datos de alimentos") */
+.link-block { color: inherit; text-decoration: none; transition: border-color 0.2s, box-shadow 0.2s; }
+.link-block:hover { border-color: var(--border-strong); box-shadow: var(--shadow-md); }
+.link-block .block-head > div:not(.ico) { flex: 1; min-width: 0; }
+.link-block .chev { flex-shrink: 0; color: var(--text-subtle); }
+
 /* The bottom bar only exists on phones */
 @media (min-width: 861px) { .quick-block { display: none; } }

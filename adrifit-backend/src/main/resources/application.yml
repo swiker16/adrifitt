@@ -19,6 +19,11 @@ spring:
     # Databases created before Flyway (by ddl-auto=update) start at V1 and get V2+.
     baseline-on-migrate: true
     baseline-version: 1
+    placeholders:
+      # Food catalog loaded by V17 (Open Food Facts, products sold in Spain; see tools/foods/README.md):
+      # classpath:..., file:... or a path, gzipped or not; "none" = empty catalog. Only read while the
+      # table has no Open Food Facts rows (first start).
+      foodsCsv: ${FOODS_CSV:classpath:foods/alimentos_espana.csv.gz}
   jpa:
     hibernate:
       ddl-auto: validate
@@ -95,15 +100,9 @@ adrifit:
     # Password of the demo clients (without it a random one is printed in the log).
     demo-password: ${DEMO_PASSWORD:}
   foods:
-    # Open Food Facts (https://world.openfoodfacts.org): the diet takes each food's macros from the
-    # product labels there; nothing is stored. No API key, but every request must identify the app
-    # with a contact email (User-Agent). Searches are limited per minute by Open Food Facts.
-    open-food-facts:
-      enabled: ${OPEN_FOOD_FACTS_ENABLED:true}
-      search-url: ${OPEN_FOOD_FACTS_SEARCH_URL:https://search.openfoodfacts.org}
-      contact-email: ${OPEN_FOOD_FACTS_CONTACT_EMAIL:hola@adrifitt.app}
-      # Only products sold in this country (Open Food Facts country tag); empty = all countries.
-      country: ${OPEN_FOOD_FACTS_COUNTRY:en:spain}
+    # Date of the Open Food Facts export the food catalog comes from (shown on /datos-alimentos).
+    # Change it together with FOODS_CSV when loading a newer export.
+    data-date: ${FOODS_DATA_DATE:2026-10-07}
   push:
     # Web Push (PWA notifications). VAPID keys are generated once and stored in the DB
     # unless provided here (they must never change or existing subscriptions break).

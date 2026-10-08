@@ -35,7 +35,7 @@ export class DietService {
     return this.http.post<Diet>(`${this.base}/trainer/diets/${id}/duplicate`, {});
   }
 
-  /** Fills kcal and macros from Open Food Facts (keeps the ones already set unless overwrite). */
+  /** Fills kcal and macros of foods and alternatives from the food catalog (keeps the ones already set unless overwrite). */
   fillMacros(id: number, overwrite = false): Observable<DietMacrosResult> {
     return this.http.post<DietMacrosResult>(`${this.base}/trainer/diets/${id}/macros?overwrite=${overwrite}`, {});
   }

@@ -16,6 +16,9 @@ import {
   WorkoutDay,
   WorkoutLog,
 } from '../../../shared/models/workout-log.model';
+import { ExerciseBlock } from '../../../shared/models/workout.model';
+import { ExerciseBlocks } from '../../../shared/components/exercise-blocks';
+import { blockMeta, blockSummary, isWorkBlock, setSlots } from '../../../shared/utils/blocks';
 
 /** Editable state of one set row. Inputs are kept as raw strings and parsed on validation. */
 interface RowForm {
@@ -26,9 +29,28 @@ interface RowForm {
   done: boolean;
 }
 
+/** What a set row stands for: "RP 1", "S 2"… (the working blocks expanded in order). */
+interface RowSlot {
+  /** Short code of its block ("RP"); "Serie" for rows without block. */
+  code: string;
+  index: number;
+  /** For screen readers: "Rest-pause 1". */
+  name: string;
+  /** Colour classes of its block ('' without block). */
+  cls: string;
+  /** Target reps of the row (input placeholder). */
+  reps: string | null;
+}
+
 interface ExerciseForm {
   ex: TemplateExercise;
   rows: RowForm[];
+  /** One per row (same length as rows). */
+  slots: RowSlot[];
+  /** Blocks that are logged (all but the warm-ups). */
+  workBlocks: ExerciseBlock[];
+  /** "Calentamiento: 1 × 12 · RIR 1 · no se registra". */
+  warmUps: string[];
 }
 
 interface RowErrors {
@@ -58,7 +80,7 @@ const DRAFT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 @Component({
   selector: 'app-client-workout-log',
-  imports: [MatIconModule, DatePipe, DecimalPipe, RouterLink],
+  imports: [MatIconModule, DatePipe, DecimalPipe, RouterLink, ExerciseBlocks],
   templateUrl: './client-workout-log.html',
   styleUrl: './client-workout-log.scss',
 })
@@ -224,18 +246,7 @@ export class ClientWorkoutLog {
     this.logService.myTemplate(dayNumber).subscribe({
       next: (tpl) => {
         this.template.set(tpl);
-        this.exercises.set(
-          tpl.exercises.map((ex) => ({
-            ex,
-            rows: Array.from({ length: Math.max(1, ex.sets) }, (_, i) => ({
-              setNumber: i + 1,
-              weight: '',
-              reps: '',
-              rir: '',
-              done: false,
-            })),
-          })),
-        );
+        this.exercises.set(tpl.exercises.map((ex) => this.buildExercise(ex)));
         if (fill) this.fillFromLog(fill);
         if (this.pendingDraft) this.applyDraft(this.pendingDraft);
         this.loadingTemplate.set(false);
@@ -276,6 +287,27 @@ export class ClientWorkoutLog {
   }
 
   // ── Step 2: set rows ────────────────────────────────────────────────────
+
+  /**
+   * Rows of an exercise: always its `sets` (what the server accepts), labelled with the working blocks
+   * expanded in order (RP 1, RP 2, S 1…). Warm-ups are not logged: they are shown as a reminder.
+   */
+  private buildExercise(ex: TemplateExercise): ExerciseForm {
+    const total = Math.max(1, ex.sets);
+    const blocks = ex.blocks ?? [];
+    const slots: RowSlot[] = setSlots(blocks, total).map((s, i) =>
+      s.block
+        ? { code: s.code ?? 'Serie', index: s.index, name: `${blockMeta(s.block.type).label} ${s.index}`, cls: blockMeta(s.block.type).cls, reps: s.reps }
+        : { code: 'Serie', index: i + 1, name: `Serie ${i + 1}`, cls: '', reps: null },
+    );
+    return {
+      ex,
+      rows: Array.from({ length: total }, (_, i) => ({ setNumber: i + 1, weight: '', reps: '', rir: '', done: false })),
+      slots,
+      workBlocks: blocks.filter(isWorkBlock),
+      warmUps: blocks.filter((b) => !isWorkBlock(b)).map((b) => `${blockSummary(b)}${b.note ? ` (${b.note})` : ''} · no se registra`),
+    };
+  }
 
   patchRow(ei: number, ri: number, patch: Partial<RowForm>): void {
     this.exercises.update((list) =>

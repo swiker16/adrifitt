@@ -119,6 +119,7 @@
                         <span class="food-qty">{{ food.quantity | number:'1.0-1' }}{{ food.unit ? ' ' + food.unit : '' }}</span>
                       }
                     </div>
+                    @if (origin(food); as o) { <div class="food-origin"><mat-icon aria-hidden="true">storefront</mat-icon>{{ o }}</div> }
                     @if (food.calories || food.proteinGrams || food.carbsGrams || food.fatGrams) {
                       <div class="food-macros">
                         @if (food.calories) { <span class="mchip kcal">{{ food.calories | number:'1.0-0' }} kcal</span> }
@@ -132,14 +133,25 @@
                       <div class="alternatives">
                         <span class="alt-label">Alternativas</span>
                         @for (alt of food.alternatives; track alt.id) {
-                          <span class="alt-item">
-                            <mat-icon>swap_horiz</mat-icon>
-                            <span>
-                              {{ alt.alternativeName }}
-                              @if (alt.quantity) { · {{ alt.quantity | number:'1.0-1' }}{{ alt.unit ? ' ' + alt.unit : '' }} }
-                              @if (alt.notes) { · <em>{{ alt.notes }}</em> }
-                            </span>
-                          </span>
+                          <div class="alt-item">
+                            <div class="alt-top">
+                              <mat-icon aria-hidden="true">swap_horiz</mat-icon>
+                              <span class="alt-name">{{ alt.alternativeName }}</span>
+                              @if (alt.quantity) {
+                                <span class="food-qty">{{ alt.quantity | number:'1.0-1' }}{{ alt.unit ? ' ' + alt.unit : '' }}</span>
+                              }
+                            </div>
+                            @if (origin(alt); as o) { <div class="food-origin"><mat-icon aria-hidden="true">storefront</mat-icon>{{ o }}</div> }
+                            @if (alt.calories || alt.proteinGrams || alt.carbsGrams || alt.fatGrams) {
+                              <div class="food-macros">
+                                @if (alt.calories) { <span class="mchip kcal">{{ alt.calories | number:'1.0-0' }} kcal</span> }
+                                @if (alt.proteinGrams) { <span class="mchip p">P {{ alt.proteinGrams | number:'1.0-1' }}g</span> }
+                                @if (alt.carbsGrams) { <span class="mchip c">HC {{ alt.carbsGrams | number:'1.0-1' }}g</span> }
+                                @if (alt.fatGrams) { <span class="mchip f">G {{ alt.fatGrams | number:'1.0-1' }}g</span> }
+                              </div>
+                            }
+                            @if (alt.notes) { <div class="food-note">{{ alt.notes }}</div> }
+                          </div>
                         }
                       </div>
                     }
@@ -150,6 +162,12 @@
           }
         </div>
       }
+      <p class="data-note">
+        <mat-icon aria-hidden="true">info</mat-icon>
+        <span>Contiene información de <a href="https://es.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a>,
+          disponible bajo la licencia <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a>.
+          Valores orientativos: consulta siempre la etiqueta. <a routerLink="/datos-alimentos">Más información</a></span>
+      </p>
     } @else {
       <div class="panel"><div class="empty"><mat-icon>restaurant</mat-icon><p>La dieta no tiene días configurados aún.</p></div></div>
     }

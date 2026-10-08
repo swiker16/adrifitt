@@ -33,22 +33,35 @@ export class DietDetails {
     });
   }
 
-  /** Foods of the diet still without kcal/macros. */
+  /**
+   * Foods and alternatives still without kcal/macros that filling can fix: a row without a quantity
+   * ("o pan integral") never gets macros, so it doesn't count.
+   */
   missingMacros(): number {
     return (this.diet()?.days ?? []).flatMap((d) => d.meals ?? []).flatMap((m) => m.foods ?? [])
-      .filter((f) => !f.calories && !f.proteinGrams && !f.carbsGrams && !f.fatGrams).length;
+      .flatMap((f) => [f, ...(f.alternatives ?? [])])
+      .filter((x) => !this.hasMacros(x) && x.quantity != null && +x.quantity > 0).length;
   }
 
-  /** Fills kcal and macros from Open Food Facts; `overwrite` recalculates the ones already set too. */
+  hasMacros(x: { calories?: number; proteinGrams?: number; carbsGrams?: number; fatGrams?: number }): boolean {
+    return [x.calories, x.proteinGrams, x.carbsGrams, x.fatGrams].some((v) => v !== null && v !== undefined);
+  }
+
+  /** "Hacendado · Mercadona" of a food or alternative picked from the food catalog. */
+  origin(x: { brand?: string; supermarket?: string }): string {
+    return [x.brand, x.supermarket].filter((v) => !!v).join(' · ');
+  }
+
+  /** Fills kcal and macros from the food catalog; `overwrite` recalculates the ones already set too. */
   fillMacros(overwrite = false): void {
     const id = this.diet()?.id;
     if (!id) return;
-    if (overwrite && !confirm('Se volverán a calcular con Open Food Facts las kcal y macros de todos los alimentos, también los que escribiste a mano. ¿Continuar?')) return;
+    if (overwrite && !confirm('Se volverán a calcular con la base de alimentos las kcal y macros de los alimentos y alternativas, también los que escribiste a mano (los elegidos de un supermercado se mantienen). ¿Continuar?')) return;
     this.filling.set(true);
     this.fillError.set('');
     this.dietService.fillMacros(id, overwrite).subscribe({
       next: (r) => { this.diet.set(r.diet); this.fillResult.set(r); this.filling.set(false); },
-      error: (err) => { this.fillError.set(apiErrorMessage(err, 'No se ha podido consultar Open Food Facts.')); this.filling.set(false); },
+      error: (err) => { this.fillError.set(apiErrorMessage(err, 'No se han podido calcular los macros.')); this.filling.set(false); },
     });
   }
 

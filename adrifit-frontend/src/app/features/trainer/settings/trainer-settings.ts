@@ -1,5 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { NotifyService } from '../../../core/services/notify.service';
 import { PaymentService } from '../../../core/services/payment.service';
@@ -9,7 +10,7 @@ import { apiErrorMessage } from '../../../shared/utils/download';
 
 @Component({
   selector: 'app-trainer-settings',
-  imports: [DeviceSettings, FormsModule, MatIconModule, PasswordCard],
+  imports: [DeviceSettings, FormsModule, MatIconModule, PasswordCard, RouterLink],
   template: `
     <div class="topbar">
       <div>
@@ -57,6 +58,18 @@ import { apiErrorMessage } from '../../../shared/utils/download';
 
         <h2 class="settings-section">App y dispositivo</h2>
         <app-device-settings class="device-settings" [shareLink]="true" />
+
+        <h2 class="settings-section">Información</h2>
+        <a routerLink="/datos-alimentos" class="block link-block">
+          <header class="block-head">
+            <div class="ico"><mat-icon>restaurant</mat-icon></div>
+            <div>
+              <h3>Acerca de los datos de alimentos</h3>
+              <p>Open Food Facts (ODbL): de dónde salen los alimentos y sus macros, y cómo descargarlos.</p>
+            </div>
+            <mat-icon class="chev" aria-hidden="true">chevron_right</mat-icon>
+          </header>
+        </a>
       </div>
     </div>
   `,

@@ -9,11 +9,14 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * How a diet food is searched in Open Food Facts. By default the name itself (without what goes in
- * brackets); a few names need a better search term, checked against Open Food Facts (e.g. "AOVE"
- * or "Salmón", which would return smoked salmon). Also the edible weight of one unit, so
- * quantities in "ud" / "cáps" can be converted (label values are per 100 g). Only search terms
- * and unit weights live here: kcal and macros always come from Open Food Facts.
+ * How a diet food is searched in the food catalog (Open Food Facts data). By default the name itself
+ * (without what goes in brackets); a few names need a better search term, checked against the
+ * catalog (e.g. "AOVE" or "Salmón", which would return smoked salmon). Also the edible weight of one
+ * unit, so quantities in "ud" / "cáps" can be converted (label values are per 100 g). Only search
+ * terms and unit weights live here: kcal and macros always come from the catalog.
+ *
+ * <p>{@link #normalize} is also how the catalog's {@code search_text} is built (V17), so the search
+ * finds "Plátano" when "platano" is typed.
  */
 public final class FoodSearchTerms {
 

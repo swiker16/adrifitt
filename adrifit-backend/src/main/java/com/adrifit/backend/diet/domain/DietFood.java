@@ -41,6 +41,14 @@ public class DietFood {
     @Column(name = "food_name", nullable = false, length = 200)
     private String foodName;
 
+    /** Brand of the catalog product it was picked from (none when written by hand). */
+    @Column(length = 200)
+    private String brand;
+
+    /** Where that product was seen ("Mercadona"); may be out of date. */
+    @Column(length = 200)
+    private String supermarket;
+
     @Column(precision = 8, scale = 2)
     private BigDecimal quantity;
 

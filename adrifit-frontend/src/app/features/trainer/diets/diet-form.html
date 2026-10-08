@@ -57,8 +57,8 @@
             <div class="head-actions">
               @if (days.length > 0) {
                 <button type="button" class="btn btn-light btn-sm" [disabled]="filling()" (click)="fillMacros()"
-                  title="Busca en Open Food Facts los alimentos sin macros y los calcula según la cantidad">
-                  <mat-icon>calculate</mat-icon> {{ filling() ? 'Consultando Open Food Facts…' : 'Rellenar macros' }}
+                  title="Busca en la base de alimentos los que aún no tienen macros y los calcula según la cantidad">
+                  <mat-icon>calculate</mat-icon> {{ filling() ? 'Calculando…' : 'Rellenar macros' }}
                 </button>
               }
               <button type="button" class="btn btn-outline btn-sm" (click)="addDay()">
@@ -67,17 +67,36 @@
             </div>
           </div>
 
+          @if (days.length > 0) {
+            <!-- Food search: supermarket filter + data attribution (Open Food Facts, ODbL) -->
+            <div class="food-source">
+              <div class="fs-pick">
+                <label for="food-super"><mat-icon>storefront</mat-icon> Buscar alimentos en:</label>
+                <select id="food-super" (change)="setSupermarket($any($event.target).value)">
+                  <option value="" [selected]="!supermarket()">Todos los supermercados</option>
+                  @for (s of supermarkets(); track s.name) {
+                    <option [value]="s.name" [selected]="s.name === supermarket()">{{ s.name }}</option>
+                  }
+                </select>
+              </div>
+              <p class="fs-attrib">
+                Datos: <a href="https://es.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a> ·
+                <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a> ·
+                <a routerLink="/datos-alimentos" target="_blank">Más información</a>
+              </p>
+            </div>
+          }
+
           @if (fillSummary(); as fs) {
             <div class="alert fill-summary" [class.success]="!fs.missing.length" [class.info]="fs.missing.length > 0">
               <mat-icon>{{ fs.missing.length ? 'info' : 'check_circle' }}</mat-icon>
               <div>
-                <strong>{{ fs.calculated }} de {{ fs.total }} alimentos con macros de Open Food Facts.</strong>
+                <strong>{{ fs.calculated }} de {{ fs.total }} alimentos y alternativas con macros.</strong>
                 @if (fs.missing.length) { <span> Sin calcular: {{ fs.missing.join(', ') }}.</span> }
               </div>
-              <button type="button" class="icon-btn sm" title="Cerrar" (click)="fillSummary.set(null)"><mat-icon>close</mat-icon></button>
+              <button type="button" class="icon-btn sm" title="Cerrar" aria-label="Cerrar" (click)="fillSummary.set(null)"><mat-icon>close</mat-icon></button>
             </div>
           }
-
 
           @if (days.length === 0) {
             <div class="empty">
@@ -104,18 +123,18 @@
               <div class="section-body day-body" [formGroupName]="di">
                 <div class="day-fields">
                   <div class="field f-name">
-                    <label>Nombre del día <span class="req">*</span></label>
-                    <input type="text" formControlName="name" placeholder="Ej: Lunes / Día de pierna" />
+                    <label [for]="'day-' + di + '-name'">Nombre del día <span class="req">*</span></label>
+                    <input [id]="'day-' + di + '-name'" type="text" formControlName="name" placeholder="Ej: Lunes / Día de pierna" />
                   </div>
                   <div class="field f-num">
-                    <label>Nº día</label>
-                    <input type="number" formControlName="dayNumber" min="1" placeholder="1" />
+                    <label [for]="'day-' + di + '-num'">Nº día</label>
+                    <input [id]="'day-' + di + '-num'" type="number" formControlName="dayNumber" min="1" placeholder="1" />
                   </div>
                   <div class="field f-notes">
-                    <label>Notas del día</label>
-                    <input type="text" formControlName="notes" placeholder="Notas opcionales..." />
+                    <label [for]="'day-' + di + '-notes'">Notas del día</label>
+                    <input [id]="'day-' + di + '-notes'" type="text" formControlName="notes" placeholder="Notas opcionales..." />
                   </div>
-                  <button type="button" class="icon-btn danger day-del" title="Eliminar día" (click)="removeDay(di)">
+                  <button type="button" class="icon-btn danger day-del" title="Eliminar día" aria-label="Eliminar día" (click)="removeDay(di)">
                     <mat-icon>delete</mat-icon>
                   </button>
                 </div>
@@ -149,19 +168,24 @@
                         <span class="meal-idx"><mat-icon>restaurant_menu</mat-icon></span>
                         <div class="meal-fields">
                           <div class="field m-name">
-                            <label>Nombre <span class="req">*</span></label>
-                            <input type="text" formControlName="name" placeholder="Ej: Desayuno" />
+                            <label [for]="'meal-' + di + '-' + mi + '-name'">Nombre <span class="req">*</span></label>
+                            <input [id]="'meal-' + di + '-' + mi + '-name'" type="text" formControlName="name" placeholder="Ej: Desayuno" />
                           </div>
                           <div class="field m-time">
-                            <label>Hora</label>
-                            <input type="text" formControlName="time" placeholder="08:00" />
+                            <label [for]="'meal-' + di + '-' + mi + '-time'">Hora</label>
+                            <input [id]="'meal-' + di + '-' + mi + '-time'" type="text" formControlName="time" placeholder="08:00" />
                           </div>
                           <div class="field m-notes">
-                            <label>Notas</label>
-                            <input type="text" formControlName="notes" placeholder="Notas opcionales..." />
+                            <label [for]="'meal-' + di + '-' + mi + '-notes'">Notas</label>
+                            <input [id]="'meal-' + di + '-' + mi + '-notes'" type="text" formControlName="notes" placeholder="Notas opcionales..." />
                           </div>
                         </div>
-                        <button type="button" class="icon-btn sm danger" title="Eliminar comida" (click)="removeMeal(di, mi)">
+                        @if (mealKcal(di, mi); as kcal) {
+                          <span class="meal-kcal" title="Kcal de la comida (sin contar las alternativas)">
+                            <mat-icon>local_fire_department</mat-icon>{{ kcal | number:'1.0-0' }} kcal
+                          </span>
+                        }
+                        <button type="button" class="icon-btn sm danger meal-del" title="Eliminar comida" aria-label="Eliminar comida" (click)="removeMeal(di, mi)">
                           <mat-icon>close</mat-icon>
                         </button>
                       </div>
@@ -178,60 +202,61 @@
                           <div class="food-item" [formGroupName]="fi">
                             <div class="food-grid">
                               <div class="c c-name">
-                                <label>Alimento *</label>
-                                <div class="ac">
-                                  <input type="text" formControlName="foodName" placeholder="Alimento (Enter para buscar)" autocomplete="off"
-                                    role="combobox" [attr.aria-expanded]="suggestFor() === foodCtrl && suggestions().length > 0"
-                                    (keydown)="onFoodKeydown(foodCtrl, $event)" (blur)="onFoodBlur()" />
-                                  <button type="button" class="ac-search" title="Buscar en Open Food Facts" (mousedown)="$event.preventDefault()"
-                                    (click)="searchFood(foodCtrl)" [disabled]="searching() && suggestFor() === foodCtrl">
-                                    <mat-icon>{{ searching() && suggestFor() === foodCtrl ? 'hourglass_top' : 'search' }}</mat-icon>
-                                  </button>
-                                  @if (hasRef(foodCtrl)) {
-                                    <mat-icon class="ref-ok" title="Los macros se recalculan al cambiar la cantidad">check_circle</mat-icon>
-                                  }
-                                  @if (suggestFor() === foodCtrl && searchError()) {
-                                    <div class="ac-list ac-msg" role="status">{{ searchError() }}</div>
-                                  }
-                                  @if (suggestFor() === foodCtrl && suggestions().length) {
-                                    <ul class="ac-list" role="listbox">
-                                      <li class="ac-src" aria-hidden="true">Open Food Facts · por 100 g</li>
-                                      @for (s of suggestions(); track $index; let si = $index) {
-                                        <li role="option" [class.active]="suggestIndex() === si" [attr.aria-selected]="suggestIndex() === si"
-                                          (mousedown)="$event.preventDefault()" (click)="chooseFood(foodCtrl, s)">
-                                          <span class="ac-name">{{ s.name }}@if (s.brand) { <small> · {{ s.brand }}</small> }</span>
-                                          <span class="ac-macros">{{ s.kcal | number:'1.0-0' }} kcal · P {{ s.protein | number:'1.0-1' }} · HC {{ s.carbs | number:'1.0-1' }} · G {{ s.fat | number:'1.0-1' }}</span>
-                                        </li>
-                                      }
-                                    </ul>
-                                  }
-                                </div>
+                                <label [for]="fid(di, mi, fi, 'name')">Alimento *</label>
+                                <app-food-combobox [control]="nameControl(foodCtrl, 'foodName')" [inputId]="fid(di, mi, fi, 'name')"
+                                  [supermarket]="supermarket()" ariaLabel="Alimento" placeholder="Busca o escribe un alimento"
+                                  (picked)="pick(foodCtrl, 'foodName', $event)" (typed)="typedName(foodCtrl)" />
+                                @if (origin(foodCtrl); as o) {
+                                  <div class="origin">
+                                    <mat-icon aria-hidden="true">storefront</mat-icon><span>{{ o }}</span>
+                                    <button type="button" class="unlink" (click)="unlink(foodCtrl)" title="Quitar marca y supermercado"
+                                      aria-label="Quitar marca y supermercado del alimento"><mat-icon>link_off</mat-icon></button>
+                                  </div>
+                                }
                               </div>
-                              <div class="c c-3"><label>Cant.</label><input type="number" formControlName="quantity" placeholder="Cant." min="0" step="0.1" /></div>
-                              <div class="c c-3"><label>Unidad</label><input type="text" formControlName="unit" placeholder="Unidad" /></div>
-                              <div class="c c-m"><label>Kcal</label><input type="number" formControlName="calories" placeholder="Kcal" min="0" step="0.1" /></div>
-                              <div class="c c-m"><label>P (g)</label><input type="number" formControlName="proteinGrams" placeholder="P(g)" min="0" step="0.1" /></div>
-                              <div class="c c-m"><label>HC (g)</label><input type="number" formControlName="carbsGrams" placeholder="HC(g)" min="0" step="0.1" /></div>
-                              <div class="c c-m"><label>G (g)</label><input type="number" formControlName="fatGrams" placeholder="G(g)" min="0" step="0.1" /></div>
-                              <div class="c c-notes"><label>Notas</label><input type="text" formControlName="notes" placeholder="Notas" /></div>
-                              <button type="button" class="icon-btn sm danger c-del" title="Eliminar alimento" (click)="removeFood(di, mi, fi)">
+                              <div class="c c-3"><label [for]="fid(di, mi, fi, 'qty')">Cant.</label><input [id]="fid(di, mi, fi, 'qty')" type="number" inputmode="decimal" formControlName="quantity" placeholder="Cant." min="0" step="0.1" /></div>
+                              <div class="c c-3"><label [for]="fid(di, mi, fi, 'unit')">Unidad</label><input [id]="fid(di, mi, fi, 'unit')" type="text" formControlName="unit" placeholder="Unidad" /></div>
+                              <div class="c c-m"><label [for]="fid(di, mi, fi, 'kcal')">Kcal</label><input [id]="fid(di, mi, fi, 'kcal')" type="number" inputmode="decimal" formControlName="calories" placeholder="Kcal" min="0" step="0.1" /></div>
+                              <div class="c c-m"><label [for]="fid(di, mi, fi, 'p')">P (g)</label><input [id]="fid(di, mi, fi, 'p')" type="number" inputmode="decimal" formControlName="proteinGrams" placeholder="P(g)" min="0" step="0.1" /></div>
+                              <div class="c c-m"><label [for]="fid(di, mi, fi, 'hc')">HC (g)</label><input [id]="fid(di, mi, fi, 'hc')" type="number" inputmode="decimal" formControlName="carbsGrams" placeholder="HC(g)" min="0" step="0.1" /></div>
+                              <div class="c c-m"><label [for]="fid(di, mi, fi, 'g')">G (g)</label><input [id]="fid(di, mi, fi, 'g')" type="number" inputmode="decimal" formControlName="fatGrams" placeholder="G(g)" min="0" step="0.1" /></div>
+                              <div class="c c-notes"><label [for]="fid(di, mi, fi, 'notes')">Notas</label><input [id]="fid(di, mi, fi, 'notes')" type="text" formControlName="notes" placeholder="Notas" /></div>
+                              <button type="button" class="icon-btn sm danger c-del" title="Eliminar alimento" aria-label="Eliminar alimento" (click)="removeFood(di, mi, fi)">
                                 <mat-icon>close</mat-icon>
                               </button>
                             </div>
 
-                            <!-- Alternativas -->
+                            <!-- Alternativas: the food columns on desktop, one card each on tablets and phones -->
                             <div class="alts" formArrayName="alternatives">
                               @if (getAlternatives(di, mi, fi).length > 0) {
                                 <span class="alts-title">Alternativas</span>
                               }
                               @for (altCtrl of getAlternatives(di, mi, fi).controls; track ai; let ai = $index) {
-                                <div class="alt-row" [formGroupName]="ai">
-                                  <mat-icon class="alt-icon">swap_horiz</mat-icon>
-                                  <input type="text" formControlName="alternativeName" placeholder="Alternativa" class="a-name" />
-                                  <input type="number" formControlName="quantity" placeholder="Cant." min="0" step="0.1" class="a-qty" aria-label="Cantidad" />
-                                  <input type="text" formControlName="unit" placeholder="Unidad" class="a-unit" aria-label="Unidad" />
-                                  <input type="text" formControlName="notes" placeholder="Notas" class="a-notes" />
-                                  <button type="button" class="icon-btn sm danger a-del" title="Eliminar alternativa" (click)="removeAlternative(di, mi, fi, ai)">
+                                <div class="food-grid alt-row" [formGroupName]="ai">
+                                  <div class="c c-name a-name">
+                                    <label [for]="fid(di, mi, fi, 'name', ai)">Alternativa</label>
+                                    <div class="a-name-box">
+                                      <mat-icon class="alt-icon" aria-hidden="true">swap_horiz</mat-icon>
+                                      <app-food-combobox [control]="nameControl(altCtrl, 'alternativeName')" [inputId]="fid(di, mi, fi, 'name', ai)"
+                                        [supermarket]="supermarket()" ariaLabel="Alternativa" placeholder="Alternativa"
+                                        (picked)="pick(altCtrl, 'alternativeName', $event)" (typed)="typedName(altCtrl)" />
+                                    </div>
+                                    @if (origin(altCtrl); as o) {
+                                      <div class="origin">
+                                        <mat-icon aria-hidden="true">storefront</mat-icon><span>{{ o }}</span>
+                                        <button type="button" class="unlink" (click)="unlink(altCtrl)" title="Quitar marca y supermercado"
+                                          aria-label="Quitar marca y supermercado de la alternativa"><mat-icon>link_off</mat-icon></button>
+                                      </div>
+                                    }
+                                  </div>
+                                  <div class="c c-3 a-qty"><label [for]="fid(di, mi, fi, 'qty', ai)">Cant.</label><input [id]="fid(di, mi, fi, 'qty', ai)" type="number" inputmode="decimal" formControlName="quantity" placeholder="Cant." min="0" step="0.1" /></div>
+                                  <div class="c c-3 a-unit"><label [for]="fid(di, mi, fi, 'unit', ai)">Unidad</label><input [id]="fid(di, mi, fi, 'unit', ai)" type="text" formControlName="unit" placeholder="Unidad" /></div>
+                                  <div class="c c-m a-kcal"><label [for]="fid(di, mi, fi, 'kcal', ai)">Kcal</label><input [id]="fid(di, mi, fi, 'kcal', ai)" type="number" inputmode="decimal" formControlName="calories" placeholder="Kcal" min="0" step="0.1" /></div>
+                                  <div class="c c-m a-p"><label [for]="fid(di, mi, fi, 'p', ai)">P (g)</label><input [id]="fid(di, mi, fi, 'p', ai)" type="number" inputmode="decimal" formControlName="proteinGrams" placeholder="P(g)" min="0" step="0.1" /></div>
+                                  <div class="c c-m a-hc"><label [for]="fid(di, mi, fi, 'hc', ai)">HC (g)</label><input [id]="fid(di, mi, fi, 'hc', ai)" type="number" inputmode="decimal" formControlName="carbsGrams" placeholder="HC(g)" min="0" step="0.1" /></div>
+                                  <div class="c c-m a-g"><label [for]="fid(di, mi, fi, 'g', ai)">G (g)</label><input [id]="fid(di, mi, fi, 'g', ai)" type="number" inputmode="decimal" formControlName="fatGrams" placeholder="G(g)" min="0" step="0.1" /></div>
+                                  <div class="c c-notes a-notes"><label [for]="fid(di, mi, fi, 'notes', ai)">Notas</label><input [id]="fid(di, mi, fi, 'notes', ai)" type="text" formControlName="notes" placeholder="Notas" /></div>
+                                  <button type="button" class="icon-btn sm danger c-del a-del" title="Eliminar alternativa" aria-label="Eliminar alternativa" (click)="removeAlternative(di, mi, fi, ai)">
                                     <mat-icon>close</mat-icon>
                                   </button>
                                 </div>

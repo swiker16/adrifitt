@@ -7,7 +7,7 @@
   @if (diet()) {
     <div class="topbar-actions">
       @if (diet()!.totalCalories) {
-        <button class="btn btn-outline" [disabled]="filling()" (click)="fillMacros(true)" title="Vuelve a calcular todos los macros con Open Food Facts">
+        <button class="btn btn-outline" [disabled]="filling()" (click)="fillMacros(true)" title="Vuelve a calcular todos los macros con la base de alimentos">
           <mat-icon>calculate</mat-icon> Recalcular macros
         </button>
       }
@@ -67,9 +67,9 @@
     } @else {
       <div class="alert info no-macros"><mat-icon>info</mat-icon>
         <div class="nm-body">
-          <span>Esta dieta aún no tiene kcal ni macros. Se calculan con Open Food Facts para cada alimento según su cantidad.</span>
+          <span>Esta dieta aún no tiene kcal ni macros. Se calculan con la base de alimentos para cada alimento según su cantidad.</span>
           <button class="btn btn-primary btn-sm" [disabled]="filling()" (click)="fillMacros()">
-            <mat-icon>calculate</mat-icon> {{ filling() ? 'Consultando Open Food Facts…' : 'Rellenar macros' }}
+            <mat-icon>calculate</mat-icon> {{ filling() ? 'Calculando…' : 'Rellenar macros' }}
           </button>
         </div>
       </div>
@@ -77,9 +77,9 @@
     @if (diet()!.totalCalories && missingMacros() > 0 && !fillResult()) {
       <div class="alert info no-macros"><mat-icon>info</mat-icon>
         <div class="nm-body">
-          <span>{{ missingMacros() }} alimentos aún no tienen macros.</span>
+          <span>{{ missingMacros() }} {{ missingMacros() === 1 ? 'alimento o alternativa aún no tiene' : 'alimentos o alternativas aún no tienen' }} macros.</span>
           <button class="btn btn-light btn-sm" [disabled]="filling()" (click)="fillMacros()">
-            <mat-icon>calculate</mat-icon> {{ filling() ? 'Consultando Open Food Facts…' : 'Rellenar macros' }}
+            <mat-icon>calculate</mat-icon> {{ filling() ? 'Calculando…' : 'Rellenar macros' }}
           </button>
         </div>
       </div>
@@ -87,7 +87,7 @@
     @if (fillResult(); as r) {
       <div class="alert no-macros" [class.success]="!r.missing.length" [class.info]="r.missing.length > 0">
         <mat-icon>{{ r.missing.length ? 'info' : 'check_circle' }}</mat-icon>
-        <div class="nm-body"><span><strong>{{ r.calculated }} de {{ r.total }} alimentos con macros de Open Food Facts.</strong>
+        <div class="nm-body"><span><strong>{{ r.calculated }} de {{ r.total }} alimentos y alternativas con macros.</strong>
           @if (r.missing.length) { Sin calcular: {{ r.missing.join(', ') }}. }</span></div>
         <button type="button" class="icon-btn sm" title="Cerrar" (click)="fillResult.set(null)"><mat-icon>close</mat-icon></button>
       </div>
@@ -139,31 +139,44 @@
               <div class="foods">
                 @for (food of meal.foods; track food.id) {
                   <div class="food">
-                    <div class="food-main">
-                      <div class="food-name">
-                        {{ food.foodName }}
-                        <span class="food-qty">{{ food.quantity ? (food.quantity | number:'1.0-1') : '—' }}{{ food.unit ? ' ' + food.unit : '' }}</span>
+                    <div class="food-row">
+                      <div class="food-main">
+                        <div class="food-name">
+                          {{ food.foodName }}
+                          <span class="food-qty">{{ food.quantity ? (food.quantity | number:'1.0-1') : '—' }}{{ food.unit ? ' ' + food.unit : '' }}</span>
+                        </div>
+                        @if (origin(food); as o) { <div class="food-origin"><mat-icon aria-hidden="true">storefront</mat-icon>{{ o }}</div> }
+                        @if (food.notes) { <div class="food-note">{{ food.notes }}</div> }
                       </div>
-                      @if (food.notes) { <div class="food-note">{{ food.notes }}</div> }
-                      @if (food.alternatives.length) {
-                        <div class="alts">
-                          @for (alt of food.alternatives; track alt.id) {
-                            <span class="alt-chip">
-                              <mat-icon>swap_horiz</mat-icon>
-                              {{ alt.alternativeName }}
-                              @if (alt.quantity) { {{ alt.quantity | number:'1.0-1' }}{{ alt.unit ? ' ' + alt.unit : '' }} }
-                            </span>
-                          }
+                      @if (hasMacros(food)) {
+                        <div class="food-macros">
+                          <span><b>{{ food.calories ? (food.calories | number:'1.0-0') : '—' }}</b>kcal</span>
+                          <span><b>{{ food.proteinGrams ? (food.proteinGrams | number:'1.0-1') + 'g' : '—' }}</b>Prot.</span>
+                          <span><b>{{ food.carbsGrams ? (food.carbsGrams | number:'1.0-1') + 'g' : '—' }}</b>HC</span>
+                          <span><b>{{ food.fatGrams ? (food.fatGrams | number:'1.0-1') + 'g' : '—' }}</b>Grasas</span>
                         </div>
                       }
                     </div>
-                    @if (food.calories || food.proteinGrams || food.carbsGrams || food.fatGrams) {
-                    <div class="food-macros">
-                      <span><b>{{ food.calories ? (food.calories | number:'1.0-0') : '—' }}</b>kcal</span>
-                      <span><b>{{ food.proteinGrams ? (food.proteinGrams | number:'1.0-1') + 'g' : '—' }}</b>Prot.</span>
-                      <span><b>{{ food.carbsGrams ? (food.carbsGrams | number:'1.0-1') + 'g' : '—' }}</b>HC</span>
-                      <span><b>{{ food.fatGrams ? (food.fatGrams | number:'1.0-1') + 'g' : '—' }}</b>Grasas</span>
-                    </div>
+                    @for (alt of food.alternatives; track alt.id) {
+                      <div class="food-row alt-row">
+                        <div class="food-main">
+                          <div class="food-name">
+                            <mat-icon class="alt-icon" aria-hidden="true">swap_horiz</mat-icon><span class="sr-only">Alternativa:</span>
+                            {{ alt.alternativeName }}
+                            @if (alt.quantity) { <span class="food-qty">{{ alt.quantity | number:'1.0-1' }}{{ alt.unit ? ' ' + alt.unit : '' }}</span> }
+                          </div>
+                          @if (origin(alt); as o) { <div class="food-origin"><mat-icon aria-hidden="true">storefront</mat-icon>{{ o }}</div> }
+                          @if (alt.notes) { <div class="food-note">{{ alt.notes }}</div> }
+                        </div>
+                        @if (hasMacros(alt)) {
+                          <div class="food-macros">
+                            <span><b>{{ alt.calories ? (alt.calories | number:'1.0-0') : '—' }}</b>kcal</span>
+                            <span><b>{{ alt.proteinGrams ? (alt.proteinGrams | number:'1.0-1') + 'g' : '—' }}</b>Prot.</span>
+                            <span><b>{{ alt.carbsGrams ? (alt.carbsGrams | number:'1.0-1') + 'g' : '—' }}</b>HC</span>
+                            <span><b>{{ alt.fatGrams ? (alt.fatGrams | number:'1.0-1') + 'g' : '—' }}</b>Grasas</span>
+                          </div>
+                        }
+                      </div>
                     }
                   </div>
                 }
@@ -172,6 +185,12 @@
           }
         </section>
       }
+      <p class="data-note">
+        <mat-icon aria-hidden="true">info</mat-icon>
+        <span>Contiene información de <a href="https://es.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a>,
+          disponible bajo la licencia <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a>.
+          Valores orientativos: consulta siempre la etiqueta. <a routerLink="/datos-alimentos">Más información</a></span>
+      </p>
     } @else {
       <div class="panel">
         <div class="empty">

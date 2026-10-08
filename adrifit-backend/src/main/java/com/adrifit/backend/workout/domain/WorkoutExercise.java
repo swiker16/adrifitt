@@ -63,4 +63,11 @@ public class WorkoutExercise {
 
     @Column(name = "approx_reps", length = 50)
     private String approxReps;
+
+    /** Typed blocks (series types) as JSON; null for exercises saved before blocks existed. */
+    @Column(name = "blocks_json", columnDefinition = "TEXT")
+    private String blocksJson;
+
+    @Column(name = "muscle_group", length = 40)
+    private String muscleGroup;
 }

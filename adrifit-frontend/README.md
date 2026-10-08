@@ -100,16 +100,27 @@ Logo en `public/brand/` (cabecera, login, landing, emails) y en `public/icons/` 
 ```
 src/app
 ├── core           auth (JWT), guards, interceptor, servicios HTTP por módulo, push, passkeys
-├── shared         modelos (contratos de la API), componentes (gráficos SVG, imagen autenticada), utilidades
+├── shared         modelos (contratos de la API), componentes (gráficos SVG, imagen autenticada, buscador de
+│                  alimentos `app-food-combobox`), utilidades
 ├── layouts        layout de entrenador y de cliente (menú lateral, badges, barra inferior móvil)
 └── features
     ├── landing    web pública: planes y reseñas de clientes
+    ├── public     páginas sin login: solicitud, cuestionario, activación, contraseña, /datos-alimentos
     ├── auth       login
     ├── trainer    dashboard, negocio, clientes, mensajes, revisiones y tareas, seguimientos,
     │              vídeos de técnica, analíticas, rutinas, dietas, planes, cobros, emails, reseñas, ajustes
     └── client     panel, rutina, registrar entreno, técnica (vídeos), dieta, seguimiento, progreso,
                    fotos, analíticas, mensajes, suscripción y pagos, reseña, perfil
 ```
+
+## Alimentos de las dietas
+
+El editor de dietas busca los alimentos **mientras se escribe** (desde 2 letras) en la base de alimentos
+del backend (productos de Open Food Facts vendidos en España, licencia ODbL; nunca se consulta Open Food
+Facts desde la app). Al elegir un producto se copian su nombre, marca y supermercado, se proponen 100 g y
+las kcal y macros se calculan al momento y con cada cambio de cantidad, también en las alternativas. El
+filtro «Buscar alimentos en» se recuerda en el dispositivo (`adrifit_food_super`). La página pública
+`/datos-alimentos` explica el origen de los datos y permite descargarlos (ODbL).
 
 ## Usuarios de prueba (backend con perfil `local`)
 

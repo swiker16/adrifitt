@@ -1,0 +1,27 @@
+@use 'public';
+
+.card-title {
+  display: flex; align-items: center; gap: 10px; margin: 0; font-size: 1.15rem;
+  mat-icon { flex-shrink: 0; width: 36px; height: 36px; padding: 7px; border-radius: 11px; background: var(--brand-50); color: var(--brand); font-size: 22px; }
+}
+.facts { display: grid; gap: 0; margin: 0; }
+.facts > div {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap;
+  padding: 10px 0; border-bottom: 1px solid var(--ink-100);
+}
+.facts > div:last-child { border-bottom: none; }
+.facts dt { font-size: 0.86rem; color: var(--text-muted); }
+.facts dd { margin: 0; font-weight: 600; text-align: right; min-width: 0; overflow-wrap: anywhere; }
+.card a:not(.btn) { color: var(--brand-fg); text-decoration: underline; text-underline-offset: 2px; }
+/* Long label on narrow phones: it wraps instead of widening the card. */
+.download { white-space: normal; text-align: center; }
+.hint { margin: -6px 0 0; font-size: 0.82rem; color: var(--text-subtle); line-height: 1.5; text-align: center; }
+.legal p { margin: 0; line-height: 1.65; color: var(--text-muted); font-size: 0.92rem; }
+
+.back-link {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; justify-self: center; padding: 8px 12px;
+  border: none; background: none; cursor: pointer; font: inherit; font-size: .88rem; font-weight: 600; color: var(--text-muted);
+  text-decoration: none; border-radius: 10px;
+}
+.back-link mat-icon { font-size: 18px; width: 18px; height: 18px; }
+.back-link:hover { color: var(--text); }

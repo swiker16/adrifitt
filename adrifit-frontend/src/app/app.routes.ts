@@ -42,6 +42,12 @@ export const routes: Routes = [
     loadComponent: () => import('./features/public/activate-page').then((m) => m.ActivatePage),
   },
   {
+    // Where the food catalog comes from (Open Food Facts) and its ODbL download.
+    path: 'datos-alimentos',
+    title: 'Datos de alimentos · AdriFitt',
+    loadComponent: () => import('./features/public/food-data-page').then((m) => m.FoodDataPage),
+  },
+  {
     path: 'login',
     loadComponent: () => import('./features/auth/login/login').then((m) => m.Login),
   },

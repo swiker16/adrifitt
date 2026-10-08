@@ -27,13 +27,17 @@ import com.adrifit.backend.diet.mapper.DietMapper;
 import com.adrifit.backend.diet.repository.ClientDietRepository;
 import com.adrifit.backend.diet.repository.DietRepository;
 import com.adrifit.backend.user.service.UserService;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.function.Consumer;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -135,6 +139,8 @@ public class DietService {
                     DietFood newFood = DietFood.builder()
                             .dietMeal(newMeal)
                             .foodName(srcFood.getFoodName())
+                            .brand(srcFood.getBrand())
+                            .supermarket(srcFood.getSupermarket())
                             .quantity(srcFood.getQuantity())
                             .unit(srcFood.getUnit())
                             .calories(srcFood.getCalories())
@@ -148,8 +154,14 @@ public class DietService {
                         DietAlternative newAlt = DietAlternative.builder()
                                 .dietFood(newFood)
                                 .alternativeName(srcAlt.getAlternativeName())
+                                .brand(srcAlt.getBrand())
+                                .supermarket(srcAlt.getSupermarket())
                                 .quantity(srcAlt.getQuantity())
                                 .unit(srcAlt.getUnit())
+                                .calories(srcAlt.getCalories())
+                                .proteinGrams(srcAlt.getProteinGrams())
+                                .carbsGrams(srcAlt.getCarbsGrams())
+                                .fatGrams(srcAlt.getFatGrams())
                                 .notes(srcAlt.getNotes())
                                 .orderIndex(srcAlt.getOrderIndex())
                                 .build();
@@ -165,53 +177,80 @@ public class DietService {
     }
 
     /**
-     * Names to look up in Open Food Facts (outside any transaction): the foods without macros, or all of them
-     * when {@code overwrite}.
+     * Names to look up in the food catalog: the foods and alternatives without macros, or all of them when
+     * {@code overwrite} except the ones picked from the catalog (they carry that product's own values).
      */
     public List<String> foodNamesToFill(Long id, boolean overwrite) {
-        return foodsOf(getOrThrow(id)).stream()
-                .filter(f -> overwrite || (f.getCalories() == null && f.getProteinGrams() == null
-                        && f.getCarbsGrams() == null && f.getFatGrams() == null))
-                .map(DietFood::getFoodName).distinct().toList();
+        return macroItemsOf(getOrThrow(id)).stream()
+                .filter(i -> !i.hasMacros() || (overwrite && !i.picked()))
+                .map(MacroItem::name).distinct().toList();
     }
 
     /**
-     * Writes kcal and macros from the Open Food Facts matches (by food name) for each food's quantity. Foods
-     * that already have macros are kept unless {@code overwrite}.
+     * Writes kcal and macros from the catalog matches (by name) for each food's and alternative's quantity.
+     * The ones that already have macros are kept unless {@code overwrite}; a product picked from the
+     * catalog (it has a brand or supermarket) is always kept: a median of similar products would put
+     * other brands' values next to its brand.
      */
     @Transactional
     public DietMacrosResponse applyFoodMacros(Long id, boolean overwrite, Map<String, FoodMacroService.Match> matches,
                                               FoodMacroService calculator) {
         Diet diet = getOrThrow(id);
-        List<DietFood> foods = foodsOf(diet);
+        List<MacroItem> items = macroItemsOf(diet);
         int calculated = 0;
         Set<String> missing = new LinkedHashSet<>();
-        for (DietFood f : foods) {
-            boolean hasMacros = f.getCalories() != null || f.getProteinGrams() != null
-                    || f.getCarbsGrams() != null || f.getFatGrams() != null;
-            if (hasMacros && !overwrite) {
+        for (MacroItem item : items) {
+            if (item.hasMacros() && (!overwrite || item.picked())) {
                 calculated++;
                 continue;
             }
-            FoodMacroService.Result r = calculator.calculate(matches.get(f.getFoodName().trim()), f.getQuantity(), f.getUnit());
+            FoodMacroService.Result r = calculator.calculate(matches.get(item.name().trim()), item.quantity(), item.unit());
             switch (r.status()) {
                 case OK -> {
-                    f.setCalories(r.macros().calories());
-                    f.setProteinGrams(r.macros().protein());
-                    f.setCarbsGrams(r.macros().carbs());
-                    f.setFatGrams(r.macros().fat());
+                    item.write().accept(r.macros());
                     calculated++;
                 }
-                case NOT_FOUND -> missing.add(f.getFoodName() + " (no está en Open Food Facts)");
-                case NO_QUANTITY -> missing.add(f.getFoodName() + " (sin cantidad)");
-                case UNIT -> missing.add(f.getFoodName() + " (pon la cantidad en gramos)");
+                case NOT_FOUND -> missing.add(item.name() + " (no está en la base de alimentos)");
+                case NO_QUANTITY -> missing.add(item.name() + " (sin cantidad)");
+                case UNIT -> missing.add(item.name() + " (pon la cantidad en gramos)");
             }
         }
-        return new DietMacrosResponse(dietMapper.toResponse(diet), calculated, foods.size(), List.copyOf(missing));
+        return new DietMacrosResponse(dietMapper.toResponse(diet), calculated, items.size(), List.copyOf(missing));
     }
 
-    private static List<DietFood> foodsOf(Diet diet) {
-        return diet.getDays().stream().flatMap(d -> d.getMeals().stream()).flatMap(m -> m.getFoods().stream()).toList();
+    /** A diet food or one of its alternatives: both get kcal and macros the same way. */
+    private record MacroItem(String name, BigDecimal quantity, String unit, boolean hasMacros, boolean picked,
+                             Consumer<FoodMacroService.Macros> write) {
+    }
+
+    /** Every food of the diet followed by its alternatives. */
+    private static List<MacroItem> macroItemsOf(Diet diet) {
+        List<MacroItem> items = new ArrayList<>();
+        diet.getDays().stream().flatMap(d -> d.getMeals().stream()).flatMap(m -> m.getFoods().stream()).forEach(f -> {
+            items.add(new MacroItem(f.getFoodName(), f.getQuantity(), f.getUnit(),
+                    anyMacro(f.getCalories(), f.getProteinGrams(), f.getCarbsGrams(), f.getFatGrams()),
+                    f.getBrand() != null || f.getSupermarket() != null, m -> {
+                f.setCalories(m.calories());
+                f.setProteinGrams(m.protein());
+                f.setCarbsGrams(m.carbs());
+                f.setFatGrams(m.fat());
+            }));
+            for (DietAlternative a : f.getAlternatives()) {
+                items.add(new MacroItem(a.getAlternativeName(), a.getQuantity(), a.getUnit(),
+                        anyMacro(a.getCalories(), a.getProteinGrams(), a.getCarbsGrams(), a.getFatGrams()),
+                        a.getBrand() != null || a.getSupermarket() != null, m -> {
+                    a.setCalories(m.calories());
+                    a.setProteinGrams(m.protein());
+                    a.setCarbsGrams(m.carbs());
+                    a.setFatGrams(m.fat());
+                }));
+            }
+        });
+        return items;
+    }
+
+    private static boolean anyMacro(BigDecimal... values) {
+        return Arrays.stream(values).anyMatch(Objects::nonNull);
     }
 
     @Transactional
@@ -309,6 +348,8 @@ public class DietService {
             DietFood food = DietFood.builder()
                     .dietMeal(meal)
                     .foodName(fr.foodName())
+                    .brand(blankToNull(fr.brand()))
+                    .supermarket(blankToNull(fr.supermarket()))
                     .quantity(fr.quantity())
                     .unit(fr.unit())
                     .calories(fr.calories())
@@ -331,13 +372,23 @@ public class DietService {
             DietAlternative alt = DietAlternative.builder()
                     .dietFood(food)
                     .alternativeName(ar.alternativeName())
+                    .brand(blankToNull(ar.brand()))
+                    .supermarket(blankToNull(ar.supermarket()))
                     .quantity(ar.quantity())
                     .unit(ar.unit())
+                    .calories(ar.calories())
+                    .proteinGrams(ar.proteinGrams())
+                    .carbsGrams(ar.carbsGrams())
+                    .fatGrams(ar.fatGrams())
                     .notes(ar.notes())
                     .orderIndex(ar.orderIndex() != null ? ar.orderIndex() : ai)
                     .build();
             food.getAlternatives().add(alt);
         }
+    }
+
+    private static String blankToNull(String s) {
+        return s == null || s.isBlank() ? null : s.strip();
     }
 
     private Diet getOrThrow(Long id) {

@@ -109,6 +109,7 @@ public class WorkoutService {
     @Transactional
     public WorkoutResponse update(Long id, CreateWorkoutRequest request) {
         Workout workout = getOrThrow(id);
+        rejectSaveWithoutBlocks(workout, request);
         workout.setName(request.name());
         workout.setDescription(request.description());
         workout.setObjective(request.objective());
@@ -116,6 +117,22 @@ public class WorkoutService {
         workout.getExercises().clear();
         applyExercises(workout, request.exercises());
         return workoutMapper.toResponse(workoutRepository.save(workout));
+    }
+
+    /**
+     * The current editor always sends blocks. A save without any block for a routine that has them comes
+     * from an app still on the previous version (an open tab, an installed app not updated yet): saving
+     * it would silently turn every rest-pause, drop set, tempo... into plain series, so it is refused.
+     */
+    private static void rejectSaveWithoutBlocks(Workout workout, CreateWorkoutRequest request) {
+        if (request.exercises() == null || request.exercises().isEmpty()
+                || request.exercises().stream().anyMatch(WorkoutExerciseRequest::hasBlocks)) {
+            return;
+        }
+        if (workout.getExercises().stream().anyMatch(e -> e.getBlocksJson() != null && !e.getBlocksJson().isBlank())) {
+            throw new com.adrifit.backend.common.exception.BusinessException(
+                    "Esta rutina usa tipos de serie (bloques): recarga la página para actualizar la app y vuelve a guardarla.");
+        }
     }
 
     @Transactional
@@ -154,6 +171,8 @@ public class WorkoutService {
                     .dayName(e.getDayName())
                     .warmUpSets(e.getWarmUpSets())
                     .approxReps(e.getApproxReps())
+                    .blocksJson(e.getBlocksJson())
+                    .muscleGroup(e.getMuscleGroup())
                     .build();
             copy.getExercises().add(ex);
         });
@@ -201,25 +220,35 @@ public class WorkoutService {
         return getOrThrow(id);
     }
 
+    /**
+     * Exercises with blocks store them and get the legacy columns derived from them (the sets sent are
+     * ignored); exercises without blocks (older app versions) are stored as sent.
+     */
     private void applyExercises(Workout workout, List<WorkoutExerciseRequest> requests) {
         if (requests == null) return;
         List<WorkoutExercise> list = new ArrayList<>();
         for (int i = 0; i < requests.size(); i++) {
             WorkoutExerciseRequest r = requests.get(i);
-            list.add(WorkoutExercise.builder()
+            WorkoutExercise exercise = WorkoutExercise.builder()
                     .workout(workout)
-                    .exerciseName(r.exerciseName())
-                    .sets(r.sets())
-                    .reps(r.reps())
-                    .rir(r.rir())
-                    .restSeconds(r.restSeconds())
+                    .exerciseName(r.exerciseName().trim())
+                    .muscleGroup(r.muscleGroup() == null || r.muscleGroup().isBlank() ? null : r.muscleGroup().trim())
                     .notes(r.notes())
                     .orderIndex(r.orderIndex() != null ? r.orderIndex() : i)
                     .dayNumber(r.dayNumber())
                     .dayName(r.dayName())
-                    .warmUpSets(r.warmUpSets())
-                    .approxReps(r.approxReps())
-                    .build());
+                    .build();
+            if (r.hasBlocks()) {
+                workoutMapper.applyBlocks(exercise, r.blocks());
+            } else {
+                exercise.setSets(r.sets());
+                exercise.setReps(r.reps());
+                exercise.setRir(r.rir());
+                exercise.setRestSeconds(r.restSeconds());
+                exercise.setWarmUpSets(r.warmUpSets());
+                exercise.setApproxReps(r.approxReps());
+            }
+            list.add(exercise);
         }
         workout.getExercises().addAll(list);
     }

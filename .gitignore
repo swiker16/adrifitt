@@ -1,0 +1,6 @@
+# Raw Open Food Facts export provided by the owner (17 MB): the cleaned extract lives in
+# adrifit-backend/src/main/resources/foods (see adrifit-backend/tools/foods/README.md).
+/alimentos_espana_openfoodfacts.csv
+
+# Local Claude Code settings and agent worktrees
+/.claude/
