@@ -1,9 +1,10 @@
 import { DatePipe } from '@angular/common';
-import { Component, OnInit, inject, input, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { firstValueFrom } from 'rxjs';
+import { AuthService } from '../../core/auth/auth.service';
 import { NotifyService } from '../../core/services/notify.service';
-import { isPasskeyCancel, Passkey, PasskeyService } from '../../core/services/passkey.service';
+import { isPasskeyCancel, Passkey, PasskeyPasswordError, PasskeyService } from '../../core/services/passkey.service';
 import { PushAvailability, PushService } from '../../core/services/push.service';
 import { ThemeToggle } from './theme-toggle';
 import { InstallButton } from './install-button';
@@ -86,9 +87,32 @@ import { InstallService } from '../../core/services/install.service';
             }
           </ul>
         }
-        <button type="button" class="btn btn-primary" (click)="addPasskey()" [disabled]="busy()">
-          <mat-icon>add</mat-icon> Añadir passkey en este dispositivo
-        </button>
+        @if (asking()) {
+          <!-- The server asks for the password: a session alone can't add a passkey to the account. -->
+          <form class="confirm" (submit)="$event.preventDefault(); addPasskey()">
+            <input type="text" name="username" autocomplete="username" [value]="username()" hidden readonly />
+            <div class="field">
+              <label for="pk-password">Tu contraseña</label>
+              <input id="pk-password" #pkPassword type="password" name="password" autocomplete="current-password"
+                     [value]="password()" (input)="password.set(pkPassword.value); passwordError.set(null)" />
+              @if (passwordError()) {
+                <span class="err">{{ passwordError() }}</span>
+              } @else {
+                <span class="hint">Confirma que eres tú antes de crear la passkey.</span>
+              }
+            </div>
+            <div class="confirm-actions">
+              <button type="submit" class="btn btn-primary" [disabled]="busy()">
+                <mat-icon>fingerprint</mat-icon> {{ busy() ? 'Un momento…' : 'Crear passkey' }}
+              </button>
+              <button type="button" class="btn btn-light" (click)="cancelPasskey()" [disabled]="busy()">Cancelar</button>
+            </div>
+          </form>
+        } @else {
+          <button type="button" class="btn btn-primary" (click)="startPasskey()" [disabled]="busy()">
+            <mat-icon>add</mat-icon> Añadir passkey en este dispositivo
+          </button>
+        }
       }
     </section>
 
@@ -148,6 +172,9 @@ import { InstallService } from '../../core/services/install.service';
     .meta strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .meta span { color: var(--text-subtle); font-size: 0.8rem; }
     .block > .btn { justify-self: start; max-width: 100%; white-space: normal; text-align: left; }
+    .confirm { display: grid; gap: 12px; padding-top: 4px; }
+    .confirm .field { max-width: 360px; }
+    .confirm-actions { display: flex; flex-wrap: wrap; gap: 8px; }
     .toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
     .ok-line { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--success-fg); font-weight: 600; font-size: .92rem; }
     .ok-line mat-icon { color: var(--success); }
@@ -167,6 +194,7 @@ import { InstallService } from '../../core/services/install.service';
 })
 export class DeviceSettings implements OnInit {
   private readonly passkeyService = inject(PasskeyService);
+  private readonly auth = inject(AuthService);
   private readonly push = inject(PushService);
   private readonly notify = inject(NotifyService);
   readonly installer = inject(InstallService);
@@ -200,6 +228,11 @@ export class DeviceSettings implements OnInit {
   readonly subscribed = signal(false);
   readonly devices = signal(0);
   readonly busy = signal(false);
+  /** "Añadir passkey" pressed: asking for the password. */
+  readonly asking = signal(false);
+  readonly password = signal('');
+  readonly passwordError = signal<string | null>(null);
+  readonly username = computed(() => this.auth.user()?.username ?? '');
 
   ngOnInit(): void {
     this.loadPasskeys();
@@ -222,14 +255,34 @@ export class DeviceSettings implements OnInit {
     }
   }
 
+  startPasskey(): void {
+    this.asking.set(true);
+    this.password.set('');
+    this.passwordError.set(null);
+    setTimeout(() => document.getElementById('pk-password')?.focus());
+  }
+
+  cancelPasskey(): void {
+    this.asking.set(false);
+    this.password.set('');
+    this.passwordError.set(null);
+  }
+
   async addPasskey(): Promise<void> {
+    if (this.busy()) return;
+    if (!this.password()) {
+      this.passwordError.set('Escribe tu contraseña.');
+      return;
+    }
     this.busy.set(true);
     try {
-      await this.passkeyService.register();
+      await this.passkeyService.register(this.password());
+      this.cancelPasskey();
       this.notify.success(`Passkey creada. Ya puedes entrar con ${this.biometric}.`);
       this.loadPasskeys();
     } catch (err) {
-      if (!isPasskeyCancel(err)) this.notify.error(err, 'No se pudo crear la passkey.');
+      if (err instanceof PasskeyPasswordError) this.passwordError.set(err.message);
+      else if (!isPasskeyCancel(err)) this.notify.error(err, 'No se pudo crear la passkey.');
     } finally {
       this.busy.set(false);
     }

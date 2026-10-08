@@ -60,6 +60,28 @@ class PasswordResetIT extends AbstractIntegrationTest {
                 .isEqualTo(HttpStatus.BAD_REQUEST);
     }
 
+    @Test
+    void tenRequestsPerIpAndHour_withTheIpReportedByTheProxy_notAForgedOne() {
+        String ip = "203.0.113." + (int) (Math.random() * 250);   // the limit lives as long as the server
+        for (int i = 0; i < 10; i++) {
+            assertThat(forgotFrom(ip).getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
+        }
+        ResponseEntity<Map<String, Object>> blocked = forgotFrom(ip);
+        assertThat(blocked.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat((String) blocked.getBody().get("message")).startsWith("Demasiados intentos");
+        // Writing another IP first doesn't help: the proxy appends the real one, and that is the one used.
+        assertThat(forgotFrom("198.51.100.4, " + ip).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(forgotFrom(ip + ", 198.51.100.4").getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
+    }
+
+    private ResponseEntity<Map<String, Object>> forgotFrom(String forwardedFor) {
+        org.springframework.http.HttpHeaders headers = new org.springframework.http.HttpHeaders();
+        headers.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
+        headers.set("X-Forwarded-For", forwardedFor);
+        return rest.exchange("/api/public/password-reset", org.springframework.http.HttpMethod.POST,
+                new org.springframework.http.HttpEntity<>(Map.of("emailOrUsername", "nadie@mail.com"), headers), MAP);
+    }
+
     /** The link as the person gets it (the e-mail sent, not the stored copy). */
     private String linkToken(String to) {
         assertThat(count("SELECT COUNT(*) FROM email_messages WHERE to_address = ? AND type = 'PASSWORD_RESET'", to)).isPositive();

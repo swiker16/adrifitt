@@ -9,6 +9,7 @@ import com.adrifit.backend.client.service.ClientOnboardingService;
 import com.adrifit.backend.common.exception.BusinessException;
 import com.adrifit.backend.common.exception.ResourceNotFoundException;
 import com.adrifit.backend.common.security.SecureTokens;
+import com.adrifit.backend.common.security.SlidingWindowLimiter;
 import com.adrifit.backend.email.domain.EmailType;
 import com.adrifit.backend.email.service.EmailService;
 import com.adrifit.backend.email.service.EmailTemplates;
@@ -36,12 +37,8 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.ArrayDeque;
-import java.util.Deque;
 import java.util.EnumSet;
 import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -58,6 +55,8 @@ public class LeadService {
     static final Duration QUESTIONNAIRE_VALIDITY = Duration.ofDays(14);
     /** Contact form submissions allowed per IP and hour (spam protection). */
     private static final int MAX_PER_HOUR = 10;
+    /** IPs remembered at most by that limit (memory bound). */
+    private static final int MAX_IPS = 10_000;
     private static final EnumSet<LeadStatus> OPEN =
             EnumSet.of(LeadStatus.NEW, LeadStatus.QUESTIONNAIRE_SENT, LeadStatus.QUESTIONNAIRE_COMPLETED);
 
@@ -78,7 +77,7 @@ public class LeadService {
     private final com.adrifit.backend.common.space.SpaceGuard spaceGuard;
     private final com.adrifit.backend.lead.questionnaire.QuestionnaireTemplateService questionnaireTemplates;
     private final String notifyEmail;
-    private final Map<String, Deque<Instant>> submissionsByIp = new ConcurrentHashMap<>();
+    private final SlidingWindowLimiter submissionsByIp;
     private final Clock clock;
 
     public LeadService(LeadRepository repository, PlanRepository planRepository, UserRepository userRepository,
@@ -93,6 +92,7 @@ public class LeadService {
                        @Value("${adrifit.leads.notify-email:}") String notifyEmail,
                        Clock clock) {
         this.clock = clock;
+        this.submissionsByIp = new SlidingWindowLimiter(MAX_PER_HOUR, Duration.ofHours(1), MAX_IPS, clock);
         this.spaceGuard = spaceGuard;
         this.questionnaires = questionnaires;
         this.questionnaireTemplates = questionnaireTemplates;
@@ -374,17 +374,8 @@ public class LeadService {
     // ── Helpers ─────────────────────────────────────────────────────────────
 
     private void rateLimit(String ip) {
-        String key = ip == null ? "?" : ip;
-        Instant cutoff = Instant.now(clock).minus(Duration.ofHours(1));
-        Deque<Instant> times = submissionsByIp.computeIfAbsent(key, k -> new ArrayDeque<>());
-        synchronized (times) {
-            while (!times.isEmpty() && times.peekFirst().isBefore(cutoff)) {
-                times.pollFirst();
-            }
-            if (times.size() >= MAX_PER_HOUR) {
-                throw new BusinessException("Has enviado demasiadas solicitudes. Inténtalo más tarde.");
-            }
-            times.addLast(Instant.now(clock));
+        if (!submissionsByIp.tryAcquire(ip)) {
+            throw new BusinessException("Has enviado demasiadas solicitudes. Inténtalo más tarde.");
         }
     }
 

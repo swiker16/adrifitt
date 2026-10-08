@@ -12,6 +12,9 @@ import org.springframework.stereotype.Service;
 @Service
 public class JwtService {
 
+    /** User's token version when the token was issued (see User.tokenVersion). */
+    public static final String TOKEN_VERSION_CLAIM = "tv";
+
     private final SecretKey signingKey;
     private final long expirationMs;
 
@@ -33,16 +36,22 @@ public class JwtService {
                 .compact();
     }
 
-    public String extractUsername(String token) {
-        return parseClaims(token).getSubject();
+    /**
+     * Signed (checked by {@link #parseClaims}), not expired, for this user and issued with the user's
+     * current token version: a new password makes the older tokens invalid.
+     */
+    public boolean isTokenValid(Claims claims, String username, int currentTokenVersion) {
+        return claims.getSubject().equals(username) && claims.getExpiration().after(new Date())
+                && tokenVersion(claims) == currentTokenVersion;
     }
 
-    public boolean isTokenValid(String token, String username) {
-        Claims claims = parseClaims(token);
-        return claims.getSubject().equals(username) && claims.getExpiration().after(new Date());
+    /** Tokens issued before the version existed have no claim: they count as version 0. */
+    public static int tokenVersion(Claims claims) {
+        return claims.get(TOKEN_VERSION_CLAIM) instanceof Number n ? n.intValue() : 0;
     }
 
-    private Claims parseClaims(String token) {
+    /** @throws io.jsonwebtoken.JwtException when the signature is wrong or the token has expired */
+    public Claims parseClaims(String token) {
         return Jwts.parser()
                 .verifyWith(signingKey)
                 .build()

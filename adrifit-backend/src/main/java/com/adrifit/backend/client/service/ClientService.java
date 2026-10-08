@@ -107,7 +107,8 @@ public class ClientService {
         User user = userRepository.findById(client.getUserId())
                 .orElseThrow(() -> new ResourceNotFoundException("No se ha encontrado el usuario de este cliente"));
         String temporaryPassword = generatePassword();
-        user.setPassword(passwordEncoder.encode(temporaryPassword));
+        // The client's open sessions end: only the new temporary password works.
+        user.changePassword(passwordEncoder.encode(temporaryPassword));
         user.setMustChangePassword(true);
         userRepository.save(user);
         return temporaryPassword;

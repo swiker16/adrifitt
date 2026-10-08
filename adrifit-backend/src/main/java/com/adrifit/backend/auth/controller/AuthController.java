@@ -5,6 +5,7 @@ import com.adrifit.backend.auth.dto.ChangePasswordRequest;
 import com.adrifit.backend.auth.dto.LoginRequest;
 import com.adrifit.backend.auth.dto.MeResponse;
 import com.adrifit.backend.auth.service.AuthService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -23,9 +24,13 @@ public class AuthController {
         this.authService = authService;
     }
 
+    /**
+     * Limited attempts per username and per IP (429 when exceeded). The IP is the connection's, or
+     * the one the reverse proxy reports (server.forward-headers-strategy), never a header as sent.
+     */
     @PostMapping("/login")
-    public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
-        return ResponseEntity.ok(authService.login(request));
+    public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
+        return ResponseEntity.ok(authService.login(request, http.getRemoteAddr()));
     }
 
     @GetMapping("/me")
@@ -33,9 +38,10 @@ public class AuthController {
         return ResponseEntity.ok(authService.me());
     }
 
+    /** The other sessions end; the answer is the new session of this device. */
     @PostMapping("/change-password")
-    public ResponseEntity<Void> changePassword(@Valid @RequestBody ChangePasswordRequest request) {
-        authService.changePassword(request);
-        return ResponseEntity.noContent().build();
+    public ResponseEntity<AuthResponse> changePassword(@Valid @RequestBody ChangePasswordRequest request,
+                                                       HttpServletRequest http) {
+        return ResponseEntity.ok(authService.changePassword(request, http.getRemoteAddr()));
     }
 }

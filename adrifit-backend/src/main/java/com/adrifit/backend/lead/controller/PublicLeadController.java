@@ -33,9 +33,13 @@ public class PublicLeadController {
         this.activationService = activationService;
     }
 
+    /**
+     * Limited per IP: the connection's, or the one the reverse proxy reports
+     * (server.forward-headers-strategy), never a header as sent by the browser.
+     */
     @PostMapping("/leads")
     public ResponseEntity<Map<String, String>> contact(@Valid @RequestBody ContactRequest request, HttpServletRequest http) {
-        leadService.submitContact(request, clientIp(http));
+        leadService.submitContact(request, http.getRemoteAddr());
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(Map.of("status", "received"));
     }
 
@@ -70,13 +74,5 @@ public class PublicLeadController {
     @PostMapping("/activation/{token}")
     public ResponseEntity<AuthResponse> activate(@PathVariable String token, @Valid @RequestBody ActivateRequest request) {
         return ResponseEntity.ok(activationService.activate(token, request.password()));
-    }
-
-    private static String clientIp(HttpServletRequest request) {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            return forwarded.split(",")[0].trim();
-        }
-        return request.getRemoteAddr();
     }
 }

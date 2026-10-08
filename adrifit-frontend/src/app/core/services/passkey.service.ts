@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom, Observable } from 'rxjs';
 import { AuthResponse } from '../../shared/models/auth.model';
+import { apiErrorMessage } from '../../shared/utils/download';
 import { API_BASE_URL } from '../config/api.config';
 
 export interface Passkey {
@@ -62,10 +63,19 @@ export class PasskeyService {
     return this.http.delete<void>(`${this.base}/passkeys/${id}`);
   }
 
-  /** Creates a passkey for the logged-in user (shows the system Face ID / fingerprint sheet). */
-  async register(name?: string): Promise<Passkey> {
+  /**
+   * Creates a passkey for the logged-in user (shows the system Face ID / fingerprint sheet).
+   * The server asks for the current password first (409 when it's wrong).
+   */
+  async register(password: string, name?: string): Promise<Passkey> {
     this.abortConditional();
-    const options = await firstValueFrom(this.http.post<CeremonyOptions>(`${this.base}/passkeys/register/options`, {}));
+    let options: CeremonyOptions;
+    try {
+      options = await firstValueFrom(this.http.post<CeremonyOptions>(`${this.base}/passkeys/register/options`, { password }));
+    } catch (err) {
+      const status = (err as { status?: number })?.status;
+      throw status === 400 || status === 409 || status === 429 ? new PasskeyPasswordError(err) : err;
+    }
     const pk = options.publicKey;
     const publicKey: PublicKeyCredentialCreationOptions = {
       ...pk,
@@ -153,6 +163,14 @@ export class PasskeyService {
       this.conditionalAbort.abort();
       this.conditionalAbort = null;
     }
+  }
+}
+
+/** The password typed to create a passkey was refused (wrong, missing or too many attempts). */
+export class PasskeyPasswordError extends Error {
+  constructor(cause: unknown) {
+    super(apiErrorMessage(cause, 'La contraseña no es correcta.'));
+    this.name = 'PasskeyPasswordError';
   }
 }
 

@@ -18,6 +18,11 @@ spring:
       ddl-auto: validate
     open-in-view: false
 
+# As in production: the client IP comes from X-Forwarded-For only through a trusted proxy (the tests
+# connect from 127.0.0.1, which is one), see LoginLimitsIT.
+server:
+  forward-headers-strategy: native
+
 adrifit:
   storage:
     local:

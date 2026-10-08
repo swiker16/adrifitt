@@ -88,8 +88,10 @@ public class PasskeyService {
 
     // ── Registration (authenticated user) ───────────────────────────────────
 
+    /** Only with the user's current password: a session alone (e.g. a stolen token) can't add a passkey. */
     @Transactional
-    public CeremonyOptions startRegistration(User user) {
+    public CeremonyOptions startRegistration(User user, String password, String ip) {
+        authService.confirmPassword(user, password, ip, "La contraseña no es correcta");
         purgeExpired();
         if (user.getWebauthnUserHandle() == null) {
             byte[] handle = new byte[32];

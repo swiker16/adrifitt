@@ -3,7 +3,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { NotifyService } from '../../core/services/notify.service';
-import { isPasskeyCancel, PasskeyService } from '../../core/services/passkey.service';
+import { isPasskeyCancel, PasskeyPasswordError, PasskeyService } from '../../core/services/passkey.service';
 import { PushService } from '../../core/services/push.service';
 import { InstallService } from '../../core/services/install.service';
 
@@ -32,6 +32,19 @@ type Step = 'passkey' | 'push' | 'install' | null;
                   <li><mat-icon>shield</mat-icon> Más seguro: tu huella o tu cara nunca salen del dispositivo</li>
                   <li><mat-icon>sync</mat-icon> Se sincroniza con tus otros dispositivos</li>
                 </ul>
+                <!-- The server asks for the password: a session alone can't add a passkey to the account. -->
+                <form class="confirm" (submit)="$event.preventDefault(); accept()">
+                  <input type="text" name="username" autocomplete="username" [value]="username()" hidden readonly />
+                  <div class="field">
+                    <label for="setup-password">Tu contraseña, para confirmar que eres tú</label>
+                    <input id="setup-password" #setupPassword type="password" name="password" autocomplete="current-password"
+                           [value]="password()" (input)="password.set(setupPassword.value); passwordError.set(null)"
+                           (keydown.enter)="$event.preventDefault(); accept()" />
+                    @if (passwordError()) {
+                      <span class="err">{{ passwordError() }}</span>
+                    }
+                  </div>
+                </form>
               }
               @case ('push') {
                 <div class="hero-icon"><mat-icon>notifications_active</mat-icon></div>
@@ -106,6 +119,7 @@ type Step = 'passkey' | 'push' | 'install' | null;
     .perks mat-icon { color: var(--brand); font-size: 20px; width: 20px; height: 20px; flex-shrink: 0; }
     .steps { padding-left: 20px; font-size: 0.92rem; }
     .steps mat-icon { font-size: 18px; width: 18px; height: 18px; vertical-align: -4px; color: var(--info); }
+    .confirm { text-align: left; max-width: 340px; margin: 18px auto 0; }
     .modal-foot { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; }
     .modal-foot .btn { width: 100%; justify-content: center; }
     .never {
@@ -127,6 +141,9 @@ export class DeviceSetupPrompt implements OnInit {
   readonly busy = signal(false);
   readonly isTrainer = computed(() => this.auth.role() === 'TRAINER');
   readonly biometric = this.passkeys.biometricLabel();
+  readonly username = computed(() => this.auth.user()?.username ?? '');
+  readonly password = signal('');
+  readonly passwordError = signal<string | null>(null);
 
   private timer?: ReturnType<typeof setTimeout>;
 
@@ -175,10 +192,16 @@ export class DeviceSetupPrompt implements OnInit {
 
   async accept(): Promise<void> {
     const s = this.step();
+    if (this.busy()) return;
     this.busy.set(true);
     try {
       if (s === 'passkey') {
-        await this.passkeys.register();
+        if (!this.password()) {
+          this.passwordError.set('Escribe tu contraseña para crear la passkey.');
+          return;
+        }
+        await this.passkeys.register(this.password());
+        this.forgetPassword();
         this.notify.success(`¡Listo! La próxima vez entra con ${this.biometric}.`);
       } else if (s === 'install') {
         const outcome = await this.installer.promptInstall();
@@ -195,7 +218,9 @@ export class DeviceSetupPrompt implements OnInit {
         this.timer = setTimeout(() => this.next(), 600);
       }
     } catch (err) {
-      if (!isPasskeyCancel(err)) {
+      if (err instanceof PasskeyPasswordError) {
+        this.passwordError.set(err.message);
+      } else if (!isPasskeyCancel(err)) {
         this.notify.error(err, s === 'push'
           ? 'No se pudieron activar las notificaciones. Revisa los permisos del navegador.'
           : 'No se pudo crear la passkey.');
@@ -208,6 +233,7 @@ export class DeviceSetupPrompt implements OnInit {
   later(): void {
     const s = this.step();
     if (!s || this.busy()) return;
+    this.forgetPassword();
     this.snooze(s, 7);
     this.step.set(null);
     if (s === 'passkey' || s === 'install') this.timer = setTimeout(() => this.next(), 400);
@@ -216,9 +242,15 @@ export class DeviceSetupPrompt implements OnInit {
   never(): void {
     const s = this.step();
     if (!s) return;
+    this.forgetPassword();
     this.snooze(s, 3650);
     this.step.set(null);
     if (s === 'passkey' || s === 'install') this.timer = setTimeout(() => this.next(), 400);
+  }
+
+  private forgetPassword(): void {
+    this.password.set('');
+    this.passwordError.set(null);
   }
 
   private key(step: string): string {

@@ -67,7 +67,7 @@ public class AccountActivationService {
         if (password == null || password.length() < 8) {
             throw new BusinessException("La contraseña debe tener al menos 8 caracteres");
         }
-        user.setPassword(passwordEncoder.encode(password));
+        user.changePassword(passwordEncoder.encode(password));
         user.setMustChangePassword(false);
         user.setActivationTokenHash(null);
         user.setActivationExpiresAt(null);

@@ -54,6 +54,8 @@ El esquema lo gestiona **Flyway** (`src/main/resources/db/migration`) y Hibernat
 | `V4` – `V16` | Catálogo de planes y periodos de cobro, push y passkeys, vídeos de técnica, solicitudes y cuestionarios, plantillas de Adri (Java), transferencias, medidas, espacio de pruebas y recuperación de contraseña. `V9`/`V10` quedaron vacías / borran la antigua tabla `foods`. |
 | `V17__food_products` (Java) | Base de alimentos local (`food_products`) con los productos de Open Food Facts vendidos en España (ODbL): crea la tabla, en PostgreSQL intenta el índice de trigramas (`pg_trgm`) y carga el fichero de `FOODS_CSV` (por defecto el incluido en el jar, ~183.000 productos, unos segundos; solo la primera vez). Detalles y cómo regenerar el fichero: [`tools/foods/README.md`](tools/foods/README.md). |
 | `V18__diet_food_details.sql` | Marca y supermercado en los alimentos y alternativas de las dietas; kcal y macros propios en las alternativas. |
+| `V19` – `V23` | Bloques de ejercicios de las rutinas, emails guardados sin enlaces con token (Java), un cobro por periodo de cada suscripción (Java) y fecha de referencia de los cobros (Java). `V21` no existe. |
+| `V24__user_token_version.sql` | Versión de las sesiones de cada usuario (`users.token_version`, 0 para todos): una contraseña nueva cierra las sesiones abiertas. |
 
 Una base de datos existente se actualiza sola al arrancar (`baseline-on-migrate`).
 
@@ -115,6 +117,12 @@ Los clientes de demo usan `DEMO_PASSWORD` (o una aleatoria que aparece en el log
 - `TRAINER_PASSWORD` antes del **primer** arranque (o usa la del log y cámbiala en *Ajustes*).
 - `PAYMENTS_MODE`: déjala sin definir (o `transfer`). Con `PAYMENTS_MODE=test` la app **no arranca** fuera de los
   perfiles `local` y `test`, porque la pasarela simulada da por cobrados pagos que no existen.
+- **Proxy inverso** (nginx, Caddy…): la app debe ir detrás de uno que ponga `X-Forwarded-For` y `X-Forwarded-Proto`
+  (nginx: `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` y `proxy_set_header X-Forwarded-Proto $scheme;`).
+  La IP de cada petición (límites de intentos) solo se toma de esas cabeceras si la conexión viene de un proxy de
+  confianza: direcciones privadas o locales (`127.0.0.1`, `10.x`, `192.168.x`, `172.16-31.x`…) y las de `TRUSTED_PROXIES`.
+  Si el proxy o la CDN tiene IP pública, añádela en `TRUSTED_PROXIES` (expresión regular, p. ej. `203\.0\.113\.10`);
+  si no, todas las peticiones parecerán venir del proxy y los límites por IP serían comunes para todos.
 
 ## Tests
 
@@ -199,9 +207,32 @@ app **instalada** en la pantalla de inicio). Las claves VAPID se generan la prim
 Se envían después del commit y en segundo plano (no retrasan la petición). Las suscripciones caducadas
 (404/410) se borran solas; al cerrar sesión el dispositivo se desvincula de la cuenta.
 
+Solo se aceptan y se usan suscripciones de los servicios push de los navegadores (`PushEndpoints`): FCM
+(`fcm.googleapis.com`, `jmt17.google.com`), Apple (`*.push.apple.com`), Mozilla (`*.push.services.mozilla.com`) y
+Windows (`*.notify.windows.com`), por https y en el puerto 443. Así el servidor nunca hace peticiones a otras
+direcciones (SSRF). Una suscripción guardada antes con otro host no se borra, pero no se le envía nada.
+
+## Inicio de sesión y sesiones
+
+- **Intentos limitados**: 5 contraseñas fallidas por usuario o 20 por IP en 15 minutos bloquean el login (429 con
+  «Demasiados intentos fallidos. Espera N minutos…»), aunque la contraseña sea la buena. Entrar bien pone a cero el
+  contador del usuario (no el de la IP). Cuentan también las contraseñas mal escritas al cambiarla o al crear una
+  passkey. Las passkeys y «¿Has olvidado tu contraseña?» siguen funcionando durante el bloqueo. Los contadores
+  están en memoria (una instancia; se reinician al arrancar).
+- **Una contraseña nueva cierra las sesiones**: cambiarla, restablecerla con el enlace, activar la cuenta o que el
+  entrenador le genere una contraseña temporal sube `users.token_version`; el JWT lleva esa versión (`tv`) y el filtro rechaza (401)
+  los emitidos antes. Quien la cambia en *Ajustes* recibe una sesión nueva en la respuesta y sigue dentro; el resto
+  de dispositivos vuelve al login. Los tokens emitidos antes de esta versión (sin `tv`) valen como versión 0 hasta la
+  siguiente contraseña nueva.
+- **IP del cliente**: `request.getRemoteAddr()` con `server.forward-headers-strategy=native` (ver *Proxy inverso*);
+  una `X-Forwarded-For` escrita por el navegador no cambia la IP. Los límites por IP (login, solicitudes,
+  recuperar contraseña, errores de la app) guardan como mucho 10.000 IPs cada uno.
+
 ## Passkeys (Face ID, huella, Windows Hello)
 
 WebAuthn con credenciales *discoverable* y verificación de usuario obligatoria (Yubico `webauthn-server-core`).
+Para crear una passkey hay que escribir la contraseña actual (`POST /api/passkeys/register/options` con
+`{ "password" }`): una sesión robada no basta para añadir una llave a la cuenta.
 Tras entrar con contraseña la app ofrece crear una passkey; después se entra con el botón
 «Entrar con Face ID / huella» o desde el autocompletado del campo usuario. Cada usuario gestiona sus
 passkeys en *Perfil* (cliente) o *Ajustes* (entrenador). En producción hay que configurar el dominio:
@@ -251,6 +282,8 @@ la zona horaria del servidor: los servicios usan el `Clock` de `ClockConfig`.
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | generadas y guardadas en BD | Claves Web Push |
 | `WEBAUTHN_RP_ID` | `localhost` | Dominio de las passkeys |
 | `WEBAUTHN_ORIGINS` | `http://localhost:4200,http://localhost:4300` | Orígenes permitidos |
+| `FORWARD_HEADERS_STRATEGY` | `native` | IP y https del cliente desde las cabeceras `X-Forwarded-*` del proxy de confianza (`none` = ignorarlas) |
+| `TRUSTED_PROXIES` | (vacío) | Proxies de confianza además de las IP privadas y locales (expresión regular) |
 | `SEED_DEMO_DATA` | `false` (`true` en perfil `local`) | Datos de demo |
 | `FOODS_CSV` | `classpath:foods/alimentos_espana.csv.gz` | Fichero de la base de alimentos que carga `V17` la primera vez (`classpath:`, `file:` o ruta, gzip o no; `none` = vacía). Ver [`tools/foods/README.md`](tools/foods/README.md) |
 | `FOODS_DATA_DATE` | `2026-10-07` | Fecha del extracto de Open Food Facts (se muestra en `/datos-alimentos`) |
@@ -261,7 +294,7 @@ Todas las rutas protegidas requieren `Authorization: Bearer <token>`.
 
 | Módulo | Entrenador | Cliente |
 |---|---|---|
-| Auth | `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/change-password` | ídem |
+| Auth | `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/change-password` (devuelve la sesión nueva) | ídem |
 | Clientes | `GET/POST /api/clients`, `GET/PUT/DELETE /api/clients/{id}`, `POST /api/clients/{id}/reset-password` | `GET /api/clients/me` |
 | Suscripciones | `PUT /api/clients/{id}/subscription`, `PATCH …/subscription/status`, `GET …/subscription(/history)` | `GET /api/subscriptions/me(/history)`, `POST …/me/change-plan`, `…/me/cancel`, `…/me/resume` |
 | Cobros | `GET/POST /api/payments`, `GET /api/payments/summary`, `POST /api/payments/{id}/cash|transfer|cancel|refund` | `GET /api/payments/me`, `POST /api/payments/me/{id}/transfer-sent`, `POST /api/payments/me/{id}/card|bizum` (solo con pasarela) · ambos: `GET /api/payments/methods`, `GET /api/payments/bank-details` |
@@ -274,10 +307,11 @@ Todas las rutas protegidas requieren `Authorization: Bearer <token>`.
 | Solicitudes | `GET /api/leads(?status=)`, `GET /api/leads/counts`, `GET /api/leads/{id}`, `POST …/{id}/questionnaire|reject|approve|resend-activation`, `PATCH …/{id}/note`, `DELETE …/{id}`, `GET /api/clients/{id}/questionnaire` | público: `POST /api/public/leads`, `GET/POST /api/public/questionnaire/{token}`, `GET/POST /api/public/activation/{token}` |
 | Vídeos de técnica | `GET /api/videos(?pending=true)`, `GET /api/videos/counts`, `GET/POST /api/clients/{id}/videos`, `PATCH /api/videos/{id}/feedback`, `DELETE /api/videos/{id}` | `GET/POST /api/videos/me`, `POST /api/videos/me/seen`, `DELETE /api/videos/{id}` (los suyos) · ambos: `GET /api/videos/{id}/link` → `…/stream?exp&sig` |
 | Push | `GET /api/push/public-key`, `GET /api/push/status`, `POST /api/push/subscriptions(/remove)`, `POST /api/push/test` | ídem |
-| Passkeys | `GET /api/passkeys`, `POST /api/passkeys/register/options|finish`, `DELETE /api/passkeys/{id}` · login: `POST /api/auth/passkey/options|finish` | ídem |
+| Passkeys | `GET /api/passkeys`, `POST /api/passkeys/register/options` (con `{ password }`) y `…/register/finish`, `DELETE /api/passkeys/{id}` · login: `POST /api/auth/passkey/options|finish` | ídem |
 | Paneles | `GET /api/dashboard/trainer`, `GET /api/dashboard/business` | `GET /api/dashboard/client` |
 | Alimentos | `GET /api/foods/search?q=&supermarket=&limit=` (mientras se escribe), `GET /api/foods/supermarkets`, `POST /api/foods/macros`, `POST /api/trainer/diets/{id}/macros(?overwrite=true)` | — · público (ODbL): `GET /api/public/foods/dataset` (`.zip` con el CSV y LEEME.txt), `GET /api/public/foods/dataset/info` |
 | Rutinas, dietas, planes, seguimientos, analíticas | endpoints existentes (`/api/workouts`, `/api/trainer/diets`, `/api/plans`, `/api/reports`, `/api/analyses`) | ídem en su versión de cliente |
 
 Errores: `{ status, error, message, path, fieldErrors }` — 400 validación, 401 sin sesión, 402 pago rechazado,
-403 sin permiso o funcionalidad no incluida en el plan, 404, 409 regla de negocio, 413 archivo demasiado grande.
+403 sin permiso o funcionalidad no incluida en el plan, 404, 409 regla de negocio, 413 archivo demasiado grande,
+429 demasiados intentos de contraseña.

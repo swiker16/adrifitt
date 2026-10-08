@@ -53,9 +53,14 @@ public abstract class AbstractIntegrationTest {
     @Autowired
     protected com.adrifit.backend.email.service.TestEmailSender sentEmails;
 
+    /** Failed logins are counted in memory per username and IP: every test starts from zero. */
+    @Autowired
+    protected com.adrifit.backend.auth.service.LoginAttempts loginAttempts;
+
     @BeforeEach
     void resetDatabase() {
         sentEmails.clear();
+        loginAttempts.clear();
         TABLES.forEach(t -> jdbc.execute("DELETE FROM " + t));
         jdbc.update("DELETE FROM app_settings WHERE setting_key LIKE 'questionnaire.%'");
         jdbc.update("DELETE FROM users WHERE role <> 'TRAINER'");

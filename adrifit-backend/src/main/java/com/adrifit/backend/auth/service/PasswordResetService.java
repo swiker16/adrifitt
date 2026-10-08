@@ -6,6 +6,7 @@ import com.adrifit.backend.client.repository.ClientRepository;
 import com.adrifit.backend.common.exception.BusinessException;
 import com.adrifit.backend.common.exception.ResourceNotFoundException;
 import com.adrifit.backend.common.security.SecureTokens;
+import com.adrifit.backend.common.security.SlidingWindowLimiter;
 import com.adrifit.backend.email.domain.EmailType;
 import com.adrifit.backend.email.service.EmailService;
 import com.adrifit.backend.email.service.EmailTemplates;
@@ -14,11 +15,7 @@ import com.adrifit.backend.user.repository.UserRepository;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayDeque;
-import java.util.Deque;
-import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -36,6 +33,8 @@ public class PasswordResetService {
     public static final Duration VALIDITY = Duration.ofHours(1);
     private static final int MAX_PER_IP_PER_HOUR = 10;
     private static final int MAX_PER_ACCOUNT_PER_HOUR = 3;
+    /** IPs / accounts remembered at most by the limits (memory bound). */
+    private static final int MAX_KEYS = 10_000;
 
     public record ResetInfo(String firstName, String username) {
     }
@@ -46,13 +45,16 @@ public class PasswordResetService {
     private final AuthService authService;
     private final EmailService emailService;
     private final EmailTemplates templates;
-    private final Map<String, Deque<Instant>> attempts = new ConcurrentHashMap<>();
+    private final SlidingWindowLimiter perIp;
+    private final SlidingWindowLimiter perAccount;
     private final Clock clock;
 
     public PasswordResetService(UserRepository users, ClientRepository clients, PasswordEncoder passwordEncoder,
                                 AuthService authService, EmailService emailService, EmailTemplates templates,
                                 Clock clock) {
         this.clock = clock;
+        this.perIp = new SlidingWindowLimiter(MAX_PER_IP_PER_HOUR, Duration.ofHours(1), MAX_KEYS, clock);
+        this.perAccount = new SlidingWindowLimiter(MAX_PER_ACCOUNT_PER_HOUR, Duration.ofHours(1), MAX_KEYS, clock);
         this.users = users;
         this.clients = clients;
         this.passwordEncoder = passwordEncoder;
@@ -64,7 +66,7 @@ public class PasswordResetService {
     /** E-mail or username. Sends the link when the account exists; says nothing otherwise. */
     @Transactional
     public void request(String emailOrUsername, String ip) {
-        if (!allowed("ip:" + ip, MAX_PER_IP_PER_HOUR)) {
+        if (!perIp.tryAcquire(ip)) {
             throw new BusinessException("Demasiados intentos seguidos. Espera un rato y vuelve a intentarlo.");
         }
         String id = emailOrUsername == null ? "" : emailOrUsername.trim();
@@ -72,7 +74,7 @@ public class PasswordResetService {
             throw new BusinessException("Escribe tu email o tu usuario.");
         }
         Optional<User> found = id.contains("@") ? users.findByEmailIgnoreCase(id) : users.findByUsername(id);
-        if (found.isEmpty() || !allowed("user:" + found.get().getId(), MAX_PER_ACCOUNT_PER_HOUR)) {
+        if (found.isEmpty() || !perAccount.tryAcquire(String.valueOf(found.get().getId()))) {
             return;
         }
         User user = found.get();
@@ -95,14 +97,14 @@ public class PasswordResetService {
         return new ResetInfo(firstName, user.getUsername());
     }
 
-    /** Sets the new password, uses up the link and signs the user in. */
+    /** Sets the new password, uses up the link, ends every other session and signs the user in. */
     @Transactional
     public AuthResponse reset(String token, String password) {
         User user = valid(token);
         if (password == null || password.length() < 8) {
             throw new BusinessException("La contraseña debe tener al menos 8 caracteres");
         }
-        user.setPassword(passwordEncoder.encode(password));
+        user.changePassword(passwordEncoder.encode(password));
         user.setMustChangePassword(false);
         user.setResetTokenHash(null);
         user.setResetExpiresAt(null);
@@ -123,20 +125,5 @@ public class PasswordResetService {
             throw new BusinessException("Este enlace ha caducado (dura 1 hora). Pide uno nuevo desde «¿Has olvidado tu contraseña?».");
         }
         return user;
-    }
-
-    private boolean allowed(String key, int max) {
-        Instant now = Instant.now(clock);
-        Deque<Instant> times = attempts.computeIfAbsent(key, k -> new ArrayDeque<>());
-        synchronized (times) {
-            while (!times.isEmpty() && times.peekFirst().isBefore(now.minus(Duration.ofHours(1)))) {
-                times.pollFirst();
-            }
-            if (times.size() >= max) {
-                return false;
-            }
-            times.addLast(now);
-            return true;
-        }
     }
 }

@@ -15,6 +15,7 @@ import com.adrifit.backend.user.service.UserService;
 import java.util.Map;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,6 +30,7 @@ public class AuthService {
     private final ClientRepository clientRepository;
     private final PasswordEncoder passwordEncoder;
     private final com.adrifit.backend.passkey.repository.PasskeyCredentialRepository passkeyRepository;
+    private final LoginAttempts attempts;
 
     public AuthService(AuthenticationManager authenticationManager,
                        JwtService jwtService,
@@ -36,7 +38,9 @@ public class AuthService {
                        UserService userService,
                        ClientRepository clientRepository,
                        PasswordEncoder passwordEncoder,
-                       com.adrifit.backend.passkey.repository.PasskeyCredentialRepository passkeyRepository) {
+                       com.adrifit.backend.passkey.repository.PasskeyCredentialRepository passkeyRepository,
+                       LoginAttempts attempts) {
+        this.attempts = attempts;
         this.passkeyRepository = passkeyRepository;
         this.authenticationManager = authenticationManager;
         this.jwtService = jwtService;
@@ -46,10 +50,18 @@ public class AuthService {
         this.passwordEncoder = passwordEncoder;
     }
 
-    public AuthResponse login(LoginRequest request) {
+    /** @param ip client address, for the attempt limits (see LoginAttempts) */
+    public AuthResponse login(LoginRequest request, String ip) {
         String username = request.username().trim();
-        authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(username, request.password()));
+        attempts.checkAllowed(username, ip);
+        try {
+            authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(username, request.password()));
+        } catch (AuthenticationException e) {
+            attempts.failed(username, ip);
+            throw e;
+        }
+        attempts.succeeded(username);
 
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado"));
@@ -58,9 +70,11 @@ public class AuthService {
 
     /** JWT session for an already authenticated user (password or passkey). */
     public AuthResponse issueToken(User user) {
+        // "tv": the session ends when the password changes (JwtAuthenticationFilter compares it).
         String token = jwtService.generateToken(
                 user.getUsername(),
-                Map.of("role", user.getRole().name(), "userId", user.getId()));
+                Map.of("role", user.getRole().name(), "userId", user.getId(),
+                        JwtService.TOKEN_VERSION_CLAIM, user.getTokenVersion()));
         return new AuthResponse(token, user.getId(), user.getUsername(), user.getRole(), user.isMustChangePassword(), user.isSandbox());
     }
 
@@ -76,17 +90,32 @@ public class AuthService {
                 passkeyRepository.countByUserId(user.getId()));
     }
 
+    /**
+     * Ends every session of the user (other devices included) and returns a new one for this device.
+     */
     @Transactional
-    public void changePassword(ChangePasswordRequest request) {
+    public AuthResponse changePassword(ChangePasswordRequest request, String ip) {
         User user = userService.getCurrentUser();
-        if (!passwordEncoder.matches(request.currentPassword(), user.getPassword())) {
-            throw new BusinessException("La contraseña actual no es correcta");
-        }
+        confirmPassword(user, request.currentPassword(), ip, "La contraseña actual no es correcta");
         if (request.currentPassword().equals(request.newPassword())) {
             throw new BusinessException("La nueva contraseña debe ser distinta de la actual");
         }
-        user.setPassword(passwordEncoder.encode(request.newPassword()));
+        user.changePassword(passwordEncoder.encode(request.newPassword()));
         user.setMustChangePassword(false);
         userRepository.save(user);
+        return issueToken(user);
+    }
+
+    /**
+     * The signed-in user types their password again before a sensitive change (new password, new
+     * passkey). Wrong answers count like failed logins, so a stolen session can't be used to guess it.
+     */
+    public void confirmPassword(User user, String rawPassword, String ip, String wrongMessage) {
+        attempts.checkAllowed(user.getUsername(), ip);
+        if (rawPassword == null || !passwordEncoder.matches(rawPassword, user.getPassword())) {
+            attempts.failed(user.getUsername(), ip);
+            throw new BusinessException(wrongMessage);
+        }
+        attempts.succeeded(user.getUsername());
     }
 }

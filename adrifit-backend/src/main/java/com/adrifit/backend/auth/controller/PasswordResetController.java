@@ -33,10 +33,13 @@ public class PasswordResetController {
         this.service = service;
     }
 
-    /** Always 202: the answer doesn't say whether the account exists. */
+    /**
+     * Always 202: the answer doesn't say whether the account exists. Limited per IP: the connection's,
+     * or the one the reverse proxy reports (server.forward-headers-strategy), never a header as sent.
+     */
     @PostMapping
     public ResponseEntity<Void> request(@Valid @RequestBody ForgotRequest request, HttpServletRequest http) {
-        service.request(request.emailOrUsername(), clientIp(http));
+        service.request(request.emailOrUsername(), http.getRemoteAddr());
         return ResponseEntity.accepted().build();
     }
 
@@ -48,10 +51,5 @@ public class PasswordResetController {
     @PostMapping("/{token}")
     public ResponseEntity<AuthResponse> reset(@PathVariable String token, @Valid @RequestBody ResetRequest request) {
         return ResponseEntity.ok(service.reset(token, request.password()));
-    }
-
-    private static String clientIp(HttpServletRequest request) {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        return forwarded != null && !forwarded.isBlank() ? forwarded.split(",")[0].trim() : request.getRemoteAddr();
     }
 }

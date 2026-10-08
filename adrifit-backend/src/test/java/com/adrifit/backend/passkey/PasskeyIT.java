@@ -21,7 +21,7 @@ class PasskeyIT extends AbstractIntegrationTest {
         createClient(trainerToken(), "ana", "ana@mail.com", "ana12345");
         String client = login("ana", "ana12345");
 
-        ResponseEntity<Map<String, Object>> options = post("/api/passkeys/register/options", Map.of(), client);
+        ResponseEntity<Map<String, Object>> options = post("/api/passkeys/register/options", Map.of("password", "ana12345"), client);
 
         assertThat(options.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(options.getBody().get("requestId")).isNotNull();
@@ -36,6 +36,30 @@ class PasskeyIT extends AbstractIntegrationTest {
         String handle = jdbc.queryForObject("SELECT webauthn_user_handle FROM users WHERE username = 'ana'", String.class);
         assertThat(handle).isNotBlank().doesNotContain("ana");
         assertThat(get("/api/auth/me", client).getBody().get("passkeys")).isEqualTo(0);
+    }
+
+    @Test
+    void registeringAPasskey_requiresTheCurrentPassword() {
+        createClient(trainerToken(), "ana", "ana@mail.com", "ana12345");
+        String client = login("ana", "ana12345");
+
+        ResponseEntity<Map<String, Object>> missing = post("/api/passkeys/register/options", Map.of(), client);
+        assertThat(missing.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat((String) missing.getBody().get("message")).isEqualTo("Escribe tu contraseña");
+
+        ResponseEntity<Map<String, Object>> wrong = post("/api/passkeys/register/options", Map.of("password", "nope"), client);
+        assertThat(wrong.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat((String) wrong.getBody().get("message")).isEqualTo("La contraseña no es correcta");
+        assertThat(wrong.getBody()).doesNotContainKey("requestId");
+        // Nothing was started for the account.
+        assertThat(jdbc.queryForObject("SELECT webauthn_user_handle FROM users WHERE username = 'ana'", String.class)).isNull();
+
+        // A stolen session can't guess it: wrong answers count like failed logins.
+        for (int i = 0; i < 4; i++) {
+            post("/api/passkeys/register/options", Map.of("password", "nope-" + i), client);
+        }
+        assertThat(post("/api/passkeys/register/options", Map.of("password", "ana12345"), client).getStatusCode())
+                .isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
     }
 
     @Test

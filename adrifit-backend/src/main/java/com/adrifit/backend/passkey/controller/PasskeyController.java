@@ -5,8 +5,10 @@ import com.adrifit.backend.passkey.dto.PasskeyDtos.CeremonyOptions;
 import com.adrifit.backend.passkey.dto.PasskeyDtos.FinishAssertionRequest;
 import com.adrifit.backend.passkey.dto.PasskeyDtos.FinishRegistrationRequest;
 import com.adrifit.backend.passkey.dto.PasskeyDtos.PasskeyResponse;
+import com.adrifit.backend.passkey.dto.PasskeyDtos.RegistrationOptionsRequest;
 import com.adrifit.backend.passkey.service.PasskeyService;
 import com.adrifit.backend.user.service.UserService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.http.HttpHeaders;
@@ -38,9 +40,12 @@ public class PasskeyController {
         return ResponseEntity.ok(passkeyService.list(userService.getCurrentUser()));
     }
 
+    /** Asks for the current password first (wrong ones count like failed logins). */
     @PostMapping("/api/passkeys/register/options")
-    public ResponseEntity<CeremonyOptions> registrationOptions() {
-        return ResponseEntity.ok(passkeyService.startRegistration(userService.getCurrentUser()));
+    public ResponseEntity<CeremonyOptions> registrationOptions(@Valid @RequestBody RegistrationOptionsRequest request,
+                                                               HttpServletRequest http) {
+        return ResponseEntity.ok(passkeyService.startRegistration(userService.getCurrentUser(), request.password(),
+                http.getRemoteAddr()));
     }
 
     @PostMapping("/api/passkeys/register/finish")

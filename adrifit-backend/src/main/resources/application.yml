@@ -52,6 +52,16 @@ spring:
 
 server:
   port: ${SERVER_PORT:8080}
+  # Client IP and https behind a reverse proxy (nginx, Caddy...): Tomcat takes them from the
+  # X-Forwarded-For / X-Forwarded-Proto headers only when the request comes from a trusted proxy
+  # (private and loopback addresses by default, plus TRUSTED_PROXIES); from anyone else the headers
+  # are ignored, so they can't be forged to dodge the per-IP limits. The proxy must set them (nginx:
+  # proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; X-Forwarded-Proto $scheme).
+  forward-headers-strategy: ${FORWARD_HEADERS_STRATEGY:native}
+  tomcat:
+    remoteip:
+      # Regex of extra proxy addresses to trust, e.g. a proxy or CDN with a public IP. Empty = none.
+      trusted-proxies: ${TRUSTED_PROXIES:}
 
 adrifit:
   # Test accounts (test space): a test trainer and test clients that the real trainer never sees,

@@ -68,4 +68,18 @@ public class User {
 
     @Column(name = "reset_expires_at")
     private java.time.Instant resetExpiresAt;
+
+    /**
+     * Goes up with every new password and travels in the JWT ("tv"): sessions opened before the
+     * change no longer match and are rejected (see JwtAuthenticationFilter).
+     */
+    @Column(name = "token_version", nullable = false)
+    @ColumnDefault("0")
+    private int tokenVersion;
+
+    /** New password (already encoded): every session opened with the previous one ends. */
+    public void changePassword(String encodedPassword) {
+        this.password = encodedPassword;
+        this.tokenVersion++;
+    }
 }

@@ -42,6 +42,11 @@ class PushNotificationIT extends AbstractIntegrationTest {
         }
     }
 
+    /** Endpoints of real push services (Chrome / Android, Safari, Firefox): no other host is accepted. */
+    static final String CLIENT_PHONE = "https://fcm.googleapis.com/fcm/send/client-phone";
+    static final String TRAINER_LAPTOP = "https://web.push.apple.com/trainer-laptop";
+    static final String OLD_PHONE = "https://updates.push.services.mozilla.com/wpush/v2/old-phone";
+
     @Autowired
     private DailyJobs dailyJobs;
 
@@ -110,33 +115,33 @@ class PushNotificationIT extends AbstractIntegrationTest {
         assertThat(key).hasSize(87); // 65-byte uncompressed P-256 point in base64url
         assertThat(get("/api/push/public-key", client).getBody().get("publicKey")).isEqualTo(key); // stable
 
-        subscribe(client, "https://push.example/client-phone");
-        assertThat(get("/api/push/status?endpoint=https://push.example/client-phone", client).getBody().get("devices")).isEqualTo(1);
+        subscribe(client, CLIENT_PHONE);
+        assertThat(get("/api/push/status?endpoint=" + CLIENT_PHONE, client).getBody().get("devices")).isEqualTo(1);
 
-        post("/api/push/subscriptions/remove", Map.of("endpoint", "https://push.example/client-phone"), client);
-        assertThat(get("/api/push/status?endpoint=https://push.example/client-phone", client).getBody().get("subscribed")).isEqualTo(false);
+        post("/api/push/subscriptions/remove", Map.of("endpoint", CLIENT_PHONE), client);
+        assertThat(get("/api/push/status?endpoint=" + CLIENT_PHONE, client).getBody().get("subscribed")).isEqualTo(false);
         assertThat(post("/api/push/subscriptions", Map.of("endpoint", "http://insecure", "keys", Map.of("p256dh", "x", "auth", "y")), client)
                 .getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
     }
 
     @Test
     void chatNotifiesTheOtherSideWithDeepLink() throws Exception {
-        subscribe(client, "https://push.example/client-phone");
-        subscribe(trainer, "https://push.example/trainer-laptop");
+        subscribe(client, CLIENT_PHONE);
+        subscribe(trainer, TRAINER_LAPTOP);
 
         post("/api/messages/clients/" + clientId, Map.of("content", "Sube 2,5 kg en sentadilla"), trainer);
-        List<Sent> toClient = waitFor("https://push.example/client-phone", 1);
+        List<Sent> toClient = waitFor(CLIENT_PHONE, 1);
         assertThat(toClient).hasSize(1);
         assertThat(toClient.get(0).payload()).contains("Mensaje de tu entrenador", "Sube 2,5 kg", "/client/messages", "navigateLastFocusedOrOpen");
 
         post("/api/messages/me", Map.of("content", "¡Hecho!"), client);
-        List<Sent> toTrainer = waitFor("https://push.example/trainer-laptop", 1);
+        List<Sent> toTrainer = waitFor(TRAINER_LAPTOP, 1);
         assertThat(toTrainer.get(0).payload()).contains("Test", "¡Hecho!", "/trainer/messages?clientId=" + clientId);
     }
 
     @Test
     void newRequestsNotifyTheTrainer() throws Exception {
-        subscribe(trainer, "https://push.example/trainer-laptop");
+        subscribe(trainer, TRAINER_LAPTOP);
         java.util.Map<String, Object> body = new java.util.HashMap<>();
         body.put("firstName", "Lucía");
         body.put("lastName", "Gil");
@@ -145,26 +150,26 @@ class PushNotificationIT extends AbstractIntegrationTest {
         body.put("consent", true);
         body.put("sex", "MUJER");
         assertThat(post("/api/public/leads", body, null).getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
-        List<Sent> toTrainer = waitFor("https://push.example/trainer-laptop", 1);
+        List<Sent> toTrainer = waitFor(TRAINER_LAPTOP, 1);
         assertThat(toTrainer).hasSize(1);
         assertThat(toTrainer.get(0).payload()).contains("Nueva solicitud: Lucía Gil", "ganar fuerza", "/trainer/leads?id=");
     }
 
     @Test
     void techniqueVideosNotifyBothWays() throws Exception {
-        subscribe(client, "https://push.example/client-phone");
-        subscribe(trainer, "https://push.example/trainer-laptop");
+        subscribe(client, CLIENT_PHONE);
+        subscribe(trainer, TRAINER_LAPTOP);
 
         Long videoId = id(uploadVideo("/api/videos/me", "Sentadilla", client));
-        List<Sent> toTrainer = waitFor("https://push.example/trainer-laptop", 1);
+        List<Sent> toTrainer = waitFor(TRAINER_LAPTOP, 1);
         assertThat(toTrainer.get(0).payload()).contains("Vídeo de técnica de Test", "Sentadilla", "/trainer/videos?clientId=" + clientId);
 
         patch("/api/videos/" + videoId + "/feedback", Map.of("feedback", "Rodillas hacia fuera"), trainer);
-        List<Sent> toClient = waitFor("https://push.example/client-phone", 1);
+        List<Sent> toClient = waitFor(CLIENT_PHONE, 1);
         assertThat(toClient.get(0).payload()).contains("corregido tu técnica", "Sentadilla", "/client/videos");
 
         uploadVideo("/api/clients/" + clientId + "/videos", "Hip thrust", trainer);
-        toClient = waitFor("https://push.example/client-phone", 2);
+        toClient = waitFor(CLIENT_PHONE, 2);
         assertThat(toClient.get(1).payload()).contains("te ha enviado un vídeo", "Hip thrust");
     }
 
@@ -186,45 +191,77 @@ class PushNotificationIT extends AbstractIntegrationTest {
 
     @Test
     void paymentsReportsAndReviewsNotify() throws Exception {
-        subscribe(client, "https://push.example/client-phone");
-        subscribe(trainer, "https://push.example/trainer-laptop");
+        subscribe(client, CLIENT_PHONE);
+        subscribe(trainer, TRAINER_LAPTOP);
 
         post("/api/payments", Map.of("clientId", clientId, "amount", 20, "concept", "Sesión extra"), trainer);
-        assertThat(waitFor("https://push.example/client-phone", 1).get(0).payload()).contains("Nuevo pago pendiente", "20,00");
+        assertThat(waitFor(CLIENT_PHONE, 1).get(0).payload()).contains("Nuevo pago pendiente", "20,00");
 
         Long paymentId = jdbc.queryForObject("SELECT MAX(id) FROM payments WHERE client_id = ?", Long.class, clientId);
         post("/api/payments/me/" + paymentId + "/bizum", Map.of("phone", "612345678"), client);
-        assertThat(waitFor("https://push.example/trainer-laptop", 1).get(0).payload()).contains("Pago recibido", "Bizum");
+        assertThat(waitFor(TRAINER_LAPTOP, 1).get(0).payload()).contains("Pago recibido", "Bizum");
 
         submitReport(client, 70.5, "ok", 4);
-        assertThat(waitFor("https://push.example/trainer-laptop", 2).get(1).payload()).contains("Nuevo seguimiento", "/trainer/reports");
+        assertThat(waitFor(TRAINER_LAPTOP, 2).get(1).payload()).contains("Nuevo seguimiento", "/trainer/reports");
 
         // Review due (Premium: every 7 days) → reminder to the client.
         jdbc.update("UPDATE subscriptions SET start_date = ? WHERE client_id = ?", LocalDate.now().minusDays(8), clientId);
         jdbc.update("DELETE FROM weekly_reports WHERE client_id = ?", clientId);
         dailyJobs.run(LocalDate.now());
         // Client phone: new charge, payment received (a push now, not an email) and the review reminder.
-        assertThat(waitFor("https://push.example/client-phone", 3).stream().map(Sent::payload))
+        assertThat(waitFor(CLIENT_PHONE, 3).stream().map(Sent::payload))
                 .anyMatch(p -> p.contains("Pago recibido"))
                 .anyMatch(p -> p.contains("Toca revisión"));
     }
 
     @Test
     void overduePaymentReminderAndGoneSubscriptionsAreRemoved() throws Exception {
-        subscribe(client, "https://push.example/old-phone");
-        GONE.add("https://push.example/old-phone");
+        subscribe(client, OLD_PHONE);
+        GONE.add(OLD_PHONE);
         jdbc.update("UPDATE payments SET due_date = ? WHERE client_id = ?", LocalDate.now().minusDays(3), clientId);
 
         dailyJobs.run(LocalDate.now());
 
-        assertThat(waitFor("https://push.example/old-phone", 1).get(0).payload()).contains("pago vencido", "3 días");
+        assertThat(waitFor(OLD_PHONE, 1).get(0).payload()).contains("pago vencido", "3 días");
         for (int i = 0; i < 30 && count("SELECT COUNT(*) FROM push_subscriptions") > 0; i++) Thread.sleep(100);
         assertThat(count("SELECT COUNT(*) FROM push_subscriptions")).isZero();
     }
 
     @Test
+    void onlyThePushServicesOfTheBrowsers_canBeSubscribed() {
+        for (String endpoint : List.of("https://push.example/client-phone", "https://169.254.169.254/latest/meta-data",
+                "https://localhost/internal", "https://10.0.0.5/admin", "https://fcm.googleapis.com.evil.example/x",
+                "https://evil.example/fcm.googleapis.com", "https://fcm.googleapis.com:8443/fcm/send/x",
+                "https://user@fcm.googleapis.com/fcm/send/x", "http://fcm.googleapis.com/fcm/send/x")) {
+            ResponseEntity<Map<String, Object>> r = post("/api/push/subscriptions", Map.of(
+                    "endpoint", endpoint, "keys", Map.of("p256dh", P256DH, "auth", AUTH)), client);
+            assertThat(r.getStatusCode()).as(endpoint).isEqualTo(HttpStatus.CONFLICT);
+            assertThat((String) r.getBody().get("message")).startsWith("Suscripción push no válida");
+        }
+        assertThat(count("SELECT COUNT(*) FROM push_subscriptions")).isZero();
+
+        // Edge (Windows) and the other FCM host Chrome hands out are fine.
+        subscribe(client, "https://wns2-par02p.notify.windows.com/w/?token=abc");
+        subscribe(client, "https://jmt17.google.com/fcm/send/abc");
+    }
+
+    @Test
+    void subscriptionsSavedBeforeTheCheck_areNeverContacted() {
+        subscribe(client, CLIENT_PHONE);
+        Long userId = jdbc.queryForObject("SELECT user_id FROM clients WHERE id = ?", Long.class, clientId);
+        jdbc.update("INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth, failure_count, created_at) "
+                + "VALUES (?, ?, ?, ?, 0, CURRENT_TIMESTAMP)", userId, "https://10.0.0.5/internal", P256DH, AUTH);
+
+        assertThat(post("/api/push/test", Map.of(), client).getBody().get("delivered")).isEqualTo(1);
+
+        assertThat(SENT).extracting(Sent::endpoint).contains(CLIENT_PHONE).doesNotContain("https://10.0.0.5/internal");
+        // Skipped, not deleted.
+        assertThat(count("SELECT COUNT(*) FROM push_subscriptions WHERE endpoint = 'https://10.0.0.5/internal'")).isEqualTo(1);
+    }
+
+    @Test
     void testNotificationEndpoint() {
-        subscribe(client, "https://push.example/client-phone");
+        subscribe(client, CLIENT_PHONE);
         assertThat(post("/api/push/test", Map.of(), client).getBody().get("delivered")).isEqualTo(1);
     }
 }

@@ -18,6 +18,10 @@ public final class PasskeyDtos {
     public record CeremonyOptions(String requestId, JsonNode publicKey) {
     }
 
+    /** The user's current password: a stolen session alone can't add a passkey to the account. */
+    public record RegistrationOptionsRequest(@NotBlank(message = "Escribe tu contraseña") @Size(max = 200) String password) {
+    }
+
     /** {@code credential} is the PublicKeyCredential serialised with toJSON() (base64url fields). */
     public record FinishRegistrationRequest(
             @NotBlank String requestId,

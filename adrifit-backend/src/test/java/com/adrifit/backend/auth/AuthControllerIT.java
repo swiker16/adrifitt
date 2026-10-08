@@ -57,7 +57,10 @@ class AuthControllerIT extends AbstractIntegrationTest {
 
         ResponseEntity<Map<String, Object>> ok = post("/api/auth/change-password",
                 Map.of("currentPassword", "ana12345", "newPassword", "nuevaClave1"), token);
-        assertThat(ok.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        // The new session of this device (the old token no longer works, see SessionInvalidationIT).
+        assertThat(ok.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat((String) ok.getBody().get("token")).isNotBlank();
+        assertThat(ok.getBody().get("mustChangePassword")).isEqualTo(false);
 
         assertThat(login("ana", "nuevaClave1")).isNotBlank();
         assertThat(jdbc.queryForObject("SELECT must_change_password FROM users WHERE username = 'ana'", Boolean.class)).isFalse();

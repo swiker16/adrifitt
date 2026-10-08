@@ -62,12 +62,10 @@ export class AuthService {
     return this.http.post<AuthResponse>(`${API_BASE_URL}/public/password-reset/${encodeURIComponent(token)}`, { password });
   }
 
-  changePassword(request: ChangePasswordRequest): Observable<void> {
-    return this.http.post<void>(`${API_BASE_URL}/auth/change-password`, request).pipe(
-      tap(() => {
-        const user = this._user();
-        if (user) this.saveUser({ ...user, mustChangePassword: false });
-      })
+  /** The server ends every other session and answers with a new one for this device. */
+  changePassword(request: ChangePasswordRequest): Observable<AuthResponse> {
+    return this.http.post<AuthResponse>(`${API_BASE_URL}/auth/change-password`, request).pipe(
+      tap((res) => this.storeSession(res))
     );
   }
 

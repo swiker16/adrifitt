@@ -66,10 +66,13 @@ public class PushNotificationService {
 
     // ── Subscriptions ───────────────────────────────────────────────────────
 
+    /** Only endpoints of the browsers' push services (PushEndpoints): the server never posts anywhere else. */
     @Transactional
     public PushStatusResponse subscribe(User user, SubscribeRequest request) {
-        if (!request.endpoint().startsWith("https://")) {
-            throw new BusinessException("Suscripción push no válida");
+        if (!PushEndpoints.isAllowed(request.endpoint())) {
+            log.warn("Push subscription refused for user {}: unknown push service {}", user.getId(),
+                    PushEndpoints.host(request.endpoint()));
+            throw new BusinessException("Suscripción push no válida: este navegador usa un servicio de notificaciones desconocido.");
         }
         PushSubscription sub = repository.findByEndpoint(request.endpoint()).orElseGet(PushSubscription::new);
         // The same browser may be used by another account after a logout: the device follows the last user.
@@ -128,6 +131,12 @@ public class PushNotificationService {
         String payload = payload(message);
         int delivered = 0;
         for (PushSubscription sub : repository.findByUserIdIn(userIds)) {
+            if (!PushEndpoints.isAllowed(sub.getEndpoint())) {
+                // Saved before the list of push services existed: never contacted (it isn't deleted).
+                log.warn("Push to subscription {} skipped: unknown push service {}", sub.getId(),
+                        PushEndpoints.host(sub.getEndpoint()));
+                continue;
+            }
             try {
                 int status = sender.send(sub.getEndpoint(), sub.getP256dh(), sub.getAuth(), payload);
                 if (status >= 200 && status < 300) {
