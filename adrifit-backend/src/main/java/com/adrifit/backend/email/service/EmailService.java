@@ -38,6 +38,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * Every email is first stored in the outbox (email_messages) as part of the business transaction
  * and delivered only after that transaction commits, so a rolled back operation never sends mail.
+ * The stored copy hides the links that let someone in and temporary passwords (EmailSecrets): the
+ * complete body is only kept in memory until it is delivered.
  */
 @Service
 @Transactional(readOnly = true)
@@ -54,6 +56,7 @@ public class EmailService {
     private final TransactionTemplate requiresNew;
     private final String from;
     private final org.springframework.jdbc.core.JdbcTemplate jdbc;
+    private final com.adrifit.backend.common.space.SpaceGuard spaceGuard;
 
     public EmailService(EmailMessageRepository repository,
                         EmailSender sender,
@@ -63,8 +66,10 @@ public class EmailService {
                         SubscriptionRepository subscriptionRepository,
                         PlatformTransactionManager transactionManager,
                         org.springframework.jdbc.core.JdbcTemplate jdbc,
+                        com.adrifit.backend.common.space.SpaceGuard spaceGuard,
                         @Value("${adrifit.mail.from:AdriFitt <no-reply@adrifitt.app>}") String from) {
         this.jdbc = jdbc;
+        this.spaceGuard = spaceGuard;
         this.repository = repository;
         this.sender = sender;
         this.templates = templates;
@@ -93,7 +98,6 @@ public class EmailService {
         queue(clientId, user.getEmail(), client.getFirstName() + " " + client.getLastName(), type, subject, htmlBody);
     }
 
-    @Transactional
     /** E-mail without a client that belongs to the test space (see SpaceContext). */
     private boolean inTestSpace(String toAddress) {
         if (com.adrifit.backend.common.space.SpaceContext.testTrainerNow()) {
@@ -107,6 +111,7 @@ public class EmailService {
         return n != null && n > 0;
     }
 
+    @Transactional
     public EmailMessage queue(Long clientId, String toAddress, String toName, EmailType type,
                               String subject, String htmlBody) {
         EmailMessage message = repository.save(EmailMessage.builder()
@@ -116,7 +121,7 @@ public class EmailService {
                 .toName(toName)
                 .type(type)
                 .subject(subject)
-                .htmlBody(htmlBody)
+                .htmlBody(EmailSecrets.hide(htmlBody))
                 .status(EmailStatus.QUEUED)
                 .mode(sender.mode())
                 .build());
@@ -126,23 +131,24 @@ public class EmailService {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void afterCommit() {
-                    dispatch(id);
+                    dispatch(id, htmlBody);
                 }
             });
         } else {
-            dispatch(id);
+            dispatch(id, htmlBody);
         }
         return message;
     }
 
-    private void dispatch(Long emailId) {
+    /** Delivers the complete body (with its links), not the stored copy. */
+    private void dispatch(Long emailId, String htmlBody) {
         requiresNew.executeWithoutResult(status -> {
             EmailMessage message = repository.findById(emailId).orElse(null);
             if (message == null) {
                 return;
             }
             try {
-                sender.deliver(from, message.getToAddress(), message.getSubject(), message.getHtmlBody());
+                sender.deliver(from, message.getToAddress(), message.getSubject(), htmlBody);
                 message.setStatus("test".equals(sender.mode()) ? EmailStatus.TEST_CAPTURED : EmailStatus.SENT);
                 message.setSentAt(Instant.now());
             } catch (RuntimeException ex) {
@@ -165,8 +171,10 @@ public class EmailService {
     }
 
     public EmailResponse findById(Long id) {
-        return repository.findById(id).map(this::toResponse)
+        EmailMessage message = repository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("No se ha encontrado el email"));
+        spaceGuard.requireSpace(message.getClientId(), message.isSandbox(), "No se ha encontrado el email");
+        return toResponse(message);
     }
 
     @Transactional
@@ -202,10 +210,11 @@ public class EmailService {
         return result;
     }
 
+    /** The e-mails stay (without client) in the space the client was in. */
     @EventListener
     @Transactional
     public void onClientDeleted(ClientDeletedEvent event) {
-        repository.detachClient(event.clientId());
+        repository.detachClient(event.clientId(), Boolean.TRUE.equals(spaceGuard.clientSandbox(event.clientId())));
     }
 
     private EmailResponse toResponse(EmailMessage m) {

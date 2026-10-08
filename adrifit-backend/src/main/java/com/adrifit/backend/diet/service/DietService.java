@@ -51,12 +51,15 @@ public class DietService {
     private final DietMapper dietMapper;
     private final ClientService clientService;
     private final UserService userService;
+    private final com.adrifit.backend.common.space.SpaceGuard spaceGuard;
 
     public DietService(DietRepository dietRepository,
                        ClientDietRepository clientDietRepository,
                        DietMapper dietMapper,
                        ClientService clientService,
-                       UserService userService) {
+                       UserService userService,
+                       com.adrifit.backend.common.space.SpaceGuard spaceGuard) {
+        this.spaceGuard = spaceGuard;
         this.dietRepository = dietRepository;
         this.clientDietRepository = clientDietRepository;
         this.dietMapper = dietMapper;
@@ -391,9 +394,12 @@ public class DietService {
         return s == null || s.isBlank() ? null : s.strip();
     }
 
+    /** Also for ids sent in the body (assign): never a diet of the other space. */
     private Diet getOrThrow(Long id) {
-        return dietRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("No se ha encontrado la dieta (puede que se haya eliminado)"));
+        String notFound = "No se ha encontrado la dieta (puede que se haya eliminado)";
+        Diet diet = dietRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException(notFound));
+        spaceGuard.requireSameSpace(diet.isSandbox(), notFound);
+        return diet;
     }
 
     @org.springframework.context.event.EventListener
@@ -403,7 +409,10 @@ public class DietService {
     }
 
     public void assertCanAccessClient(Long clientId) {
-        if (SecurityUtils.isTrainer()) return;
+        if (SecurityUtils.isTrainer()) {
+            clientService.getEntityById(clientId);   // exists and is in the trainer's space
+            return;
+        }
         if (!getCurrentClientId().equals(clientId)) {
             throw new AccessDeniedException("You can only access your own diet");
         }

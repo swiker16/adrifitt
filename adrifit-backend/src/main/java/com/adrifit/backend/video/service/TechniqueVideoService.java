@@ -7,6 +7,7 @@ import com.adrifit.backend.common.event.ClientDeletedEvent;
 import com.adrifit.backend.common.exception.BusinessException;
 import com.adrifit.backend.common.exception.ResourceNotFoundException;
 import com.adrifit.backend.common.security.SecurityUtils;
+import com.adrifit.backend.common.space.SpaceGuard;
 import com.adrifit.backend.common.storage.FileStorageService;
 import com.adrifit.backend.notification.event.NotificationEvents.VideoReviewed;
 import com.adrifit.backend.notification.event.NotificationEvents.VideoUploaded;
@@ -48,6 +49,7 @@ public class TechniqueVideoService {
     private final VideoLinkSigner signer;
     private final ApplicationEventPublisher events;
     private final long maxBytes;
+    private final SpaceGuard spaceGuard;
 
     public TechniqueVideoService(TechniqueVideoRepository repository,
                                  ClientRepository clientRepository,
@@ -55,7 +57,9 @@ public class TechniqueVideoService {
                                  FileStorageService storage,
                                  VideoLinkSigner signer,
                                  ApplicationEventPublisher events,
-                                 @Value("${adrifit.videos.max-size-mb:200}") long maxSizeMb) {
+                                 @Value("${adrifit.videos.max-size-mb:200}") long maxSizeMb,
+                                 SpaceGuard spaceGuard) {
+        this.spaceGuard = spaceGuard;
         this.repository = repository;
         this.clientRepository = clientRepository;
         this.clientService = clientService;
@@ -235,7 +239,10 @@ public class TechniqueVideoService {
     }
 
     private TechniqueVideo getOrThrow(Long id) {
-        return repository.findById(id).orElseThrow(() -> new ResourceNotFoundException("No se ha encontrado el vídeo (puede que se haya eliminado)"));
+        String notFound = "No se ha encontrado el vídeo (puede que se haya eliminado)";
+        TechniqueVideo video = repository.findById(id).orElseThrow(() -> new ResourceNotFoundException(notFound));
+        spaceGuard.requireClientSpace(video.getClientId(), notFound);
+        return video;
     }
 
     private Map<Long, Client> clients(Collection<Long> ids) {

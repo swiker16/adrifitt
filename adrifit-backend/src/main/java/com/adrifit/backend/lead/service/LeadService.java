@@ -76,6 +76,7 @@ public class LeadService {
     private final com.adrifit.backend.lead.questionnaire.QuestionnaireSupport questionnaires;
     private final LeadPhotoService photos;
     private final com.adrifit.backend.common.space.SpaceContext space;
+    private final com.adrifit.backend.common.space.SpaceGuard spaceGuard;
     private final com.adrifit.backend.lead.questionnaire.QuestionnaireTemplateService questionnaireTemplates;
     private final String notifyEmail;
     private final Map<String, Deque<Instant>> submissionsByIp = new ConcurrentHashMap<>();
@@ -87,8 +88,10 @@ public class LeadService {
                        ObjectMapper objectMapper, com.adrifit.backend.lead.questionnaire.QuestionnaireSupport questionnaires,
                        LeadPhotoService photos,
                        com.adrifit.backend.common.space.SpaceContext space,
+                       com.adrifit.backend.common.space.SpaceGuard spaceGuard,
                        com.adrifit.backend.lead.questionnaire.QuestionnaireTemplateService questionnaireTemplates,
                        @Value("${adrifit.leads.notify-email:}") String notifyEmail) {
+        this.spaceGuard = spaceGuard;
         this.questionnaires = questionnaires;
         this.questionnaireTemplates = questionnaireTemplates;
         this.space = space;
@@ -405,7 +408,9 @@ public class LeadService {
     }
 
     private Lead getOrThrow(Long id) {
-        return repository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Solicitud no encontrada: " + id));
+        Lead lead = repository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Solicitud no encontrada: " + id));
+        spaceGuard.requireSameSpace(lead.isSandbox(), "Solicitud no encontrada: " + id);
+        return lead;
     }
 
     private String planName(Long planId) {

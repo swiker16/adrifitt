@@ -17,7 +17,8 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 /**
  * A trainer can't open a client of the other space by its id ({@code /api/clients/{id}/...},
- * {@code /api/messages/clients/{id}}…): answered as not found.
+ * {@code /api/messages/clients/{id}}…): answered as not found. Only an extra layer over the URL: the
+ * services check every lookup by id themselves with {@link SpaceGuard}.
  */
 @Configuration
 public class ClientSpaceInterceptor implements WebMvcConfigurer, HandlerInterceptor {

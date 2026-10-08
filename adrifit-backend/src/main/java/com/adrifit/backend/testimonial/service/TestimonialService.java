@@ -25,10 +25,13 @@ public class TestimonialService {
     private final TestimonialRepository repository;
     private final ClientService clientService;
     private final SubscriptionService subscriptionService;
+    private final com.adrifit.backend.common.space.SpaceGuard spaceGuard;
 
     public TestimonialService(TestimonialRepository repository,
                               ClientService clientService,
-                              SubscriptionService subscriptionService) {
+                              SubscriptionService subscriptionService,
+                              com.adrifit.backend.common.space.SpaceGuard spaceGuard) {
+        this.spaceGuard = spaceGuard;
         this.repository = repository;
         this.clientService = clientService;
         this.subscriptionService = subscriptionService;
@@ -79,6 +82,7 @@ public class TestimonialService {
     public TestimonialResponse setVisibility(Long id, boolean visible) {
         Testimonial t = repository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("No se ha encontrado la reseña"));
+        spaceGuard.requireClientSpace(t.getClientId(), "No se ha encontrado la reseña");
         t.setVisible(visible);
         return toResponse(repository.save(t));
     }

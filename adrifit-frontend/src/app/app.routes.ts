@@ -54,6 +54,7 @@ export const routes: Routes = [
   {
     path: 'trainer',
     canActivate: [authGuard, roleGuard(['TRAINER'])],
+    canActivateChild: [passwordChangeGuard],
     loadComponent: () =>
       import('./layouts/trainer-layout/trainer-layout').then((m) => m.TrainerLayout),
     children: [

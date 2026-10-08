@@ -50,6 +50,11 @@ class ClientControllerIT extends AbstractIntegrationTest {
 
         Map<?, ?> login = rest.postForObject("/api/auth/login", Map.of("username", username, "password", tempPassword), Map.class);
         assertThat(login.get("mustChangePassword")).isEqualTo(true);
+
+        // The welcome e-mail carries the temporary password; the copy kept in the outbox doesn't.
+        assertThat(lastSentEmail("lucia@mail.com")).contains(tempPassword);
+        assertThat(jdbc.queryForObject("SELECT html_body FROM email_messages WHERE to_address = ? AND type = 'WELCOME'",
+                String.class, "lucia@mail.com")).contains("[contraseña oculta]", username).doesNotContain(tempPassword);
     }
 
     @Test

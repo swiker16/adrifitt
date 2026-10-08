@@ -30,6 +30,7 @@ import org.springframework.web.multipart.MultipartFile;
 public class ClientService {
 
     private final com.adrifit.backend.common.space.SpaceContext space;
+    private final com.adrifit.backend.common.space.SpaceGuard spaceGuard;
 
     private static final String PASSWORD_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -45,8 +46,10 @@ public class ClientService {
                          PasswordEncoder passwordEncoder,
                          ClientMapper clientMapper,
                          ApplicationEventPublisher events,
-                         com.adrifit.backend.common.space.SpaceContext space) {
+                         com.adrifit.backend.common.space.SpaceContext space,
+                         com.adrifit.backend.common.space.SpaceGuard spaceGuard) {
         this.space = space;
+        this.spaceGuard = spaceGuard;
         this.clientRepository = clientRepository;
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
@@ -214,7 +217,8 @@ public class ClientService {
     }
 
     /**
-     * Trainers can access any client; a client only itself. Also validates that the client exists.
+     * Trainers can access any client of their space (test or real); a client only itself. Also
+     * validates that the client exists.
      */
     public Client assertCanAccess(Long clientId) {
         if (SecurityUtils.isTrainer()) {
@@ -235,8 +239,13 @@ public class ClientService {
         }
     }
 
+    /** Every lookup of a client by id goes through here: a client of the other space is not found either. */
     private Client getClientOrThrow(Long id) {
-        return clientRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("No se ha encontrado el cliente (puede que se haya eliminado)"));
+        Client client = clientRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND));
+        spaceGuard.requireSameSpace(client.isSandbox(), NOT_FOUND);
+        return client;
     }
+
+    private static final String NOT_FOUND = "No se ha encontrado el cliente (puede que se haya eliminado)";
 }

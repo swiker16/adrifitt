@@ -1,7 +1,8 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
+import { AuthService } from '../../../core/auth/auth.service';
 import { NotifyService } from '../../../core/services/notify.service';
 import { PaymentService } from '../../../core/services/payment.service';
 import { DeviceSettings } from '../../../shared/components/device-settings';
@@ -20,64 +21,83 @@ import { apiErrorMessage } from '../../../shared/utils/download';
     </div>
     <div class="content">
       <div class="settings">
-        <h2 class="settings-section">Cobros</h2>
-        <form class="block" (ngSubmit)="saveBank()" novalidate>
-          <header class="block-head">
-            <div class="ico"><mat-icon>account_balance</mat-icon></div>
+        @if (mustChange()) {
+          <div class="alert warn" role="alert">
+            <mat-icon>key</mat-icon>
             <div>
-              <h3>Cuenta para transferencias</h3>
-              <p>Tus clientes ven estos datos en su suscripción para pagarte.</p>
-            </div>
-          </header>
-          @if (bankExample()) {
-            <div class="alert info"><mat-icon>info</mat-icon><span>Ahora mismo tus clientes ven una cuenta de ejemplo. Pon la tuya y guarda.</span></div>
-          }
-          <div class="bank-fields">
-            <div class="field">
-              <label for="bank-holder">Titular</label>
-              <input id="bank-holder" name="holder" [(ngModel)]="bankHolder" maxlength="120" autocomplete="name" />
-            </div>
-            <div class="field">
-              <label for="bank-name">Banco (opcional)</label>
-              <input id="bank-name" name="bankName" [(ngModel)]="bankName" maxlength="80" />
-            </div>
-            <div class="field full">
-              <label for="bank-iban">IBAN</label>
-              <input id="bank-iban" name="iban" [(ngModel)]="bankIban" maxlength="42" placeholder="ES00 0000 0000 0000 0000 0000"
-                     autocapitalize="characters" inputmode="text" />
+              <strong>Estás usando la contraseña inicial de la cuenta. Cámbiala para continuar.</strong>
+              <div>Hasta que la cambies no podrás entrar al resto de la app.</div>
             </div>
           </div>
-          @if (bankError()) { <div class="alert error"><mat-icon>error</mat-icon><span>{{ bankError() }}</span></div> }
-          <button type="submit" class="btn btn-primary" [disabled]="bankSaving()">
-            <mat-icon>save</mat-icon> {{ bankSaving() ? 'Guardando…' : 'Guardar cuenta' }}
-          </button>
-        </form>
 
-        <h2 class="settings-section">Seguridad</h2>
-        <app-password-card />
-
-        <h2 class="settings-section">App y dispositivo</h2>
-        <app-device-settings class="device-settings" [shareLink]="true" />
-
-        <h2 class="settings-section">Información</h2>
-        <a routerLink="/datos-alimentos" class="block link-block">
-          <header class="block-head">
-            <div class="ico"><mat-icon>restaurant</mat-icon></div>
-            <div>
-              <h3>Acerca de los datos de alimentos</h3>
-              <p>Open Food Facts (ODbL): de dónde salen los alimentos y sus macros, y cómo descargarlos.</p>
+          <h2 class="settings-section">Seguridad</h2>
+          <app-password-card [temporary]="true" (changed)="onPasswordChanged()" />
+        } @else {
+          <h2 class="settings-section">Cobros</h2>
+          <form class="block" (ngSubmit)="saveBank()" novalidate>
+            <header class="block-head">
+              <div class="ico"><mat-icon>account_balance</mat-icon></div>
+              <div>
+                <h3>Cuenta para transferencias</h3>
+                <p>Tus clientes ven estos datos en su suscripción para pagarte.</p>
+              </div>
+            </header>
+            @if (bankExample()) {
+              <div class="alert info"><mat-icon>info</mat-icon><span>Ahora mismo tus clientes ven una cuenta de ejemplo. Pon la tuya y guarda.</span></div>
+            }
+            <div class="bank-fields">
+              <div class="field">
+                <label for="bank-holder">Titular</label>
+                <input id="bank-holder" name="holder" [(ngModel)]="bankHolder" maxlength="120" autocomplete="name" />
+              </div>
+              <div class="field">
+                <label for="bank-name">Banco (opcional)</label>
+                <input id="bank-name" name="bankName" [(ngModel)]="bankName" maxlength="80" />
+              </div>
+              <div class="field full">
+                <label for="bank-iban">IBAN</label>
+                <input id="bank-iban" name="iban" [(ngModel)]="bankIban" maxlength="42" placeholder="ES00 0000 0000 0000 0000 0000"
+                       autocapitalize="characters" inputmode="text" />
+              </div>
             </div>
-            <mat-icon class="chev" aria-hidden="true">chevron_right</mat-icon>
-          </header>
-        </a>
+            @if (bankError()) { <div class="alert error"><mat-icon>error</mat-icon><span>{{ bankError() }}</span></div> }
+            <button type="submit" class="btn btn-primary" [disabled]="bankSaving()">
+              <mat-icon>save</mat-icon> {{ bankSaving() ? 'Guardando…' : 'Guardar cuenta' }}
+            </button>
+          </form>
+
+          <h2 class="settings-section">Seguridad</h2>
+          <app-password-card />
+
+          <h2 class="settings-section">App y dispositivo</h2>
+          <app-device-settings class="device-settings" [shareLink]="true" />
+
+          <h2 class="settings-section">Información</h2>
+          <a routerLink="/datos-alimentos" class="block link-block">
+            <header class="block-head">
+              <div class="ico"><mat-icon>restaurant</mat-icon></div>
+              <div>
+                <h3>Acerca de los datos de alimentos</h3>
+                <p>Open Food Facts (ODbL): de dónde salen los alimentos y sus macros, y cómo descargarlos.</p>
+              </div>
+              <mat-icon class="chev" aria-hidden="true">chevron_right</mat-icon>
+            </header>
+          </a>
+        }
       </div>
     </div>
   `,
   styleUrl: './trainer-settings.scss',
 })
 export class TrainerSettings {
+  private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
   private readonly notify = inject(NotifyService);
   private readonly payments = inject(PaymentService);
+
+  /** The account created on the first start has an initial password: nothing else until it is changed. */
+  readonly mustChange = this.auth.mustChangePassword;
+  private readonly wasTemporary = this.auth.mustChangePassword();
 
   // Bank account for transfers
   bankHolder = '';
@@ -88,6 +108,15 @@ export class TrainerSettings {
   readonly bankError = signal<string | null>(null);
 
   constructor() {
+    if (this.wasTemporary) return;
+    this.loadBank();
+  }
+
+  onPasswordChanged(): void {
+    if (this.wasTemporary) this.router.navigateByUrl('/trainer/dashboard');
+  }
+
+  private loadBank(): void {
     this.payments.bankDetails().subscribe({
       next: (b) => {
         this.bankExample.set(b.example);

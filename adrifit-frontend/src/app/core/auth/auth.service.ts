@@ -32,7 +32,7 @@ export class AuthService {
   readonly user = this._user.asReadonly();
   readonly isAuthenticated = computed(() => this._user() !== null && this.getToken() !== null);
   readonly role = computed<Role | null>(() => this._user()?.role ?? null);
-  /** New clients log in with a temporary password and must change it first. */
+  /** New clients (and the trainer account created on the first start) log in with a temporary password and must change it first. */
   readonly mustChangePassword = computed(() => this._user()?.mustChangePassword === true);
   /** Logged in with a test account (test space). */
   readonly isTestAccount = computed(() => this._user()?.sandbox === true);
@@ -108,7 +108,7 @@ export class AuthService {
 
   homeUrl(): string {
     const role = this.role();
-    if (role === 'TRAINER') return '/trainer/dashboard';
+    if (role === 'TRAINER') return this.mustChangePassword() ? '/trainer/settings' : '/trainer/dashboard';
     if (role === 'CLIENT') return this.mustChangePassword() ? '/client/settings' : '/client/dashboard';
     return '/login';
   }

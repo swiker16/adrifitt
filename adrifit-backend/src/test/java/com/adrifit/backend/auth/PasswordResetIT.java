@@ -3,7 +3,6 @@ package com.adrifit.backend.auth;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.adrifit.backend.support.AbstractIntegrationTest;
-import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -21,6 +20,12 @@ class PasswordResetIT extends AbstractIntegrationTest {
         assertThat(post("/api/public/password-reset", Map.of("emailOrUsername", "OLVIDO@mail.com"), null).getStatusCode())
                 .isEqualTo(HttpStatus.ACCEPTED);
         String token = linkToken("olvido@mail.com");
+        // The copy kept in the outbox can't be used to take over the account: the link is hidden there.
+        String stored = jdbc.queryForObject("SELECT html_body FROM email_messages WHERE to_address = ? AND type = 'PASSWORD_RESET'",
+                String.class, "olvido@mail.com");
+        assertThat(stored).contains("[enlace oculto]", "Restablece tu contrase").doesNotContain(token, "/restablecer/");
+        Long emailId = count("SELECT id FROM email_messages WHERE to_address = ? AND type = 'PASSWORD_RESET'", "olvido@mail.com");
+        assertThat((String) get("/api/emails/" + emailId, trainerToken()).getBody().get("htmlBody")).doesNotContain(token);
 
         assertThat(get("/api/public/password-reset/" + token, null).getBody()).containsEntry("username", "olvido")
                 .containsEntry("firstName", "Test");
@@ -55,11 +60,10 @@ class PasswordResetIT extends AbstractIntegrationTest {
                 .isEqualTo(HttpStatus.BAD_REQUEST);
     }
 
+    /** The link as the person gets it (the e-mail sent, not the stored copy). */
     private String linkToken(String to) {
-        List<Map<String, Object>> rows = jdbc.queryForList(
-                "SELECT html_body FROM email_messages WHERE to_address = ? AND type = 'PASSWORD_RESET' ORDER BY id DESC", to);
-        assertThat(rows).isNotEmpty();
-        Matcher m = Pattern.compile("/restablecer/([A-Za-z0-9_-]+)").matcher((String) rows.get(0).get("html_body"));
+        assertThat(count("SELECT COUNT(*) FROM email_messages WHERE to_address = ? AND type = 'PASSWORD_RESET'", to)).isPositive();
+        Matcher m = Pattern.compile("/restablecer/([A-Za-z0-9_-]+)").matcher(lastSentEmail(to));
         assertThat(m.find()).isTrue();
         return m.group(1);
     }

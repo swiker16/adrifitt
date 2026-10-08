@@ -49,8 +49,13 @@ public abstract class AbstractIntegrationTest {
     @Autowired
     protected PasswordEncoder passwordEncoder;
 
+    /** Test mail mode: keeps the e-mails as sent (the stored copy hides their links). */
+    @Autowired
+    protected com.adrifit.backend.email.service.TestEmailSender sentEmails;
+
     @BeforeEach
     void resetDatabase() {
+        sentEmails.clear();
         TABLES.forEach(t -> jdbc.execute("DELETE FROM " + t));
         jdbc.update("DELETE FROM app_settings WHERE setting_key LIKE 'questionnaire.%'");
         jdbc.update("DELETE FROM users WHERE role <> 'TRAINER'");
@@ -205,5 +210,12 @@ public abstract class AbstractIntegrationTest {
 
     protected long count(String sql, Object... args) {
         return jdbc.queryForObject(sql, Long.class, args);
+    }
+
+    /** Body of the last e-mail sent to that address, complete (with its links), as the person gets it. */
+    protected String lastSentEmail(String to) {
+        return sentEmails.recent().stream().filter(e -> e.to().equalsIgnoreCase(to)).findFirst()
+                .map(com.adrifit.backend.email.service.TestEmailSender.Delivered::htmlBody)
+                .orElseThrow(() -> new AssertionError("No e-mail sent to " + to));
     }
 }

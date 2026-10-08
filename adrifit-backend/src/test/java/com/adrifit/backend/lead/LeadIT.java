@@ -49,6 +49,7 @@ class LeadIT extends AbstractIntegrationTest {
         String html = lastEmailBody("lucia@mail.com");
         assertThat(html).contains("Me encaja tu objetivo!");
         String token = extract(html, "/cuestionario/([A-Za-z0-9_-]+)");
+        assertThat(lastStoredBody("lucia@mail.com")).contains("Me encaja tu objetivo!", "[enlace oculto]").doesNotContain(token);
 
         Map<String, Object> info = get("/api/public/questionnaire/" + token, null).getBody();
         assertThat(info).containsEntry("state", "OPEN").containsEntry("firstName", "Lucía");
@@ -103,6 +104,7 @@ class LeadIT extends AbstractIntegrationTest {
         String activationHtml = lastEmailBody("lucia@mail.com");
         assertThat(activationHtml).contains("Activar mi cuenta", "Empezamos el lunes", "Premium").doesNotContain("Contraseña temporal");
         String activationToken = extract(activationHtml, "/activar/([A-Za-z0-9_-]+)");
+        assertThat(lastStoredBody("lucia@mail.com")).contains("Activar mi cuenta", "[enlace oculto]").doesNotContain(activationToken);
         assertThat(count("SELECT COUNT(*) FROM subscriptions WHERE client_id = ? AND billing_period = 'QUARTERLY'", clientId)).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT notes FROM clients WHERE id = ?", String.class, clientId)).contains("Condromalacia");
         assertThat(jdbc.queryForObject("SELECT sex FROM clients WHERE id = ?", String.class, clientId)).isEqualTo("MUJER");
@@ -422,7 +424,13 @@ class LeadIT extends AbstractIntegrationTest {
         return jdbc.queryForList("SELECT subject, html_body FROM email_messages WHERE to_address = ? ORDER BY id", to);
     }
 
+    /** As sent (with its links). */
     private String lastEmailBody(String to) {
+        return lastSentEmail(to);
+    }
+
+    /** The copy kept in the outbox (links hidden). */
+    private String lastStoredBody(String to) {
         return jdbc.queryForObject("SELECT html_body FROM email_messages WHERE to_address = ? ORDER BY id DESC LIMIT 1", String.class, to);
     }
 

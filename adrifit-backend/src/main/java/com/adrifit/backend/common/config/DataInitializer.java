@@ -49,7 +49,8 @@ public class DataInitializer implements CommandLineRunner {
 
     /**
      * First trainer account. The password comes from TRAINER_PASSWORD; without it a random one is
-     * generated and shown once in the log (never a known default).
+     * generated and shown once in the log (never a known default). Either way it is only a first
+     * password: the app asks to change it on the first sign-in (mustChangePassword).
      */
     private void seedTrainer() {
         // Only this username is checked: a new TRAINER_USERNAME creates that trainer's account next to a
@@ -64,12 +65,14 @@ public class DataInitializer implements CommandLineRunner {
                 .email(trainerEmail)
                 .password(passwordEncoder.encode(password))
                 .role(Role.TRAINER)
+                .mustChangePassword(true)
                 .build());
         if (configured) {
-            log.info("Trainer account '{}' created with the password from TRAINER_PASSWORD", trainerUsername);
+            log.info("Trainer account '{}' created with the password from TRAINER_PASSWORD (to be changed on the first sign-in)",
+                    trainerUsername);
         } else {
             log.warn("Trainer account '{}' created with a RANDOM password (shown only now): {}  "
-                    + "-> sign in and change it in Ajustes, or set TRAINER_PASSWORD before the first start.",
+                    + "-> sign in with it: the app asks to change it straight away.",
                     trainerUsername, password);
         }
     }

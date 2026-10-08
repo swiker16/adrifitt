@@ -55,6 +55,7 @@ public class PaymentService {
     private final EmailTemplates emailTemplates;
     private final String currency;
     private final org.springframework.context.ApplicationEventPublisher events;
+    private final com.adrifit.backend.common.space.SpaceGuard spaceGuard;
 
     public PaymentService(PaymentRepository paymentRepository,
                           PaymentGateway gateway,
@@ -63,7 +64,9 @@ public class PaymentService {
                           EmailService emailService,
                           EmailTemplates emailTemplates,
                           @Value("${adrifit.payments.currency:EUR}") String currency,
-                          org.springframework.context.ApplicationEventPublisher events) {
+                          org.springframework.context.ApplicationEventPublisher events,
+                          com.adrifit.backend.common.space.SpaceGuard spaceGuard) {
+        this.spaceGuard = spaceGuard;
         this.events = events;
         this.paymentRepository = paymentRepository;
         this.gateway = gateway;
@@ -347,9 +350,12 @@ public class PaymentService {
         }
     }
 
+    /** Every action on a payment by id (cash, transfer, cancel, refund, the client's own payments). */
     private Payment getOrThrow(Long id) {
-        return paymentRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("No se ha encontrado el pago (puede que se haya eliminado)"));
+        String notFound = "No se ha encontrado el pago (puede que se haya eliminado)";
+        Payment payment = paymentRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException(notFound));
+        spaceGuard.requireClientSpace(payment.getClientId(), notFound);
+        return payment;
     }
 
     private static BigDecimal sum(Collection<Payment> payments) {

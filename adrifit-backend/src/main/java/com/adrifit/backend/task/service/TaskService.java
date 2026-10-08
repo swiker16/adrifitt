@@ -59,6 +59,7 @@ public class TaskService {
     private final EmailService emailService;
     private final EmailTemplates emailTemplates;
     private final org.springframework.context.ApplicationEventPublisher events;
+    private final com.adrifit.backend.common.space.SpaceGuard spaceGuard;
 
     public TaskService(TrainerTaskRepository repository,
                        ClientRepository clientRepository,
@@ -67,7 +68,9 @@ public class TaskService {
                        WeeklyReportRepository reportRepository,
                        EmailService emailService,
                        EmailTemplates emailTemplates,
-                       org.springframework.context.ApplicationEventPublisher events) {
+                       org.springframework.context.ApplicationEventPublisher events,
+                       com.adrifit.backend.common.space.SpaceGuard spaceGuard) {
+        this.spaceGuard = spaceGuard;
         this.events = events;
         this.repository = repository;
         this.clientRepository = clientRepository;
@@ -270,7 +273,10 @@ public class TaskService {
     }
 
     private TrainerTask getOrThrow(Long id) {
-        return repository.findById(id).orElseThrow(() -> new ResourceNotFoundException("No se ha encontrado la tarea (puede que se haya eliminado)"));
+        String notFound = "No se ha encontrado la tarea (puede que se haya eliminado)";
+        TrainerTask task = repository.findById(id).orElseThrow(() -> new ResourceNotFoundException(notFound));
+        spaceGuard.requireSpace(task.getClientId(), task.isSandbox(), notFound);
+        return task;
     }
 
     private TaskResponse toResponse(TrainerTask t) {

@@ -11,6 +11,7 @@ import com.adrifit.backend.client.service.ClientService;
 import com.adrifit.backend.common.exception.BusinessException;
 import com.adrifit.backend.common.exception.ResourceNotFoundException;
 import com.adrifit.backend.common.security.SecurityUtils;
+import com.adrifit.backend.common.space.SpaceGuard;
 import com.adrifit.backend.common.storage.FileStorageService;
 import com.adrifit.backend.user.service.UserService;
 import java.io.IOException;
@@ -39,12 +40,15 @@ public class AnalysisService {
     private final AnalysisMapper mapper;
     private final ClientService clientService;
     private final UserService userService;
+    private final SpaceGuard spaceGuard;
 
     public AnalysisService(ClientAnalysisRepository repository,
                            FileStorageService storage,
                            AnalysisMapper mapper,
                            ClientService clientService,
-                           UserService userService) {
+                           UserService userService,
+                           SpaceGuard spaceGuard) {
+        this.spaceGuard = spaceGuard;
         this.repository = repository;
         this.storage = storage;
         this.mapper = mapper;
@@ -220,9 +224,12 @@ public class AnalysisService {
     }
 
     private ClientAnalysis getActiveOrThrow(Long id) {
-        return repository.findById(id)
+        String notFound = "No se ha encontrado la analítica (puede que se haya eliminado)";
+        ClientAnalysis analysis = repository.findById(id)
                 .filter(ClientAnalysis::getActive)
-                .orElseThrow(() -> new ResourceNotFoundException("No se ha encontrado la analítica (puede que se haya eliminado)"));
+                .orElseThrow(() -> new ResourceNotFoundException(notFound));
+        spaceGuard.requireClientSpace(analysis.getClientId(), notFound);
+        return analysis;
     }
 
     private void assertTrainerAccessToClient(Long clientId) {

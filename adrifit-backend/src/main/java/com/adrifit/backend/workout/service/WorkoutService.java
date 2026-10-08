@@ -36,13 +36,16 @@ public class WorkoutService {
     private final ClientService clientService;
     private final UserService userService;
     private final SubscriptionService subscriptionService;
+    private final com.adrifit.backend.common.space.SpaceGuard spaceGuard;
 
     public WorkoutService(WorkoutRepository workoutRepository,
                           ClientWorkoutRepository clientWorkoutRepository,
                           WorkoutMapper workoutMapper,
                           ClientService clientService,
                           UserService userService,
-                          SubscriptionService subscriptionService) {
+                          SubscriptionService subscriptionService,
+                          com.adrifit.backend.common.space.SpaceGuard spaceGuard) {
+        this.spaceGuard = spaceGuard;
         this.workoutRepository = workoutRepository;
         this.clientWorkoutRepository = clientWorkoutRepository;
         this.workoutMapper = workoutMapper;
@@ -253,13 +256,19 @@ public class WorkoutService {
         workout.getExercises().addAll(list);
     }
 
+    /** Also for ids sent in the body (assign) and the routine of the PDF: never one of the other space. */
     private Workout getOrThrow(Long id) {
-        return workoutRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("No se ha encontrado la rutina (puede que se haya eliminado)"));
+        String notFound = "No se ha encontrado la rutina (puede que se haya eliminado)";
+        Workout workout = workoutRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException(notFound));
+        spaceGuard.requireSameSpace(workout.isSandbox(), notFound);
+        return workout;
     }
 
     private void assertCanAccessClient(Long clientId) {
-        if (SecurityUtils.isTrainer()) return;
+        if (SecurityUtils.isTrainer()) {
+            clientService.getEntityById(clientId);   // exists and is in the trainer's space
+            return;
+        }
         if (!getCurrentClientId().equals(clientId)) {
             throw new AccessDeniedException("You can only access your own workout");
         }

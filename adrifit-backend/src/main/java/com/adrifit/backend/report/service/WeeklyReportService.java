@@ -39,6 +39,7 @@ public class WeeklyReportService {
     private final ApplicationEventPublisher events;
     private final ProgressPhotoService photoService;
     private final com.adrifit.backend.subscription.repository.SubscriptionRepository subscriptions;
+    private final com.adrifit.backend.common.space.SpaceGuard spaceGuard;
 
     public static final int MIN_PHOTOS = 4;
     public static final int MAX_PHOTOS = 6;
@@ -50,7 +51,9 @@ public class WeeklyReportService {
                                EmailTemplates emailTemplates,
                                ApplicationEventPublisher events,
                                ProgressPhotoService photoService,
-                               com.adrifit.backend.subscription.repository.SubscriptionRepository subscriptions) {
+                               com.adrifit.backend.subscription.repository.SubscriptionRepository subscriptions,
+                               com.adrifit.backend.common.space.SpaceGuard spaceGuard) {
+        this.spaceGuard = spaceGuard;
         this.photoService = photoService;
         this.subscriptions = subscriptions;
         this.reportRepository = reportRepository;
@@ -223,8 +226,10 @@ public class WeeklyReportService {
     }
 
     private WeeklyReport getReportOrThrow(Long id) {
-        return reportRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("No se ha encontrado el seguimiento (puede que se haya eliminado)"));
+        String notFound = "No se ha encontrado el seguimiento (puede que se haya eliminado)";
+        WeeklyReport report = reportRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException(notFound));
+        spaceGuard.requireClientSpace(report.getClient().getId(), notFound);
+        return report;
     }
 
     private void assertCanAccessReport(WeeklyReport report) {

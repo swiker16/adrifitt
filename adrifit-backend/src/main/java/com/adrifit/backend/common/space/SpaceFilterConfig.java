@@ -11,8 +11,9 @@ import org.springframework.orm.jpa.JpaTransactionManager;
 /**
  * Applies the trainer's space to every database query: each transaction of a trainer request enables
  * the Hibernate filter "space" (declared on Client and on everything that belongs to a client), so
- * lists, counts and searches only return his space. Lookups of a client by id in the URL are checked
- * by {@link ClientSpaceInterceptor} (Hibernate filters don't apply to lookups by id).
+ * lists, counts and searches only return his space. Hibernate filters don't apply to lookups by id:
+ * those go through {@link SpaceGuard} in the services ({@link ClientSpaceInterceptor} also checks the
+ * ids in the URL, as an extra layer).
  */
 @Configuration
 public class SpaceFilterConfig {

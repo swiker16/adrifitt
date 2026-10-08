@@ -6,6 +6,7 @@ import com.adrifit.backend.common.event.ClientDeletedEvent;
 import com.adrifit.backend.common.exception.BusinessException;
 import com.adrifit.backend.common.exception.ResourceNotFoundException;
 import com.adrifit.backend.common.security.SecurityUtils;
+import com.adrifit.backend.common.space.SpaceGuard;
 import com.adrifit.backend.common.storage.FileStorageService;
 import com.adrifit.backend.photo.domain.PhotoPose;
 import com.adrifit.backend.photo.domain.ProgressPhoto;
@@ -30,10 +31,13 @@ public class ProgressPhotoService {
     private final ProgressPhotoRepository repository;
     private final FileStorageService storage;
     private final ClientService clientService;
+    private final SpaceGuard spaceGuard;
 
     public ProgressPhotoService(ProgressPhotoRepository repository,
                                 FileStorageService storage,
-                                ClientService clientService) {
+                                ClientService clientService,
+                                SpaceGuard spaceGuard) {
+        this.spaceGuard = spaceGuard;
         this.repository = repository;
         this.storage = storage;
         this.clientService = clientService;
@@ -189,7 +193,10 @@ public class ProgressPhotoService {
     }
 
     private ProgressPhoto getOrThrow(Long id) {
-        return repository.findById(id).orElseThrow(() -> new ResourceNotFoundException("No se ha encontrado la foto (puede que se haya eliminado)"));
+        String notFound = "No se ha encontrado la foto (puede que se haya eliminado)";
+        ProgressPhoto photo = repository.findById(id).orElseThrow(() -> new ResourceNotFoundException(notFound));
+        spaceGuard.requireClientSpace(photo.getClientId(), notFound);
+        return photo;
     }
 
     private PhotoResponse toResponse(ProgressPhoto p) {

@@ -12,7 +12,8 @@ public interface EmailMessageRepository extends JpaRepository<EmailMessage, Long
 
     List<EmailMessage> findByClientIdOrderByCreatedAtDesc(Long clientId);
 
+    /** Without a client, the e-mail's own flag decides its space (see the filter on EmailMessage). */
     @Modifying
-    @Query("UPDATE EmailMessage e SET e.clientId = NULL WHERE e.clientId = :clientId")
-    void detachClient(Long clientId);
+    @Query("UPDATE EmailMessage e SET e.clientId = NULL, e.sandbox = :sandbox WHERE e.clientId = :clientId")
+    void detachClient(Long clientId, boolean sandbox);
 }
