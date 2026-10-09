@@ -1,9 +1,12 @@
 package com.adrifit.backend.task.controller;
 
 import com.adrifit.backend.task.domain.TaskStatus;
+import com.adrifit.backend.task.dto.TaskDtos.RemindReviewsResponse;
+import com.adrifit.backend.task.dto.TaskDtos.RemindedClient;
 import com.adrifit.backend.task.dto.TaskDtos.ReviewScheduleItem;
 import com.adrifit.backend.task.dto.TaskDtos.SaveTaskRequest;
 import com.adrifit.backend.task.dto.TaskDtos.TaskResponse;
+import com.adrifit.backend.task.service.ReviewReminderService;
 import com.adrifit.backend.task.service.TaskService;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -25,9 +28,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class TaskController {
 
     private final TaskService taskService;
+    private final ReviewReminderService reviewReminders;
 
-    public TaskController(TaskService taskService) {
+    public TaskController(TaskService taskService, ReviewReminderService reviewReminders) {
         this.taskService = taskService;
+        this.reviewReminders = reviewReminders;
     }
 
     @GetMapping("/api/tasks")
@@ -65,5 +70,17 @@ public class TaskController {
     @GetMapping("/api/reviews/schedule")
     public ResponseEntity<List<ReviewScheduleItem>> reviewSchedule() {
         return ResponseEntity.ok(taskService.reviewSchedule());
+    }
+
+    /** Reminds a client to send the check-in now (push and e-mail); once per client and day. */
+    @PostMapping("/api/reviews/{clientId}/remind")
+    public ResponseEntity<RemindedClient> remind(@PathVariable Long clientId) {
+        return ResponseEntity.ok(reviewReminders.remind(clientId));
+    }
+
+    /** "Recordar a los N que faltan": every overdue client without check-in; the rest come back in {@code skipped}. */
+    @PostMapping("/api/reviews/remind")
+    public ResponseEntity<RemindReviewsResponse> remindOverdue() {
+        return ResponseEntity.ok(reviewReminders.remindOverdue());
     }
 }

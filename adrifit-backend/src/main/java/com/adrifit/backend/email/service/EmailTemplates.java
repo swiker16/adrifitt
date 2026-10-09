@@ -84,6 +84,18 @@ public class EmailTemplates {
                         + button("Enviar seguimiento", publicUrl + "/client/report"));
     }
 
+    /** "Recordar" from Seguimientos: the review date has passed (or is near) and the check-in hasn't arrived. */
+    public String reviewNudge(String firstName, LocalDate reviewDate, boolean overdue) {
+        String when = overdue
+                ? "Tu revisión tocaba el <strong>" + date(reviewDate) + "</strong> y todavía no nos ha llegado tu seguimiento."
+                : "Tu próxima revisión es el <strong>" + date(reviewDate) + "</strong>.";
+        return layout("Tu entrenador espera tu seguimiento",
+                p("Hola " + esc(firstName) + ",")
+                        + p(when + " Envía tu peso, medidas, sensaciones y fotos: solo te llevará un par de minutos "
+                        + "y así tu entrenador podrá ajustar tu plan.")
+                        + button("Enviar seguimiento", publicUrl + "/client/report"));
+    }
+
     // ── New client intake ───────────────────────────────────────────────────
 
     /** To the person who filled in the contact form. */

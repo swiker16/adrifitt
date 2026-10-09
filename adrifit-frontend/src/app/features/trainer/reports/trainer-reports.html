@@ -1,152 +1,265 @@
-<div class="topbar">
-  <div>
-    <div class="page-title">Seguimientos</div>
-    <div class="subtitle">Fotos, peso y comentario de cada check-in. Al responder se marca como revisado.</div>
-  </div>
-  @if (pendingCount() > 0) {
-    <div class="topbar-actions"><span class="badge orange">{{ pendingCount() }} pendientes</span></div>
-  }
-</div>
-
-<div class="content">
-  <div class="filter-bar">
-    <div class="segmented">
-      <button type="button" [class.active]="filter() === 'all'" (click)="filter.set('all')">Todos</button>
-      <button type="button" [class.active]="filter() === 'pending'" (click)="filter.set('pending')">
-        Pendientes @if (pendingCount() > 0) { <span class="count-pill">{{ pendingCount() }}</span> }
-      </button>
-      <button type="button" [class.active]="filter() === 'reviewed'" (click)="filter.set('reviewed')">Revisados</button>
+<div class="content page" [class.two]="wide()" [class.reading]="!wide() && selected()">
+  <header class="head">
+    <div class="head-t">
+      <h1>Seguimientos</h1>
+      <p class="sub">
+        @if (!loading() && !error()) {
+          <b>{{ pendingCount() === 0 ? 'Ninguno pendiente de feedback' : pendingCount() === 1 ? '1 pendiente de feedback' : pendingCount() + ' pendientes de feedback' }}</b>
+          @if (upToDate(); as u) { · {{ u.sent }} de {{ u.total }} clientes han enviado el que les tocaba }
+        }
+      </p>
     </div>
+    @if (remindable().length) {
+      <button type="button" class="btn btn-outline head-btn" (click)="remindAll()" [disabled]="remindingAll() || remindingId() !== null">
+        <mat-icon aria-hidden="true">notifications_active</mat-icon>
+        @if (remindingAll()) { Enviando… }
+        @else if (remindable().length === 1) { Recordar a {{ remindable()[0].clientName }} }
+        @else { Recordar a los {{ remindable().length }} que faltan }
+      </button>
+    }
+  </header>
+
+  <div class="bar">
+    <div class="seg2" role="group" aria-label="Mostrar">
+      <button type="button" [class.on]="filter() === 'pending'" [attr.aria-pressed]="filter() === 'pending'" (click)="setFilter('pending')">
+        Pendientes @if (pendingCount() > 0) { <b>{{ pendingCount() }}</b> }
+      </button>
+      <button type="button" [class.on]="filter() === 'reviewed'" [attr.aria-pressed]="filter() === 'reviewed'" (click)="setFilter('reviewed')">Revisados</button>
+      <button type="button" [class.on]="filter() === 'all'" [attr.aria-pressed]="filter() === 'all'" (click)="setFilter('all')">Todos</button>
+    </div>
+    <label class="search">
+      <mat-icon aria-hidden="true">search</mat-icon>
+      <span class="sr-only">Filtrar por cliente</span>
+      <input #q type="search" placeholder="Filtrar por cliente…" autocomplete="off" [value]="search()" (input)="search.set(q.value)">
+      @if (search()) {
+        <button type="button" class="search-clear" (click)="search.set(''); q.focus()" aria-label="Quitar el filtro"><mat-icon>close</mat-icon></button>
+      }
+    </label>
+    <button type="button" class="sort" (click)="toggleSort()" [attr.aria-label]="'Orden: ' + (sort() === 'oldest' ? 'más antiguos primero' : 'más recientes primero') + '. Cambiar'">
+      <mat-icon aria-hidden="true">sort</mat-icon><span class="sort-t">{{ sort() === 'oldest' ? 'Más antiguos primero' : 'Más recientes primero' }}</span>
+    </button>
   </div>
 
   @if (loading()) {
-    <div class="list" aria-busy="true" aria-label="Cargando seguimientos">
-      @for (i of [1, 2, 3]; track i) {
-        <div class="card report">
-          <div class="r-head"><div class="skeleton sk-av"></div><div class="skeleton sk-l1"></div></div>
-          <div class="sk-photos">@for (j of [1, 2, 3, 4]; track j) { <div class="skeleton"></div> }</div>
-        </div>
-      }
+    <div class="lay" aria-busy="true" aria-label="Cargando seguimientos">
+      <div class="card list">
+        @for (i of [1, 2, 3, 4]; track i) {
+          <div class="rp sk"><div class="skeleton sk-av"></div><div class="grow"><div class="skeleton sk-l1"></div><div class="skeleton sk-l2"></div></div></div>
+        }
+      </div>
+      @if (wide()) { <div class="card detail sk-detail"><div class="skeleton"></div></div> }
     </div>
   } @else if (error()) {
-    <div class="card">
+    <div class="card state-card">
       <div class="empty">
         <mat-icon>cloud_off</mat-icon>
         <p>No se pudieron cargar los seguimientos.</p>
         <button type="button" class="btn btn-primary btn-sm" (click)="load()"><mat-icon>refresh</mat-icon> Reintentar</button>
       </div>
     </div>
-  } @else if (filtered().length === 0) {
-    <div class="card">
-      <div class="empty">
-        <mat-icon>{{ filter() === 'pending' ? 'task_alt' : 'inbox' }}</mat-icon>
-        <p>{{ filter() === 'pending' ? '¡Todo revisado! No hay seguimientos pendientes.' : 'No hay seguimientos en esta categoría.' }}</p>
-      </div>
-    </div>
   } @else {
-    <div class="list">
-      @for (r of filtered(); track r.id) {
-        <article class="card report" [class.pending]="r.status === 'PENDING'">
-          <header class="r-head">
-            <span class="avatar">{{ initials(r) }}</span>
-            <div class="grow">
-              <a class="client-link" [routerLink]="['/trainer/clients', r.clientId]">{{ clientName(r) }}</a>
-              <div class="r-date">{{ r.createdAt | date: "d MMM yyyy · HH:mm" }}</div>
-            </div>
-            @if (r.status === 'PENDING') {
-              <span class="badge orange">Pendiente</span>
-            } @else {
-              <span class="badge green">Revisado</span>
-            }
-          </header>
-
-          <div class="r-body">
-            <div class="r-info">
-              <div class="r-weight">
-                <span class="kg">{{ r.weight | number: '1.0-1' }}<small> kg</small></span>
-                @if (deltas().has(r.id)) {
-                  @let d = deltas().get(r.id)!;
-                  <span class="delta" [class.down]="d < 0" [class.up]="d > 0" title="Respecto a su seguimiento anterior">
-                    {{ d > 0 ? '+' : d === 0 ? '±' : '' }}{{ d | number: '1.0-1' }} kg
+    <div class="lay">
+      <!-- ── Queue ── -->
+      <section class="card list" aria-label="Seguimientos">
+        @if (queue().length === 0) {
+          <div class="empty-q">
+            <mat-icon aria-hidden="true">{{ filter() === 'pending' && !search() ? 'task_alt' : 'inbox' }}</mat-icon>
+            <p>
+              @if (search()) { Ningún seguimiento de «{{ search() }}» en esta lista. }
+              @else if (filter() === 'pending') { ¡Todo revisado! No hay seguimientos pendientes. }
+              @else { No hay seguimientos en esta categoría. }
+            </p>
+          </div>
+        } @else {
+          <ul class="rows" role="list">
+            @for (r of queue(); track r.id) {
+              @let name = clientName(r);
+              <li>
+                <a class="rp" [class.on]="selected()?.id === r.id" [attr.data-report]="r.id"
+                   [routerLink]="[]" [queryParams]="{ id: r.id }" [replaceUrl]="wide() || selected() != null"
+                   (click)="$event.preventDefault(); open(r)"
+                   [attr.aria-current]="selected()?.id === r.id ? 'true' : null"
+                   [attr.aria-label]="name + ', ' + checkInLabel(r) + ', ' + (r.status === 'PENDING' ? 'pendiente, ' : 'revisado, ') + ago(r)">
+                  <span class="av" [class]="'av ' + tone(r, name)" aria-hidden="true">{{ initials(r) }}</span>
+                  <span class="t">
+                    <span class="t1">
+                      <b>{{ name }}</b>
+                      @if (r.status === 'PENDING') { <span class="when">{{ ago(r) }}</span> }
+                      @else { <span class="pill success">Revisado</span> }
+                    </span>
+                    <span class="l">
+                      {{ checkInLabel(r) }} · {{ num(r.weight) }} kg
+                      @if (deltas().get(r.id); as d) { <span [class.dn]="d < 0" [class.up]="d > 0">{{ signed(d) }}</span> }
+                      · @if (r.status === 'REVIEWED' && r.coachFeedback) { <span class="subtle">Tú:</span> “{{ r.coachFeedback }}” }
+                      @else if (r.comments) { “{{ r.comments }}” } @else { Sin comentario }
+                    </span>
                   </span>
-                } @else {
-                  <span class="delta">Primer registro</span>
-                }
-              </div>
-
-              @if (r.comments) {
-                <p class="r-comment">{{ r.comments }}</p>
-              } @else {
-                <p class="r-comment empty-comment">Sin comentario.</p>
-              }
-
-@if (r.measurements?.length) {
-                <div class="r-measures" aria-label="Medidas corporales">
-                  @for (m of r.measurements!; track m.key) {
-                    <span>{{ m.label }} <strong>{{ m.value }}</strong> cm
-                      @if (mDeltas().get(r.id)?.[m.key]; as d) { <em [class.down]="d < 0" [class.up]="d > 0">{{ d > 0 ? '+' : '' }}{{ d }}</em> }
+                  @if (r.status === 'PENDING' && r.photos.length) {
+                    <span class="th4" aria-hidden="true">
+                      @for (p of thumbs(r); track p.id) { <app-secure-img [src]="p.contentUrl" alt="" imgClass="th-img" /> }
                     </span>
                   }
-                </div>
-              }
+                </a>
+              </li>
+            }
+          </ul>
+        }
 
-              @if (hasLegacy(r)) {
-                <div class="legacy">
-                  @if (r.waist != null) { <span>Cintura <strong>{{ r.waist }}</strong> cm</span> }
-                  @if (r.bodyFat != null) { <span>Grasa <strong>{{ r.bodyFat }}</strong>%</span> }
-                  @if (r.energyLevel != null) { <span>Energía <strong>{{ r.energyLevel }}</strong>/10</span> }
-                  @if (r.dietAdherence != null) { <span>Dieta <strong>{{ r.dietAdherence }}</strong>%</span> }
-                  @if (r.trainingAdherence != null) { <span>Entreno <strong>{{ r.trainingAdherence }}</strong>%</span> }
-                </div>
+        @if (filter() === 'pending') {
+          @if (missing().length) {
+            <h2 class="sec">Faltan por enviar</h2>
+            <ul class="rows" role="list">
+              @for (s of missing(); track s.clientId) {
+                @let line = missingLine(s);
+                <li class="rp dim">
+                  <span class="av" [class]="'av ' + tone(s, s.clientName)" aria-hidden="true">{{ nameInitials(s.clientName) }}</span>
+                  <span class="t">
+                    <a class="t1 nm" [routerLink]="['/trainer/clients', s.clientId]" [queryParams]="{ tab: 'progreso' }"><b>{{ s.clientName }}</b></a>
+                    <span class="l" [class.danger]="line.danger">{{ line.text }}</span>
+                  </span>
+                  @if (s.remindedToday) {
+                    <span class="pill success done"><mat-icon aria-hidden="true">check</mat-icon>Recordado hoy</span>
+                  } @else {
+                    <button type="button" class="sbtn" (click)="remind(s)" [disabled]="remindingId() !== null || remindingAll()"
+                            [attr.aria-label]="'Recordar a ' + s.clientName + ' que envíe el seguimiento'">
+                      {{ remindingId() === s.clientId ? 'Enviando…' : 'Recordar' }}
+                    </button>
+                  }
+                </li>
+              }
+            </ul>
+          } @else if (scheduleError()) {
+            <h2 class="sec">Faltan por enviar</h2>
+            <p class="sec-note">No se pudo cargar quién falta por enviar. <button type="button" class="link" (click)="loadSchedule()">Reintentar</button></p>
+          }
+
+          @if (reviewedToday().length) {
+            <h2 class="sec">Revisados hoy</h2>
+            <ul class="rows" role="list">
+              @for (r of reviewedToday(); track r.id) {
+                @let name = clientName(r);
+                <li>
+                  <a class="rp" [class.on]="selected()?.id === r.id" [attr.data-report]="r.id"
+                     [routerLink]="[]" [queryParams]="{ id: r.id }" (click)="$event.preventDefault(); open(r)"
+                     [attr.aria-current]="selected()?.id === r.id ? 'true' : null">
+                    <span class="av" [class]="'av ' + tone(r, name)" aria-hidden="true">{{ initials(r) }}</span>
+                    <span class="t">
+                      <span class="t1"><b>{{ name }}</b><span class="pill success">Revisado</span></span>
+                      <span class="l"><span class="subtle">Tú:</span> “{{ r.coachFeedback }}”</span>
+                    </span>
+                  </a>
+                </li>
+              }
+            </ul>
+          }
+        }
+      </section>
+
+      <!-- ── Open check-in ── -->
+      @if (detail(); as d) {
+        <article class="card detail" #detail tabindex="-1" [attr.aria-label]="'Seguimiento de ' + d.name">
+          @if (!wide()) {
+            <button type="button" class="back" (click)="backToList()"><mat-icon aria-hidden="true">chevron_left</mat-icon>Seguimientos</button>
+          }
+          <header class="d-head">
+            <span class="av lg" [class]="'av lg ' + tone(d.report, d.name)" aria-hidden="true">{{ initials(d.report) }}</span>
+            <div class="grow">
+              <div class="d-title">
+                <h2>{{ d.name }} · {{ d.number }}</h2>
+                @if (d.pending) { <span class="pill brand">Pendiente</span> } @else { <span class="pill success">Revisado</span> }
+              </div>
+              <div class="d-meta">{{ d.meta }}</div>
+            </div>
+            <div class="d-tools">
+              <a class="sbtn" [routerLink]="['/trainer/clients', d.report.clientId]" [queryParams]="{ tab: 'progreso' }"
+                 [attr.aria-label]="'Ficha de ' + d.name"><mat-icon aria-hidden="true">person</mat-icon>Ficha</a>
+              @if (position(); as p) {
+                <span class="nav">
+                  <button type="button" class="nav-btn" (click)="open(p.prev, true)" [disabled]="!p.prev" aria-label="Seguimiento anterior de la lista">
+                    <mat-icon>chevron_left</mat-icon>
+                  </button>
+                  <span class="nav-pos">{{ p.index + 1 }} de {{ p.total }}</span>
+                  <button type="button" class="nav-btn" (click)="open(p.next, true)" [disabled]="!p.next" aria-label="Seguimiento siguiente de la lista">
+                    <mat-icon>chevron_right</mat-icon>
+                  </button>
+                </span>
               }
             </div>
+          </header>
 
-            @if (r.photos.length) {
-              <div class="r-photos" [attr.data-count]="r.photos.length">
-                @for (p of r.photos; track p.id; let i = $index) {
-                  <button type="button" class="ph" (click)="openPhotos(r, i)" [attr.aria-label]="'Ver foto ' + (i + 1) + ' de ' + r.photos.length">
-                    <app-secure-img [src]="p.contentUrl" alt="" imgClass="ph-img" />
-                  </button>
-                }
+          @if (d.photos.length) {
+            <div class="photos" [attr.data-count]="d.photos.length">
+              @for (p of d.photos; track p.id; let i = $index) {
+                <button type="button" class="photo" (click)="openPhotos(d.photos, i, d.name)"
+                        [attr.aria-label]="'Ver foto ' + poseLabel[p.pose] + ' (' + (i + 1) + ' de ' + d.photos.length + ')'">
+                  <app-secure-img [src]="p.contentUrl" [alt]="''" imgClass="ph-img" />
+                  <span class="lbl">{{ poseLabel[p.pose] }}</span>
+                  <span class="zoom" aria-hidden="true"><mat-icon>zoom_in</mat-icon></span>
+                </button>
+              }
+            </div>
+          } @else {
+            <div class="no-photos"><mat-icon aria-hidden="true">hide_image</mat-icon>Sin fotos en este seguimiento</div>
+          }
+
+          <div class="met">
+            @for (m of d.metrics; track m.label) {
+              <div>
+                <div class="ml">{{ m.label }}</div>
+                <div class="mv">{{ m.value }}
+                  @if (m.delta !== null) {
+                    <span class="md" [class.dn]="m.delta < 0" [class.up]="m.delta > 0">{{ m.delta === 0 ? '±0' : signed(m.delta) }}</span>
+                  }
+                </div>
               </div>
-            } @else {
-              <div class="no-photos"><mat-icon>hide_image</mat-icon> Sin fotos</div>
             }
           </div>
+          @if (d.hiddenMetrics) {
+            <button type="button" class="link more" (click)="allMetrics.set(!allMetrics())" [attr.aria-expanded]="allMetrics()">
+              {{ allMetrics() ? 'Ver menos medidas' : 'Ver las ' + d.hiddenMetrics + ' medidas' }}
+            </button>
+          }
+          @if (d.extras.length) {
+            <div class="extras">@for (e of d.extras; track e) { <span>{{ e }}</span> }</div>
+          }
 
-          <footer class="r-feedback">
-            @if (showForm(r)) {
-              <label class="fb-label" [for]="'fb-' + r.id">{{ r.status === 'REVIEWED' ? 'Editar feedback' : 'Tu feedback' }}</label>
-              <textarea
-                [id]="'fb-' + r.id"
-                rows="3"
-                placeholder="Qué ves en las fotos, cómo va el peso y qué ajustas para la próxima semana…"
-                [value]="draftOf(r)"
-                (input)="onDraft(r.id, $event)"
-                [disabled]="savingId() === r.id"
-              ></textarea>
-              @if (feedbackErrors()[r.id]) { <small class="err">{{ feedbackErrors()[r.id] }}</small> }
-              <div class="fb-actions">
-                @if (r.status === 'REVIEWED') {
-                  <button type="button" class="btn btn-light btn-sm" (click)="cancelEdit(r)" [disabled]="savingId() === r.id">Cancelar</button>
-                }
-                <button type="button" class="btn btn-primary btn-sm" [disabled]="savingId() !== null" (click)="saveFeedback(r)">
-                  <mat-icon>{{ savingId() === r.id ? 'hourglass_empty' : 'send' }}</mat-icon>
-                  {{ savingId() === r.id ? 'Guardando...' : (r.status === 'REVIEWED' ? 'Actualizar feedback' : 'Enviar feedback y marcar revisado') }}
-                </button>
-              </div>
+          @if (d.report.comments) {
+            <blockquote class="quote"><b>Comentario de {{ d.firstName }}</b>{{ d.report.comments }}</blockquote>
+          } @else {
+            <p class="quote empty-c">{{ d.firstName }} no ha dejado comentario.</p>
+          }
+
+          <section class="fb" aria-labelledby="fb-title">
+            <div class="fb-head">
+              <h3 id="fb-title">Tu feedback</h3>
+              @if (d.editing) { <span class="hint">Al enviarlo se marca como revisado y se recalcula su próxima revisión</span> }
+            </div>
+            @if (d.editing) {
+              <app-report-feedback tone="brand" [inputId]="'fb-' + d.report.id" [rows]="3"
+                                   [text]="draftOf(d.report)" [firstName]="d.firstName"
+                                   [error]="feedbackError()?.id === d.report.id ? feedbackError()!.message : null"
+                                   [status]="draftStatus()" [sending]="savingId() === d.report.id"
+                                   [canCancel]="!d.pending"
+                                   [sendLabel]="!d.pending ? 'Guardar cambios' : nextPending() ? 'Enviar y siguiente' : 'Enviar'"
+                                   (textChange)="onDraft(d.report, $event)" (saveDraft)="saveDraftNow()"
+                                   (send)="send(d.report)" (cancel)="cancelEdit(d.report)" />
+              @if (d.pending && nextPending(); as next) {
+                <p class="next">Después: {{ clientName(next) }} · {{ checkInLabel(next).toLowerCase() }}</p>
+              }
             } @else {
-              <div class="fb-done">
-                <span class="tile"><mat-icon>sports</mat-icon></span>
-                <div class="grow">
-                  <span class="fb-label">Tu feedback @if (r.reviewedAt) { <span class="fb-date">· {{ r.reviewedAt | date: 'dd/MM/yyyy' }}</span> }</span>
-                  <p>{{ r.coachFeedback }}</p>
-                </div>
-                <button type="button" class="icon-btn" title="Editar feedback" aria-label="Editar feedback" (click)="editFeedback(r)"><mat-icon>edit</mat-icon></button>
+              <div class="sent">{{ d.report.coachFeedback }}</div>
+              <div class="sent-foot">
+                @if (d.report.reviewedAt) { <span class="subtle">Enviado el {{ sentOnDay(d.report.reviewedAt) }}</span> }
+                <button type="button" class="sbtn" (click)="editFeedback(d.report)"><mat-icon aria-hidden="true">edit</mat-icon>Editar</button>
               </div>
             }
-          </footer>
+          </section>
         </article>
+      } @else if (wide()) {
+        <div class="card detail placeholder">
+          <mat-icon aria-hidden="true">{{ reports().length ? 'task_alt' : 'inbox' }}</mat-icon>
+          <p>{{ reports().length ? 'Elige un seguimiento de la lista para revisarlo.' : 'Aún no ha llegado ningún seguimiento. Cuando tus clientes los envíen, los revisarás aquí.' }}</p>
+        </div>
       }
     </div>
   }

@@ -17,9 +17,7 @@ import { savedAgo } from '../../../../shared/utils/drafts';
 import { ClientDetailStore, ProgressView } from './client-detail.store';
 import { revealOnRequest } from './reveal';
 import { WeightSpark } from './weight-spark';
-import {
-  FeedbackTemplate, DEFAULT_TEMPLATES, MAX_TEMPLATES, insertAt, loadTemplates, saveTemplates, templateText,
-} from './feedback-templates';
+import { ReportFeedback } from '../../../../shared/components/report-feedback';
 import { MeasureRow, dayOf, initialPhotoFor, measureRows, num, orderedPhotos, shortDay, signed } from './client-file.utils';
 
 interface PhotoGroup {
@@ -37,7 +35,7 @@ const POSE_NAME: Record<PhotoPose, string> = { FRONT: 'Frente', SIDE: 'Perfil', 
  */
 @Component({
   selector: 'app-client-progress-tab',
-  imports: [DatePipe, DecimalPipe, RouterLink, FormsModule, MatIconModule, A11yModule, LineChart, SecureImg, WeightSpark],
+  imports: [DatePipe, DecimalPipe, RouterLink, FormsModule, MatIconModule, A11yModule, LineChart, SecureImg, WeightSpark, ReportFeedback],
   templateUrl: './progress-tab.html',
   styleUrl: './progress-tab.scss',
 })
@@ -49,15 +47,10 @@ export class ProgressTab {
 
   readonly poseLabel = POSE_LABEL;
   readonly poseName = POSE_NAME;
-  readonly maxTemplates = MAX_TEMPLATES;
-  private readonly feedbackBox = viewChild<ElementRef<HTMLTextAreaElement>>('fb');
+  private readonly feedbackBox = viewChild(ReportFeedback);
 
   /** Ticks every few seconds for "Borrador guardado · hace 4 s". */
   private readonly now = signal(Date.now());
-
-  readonly templates = signal<FeedbackTemplate[]>(loadTemplates());
-  /** Copy of the templates being edited in the dialog (null = closed). */
-  readonly tplEdit = signal<FeedbackTemplate[] | null>(null);
 
   readonly views = computed<{ key: ProgressView; label: string; count: number | null }[]>(() => [
     { key: 'evolucion', label: 'Evolución', count: null },
@@ -267,26 +260,10 @@ export class ProgressTab {
     if (!this.s.saveDrafts()) this.notify.error('No se pudo guardar el borrador en este equipo (almacenamiento lleno o bloqueado).');
   }
 
-  insertTemplate(r: WeeklyReport, t: FeedbackTemplate): void {
-    const box = this.feedbackBox()?.nativeElement;
-    const text = this.s.draftOf(r);
-    const start = box && document.activeElement === box ? box.selectionStart : text.length;
-    const end = box && document.activeElement === box ? box.selectionEnd : text.length;
-    const piece = templateText(t, this.s.client()?.firstName);
-    const result = insertAt(text, piece, start, end);
-    this.onFeedbackInput(r, result.text);
-    setTimeout(() => {
-      const el = this.feedbackBox()?.nativeElement;
-      if (!el) return;
-      el.focus();
-      el.setSelectionRange(result.caret, result.caret);
-    });
-  }
-
   editFeedback(r: WeeklyReport): void {
     this.s.editingFeedback.update((set) => new Set(set).add(r.id));
     this.s.setDraft(r.id, this.s.feedbackDrafts()[r.id] ?? r.coachFeedback ?? '');
-    setTimeout(() => this.feedbackBox()?.nativeElement.focus());
+    setTimeout(() => this.feedbackBox()?.focus());
   }
 
   cancelEdit(r: WeeklyReport): void {
@@ -300,37 +277,6 @@ export class ProgressTab {
     this.autosaveTimer = undefined;
     const pending = !r.coachFeedback?.trim();
     this.s.sendFeedback(r, pending && !!this.s.nextPending());
-  }
-
-  // ── Templates dialog ──────────────────────────────────────────────────
-
-  openTemplates(): void {
-    this.tplEdit.set(this.templates().map((t) => ({ ...t })));
-  }
-
-  addTemplate(): void {
-    this.tplEdit.update((list) => (list && list.length < MAX_TEMPLATES ? [...list, { label: '', text: '' }] : list));
-  }
-
-  removeTemplate(i: number): void {
-    this.tplEdit.update((list) => (list ? list.filter((_, k) => k !== i) : list));
-  }
-
-  restoreTemplates(): void {
-    this.tplEdit.set(DEFAULT_TEMPLATES.map((t) => ({ ...t })));
-  }
-
-  saveTemplateList(): void {
-    const list = (this.tplEdit() ?? [])
-      .map((t) => ({ label: t.label.trim(), text: t.text.trim() }))
-      .filter((t) => t.label && t.text);
-    if (!saveTemplates(list)) {
-      this.notify.error('No se pudieron guardar las plantillas en este equipo.');
-      return;
-    }
-    this.templates.set(list);
-    this.tplEdit.set(null);
-    this.notify.success('Plantillas guardadas en este equipo.');
   }
 
   // ── Blood tests ───────────────────────────────────────────────────────

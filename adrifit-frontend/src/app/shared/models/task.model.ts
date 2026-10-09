@@ -39,6 +39,23 @@ export interface ReviewScheduleItem {
   state: ReviewState;
   pendingReportId: number | null;
   pendingReportAt: string | null;
+  /** Last reminder to send the check-in that the trainer sent ("Recordar"). */
+  lastReminderAt: string | null;
+  /** Already reminded today: the server refuses another one until tomorrow. */
+  remindedToday: boolean;
+}
+
+/** A client reminded now; `emailed` false = push only (no e-mail). */
+export interface RemindedClient {
+  clientId: number;
+  clientName: string;
+  sentAt: string;
+  emailed: boolean;
+}
+
+export interface RemindReviewsResult {
+  reminded: RemindedClient[];
+  skipped: { clientId: number; clientName: string; reason: string }[];
 }
 
 export interface DailyJobResult {

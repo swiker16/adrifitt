@@ -7,6 +7,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 
 public final class TaskDtos {
 
@@ -60,7 +61,22 @@ public final class TaskDtos {
             ReviewState state,
             /* Latest report still waiting for the trainer's feedback, if any. */
             Long pendingReportId,
-            Instant pendingReportAt
+            Instant pendingReportAt,
+            /* Last reminder to send the check-in that the trainer sent ("Recordar"), if any. */
+            Instant lastReminderAt,
+            /* Already reminded today (date in Spain): "Recordar" is refused until tomorrow. */
+            boolean remindedToday
     ) {
+    }
+
+    /** "Recordar": the clients reminded now and the ones left out, with the reason. */
+    public record RemindReviewsResponse(List<RemindedClient> reminded, List<SkippedReminder> skipped) {
+    }
+
+    /** A client that has just been reminded; {@code emailed} false = push only (no e-mail). */
+    public record RemindedClient(Long clientId, String clientName, Instant sentAt, boolean emailed) {
+    }
+
+    public record SkippedReminder(Long clientId, String clientName, String reason) {
     }
 }

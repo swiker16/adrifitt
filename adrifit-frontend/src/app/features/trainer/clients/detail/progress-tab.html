@@ -117,37 +117,16 @@
           @if (review(); as rv) {
             @if (!rv.pending) { <span class="pill success"><span class="dot"></span>Enviado</span> }
           }
-          <button type="button" class="sbtn ghost icon" (click)="openTemplates()" title="Editar plantillas" aria-label="Editar plantillas de feedback">
-            <mat-icon aria-hidden="true">tune</mat-icon>
-          </button>
         </div>
       </div>
       @if (review(); as rv) {
         @if (editing()) {
-          @if (templates().length) {
-            <div class="tpl" role="group" aria-label="Plantillas: añaden su texto al feedback">
-              @for (t of templates(); track $index) {
-                <button type="button" (click)="insertTemplate(rv.report, t)" [title]="t.text">+ {{ t.label }}</button>
-              }
-            </div>
-          }
-          <label class="sr-only" for="fb-text">Feedback para {{ s.client()?.firstName }}</label>
-          <textarea #fb id="fb-text" class="ta" rows="4" maxlength="4000"
-                    [placeholder]="'Escribe tu feedback para ' + (s.client()?.firstName ?? 'el cliente') + '…'"
-                    [value]="s.draftOf(rv.report)" (input)="onFeedbackInput(rv.report, $any($event.target).value)"
-                    [attr.aria-invalid]="!!s.feedbackError()" [attr.aria-describedby]="s.feedbackError() ? 'fb-err' : 'fb-status'"></textarea>
-          @if (s.feedbackError()) { <p class="fb-err" id="fb-err" role="alert">{{ s.feedbackError() }}</p> }
-          <div class="fb-foot">
-            <span class="fb-status" id="fb-status" aria-live="polite">{{ draftStatus() ?? '' }}</span>
-            @if (!rv.pending) {
-              <button type="button" class="sbtn ghost" (click)="cancelEdit(rv.report)" [disabled]="s.sendingFeedback()">Cancelar</button>
-            }
-            <button type="button" class="sbtn" (click)="saveDraft()" [disabled]="s.sendingFeedback() || !s.draftOf(rv.report).trim()">Guardar borrador</button>
-            <button type="button" class="sbtn primary" (click)="send(rv.report)" [disabled]="s.sendingFeedback()">
-              <mat-icon aria-hidden="true">send</mat-icon>
-              {{ s.sendingFeedback() ? 'Enviando…' : !rv.pending ? 'Guardar cambios' : s.nextPending() ? 'Enviar y siguiente' : 'Enviar' }}
-            </button>
-          </div>
+          <app-report-feedback class="fb-box" [text]="s.draftOf(rv.report)" [firstName]="s.client()?.firstName"
+                               [error]="s.feedbackError()" [status]="draftStatus()" [sending]="s.sendingFeedback()"
+                               [canCancel]="!rv.pending"
+                               [sendLabel]="!rv.pending ? 'Guardar cambios' : s.nextPending() ? 'Enviar y siguiente' : 'Enviar'"
+                               (textChange)="onFeedbackInput(rv.report, $event)" (saveDraft)="saveDraft()"
+                               (send)="send(rv.report)" (cancel)="cancelEdit(rv.report)" />
           @if (rv.pending && s.nextPending(); as next) {
             <p class="next">Después: {{ next.clientFirstName }} {{ next.clientLastName }} · seguimiento del {{ day(next.reportDate) }}</p>
           }
@@ -400,48 +379,6 @@
           {{ s.savingCommentId() === vp.id ? 'Guardando...' : 'Guardar comentario' }}
         </button>
       </div>
-    </div>
-  </div>
-}
-
-<!-- ── Modal: plantillas de feedback ── -->
-@if (tplEdit(); as list) {
-  <div class="modal-backdrop" (click)="tplEdit.set(null)">
-    <div class="modal" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-labelledby="tpl-title"
-         cdkTrapFocus [cdkTrapFocusAutoCapture]="true" (keydown.escape)="tplEdit.set(null)">
-      <div class="modal-head">
-        <h2 id="tpl-title">Plantillas de feedback</h2>
-        <button type="button" class="modal-close" (click)="tplEdit.set(null)" aria-label="Cerrar"><mat-icon>close</mat-icon></button>
-      </div>
-      <form (ngSubmit)="saveTemplateList()">
-        <div class="modal-body tpl-body">
-          <p class="muted tpl-help">Textos que añades al feedback con un toque. <b>{{ '{' }}nombre{{ '}' }}</b> se cambia por el nombre del cliente. Se guardan en este equipo.</p>
-          @for (t of list; track $index; let i = $index) {
-            <fieldset class="tpl-item">
-              <legend class="sr-only">Plantilla {{ i + 1 }}</legend>
-              <div class="field">
-                <label [for]="'tpl-l' + i">Botón</label>
-                <input [id]="'tpl-l' + i" [name]="'label' + i" maxlength="30" [(ngModel)]="t.label" placeholder="Buen progreso" />
-              </div>
-              <div class="field">
-                <label [for]="'tpl-t' + i">Texto</label>
-                <textarea [id]="'tpl-t' + i" [name]="'text' + i" rows="2" maxlength="600" [(ngModel)]="t.text"></textarea>
-              </div>
-              <button type="button" class="sbtn ghost danger tpl-del" (click)="removeTemplate(i)" [attr.aria-label]="'Quitar la plantilla ' + (t.label || (i + 1))">
-                <mat-icon aria-hidden="true">delete_outline</mat-icon>Quitar
-              </button>
-            </fieldset>
-          }
-          <div class="tpl-add">
-            <button type="button" class="sbtn" (click)="addTemplate()" [disabled]="list.length >= maxTemplates"><mat-icon aria-hidden="true">add</mat-icon>Añadir plantilla</button>
-            <button type="button" class="link" (click)="restoreTemplates()">Volver a las de ejemplo</button>
-          </div>
-        </div>
-        <div class="modal-foot">
-          <button type="button" class="btn btn-outline" (click)="tplEdit.set(null)">Cancelar</button>
-          <button type="submit" class="btn btn-primary">Guardar plantillas</button>
-        </div>
-      </form>
     </div>
   </div>
 }
