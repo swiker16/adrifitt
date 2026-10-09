@@ -1,198 +1,278 @@
-<div class="topbar">
-  <div>
-    <div class="page-title">Emails</div>
-    <div class="subtitle">Bandeja de salida y comunicaciones con tus clientes</div>
-  </div>
-  <div class="topbar-actions">
-    <button class="btn btn-primary" type="button" (click)="openCompose()">
-      <mat-icon>edit</mat-icon> Redactar email
-    </button>
-  </div>
-</div>
+<div class="content page">
+  <header class="head">
+    <div class="head-t">
+      <nav class="lib-tabs" aria-label="Emails y testimonios">
+        @for (t of tabs; track t.link) {
+          <a [routerLink]="t.link" routerLinkActive="on" ariaCurrentWhenActive="page">{{ t.label }}</a>
+        }
+      </nav>
+      <h1>Emails</h1>
+      <p class="sub">Todo lo que la app envía a tus clientes y los emails que escribes tú</p>
+    </div>
+    <div class="head-acts">
+      @if (testMode()) {
+        <span class="test-pill" role="note"><mat-icon aria-hidden="true">science</mat-icon>Modo prueba: se guardan sin enviarse</span>
+      }
+      <button class="btn btn-primary head-btn" type="button" (click)="openCompose()" [attr.aria-pressed]="composing()">
+        <mat-icon aria-hidden="true">edit</mat-icon>Redactar email
+      </button>
+    </div>
+  </header>
 
-<div class="content">
-  <div class="panel inbox">
-    <div class="inbox-head">
-      <div class="inbox-title">
-        <span class="tile"><mat-icon>outbox</mat-icon></span>
-        <div>
-          <h2>Bandeja de salida</h2>
-          @if (!loading() && !error()) {
-            <div class="count">{{ filtered().length }} {{ filtered().length === 1 ? 'email' : 'emails' }}</div>
-          }
-        </div>
-      </div>
-      <div class="filters">
+  <div class="lay" [class.composing]="composing()" [class.reading]="!composing() && !!selected()">
+    <!-- ── Outbox ─────────────────────────────────────────────────────── -->
+    <section class="card inbox" aria-label="Bandeja de salida">
+      <div class="inbox-filters">
         <div class="select-wrap">
-          <mat-icon>person</mat-icon>
+          <mat-icon aria-hidden="true">person</mat-icon>
           <select id="f-client" aria-label="Cliente" [ngModel]="clientFilter() ?? ''" (ngModelChange)="setClient($event)">
             <option value="">Todos los clientes</option>
             @for (c of sortedClients(); track c.id) {
               <option [value]="c.id">{{ fullName(c) }}</option>
             }
           </select>
+          <mat-icon class="caret" aria-hidden="true">expand_more</mat-icon>
         </div>
-        <div class="select-wrap">
-          <mat-icon>filter_list</mat-icon>
-          <select id="f-type" aria-label="Tipo" [ngModel]="typeFilter()" (ngModelChange)="typeFilter.set($event)">
-            <option value="">Todos los tipos</option>
-            @for (t of typeOptions; track t[0]) {
-              <option [value]="t[0]">{{ t[1] }}</option>
-            }
-          </select>
-        </div>
-      </div>
-    </div>
-
-    @if (loading()) {
-      <div class="skel-list">
-        @for (i of [1, 2, 3, 4, 5]; track i) {
-          <div class="skel-row"><div class="skeleton sq"></div><div class="grow"><div class="skeleton l1"></div><div class="skeleton l2"></div></div></div>
-        }
-      </div>
-    } @else if (error()) {
-      <div class="pad">
-        <div class="alert error">
-          <mat-icon>cloud_off</mat-icon>
-          <span class="grow">No se pudieron cargar los emails.</span>
-          <button class="btn btn-outline btn-sm" type="button" (click)="load()">Reintentar</button>
-        </div>
-      </div>
-    } @else if (filtered().length === 0) {
-      <div class="empty">
-        <mat-icon>mark_email_read</mat-icon>
-        <p>No hay emails con estos filtros.</p>
-        <button class="btn btn-primary empty-cta" type="button" (click)="openCompose()"><mat-icon>edit</mat-icon> Redactar email</button>
-      </div>
-    } @else {
-      <ul class="mail-list">
-        @for (e of filtered(); track e.id) {
-          <li>
-            <button type="button" class="mail-row" (click)="preview.set(e)">
-              <span class="mail-icon" [class.failed]="e.status === 'FAILED'"><mat-icon>{{ typeIcon(e.type) }}</mat-icon></span>
-              <span class="mail-main">
-                <span class="mail-line">
-                  <span class="mail-to">{{ e.toName || e.toAddress }}</span>
-                  <span class="mail-date">{{ e.createdAt | date: 'dd/MM/yyyy HH:mm' }}</span>
-                </span>
-                <span class="mail-subject">{{ e.subject }}</span>
-                <span class="mail-line sub">
-                  <span class="mail-addr">{{ e.toName ? e.toAddress : '' }}</span>
-                  <span class="mail-badges">
-                    <span class="type-chip">{{ typeLabel[e.type] }}</span>
-                    <span class="badge" [class]="statusClass(e.status)">{{ statusLabel[e.status] }}</span>
-                  </span>
-                </span>
-              </span>
+        <div class="chips" role="group" aria-label="Tipo de email">
+          <button type="button" class="chip" [class.on]="typeFilter() === 'all'" [attr.aria-pressed]="typeFilter() === 'all'" (click)="setType('all')">Todos</button>
+          @for (g of typeChips(); track g.key) {
+            <button type="button" class="chip" [class.on]="typeFilter() === g.key" [attr.aria-pressed]="typeFilter() === g.key" (click)="setType(g.key)">{{ g.label }}</button>
+          }
+          @if (errorCount() > 0 || typeFilter() === 'errors') {
+            <button type="button" class="chip err" [class.on]="typeFilter() === 'errors'" [attr.aria-pressed]="typeFilter() === 'errors'" (click)="setType('errors')">
+              Errores <b>{{ errorCount() }}</b>
             </button>
-          </li>
-        }
-      </ul>
-    }
-  </div>
-</div>
+          }
+        </div>
+      </div>
 
-<!-- Preview modal -->
-@if (preview(); as e) {
-  <div class="modal-backdrop" (click)="preview.set(null)">
-    <div class="modal wide" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
-      <div class="modal-head">
-        <h2>{{ e.subject }}</h2>
-        <button class="modal-close" type="button" aria-label="Cerrar" (click)="preview.set(null)"><mat-icon>close</mat-icon></button>
-      </div>
-      <div class="modal-body">
-        <dl class="mail-headers">
-          <dt>Para</dt><dd>@if (e.toName) { {{ e.toName }} &lt;{{ e.toAddress }}&gt; } @else { {{ e.toAddress }} }</dd>
-          <dt>Fecha</dt><dd>{{ e.createdAt | date: 'dd/MM/yyyy HH:mm' }}</dd>
-          <dt>Tipo</dt><dd>{{ typeLabel[e.type] }}</dd>
-          <dt>Estado</dt>
-          <dd>
-            <span class="badge" [class]="statusClass(e.status)">{{ statusLabel[e.status] }}</span>
-            @if (e.sentAt) { <span class="muted"> · enviado {{ e.sentAt | date: 'dd/MM/yyyy HH:mm' }}</span> }
-          </dd>
-        </dl>
-        @if (e.errorMessage) {
-          <div class="alert error"><mat-icon>error_outline</mat-icon>{{ e.errorMessage }}</div>
-        }
-        <iframe class="mail-frame" title="Vista previa del email" sandbox="" [srcdoc]="previewHtml()"></iframe>
-      </div>
-    </div>
-  </div>
-}
-
-<!-- Compose modal -->
-@if (showCompose()) {
-  <div class="modal-backdrop" (click)="showCompose.set(false)">
-    <form class="modal wide" role="dialog" aria-modal="true" (click)="$event.stopPropagation()" (ngSubmit)="send()">
-      <div class="modal-head">
-        <h2>Redactar email</h2>
-        <button class="modal-close" type="button" aria-label="Cerrar" (click)="showCompose.set(false)"><mat-icon>close</mat-icon></button>
-      </div>
-      <div class="modal-body">
-        <app-draft-notice [savedAt]="draftAt()" (discard)="discardComposeDraft()" hint="Revísalo y genera los emails cuando esté listo." />
-        <div class="form-grid">
-          <div class="field full">
-            <label>Destinatarios</label>
-            <label class="all-active" [class.on]="allActive()">
-              <span class="aa-icon"><mat-icon>groups</mat-icon></span>
-              <span class="aa-text">
-                <span class="aa-title">Todos los clientes activos</span>
-                <span class="aa-sub">Se generará un email para cada cliente activo</span>
-              </span>
-              <input type="checkbox" class="switch" name="allActive" [ngModel]="allActive()" (ngModelChange)="allActive.set($event); saveComposeDraft()" />
-            </label>
-            @if (!allActive()) {
-              <div class="recipients">
-                <div class="recipients-head">
-                  <div class="search">
-                    <mat-icon>search</mat-icon>
-                    <input type="search" name="search" placeholder="Buscar cliente..." autocomplete="off"
-                           [ngModel]="search()" (ngModelChange)="search.set($event)" />
-                  </div>
-                  <button class="btn btn-light btn-sm" type="button" (click)="selectVisible()">Marcar todos</button>
-                  @if (selectedIds().size > 0) {
-                    <button class="btn btn-light btn-sm" type="button" (click)="clearSelection()">Limpiar</button>
+      @if (loading()) {
+        <div class="skel-list" aria-busy="true" aria-label="Cargando emails">
+          @for (i of [1, 2, 3, 4, 5]; track i) {
+            <div class="skel-row"><div class="skeleton sq"></div><div class="grow"><div class="skeleton l1"></div><div class="skeleton l2"></div></div></div>
+          }
+        </div>
+      } @else if (error()) {
+        <div class="pad">
+          <div class="alert error">
+            <mat-icon aria-hidden="true">cloud_off</mat-icon>
+            <span class="grow">No se pudieron cargar los emails.</span>
+            <button class="btn btn-outline btn-sm" type="button" (click)="load()">Reintentar</button>
+          </div>
+        </div>
+      } @else if (filtered().length === 0) {
+        <div class="empty">
+          <mat-icon aria-hidden="true">mark_email_read</mat-icon>
+          <p>{{ typeFilter() === 'errors' ? 'Ningún email con error.' : 'No hay emails con estos filtros.' }}</p>
+          @if (!composing()) {
+            <button class="btn btn-primary empty-cta" type="button" (click)="openCompose()"><mat-icon aria-hidden="true">edit</mat-icon>Redactar email</button>
+          }
+        </div>
+      } @else {
+        <ul class="mail-list">
+          @for (e of filtered(); track e.id) {
+            <li class="ml" [class.failed]="e.status === 'FAILED'" [class.on]="e.id === selectedId() && !composing()" (click)="open(e)">
+              <span class="ic" [class]="'ic t-' + (e.status === 'FAILED' ? 'failed' : typeTone(e.type))" aria-hidden="true"><mat-icon>{{ typeIcon(e.type) }}</mat-icon></span>
+              <div class="t">
+                <button type="button" class="ml-main" [attr.aria-current]="e.id === selectedId() && !composing() ? 'true' : null" (click)="$event.stopPropagation(); open(e)">
+                  <span class="r"><b>{{ e.toName || e.toAddress }}</b><span class="date">{{ when(e.createdAt) }}</span></span>
+                  <span class="s">{{ e.subject }}</span>
+                </button>
+                <span class="b">
+                  <span class="tag2">{{ typeLabel[e.type] }}</span>
+                  @if (e.status === 'FAILED' && canRetry(e)) {
+                    <button type="button" class="st st-retry" [disabled]="retrying() === e.id" (click)="retry(e, $event)"
+                            [attr.aria-label]="'Error al enviar a ' + (e.toName || e.toAddress) + '. Reintentar'">
+                      {{ retrying() === e.id ? 'Reintentando…' : 'Error · Reintentar' }}
+                    </button>
+                  } @else {
+                    <span class="st" [class]="'st st-' + statusClass(e.status)">{{ statusLabel[e.status] }}</span>
                   }
-                </div>
-                <div class="recipients-list">
-                  @for (c of searchedClients(); track c.id) {
-                    <label class="check" [class.on]="isSelected(c.id)">
-                      <input type="checkbox" [checked]="isSelected(c.id)" (change)="toggleClient(c.id)" />
-                      <span class="r-avatar">{{ (c.firstName || '?')[0] }}{{ (c.lastName || '')[0] }}</span>
-                      <span class="min0">
-                        <span class="r-name">{{ fullName(c) }}</span>
-                        @if (c.email) { <span class="r-mail">{{ c.email }}</span> }
-                      </span>
-                    </label>
-                  } @empty {
-                    <div class="r-empty">No hay clientes que coincidan.</div>
-                  }
-                </div>
-                <span class="sel-count" [class.has]="selectedIds().size > 0">
-                  <mat-icon>check_circle</mat-icon>{{ selectedIds().size }} seleccionado(s)
                 </span>
               </div>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+
+    <!-- ── New email ──────────────────────────────────────────────────── -->
+    @if (composing()) {
+      <form class="card composer" aria-labelledby="compose-title" (ngSubmit)="send()">
+        <div class="cmp-head">
+          <h2 id="compose-title">Nuevo email</h2>
+          @if (draftSaved()) {
+            <span class="saved"><mat-icon aria-hidden="true">cloud_done</mat-icon>Borrador guardado</span>
+          }
+          <button class="x-btn" type="button" aria-label="Cerrar el email nuevo" (click)="closeCompose()"><mat-icon>close</mat-icon></button>
+        </div>
+        <app-draft-notice [savedAt]="draftAt()" (discard)="discardComposeDraft()" hint="Revísalo y envíalo cuando esté listo." />
+
+        <div class="fld">
+          <span class="lbl" id="to-lbl">Para</span>
+          <div class="seg2 full" role="radiogroup" aria-labelledby="to-lbl">
+            @for (m of modeValues; track m) {
+              <button type="button" role="radio" [class.on]="toMode() === m" [attr.aria-checked]="toMode() === m"
+                      [attr.tabindex]="toMode() === m ? 0 : -1" (click)="setMode(m)" (keydown)="radioKeys($event, modeValues, toMode(), pickMode)">
+                @switch (m) {
+                  @case ('all') { Todos ({{ activeIds().length }}) }
+                  @case ('pick') { Elegir }
+                  @case ('group') { Grupo }
+                }
+              </button>
             }
           </div>
-          <div class="field full">
-            <label for="c-subject">Asunto</label>
-            <input id="c-subject" name="subject" type="text" maxlength="200" autocomplete="off"
-                   placeholder="Ej.: Cambios en el horario de esta semana" [(ngModel)]="subject" (ngModelChange)="saveComposeDraft()" required />
-          </div>
-          <div class="field full">
-            <label for="c-body">Mensaje</label>
-            <textarea id="c-body" name="body" rows="7" placeholder="Escribe tu mensaje..." [(ngModel)]="body" (ngModelChange)="saveComposeDraft()" required></textarea>
-            <span class="hint">Se generará un email por cliente con la plantilla de AdriFitt.</span>
-          </div>
+
+          @if (toMode() === 'all') {
+            <div class="all-note">
+              <mat-icon aria-hidden="true">groups</mat-icon>
+              <span>Un email para cada cliente con la suscripción activa{{ activeIds().length ? ' (' + activeIds().length + ')' : '' }}.</span>
+            </div>
+          } @else {
+            @if (toMode() === 'group') {
+              @if (groups().length) {
+                <div class="grp-list" role="radiogroup" aria-label="Grupo">
+                  @for (g of groups(); track g.key) {
+                    <button type="button" role="radio" class="grp" [class.on]="group() === g.key" [attr.aria-checked]="group() === g.key" (click)="chooseGroup(g)">
+                      <mat-icon aria-hidden="true">{{ g.icon }}</mat-icon><span class="grow">{{ g.label }}</span><b>{{ g.ids.length }}</b>
+                    </button>
+                  }
+                </div>
+              } @else {
+                <p class="hint">Ahora no hay grupos con clientes (en riesgo, por plan o sin seguimiento).</p>
+              }
+            }
+            <div class="in rcpt" (click)="addInput.focus()">
+              @for (id of recipients(); track id) {
+                <span class="rc">
+                  <i [class]="'av t-' + tone(id)" aria-hidden="true">{{ initials(id) }}</i>{{ nameOf(id) }}
+                  <button type="button" class="rc-x" [attr.aria-label]="'Quitar a ' + nameOf(id)" (click)="$event.stopPropagation(); removeRecipient(id)"><mat-icon>close</mat-icon></button>
+                </span>
+              }
+              <div class="add">
+                <input #addInput type="text" name="add" autocomplete="off" placeholder="Añadir…" aria-label="Añadir destinatario"
+                       role="combobox" aria-autocomplete="list" aria-controls="rcpt-list" [attr.aria-expanded]="suggestOpen() && suggestions().length > 0"
+                       [attr.aria-activedescendant]="suggestOpen() && suggestions().length ? 'sug-' + suggestions()[activeSuggestion()]?.id : null"
+                       [ngModel]="search()" (ngModelChange)="onSearch($event)" (focus)="suggestOpen.set(true)" (blur)="closeSuggestions()" (keydown)="searchKeys($event)" />
+                @if (suggestOpen() && suggestions().length) {
+                  <ul class="sug" id="rcpt-list" role="listbox" aria-label="Clientes">
+                    @for (c of suggestions(); track c.id; let i = $index) {
+                      <li role="option" [id]="'sug-' + c.id" [class.on]="i === activeSuggestion()" [attr.aria-selected]="i === activeSuggestion()"
+                          (mousedown)="$event.preventDefault()" (click)="addRecipient(c.id)">
+                        <i [class]="'av t-' + tone(c.id)" aria-hidden="true">{{ initials(c.id) }}</i>
+                        <span class="min0"><span class="sug-n">{{ fullName(c) }}</span>@if (c.email) { <span class="sug-m">{{ c.email }}</span> }</span>
+                      </li>
+                    }
+                  </ul>
+                }
+              </div>
+            </div>
+            @if (toMode() === 'pick' && groups().length) {
+              <div class="quick">
+                <span class="q-l">Rápidos:</span>
+                @for (g of groups(); track g.key) {
+                  <button type="button" class="qchip" [attr.aria-label]="'Añadir ' + g.label + ' (' + g.ids.length + ')'" (click)="addGroup(g)">{{ g.short }} · {{ g.ids.length }}</button>
+                }
+                @if (selectedIds().size > 1) {
+                  <button type="button" class="qchip ghost" (click)="clearSelection()">Quitar todos</button>
+                }
+              </div>
+            }
+          }
         </div>
-        @if (composeError()) { <div class="alert error mt"><mat-icon>error_outline</mat-icon>{{ composeError() }}</div> }
-      </div>
-      <div class="modal-foot">
-        <button class="btn btn-outline" type="button" (click)="showCompose.set(false)">Cancelar</button>
-        <button class="btn btn-primary" type="submit" [disabled]="sending()">
-          <mat-icon>send</mat-icon> {{ sending() ? 'Generando...' : 'Enviar' }}
-        </button>
-      </div>
-    </form>
+
+        <div class="fld">
+          <label class="lbl" for="c-subject">Asunto</label>
+          <input id="c-subject" name="subject" type="text" maxlength="200" autocomplete="off" class="in-text"
+                 placeholder="Ej.: ¿Cómo vas, {nombre}? Retomamos esta semana" [ngModel]="subject()" (ngModelChange)="setSubject($event)" />
+        </div>
+
+        <div class="fld grow-fld">
+          <div class="lbl-row">
+            <label class="lbl" for="c-body">Mensaje</label>
+            <span class="vars" role="group" aria-label="Insertar variable">
+              @for (v of variables; track v.token) {
+                <button type="button" class="var" [title]="v.hint" (click)="insertVariable(v.token)">+ {{ v.label }}</button>
+              }
+            </span>
+          </div>
+          <textarea #bodyField id="c-body" name="body" class="ta" rows="9" placeholder="Hola {nombre}:&#10;&#10;Escribe tu mensaje…"
+                    [ngModel]="body()" (ngModelChange)="setBody($event)"></textarea>
+        </div>
+
+        @if (composeError()) { <div class="alert error" role="alert"><mat-icon aria-hidden="true">error_outline</mat-icon>{{ composeError() }}</div> }
+
+        <div class="cmp-foot">
+          <span class="foot-hint">1 email por cliente, con tu plantilla</span>
+          <button class="btn btn-outline" type="button" (click)="closeCompose()">Cancelar</button>
+          <button class="btn btn-primary" type="submit" [disabled]="sending()">
+            <mat-icon aria-hidden="true">send</mat-icon>{{ sending() ? 'Enviando…' : 'Enviar a ' + recipientCount() }}
+          </button>
+        </div>
+      </form>
+    }
+
+    <!-- ── Preview ────────────────────────────────────────────────────── -->
+    <section class="pane" aria-label="Vista previa">
+      @if (composing()) {
+        <div class="pane-head">
+          <h2>Vista previa</h2>
+          @if (previewTabs().length > 1) {
+            <div class="seg2 sm" role="radiogroup" aria-label="Ver como">
+              @for (t of previewTabs(); track t.id) {
+                <button type="button" role="radio" [class.on]="previewClient() === t.id" [attr.aria-checked]="previewClient() === t.id"
+                        [attr.tabindex]="previewClient() === t.id ? 0 : -1" (click)="previewFor.set(t.id)"
+                        (keydown)="radioKeys($event, previewValues(), '' + previewClient(), pickPreview)">{{ t.label }}</button>
+              }
+            </div>
+          }
+          @if (previewMore() > 0) { <span class="more">+{{ previewMore() }}</span> }
+        </div>
+        <div class="mail">
+          @if (previewClient() === null) {
+            <div class="mail-empty"><mat-icon aria-hidden="true">preview</mat-icon><p>Elige un destinatario para ver cómo le llega.</p></div>
+          } @else if (previewFailed() && !preview()) {
+            <div class="mail-empty"><mat-icon aria-hidden="true">cloud_off</mat-icon><p>No se pudo cargar la vista previa.</p></div>
+          } @else if (preview(); as p) {
+            <div class="mail-h" [class.dim]="previewLoading()">
+              <b>Para:</b> {{ p.toName }}@if (p.toAddress) { &lt;{{ p.toAddress }}&gt; }<br />
+              <b>Asunto:</b> {{ p.subject || '(sin asunto)' }}
+            </div>
+            <iframe class="mail-frame" title="Vista previa del email" sandbox="" [srcdoc]="previewHtml()"></iframe>
+          } @else {
+            <div class="skeleton mail-sk"></div>
+          }
+        </div>
+      } @else if (selected(); as e) {
+        <div class="pane-head">
+          <button class="back" type="button" (click)="selectedId.set(null)" aria-label="Volver a la bandeja"><mat-icon>arrow_back</mat-icon></button>
+          <h2 class="ell">{{ e.subject }}</h2>
+        </div>
+        <div class="mail">
+          <div class="mail-h">
+            <b>Para:</b> @if (e.toName) { {{ e.toName }} &lt;{{ e.toAddress }}&gt; } @else { {{ e.toAddress }} }<br />
+            <b>Fecha:</b> {{ e.createdAt | date: 'dd/MM/yyyy HH:mm' }} · {{ typeLabel[e.type] }}
+            · <span class="st" [class]="'st st-' + statusClass(e.status)">{{ statusLabel[e.status] }}</span>
+            @if (e.sentAt && e.status !== 'FAILED') { <span> · {{ e.status === 'SENT' ? 'enviado' : 'guardado' }} {{ e.sentAt | date: 'HH:mm' }}</span> }
+          </div>
+          @if (e.status === 'FAILED') {
+            <div class="alert error fail">
+              <mat-icon aria-hidden="true">error_outline</mat-icon>
+              <span class="grow">{{ e.errorMessage || 'No se pudo enviar.' }}
+                @if (!canRetry(e)) { <br /><small>Llevaba un enlace personal que no se guarda: vuelve a generarlo desde la solicitud o el cliente.</small> }
+              </span>
+              @if (canRetry(e)) {
+                <button class="btn btn-outline btn-sm" type="button" [disabled]="retrying() === e.id" (click)="retry(e)">Reintentar</button>
+              }
+            </div>
+          }
+          <iframe class="mail-frame" title="Contenido del email" sandbox="" [srcdoc]="selectedHtml()"></iframe>
+        </div>
+      } @else {
+        <div class="mail mail-idle">
+          <div class="mail-empty"><mat-icon aria-hidden="true">drafts</mat-icon><p>Elige un email de la bandeja para verlo.</p></div>
+        </div>
+      }
+    </section>
   </div>
-}
+</div>
