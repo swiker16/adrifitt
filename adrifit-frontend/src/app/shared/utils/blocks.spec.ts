@@ -1,6 +1,7 @@
 import { ExerciseBlock } from '../models/workout.model';
 import {
   BLOCK_TYPE_LIST,
+  blockChip,
   blockSeconds,
   blockSummary,
   blockView,
@@ -9,6 +10,7 @@ import {
   estimatedMinutes,
   restText,
   setSlots,
+  weeklySetsByMuscle,
   workSets,
 } from './blocks';
 
@@ -122,5 +124,40 @@ describe('blocks', () => {
       { blocks: [{ type: 'ISOMETRIC', sets: 3, holdSeconds: 45, restSeconds: 60 }] },
     ])).toBe(13);
     expect(estimatedMinutes([])).toBe(0);
+  });
+
+  it('writes the short chips of a folded exercise', () => {
+    const chips: [ExerciseBlock, string][] = [
+      [{ type: 'WARMUP', sets: 1, reps: '12', rir: 3 }, '1 × 12'],
+      [{ type: 'REST_PAUSE', sets: 2, miniSets: [5, 5, 5], miniRestSeconds: 15 }, '2 · 5+5+5'],
+      [{ type: 'NORMAL', sets: 2, reps: '8-10' }, '2 × 8-10'],
+      [{ type: 'MYO_REPS', activationReps: '12-15', miniSetCount: 4, miniReps: '3-5' }, '12-15 + 4 × 3-5'],
+      [{ type: 'DROP_SET', sets: 2, reps: '10', dropPercent: 20 }, '2 × 10 · −20 %'],
+      [{ type: 'CLUSTER', sets: 3, miniSetCount: 4, miniReps: '3' }, '3 · 4 × 3'],
+      [{ type: 'SUPERSET', sets: 3, reps: '10', partnerReps: '12', partnerExercise: 'Curl' }, '3 × 10+12'],
+      [{ type: 'ISOMETRIC', sets: 3, holdSeconds: 30 }, '3 × 30 s'],
+      [{ type: 'AMRAP', durationSeconds: 300, minReps: 30 }, '5 min'],
+      [{ type: 'OTHER', title: 'Movilidad' }, 'Movilidad'],
+      [{ type: 'OTHER', sets: 2 }, '2 series'],
+      [{ type: 'NORMAL' }, ''],
+    ];
+    for (const [block, chip] of chips) expect(blockChip(block)).toBe(chip);
+  });
+
+  it('adds up the effective series of the week per muscle group', () => {
+    const week = weeklySetsByMuscle([
+      { muscleGroup: 'Pecho', blocks: [{ type: 'WARMUP', sets: 1 }, { type: 'NORMAL', sets: 3 }] },
+      { muscleGroup: 'Espalda', blocks: [{ type: 'NORMAL', sets: 4 }] },
+      { muscleGroup: ' pecho ', blocks: [{ type: 'REST_PAUSE', sets: 2 }] },
+      { muscleGroup: null, blocks: [{ type: 'NORMAL', sets: 2 }] },
+      { muscleGroup: 'Bíceps', blocks: [{ type: 'WARMUP', sets: 1 }] },
+    ]);
+    expect(week.rows).toEqual([
+      { muscle: 'Pecho', sets: 5 },
+      { muscle: 'Espalda', sets: 4 },
+      { muscle: 'Bíceps', sets: 1 },
+    ]);
+    expect(week.ungrouped).toBe(2);
+    expect(weeklySetsByMuscle([])).toEqual({ rows: [], ungrouped: 0 });
   });
 });

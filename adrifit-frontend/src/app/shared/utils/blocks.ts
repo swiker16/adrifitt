@@ -305,6 +305,71 @@ export function blockSummary(b: ExerciseBlock): string {
   return details ? `${blockLabel(b)}: ${details}` : blockLabel(b);
 }
 
+/**
+ * Short text of a block for the chips of a folded exercise in the editor ("1 × 12", "2 · 5+5+5",
+ * "12-15 + 4 × 3-5"); the code ("C", "RP"…) goes apart. Empty when the block has nothing to show yet.
+ */
+export function blockChip(b: ExerciseBlock): string {
+  const sr = (sets: number | null | undefined, reps: string | null | undefined): string =>
+    sets != null && has(reps) ? `${sets} × ${reps.trim()}` : has(reps) ? reps.trim() : sets != null ? String(sets) : '';
+  const join = (...parts: (string | null | undefined | false)[]) => parts.filter((p): p is string => has(p || null)).join(' · ');
+  switch (b.type) {
+    case 'WARMUP':
+    case 'NORMAL':
+      return sr(b.sets, b.reps);
+    case 'REST_PAUSE':
+      return join(b.sets != null && String(b.sets), b.miniSets?.length ? b.miniSets.join('+') : null);
+    case 'DROP_SET':
+      return join(sr(b.sets, b.reps), b.dropPercent != null && `−${b.dropPercent} %`);
+    case 'MYO_REPS': {
+      const mini = b.miniSetCount != null && has(b.miniReps) ? `${b.miniSetCount} × ${b.miniReps.trim()}` : null;
+      return [has(b.activationReps) ? b.activationReps.trim() : null, mini].filter(Boolean).join(' + ');
+    }
+    case 'CLUSTER':
+      return join(b.sets != null && String(b.sets), b.miniSetCount != null && has(b.miniReps) ? `${b.miniSetCount} × ${b.miniReps.trim()}` : null);
+    case 'SUPERSET':
+      return sr(b.sets, has(b.reps) && has(b.partnerReps) ? `${b.reps.trim()}+${b.partnerReps.trim()}` : has(b.reps) ? b.reps : b.partnerReps);
+    case 'ISOMETRIC':
+      return b.holdSeconds != null ? `${b.sets != null ? b.sets + ' × ' : ''}${b.holdSeconds} s` : b.sets != null ? String(b.sets) : '';
+    case 'AMRAP':
+      return durationText(b.durationSeconds);
+    case 'OTHER':
+      return has(b.title) ? b.title.trim() : series(b.sets) ?? '';
+  }
+}
+
+/** Effective series of the week for one muscle group. */
+export interface MuscleSets {
+  muscle: string;
+  sets: number;
+}
+
+/**
+ * Effective series per muscle group of a whole routine (each training day once a week): the sum of
+ * `workSets` of its exercises, most first. Groups are matched without caring about case or spaces;
+ * exercises without a group are counted apart (`ungrouped`).
+ */
+export function weeklySetsByMuscle(
+  exercises: { muscleGroup?: string | null; blocks?: ExerciseBlock[] | null }[],
+): { rows: MuscleSets[]; ungrouped: number } {
+  const byKey = new Map<string, MuscleSets>();
+  let ungrouped = 0;
+  for (const e of exercises) {
+    const sets = workSets(e.blocks);
+    const muscle = (e.muscleGroup ?? '').trim();
+    if (!muscle) {
+      ungrouped += sets;
+      continue;
+    }
+    const key = muscle.toLocaleLowerCase('es');
+    const row = byKey.get(key);
+    if (row) row.sets += sets;
+    else byKey.set(key, { muscle, sets });
+  }
+  const rows = [...byKey.values()].sort((a, b) => b.sets - a.sets || a.muscle.localeCompare(b.muscle, 'es'));
+  return { rows, ungrouped };
+}
+
 // ── Display of a block card ───────────────────────────────────────────────
 
 export interface BlockView {
