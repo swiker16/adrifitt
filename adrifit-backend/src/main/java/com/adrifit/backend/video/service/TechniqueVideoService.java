@@ -20,9 +20,13 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -176,6 +180,49 @@ public class TechniqueVideoService {
         return toResponse(video, clientRepository.findById(video.getClientId()).orElse(null));
     }
 
+    /**
+     * Sends one of the trainer's demonstration videos to more clients: each one gets its own row (seen,
+     * deleted… on its own) pointing to the same stored file. Only clients of the trainer's space; a
+     * client that already has this file is skipped. Returns the new copies.
+     */
+    @Transactional
+    public List<VideoResponse> share(Long id, List<Long> clientIds) {
+        TechniqueVideo original = getOrThrow(id);
+        if (original.getSource() != VideoSource.TRAINER) {
+            throw new BusinessException("Solo puedes reenviar tus vídeos de ejemplo");
+        }
+        List<Long> ids = clientIds.stream().filter(Objects::nonNull).distinct().toList();
+        Map<Long, Client> clients = clients(ids);
+        for (Long clientId : ids) {
+            Client client = clients.get(clientId);
+            // Missing, or hidden by the space filter: the same answer as a missing client.
+            if (client == null) {
+                throw new ResourceNotFoundException("No se ha encontrado el cliente (puede que se haya eliminado)");
+            }
+            spaceGuard.requireSameSpace(client.isSandbox(), "No se ha encontrado el cliente (puede que se haya eliminado)");
+        }
+        Set<Long> already = new HashSet<>(repository.findClientIdsByStorageKey(original.getStorageKey()));
+        List<TechniqueVideo> copies = new ArrayList<>();
+        for (Long clientId : ids) {
+            if (!already.add(clientId)) {
+                continue;
+            }
+            copies.add(TechniqueVideo.builder()
+                    .clientId(clientId)
+                    .source(VideoSource.TRAINER)
+                    .exerciseName(original.getExerciseName())
+                    .note(original.getNote())
+                    .storageKey(original.getStorageKey())
+                    .contentType(original.getContentType())
+                    .fileSize(original.getFileSize())
+                    .durationSeconds(original.getDurationSeconds())
+                    .build());
+        }
+        List<TechniqueVideo> saved = repository.saveAll(copies);
+        saved.forEach(v -> events.publishEvent(new VideoUploaded(v.getClientId(), true, v.getExerciseName())));
+        return saved.stream().map(v -> toResponse(v, clients.get(v.getClientId()))).toList();
+    }
+
     /** The client opened the videos page: the trainer's videos and corrections are no longer new. */
     @Transactional
     public void markSeenByCurrentClient() {
@@ -194,7 +241,7 @@ public class TechniqueVideoService {
             throw new BusinessException("Solo puedes borrar los vídeos que has enviado tú");
         }
         repository.delete(video);
-        storage.delete(video.getStorageKey());
+        deleteFilesNoLongerUsed(List.of(video));
     }
 
     // ── Playback ────────────────────────────────────────────────────────────
@@ -225,7 +272,15 @@ public class TechniqueVideoService {
     public void onClientDeleted(ClientDeletedEvent event) {
         List<TechniqueVideo> videos = repository.findByClientIdOrderByCreatedAtDesc(event.clientId());
         repository.deleteAll(videos);
-        videos.forEach(v -> storage.delete(v.getStorageKey()));
+        deleteFilesNoLongerUsed(videos);
+    }
+
+    /** A demonstration sent to several clients shares one file: it goes when its last row goes. */
+    private void deleteFilesNoLongerUsed(List<TechniqueVideo> deleted) {
+        repository.flush();
+        deleted.stream().map(TechniqueVideo::getStorageKey).distinct()
+                .filter(key -> repository.countAllByStorageKey(key) == 0)
+                .forEach(storage::delete);
     }
 
     // ── Helpers ─────────────────────────────────────────────────────────────
