@@ -121,7 +121,7 @@ button.on .tab-n { background: var(--brand-50); color: var(--brand-fg); }
 
 /* ── 1 · Photos: four poses ── */
 .shots { padding: 14px; }
-.poses { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; margin-top: 12px; }
+.poses { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-top: 12px; }
 .pose {
   position: relative; height: 172px; border-radius: 14px; overflow: hidden;
   display: flex; align-items: flex-end; justify-content: center; background: var(--ink-100);
@@ -138,8 +138,8 @@ button.on .tab-n { background: var(--brand-50); color: var(--brand-fg); }
 .pose.cur .pose-fig { stroke: var(--brand); }
 .plabel {
   position: absolute; left: 6px; right: 6px; bottom: 6px; display: flex; justify-content: center; align-items: center;
-  padding: 3px 0; border-radius: 8px; white-space: nowrap; overflow: hidden;
-  font-size: 0.72rem; font-weight: 700; line-height: 1.35;
+  padding: 3px 2px; border-radius: 8px; text-align: center; overflow-wrap: anywhere; overflow: hidden;
+  font-size: 0.68rem; font-weight: 700; line-height: 1.2;
   background: color-mix(in srgb, var(--surface) 88%, transparent); color: var(--text-muted);
 }
 .pose.taken .plabel { color: var(--text); }

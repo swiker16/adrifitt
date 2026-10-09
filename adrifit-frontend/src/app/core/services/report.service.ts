@@ -10,7 +10,7 @@ export class ReportService {
   private readonly baseUrl = API_BASE_URL;
 
   /**
-   * Client check-in: 4-6 photos, weight, an optional comment and, optionally, the pose of each photo
+   * Client check-in: 5-7 photos, weight, an optional comment and, optionally, the pose of each photo
    * (same order as the files) and how the week went.
    */
   submitMine(

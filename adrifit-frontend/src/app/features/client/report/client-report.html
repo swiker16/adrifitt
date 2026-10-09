@@ -102,7 +102,7 @@
                           <span class="shut" aria-hidden="true"><mat-icon>photo_camera</mat-icon></span>
                         }
                       }
-                      <span class="plabel" aria-hidden="true">{{ slotLabel[s] }}</span>
+                      <span class="plabel" aria-hidden="true">{{ slotShort[s] }}</span>
                       <button type="button" class="pose-btn" [attr.aria-label]="slotAria(s)" [disabled]="busy()" (click)="onSlot(s, $event)"></button>
                     </div>
                   }

@@ -66,15 +66,26 @@ export function hasLegacyMetrics(r: WeeklyReport): boolean {
 
 // ── Check-in wizard: the photo of each pose ──────────────────────────────────
 
-/** The four photos every check-in needs (Libre goes as OTHER) and the optional extras. */
-export type RequiredSlot = 'FRONT' | 'SIDE' | 'BACK' | 'FREE';
+/** The five photos every check-in needs (Libre goes as OTHER) and the optional extras. */
+export type RequiredSlot = 'FRONT' | 'SIDE_RIGHT' | 'SIDE_LEFT' | 'BACK' | 'FREE';
 export type PhotoSlot = RequiredSlot | 'EXTRA';
 
-export const REQUIRED_SLOTS: readonly RequiredSlot[] = ['FRONT', 'SIDE', 'BACK', 'FREE'];
+export const REQUIRED_SLOTS: readonly RequiredSlot[] = ['FRONT', 'SIDE_RIGHT', 'SIDE_LEFT', 'BACK', 'FREE'];
 
 export const SLOT_LABEL: Record<PhotoSlot, string> = {
   FRONT: 'Frontal',
-  SIDE: 'Perfil',
+  SIDE_RIGHT: 'Perfil derecho',
+  SIDE_LEFT: 'Perfil izquierdo',
+  BACK: 'Espalda',
+  FREE: 'Libre',
+  EXTRA: 'Extra',
+};
+
+/** Name on the small tiles of the check-in (five in a row on a phone). */
+export const SLOT_SHORT: Record<PhotoSlot, string> = {
+  FRONT: 'Frontal',
+  SIDE_RIGHT: 'Perfil dcho.',
+  SIDE_LEFT: 'Perfil izq.',
   BACK: 'Espalda',
   FREE: 'Libre',
   EXTRA: 'Extra',
@@ -89,7 +100,7 @@ function isSlot(value: unknown): value is PhotoSlot {
   return value === 'EXTRA' || REQUIRED_SLOTS.includes(value as RequiredSlot);
 }
 
-/** Photos in the order they are sent: Frontal, Perfil, Espalda, Libre and then the extras. */
+/** Photos in the order they are sent: Frontal, perfiles, Espalda, Libre and then the extras. */
 export function sendOrder<T extends { slot: PhotoSlot }>(photos: readonly T[]): T[] {
   const rank = (s: PhotoSlot) => (s === 'EXTRA' ? REQUIRED_SLOTS.length : REQUIRED_SLOTS.indexOf(s));
   return photos.map((p, i) => ({ p, i })).sort((a, b) => rank(a.p.slot) - rank(b.p.slot) || a.i - b.i).map((x) => x.p);
@@ -135,15 +146,16 @@ export function previousPhotos(history: readonly WeeklyReport[]): Partial<Record
   const out: Partial<Record<RequiredSlot, PreviousPhoto>> = {};
   for (const r of history) {
     const photos = r.photos ?? [];
-    for (const pose of ['FRONT', 'SIDE', 'BACK'] as const) {
-      const p = out[pose] ? null : photos.find((x) => x.pose === pose);
+    for (const pose of ['FRONT', 'SIDE_RIGHT', 'SIDE_LEFT', 'BACK'] as const) {
+      // The single profile of before is the reference for the right one.
+      const p = out[pose] ? null : photos.find((x) => x.pose === pose || (pose === 'SIDE_RIGHT' && x.pose === 'SIDE'));
       if (p) out[pose] = { photo: p, at: r.createdAt };
     }
     if (!out.FREE && photos.some((x) => x.pose !== 'OTHER')) {
       const free = photos.find((x) => x.pose === 'OTHER');
       if (free) out.FREE = { photo: free, at: r.createdAt };
     }
-    if (out.FRONT && out.SIDE && out.BACK && out.FREE) break;
+    if (out.FRONT && out.SIDE_RIGHT && out.SIDE_LEFT && out.BACK && out.FREE) break;
   }
   return out;
 }

@@ -9,7 +9,7 @@ import { NotifyService } from '../../../core/services/notify.service';
 import { SecureImg } from '../../../shared/components/secure-img';
 import { apiErrorMessage, isoDate } from '../../../shared/utils/download';
 import { toDate } from '../../../shared/utils/weeks';
-import { POSE_LABEL, PhotoPose, ProgressPhoto } from '../../../shared/models/photo.model';
+import { POSE_CHOICES, POSE_LABEL, PhotoPose, ProgressPhoto } from '../../../shared/models/photo.model';
 import { WeeklyReport } from '../../../shared/models/report.model';
 import { compressImage, MAX_UPLOAD_BYTES, UnsupportedImageError } from '../../../shared/utils/image-compress';
 import { PhotoPair, defaultPair, groupByDay, pairForPose, poseName, reportsWithPoses, visibleThumbs, weightChange } from './photo-utils';
@@ -65,7 +65,7 @@ export class ClientPhotos implements OnDestroy {
 
   readonly today = isoDate();
   readonly poseLabel = POSE_LABEL;
-  readonly poses = Object.keys(POSE_LABEL) as PhotoPose[];
+  readonly poses = POSE_CHOICES;
   readonly splitMin = SPLIT_MIN;
   readonly splitMax = SPLIT_MAX;
 
@@ -116,11 +116,14 @@ export class ClientPhotos implements OnDestroy {
     const list: FilterOption[] = [
       { id: 'ALL', label: 'Todas', count: this.photos().length },
       { id: 'FRONT', label: 'Frontal', count: this.countFor('FRONT') },
-      { id: 'SIDE', label: 'Perfil', count: this.countFor('SIDE') },
+      { id: 'SIDE_RIGHT', label: 'Perfil derecho', count: this.countFor('SIDE_RIGHT') },
+      { id: 'SIDE_LEFT', label: 'Perfil izquierdo', count: this.countFor('SIDE_LEFT') },
       { id: 'BACK', label: 'Espalda', count: this.countFor('BACK') },
     ];
+    const old = this.countFor('SIDE');
+    if (old > 0) list.splice(3, 0, { id: 'SIDE', label: 'Perfil', count: old });
     const other = this.countFor('OTHER');
-    if (other > 0) list.push({ id: 'OTHER', label: 'Otras', count: other });
+    if (other > 0) list.push({ id: 'OTHER', label: 'Libres', count: other });
     if (this.reportCount() > 0) list.push({ id: 'REPORT', label: 'Seguimientos', count: this.reportCount() });
     return list;
   });

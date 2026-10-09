@@ -11,7 +11,7 @@ import { BarChart, BarPoint } from '../../../shared/components/bar-chart';
 import { SecureImg } from '../../../shared/components/secure-img';
 import { WeeklyReport } from '../../../shared/models/report.model';
 import { ExerciseProgress, ExerciseProgressPoint, WorkoutLog } from '../../../shared/models/workout-log.model';
-import { PhotoPose, ProgressPhoto } from '../../../shared/models/photo.model';
+import { POSE_ORDER, ProgressPhoto, samePose } from '../../../shared/models/photo.model';
 import { PhotoLightbox } from '../report/photo-lightbox';
 import { LoadsDashboard } from '../../../shared/components/loads-dashboard';
 import {
@@ -33,7 +33,6 @@ function safe<T>(obs: Observable<T>, fallback: T): Observable<{ data: T; failed:
   );
 }
 
-const POSE_ORDER: PhotoPose[] = ['FRONT', 'SIDE', 'BACK', 'OTHER'];
 
 @Component({
   selector: 'app-client-progress',
@@ -279,9 +278,9 @@ export class ClientProgress {
   /** First and last photo of the same pose (front first) taken on different days: in the period if it can be, else ever. */
   readonly beforeAfter = computed(() => {
     const pick = (list: ProgressPhoto[]) => {
-      for (const pose of POSE_ORDER) {
+      for (const pose of POSE_ORDER.filter((p) => p !== 'SIDE')) {
         const same = list
-          .filter((p) => p.pose === pose)
+          .filter((p) => samePose(p.pose, pose))
           .sort((a, b) => a.takenOn.localeCompare(b.takenOn) || a.id - b.id);
         if (same.length >= 2 && same[0].takenOn !== same[same.length - 1].takenOn) {
           return { before: same[0], after: same[same.length - 1] };

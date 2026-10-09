@@ -12,7 +12,7 @@ import { PhotoLightbox } from './photo-lightbox';
 import { PoseCamera, liveCameraSupported } from './pose-camera';
 import { PoseFigure } from './pose-figure';
 import {
-  PhotoSlot, PreviousPhoto, REQUIRED_SLOTS, RequiredSlot, SLOT_LABEL,
+  PhotoSlot, PreviousPhoto, REQUIRED_SLOTS, RequiredSlot, SLOT_LABEL, SLOT_SHORT,
   fillTargets, hasLegacyMetrics, measureDeltas, parseDecimal, previousPhotos, restoreSlots, sendOrder, slotPose, weightDeltas,
 } from './report-utils';
 import { compressImage, MAX_UPLOAD_BYTES, UnsupportedImageError } from '../../../shared/utils/image-compress';
@@ -93,6 +93,7 @@ export class ClientReport implements OnDestroy {
   readonly hasLegacy = hasLegacyMetrics;
   readonly requiredSlots = REQUIRED_SLOTS;
   readonly slotLabel = SLOT_LABEL;
+  readonly slotShort = SLOT_SHORT;
   readonly stepLabel = STEP_LABEL;
   readonly poseChoices: PhotoSlot[] = [...REQUIRED_SLOTS, 'EXTRA'];
 

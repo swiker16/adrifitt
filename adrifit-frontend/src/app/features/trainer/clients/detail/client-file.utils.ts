@@ -1,7 +1,7 @@
 // Calculations of the client's file (mockup 06) that don't need Angular: header facts, the photo to compare
 // with, the measurements table. Pure functions so they can be tested on their own.
 import { WeeklyReport } from '../../../../shared/models/report.model';
-import { PhotoPose, ProgressPhoto } from '../../../../shared/models/photo.model';
+import { PhotoPose, ProgressPhoto, samePose } from '../../../../shared/models/photo.model';
 import { grouped, isoDay } from '../../dashboard/today-inbox';
 
 const DAY = 86_400_000;
@@ -111,9 +111,9 @@ export function ascending(reports: WeeklyReport[]): WeeklyReport[] {
   return [...reports].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id - b.id);
 }
 
-const POSE_ORDER: Record<PhotoPose, number> = { FRONT: 0, SIDE: 1, BACK: 2, OTHER: 3 };
+const POSE_ORDER: Record<PhotoPose, number> = { FRONT: 0, SIDE_RIGHT: 1, SIDE_LEFT: 2, SIDE: 1, BACK: 3, OTHER: 4 };
 
-/** Photos of a check-in: front, side, back and the rest, each kind in the order they were sent. */
+/** Photos of a check-in: front, right and left profile, back and the rest, each kind in the order they were sent. */
 export function orderedPhotos(photos: ProgressPhoto[]): ProgressPhoto[] {
   return photos.map((p, i) => ({ p, i })).sort((a, b) => POSE_ORDER[a.p.pose] - POSE_ORDER[b.p.pose] || a.i - b.i).map((x) => x.p);
 }
@@ -135,7 +135,7 @@ export function initialPhotoFor(
 ): ProgressPhoto | null {
   const others = allPhotos.filter((p) => p.reportId !== currentReportId && p.id !== current.id);
   if (current.pose !== 'OTHER') {
-    const same = others.filter((p) => p.pose === current.pose).sort((a, b) => photoTime(a).localeCompare(photoTime(b)));
+    const same = others.filter((p) => samePose(p.pose, current.pose)).sort((a, b) => photoTime(a).localeCompare(photoTime(b)));
     if (same.length) return same[0];
   }
   const first = reportsAsc.find((r) => r.id !== currentReportId && r.photos?.length);

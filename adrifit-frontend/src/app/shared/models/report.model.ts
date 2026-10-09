@@ -17,7 +17,7 @@ export interface WeeklyReport {
   reviewedAt?: string;
   createdAt: string;
   updatedAt?: string;
-  /** 4-6 photos sent with the check-in. */
+  /** 5-7 photos sent with the check-in (4-6 in older ones). */
   photos: import('./photo.model').ProgressPhoto[];
   /** Body circumferences (cm) of plans with measurements. */
   measurements?: MeasureValue[];
@@ -32,8 +32,9 @@ export interface ReportForm {
   measurements: { key: string; label: string; howTo: string | null }[];
 }
 
-export const REPORT_MIN_PHOTOS = 4;
-export const REPORT_MAX_PHOTOS = 6;
+/** Frontal, perfil derecho, perfil izquierdo, espalda y libre; up to two more. */
+export const REPORT_MIN_PHOTOS = 5;
+export const REPORT_MAX_PHOTOS = 7;
 
 export interface CreateWeeklyReportRequest {
   weight: number;

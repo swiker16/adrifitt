@@ -45,7 +45,8 @@ public class WeeklyReportService {
     private final Clock clock;
 
     public static final int MIN_PHOTOS = 4;
-    public static final int MAX_PHOTOS = 6;
+    /** Frontal, perfil derecho, perfil izquierdo, espalda and libre, plus two extra. */
+    public static final int MAX_PHOTOS = 7;
 
     public WeeklyReportService(WeeklyReportRepository reportRepository,
                                WeeklyReportMapper reportMapper,
@@ -151,7 +152,7 @@ public class WeeklyReportService {
         }
     }
 
-    /** FRONT, SIDE, BACK or OTHER (any case); nothing = OTHER. */
+    /** FRONT, SIDE_RIGHT, SIDE_LEFT, BACK or OTHER (any case; SIDE of older apps too); nothing = OTHER. */
     private static PhotoPose parsePose(String name) {
         if (name == null || name.isBlank()) {
             return PhotoPose.OTHER;
@@ -159,7 +160,7 @@ public class WeeklyReportService {
         try {
             return PhotoPose.valueOf(name.trim().toUpperCase(java.util.Locale.ROOT));
         } catch (IllegalArgumentException e) {
-            throw new BusinessException("La pose «" + name.trim() + "» no es válida (FRONT, SIDE, BACK u OTHER)");
+            throw new BusinessException("La pose «" + name.trim() + "» no es válida (FRONT, SIDE_RIGHT, SIDE_LEFT, BACK u OTHER)");
         }
     }
 

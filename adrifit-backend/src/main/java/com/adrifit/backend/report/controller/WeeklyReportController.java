@@ -29,8 +29,8 @@ public class WeeklyReportController {
     }
 
     /**
-     * Client check-in: 4-6 photos ("files") with their pose ("poses", in the same order: FRONT, SIDE,
-     * BACK or OTHER; a photo without one is OTHER), weight, an optional comment and, also optional,
+     * Client check-in: 4-7 photos ("files") with their pose ("poses", in the same order: FRONT, SIDE_RIGHT,
+     * SIDE_LEFT, BACK or OTHER; a photo without one is OTHER), weight, an optional comment and, also optional,
      * energy (1-10) and diet / training adherence (0-100 %).
      */
     @PostMapping(value = "/api/reports", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)

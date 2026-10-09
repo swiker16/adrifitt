@@ -1,7 +1,6 @@
-import { POSE_LABEL, PhotoPose, ProgressPhoto } from '../../../shared/models/photo.model';
+import { POSE_LABEL, POSE_ORDER, PhotoPose, ProgressPhoto, samePose } from '../../../shared/models/photo.model';
 
-/** Order of the poses inside a day (the order a check-in sends them in). */
-export const POSE_ORDER: readonly PhotoPose[] = ['FRONT', 'SIDE', 'BACK', 'OTHER'];
+export { POSE_ORDER };
 
 /** Two photos side by side in the comparator: the older one on the left. */
 export interface PhotoPair {
@@ -23,7 +22,7 @@ function firstAndLast(list: ProgressPhoto[]): PhotoPair | null {
 
 /** First and last photo of one pose (null when that pose has fewer than two). */
 export function pairForPose(photos: readonly ProgressPhoto[], pose: PhotoPose): PhotoPair | null {
-  return firstAndLast(photos.filter((p) => p.pose === pose));
+  return firstAndLast(photos.filter((p) => samePose(p.pose, pose)));
 }
 
 /**
@@ -31,7 +30,7 @@ export function pairForPose(photos: readonly ProgressPhoto[], pose: PhotoPose): 
  * (then Perfil, Espalda and the rest). With no pose taken twice, the first and the last photo of all.
  */
 export function defaultPair(photos: readonly ProgressPhoto[]): PhotoPair | null {
-  for (const pose of POSE_ORDER) {
+  for (const pose of POSE_ORDER.filter((p) => p !== 'SIDE')) {
     const pair = pairForPose(photos, pose);
     if (pair) return pair;
   }
@@ -49,7 +48,7 @@ export function reportsWithPoses(photos: readonly ProgressPhoto[]): Set<number> 
  */
 export function poseName(p: ProgressPhoto, withPoses: ReadonlySet<number>): string {
   if (p.pose !== 'OTHER') return POSE_LABEL[p.pose];
-  return p.reportId != null && withPoses.has(p.reportId) ? 'Libre' : POSE_LABEL.OTHER;
+  return p.reportId != null && withPoses.has(p.reportId) ? 'Libre' : 'Otra';
 }
 
 /** Photos of one day, newest day first; inside a day in pose order (Frontal, Perfil, Espalda, Libre). */

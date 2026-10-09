@@ -195,9 +195,9 @@ class WeeklyReportIT extends AbstractIntegrationTest {
     }
 
     @Test
-    void clientCheckIn_needs4to6Photos_weightAndOptionalComment() {
+    void clientCheckIn_needs4to7Photos_weightAndOptionalComment() {
         assertThat(submitReport(client, 72.4, "Buena semana", 3).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
-        assertThat(submitReport(client, 72.4, "Buena semana", 7).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(submitReport(client, 72.4, "Buena semana", 8).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(submitReport(client, 5, "Peso imposible", 4).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
 
         ResponseEntity<Map<String, Object>> ok = submitReport(client, 72.4, "Buena semana", 5);

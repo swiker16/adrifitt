@@ -24,7 +24,9 @@ interface PhotoGroup {
 }
 
 /** Pose names of the review (mockup 06: "Frente · Perfil · Espalda"). */
-const POSE_NAME: Record<PhotoPose, string> = { FRONT: 'Frente', SIDE: 'Perfil', BACK: 'Espalda', OTHER: 'Otra' };
+const POSE_NAME: Record<PhotoPose, string> = {
+  FRONT: 'Frente', SIDE_RIGHT: 'Perfil derecho', SIDE_LEFT: 'Perfil izquierdo', BACK: 'Espalda', OTHER: 'Libre', SIDE: 'Perfil',
+};
 
 /**
  * "Progreso" tab of the client's file: the check-in review in one view (photos of the start and now by

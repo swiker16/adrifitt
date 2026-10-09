@@ -2,15 +2,15 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import { PhotoSlot } from './report-utils';
 
 /**
- * Body outline that shows how to stand for each photo: from the front (Frontal and Espalda) or from
- * the side (Perfil; Libre looks the other way). Drawn with currentColor, so the parent sets its colour,
+ * Body outline that shows how to stand for each photo: from the front (Frontal, Espalda and Libre) or
+ * from the side (Perfil derecho; Perfil izquierdo looks the other way). Drawn with currentColor, so the parent sets its colour,
  * fill or dashed stroke.
  */
 @Component({
   selector: 'app-pose-figure',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <svg viewBox="0 0 60 100" aria-hidden="true" focusable="false" [class.flip]="slot() === 'FREE'">
+    <svg viewBox="0 0 60 100" aria-hidden="true" focusable="false" [class.flip]="slot() === 'SIDE_LEFT'">
       @if (side()) {
         <circle cx="31" cy="12" r="7.5" />
         <path d="M25 25Q32 22 37 26L39 44L36 58L37 98L30 98L29 64L27 98L22 98L24 58L23 40Z" />
@@ -28,5 +28,5 @@ import { PhotoSlot } from './report-utils';
 })
 export class PoseFigure {
   readonly slot = input<PhotoSlot>('FRONT');
-  readonly side = computed(() => this.slot() === 'SIDE' || this.slot() === 'FREE' || this.slot() === 'EXTRA');
+  readonly side = computed(() => this.slot() === 'SIDE_RIGHT' || this.slot() === 'SIDE_LEFT' || this.slot() === 'EXTRA');
 }

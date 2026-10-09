@@ -65,6 +65,21 @@ class ReportCheckInDetailsIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void checkIn_withRightAndLeftProfile_upToSevenPhotos() {
+        MultiValueMap<String, Object> body = form(7);
+        List.of("FRONT", "side_right", "SIDE_LEFT", "BACK", "OTHER").forEach(p -> body.add("poses", p));
+        ResponseEntity<Map<String, Object>> created = send(body);
+        assertThat(created.getStatusCode()).as(String.valueOf(created.getBody())).isEqualTo(HttpStatus.CREATED);
+        assertThat(poses(created.getBody())).containsExactly("FRONT", "SIDE_RIGHT", "SIDE_LEFT", "BACK", "OTHER", "OTHER", "OTHER");
+        assertThat(jdbc.queryForList("SELECT pose FROM progress_photos WHERE report_id = ? ORDER BY id", String.class, id(created)))
+                .containsExactly("FRONT", "SIDE_RIGHT", "SIDE_LEFT", "BACK", "OTHER", "OTHER", "OTHER");
+
+        ResponseEntity<Map<String, Object>> eight = send(form(8));
+        assertThat(eight.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat((String) eight.getBody().get("message")).contains("entre 4 y 7");
+    }
+
+    @Test
     void checkIn_withoutTheNewFields_worksAsBefore() {
         ResponseEntity<Map<String, Object>> created = send(form(4));
         assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
