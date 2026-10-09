@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { AuthResponse } from '../../shared/models/auth.model';
+import { PhotoPose } from '../../shared/models/photo.model';
 import {
   ActivationInfo,
   ApproveLeadRequest,
@@ -50,11 +51,14 @@ export class LeadService {
     return this.http.get<QuestionnaireInfo>(`${this.base}/public/questionnaire/${encodeURIComponent(token)}`);
   }
 
-  /** Answers (JSON part) plus the photos, in one request. */
-  submitQuestionnaire(token: string, answers: Questionnaire, photos: File[] = []): Observable<void> {
+  /** Answers (JSON part) plus the photos and the pose of each one (same order), in one request. */
+  submitQuestionnaire(token: string, answers: Questionnaire, photos: { file: File; pose: PhotoPose }[] = []): Observable<void> {
     const fd = new FormData();
     fd.append('questionnaire', new Blob([JSON.stringify(answers)], { type: 'application/json' }));
-    photos.forEach((f) => fd.append('photos', f, f.name));
+    photos.forEach((p) => {
+      fd.append('photos', p.file, p.file.name);
+      fd.append('poses', p.pose);
+    });
     return this.http.post<void>(`${this.base}/public/questionnaire/${encodeURIComponent(token)}`, fd);
   }
 

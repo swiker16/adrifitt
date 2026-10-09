@@ -159,6 +159,16 @@ public class TaskService {
     }
 
     /**
+     * The review schedule of one client (already checked for the trainer's space), or empty while his
+     * subscription is not ACTIVE: the same item {@link #reviewSchedule()} gives for him.
+     */
+    public Optional<ReviewScheduleItem> reviewScheduleOf(Client client) {
+        return subscriptionRepository.findByClientIdAndActiveTrue(client.getId())
+                .filter(s -> s.getStatus() == SubscriptionStatus.ACTIVE)
+                .map(s -> scheduleOf(s, client, LocalDate.now(clock)));
+    }
+
+    /**
      * Daily reminders to send the check-in (push): 2 days before the review and, if it has not been
      * sent yet, on the day (the day before is covered by {@link #generateReviewTasks}). Runs before
      * it, so a review detected for the first time today is not reminded twice.

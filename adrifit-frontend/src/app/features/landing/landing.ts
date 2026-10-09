@@ -15,32 +15,136 @@ import {
 } from '../../shared/models/plan.model';
 import { TestimonialService } from '../../core/services/testimonial.service';
 import { PublicTestimonial } from '../../shared/models/testimonial.model';
+import { AvailabilityService, PublicAvailability } from '../../core/services/availability.service';
+import { CONTACT_EMAIL } from '../../core/config/contact';
 
 interface Feature {
   icon: string;
-  tone: 'orange' | 'green' | 'blue' | 'violet';
   title: string;
-  text: string;
-  size?: 'wide' | 'tall';
 }
 
 interface Step {
-  number: string;
+  icon: string;
+  over: string;
   title: string;
   text: string;
 }
 
+type StarState = 'on' | 'half' | 'off';
 
 @Component({
   selector: 'app-landing',
   imports: [RouterLink, MatIconModule, DecimalPipe, ThemeToggle],
   templateUrl: './landing.html',
   styleUrl: './landing.scss',
+  host: { '(document:keydown.escape)': 'closeMenu()' },
 })
 export class Landing implements OnInit {
   private readonly planService = inject(PlanService);
   private readonly testimonialService = inject(TestimonialService);
+  private readonly availabilityService = inject(AvailabilityService);
 
+  readonly contactEmail = CONTACT_EMAIL;
+
+  // ── Navigation ───────────────────────────────────────────────────────────
+  readonly menuOpen = signal(false);
+
+  toggleMenu(): void {
+    this.menuOpen.update((v) => !v);
+  }
+
+  closeMenu(): void {
+    this.menuOpen.set(false);
+  }
+
+  // ── Open spots of the month (pill in the hero) and payment methods ──────
+  readonly availability = signal<PublicAvailability | null>(null);
+
+  /** Current and next month in Spain, e.g. "octubre" / "noviembre" (computed on the device). */
+  private readonly monthFormat = new Intl.DateTimeFormat('es-ES', { month: 'long', timeZone: 'Europe/Madrid' });
+  readonly monthName = this.monthFormat.format(new Date());
+  private readonly nextMonthName = (() => {
+    const [y, m] = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', timeZone: 'Europe/Madrid' })
+      .format(new Date()).split('-').map(Number);
+    return this.monthFormat.format(new Date(Date.UTC(y, m, 15)));
+  })();
+
+  readonly openSpots = computed(() => this.availability()?.openSpots ?? null);
+
+  readonly spotsText = computed(() => {
+    const n = this.openSpots();
+    if (n === null) return 'Plazas abiertas este mes';
+    if (n === 0) return `${this.capitalize(this.monthName)} completo · solicita plaza para ${this.nextMonthName}`;
+    return `Plazas abiertas en ${this.monthName} · ${n === 1 ? 'queda 1' : 'quedan ' + n}`;
+  });
+
+  /** Card / Bizum only when the backend really charges them (without a gateway: bank transfer). */
+  readonly payWith = computed(() => {
+    const methods = this.availability()?.paymentMethods;
+    if (!methods) return null;
+    return { card: methods.includes('CARD'), bizum: methods.includes('BIZUM'), transfer: methods.includes('TRANSFER') };
+  });
+
+  readonly paymentLabel = computed(() => {
+    const p = this.payWith();
+    if (!p) return null;
+    if (p.card && p.bizum) return 'Tarjeta o Bizum';
+    if (p.card) return 'Pago con tarjeta';
+    if (p.bizum) return 'Pago con Bizum';
+    return p.transfer ? 'Pago por transferencia' : null;
+  });
+
+  // ── Reviews ──────────────────────────────────────────────────────────────
+  readonly testimonials = signal<PublicTestimonial[]>([]);
+  readonly reviewPreview = 3;
+  readonly showAllReviews = signal(false);
+  readonly starSlots = [1, 2, 3, 4, 5];
+
+  readonly visibleReviews = computed(() => {
+    const list = this.testimonials();
+    return this.showAllReviews() ? list : list.slice(0, this.reviewPreview);
+  });
+
+  readonly averageRating = computed(() => {
+    const list = this.testimonials();
+    if (list.length === 0) return null;
+    return list.reduce((sum, t) => sum + t.rating, 0) / list.length;
+  });
+
+  readonly averageStars = computed<StarState[]>(() => {
+    const avg = this.averageRating() ?? 0;
+    return this.starSlots.map((s) => (s <= avg + 0.25 ? 'on' : s - 0.5 <= avg + 0.25 ? 'half' : 'off'));
+  });
+
+  // ── How it works ────────────────────────────────────────────────────────
+  /** "cada semana o quincena", from the review frequency of the plans on sale. */
+  readonly reviewCadence = computed(() => {
+    const words: Record<number, string> = { 7: 'semana', 14: 'quincena', 15: 'quincena', 30: 'mes' };
+    const days = [...new Set(this.apiPlans().map((p) => p.reviewFrequencyDays))].sort((a, b) => a - b);
+    if (days.length === 0 || days.some((d) => !words[d])) return null;
+    const names = [...new Set(days.map((d) => words[d]))];
+    return 'cada ' + (names.length > 1 ? names.slice(0, -1).join(', ') + ' o ' + names[names.length - 1] : names[0]);
+  });
+
+  readonly steps = computed<Step[]>(() => {
+    const cadence = this.reviewCadence();
+    return [
+      { icon: 'edit_note', over: 'Paso 1 · 2 min', title: 'Solicita tu plaza', text: 'Cuéntanos quién eres y qué quieres conseguir.' },
+      { icon: 'assignment', over: 'Paso 2', title: 'Rellena el cuestionario', text: 'Salud, hábitos, medidas y fotos de inicio.' },
+      { icon: 'fitness_center', over: 'Paso 3', title: 'Recibe tu plan', text: 'Rutina y dieta a medida en la app.' },
+      { icon: 'event_repeat', over: cadence ? `Paso 4 · ${cadence}` : 'Paso 4', title: 'Revisión y ajustes', text: 'Envías fotos y peso; Adri ajusta tu plan.' },
+    ];
+  });
+
+  readonly features: Feature[] = [
+    { icon: 'fitness_center', title: 'Rutinas con RIR y récords' },
+    { icon: 'restaurant', title: 'Dieta a medida con alternativas' },
+    { icon: 'event_repeat', title: 'Revisiones con feedback' },
+    { icon: 'forum', title: 'Chat directo con Adri' },
+    { icon: 'photo_camera', title: 'Fotos y progreso' },
+  ];
+
+  // ── Plans ────────────────────────────────────────────────────────────────
   readonly apiPlans = signal<Plan[]>([]);
   readonly plansLoading = signal(true);
 
@@ -53,7 +157,6 @@ export class Landing implements OnInit {
     return [...plans].sort((a, b) => b.monthlyPrice - a.monthlyPrice)[0].id;
   });
 
-  // ── Pricing period toggle ────────────────────────────────────────────────
   readonly periodLabel = BILLING_PERIOD_LABEL;
   readonly periodSuffix = BILLING_PERIOD_SUFFIX;
   readonly period = signal<BillingPeriod>('MONTHLY');
@@ -76,44 +179,9 @@ export class Landing implements OnInit {
     return out;
   });
 
-  /** Plans whose feature list is expanded on phones. */
+  /** Plans whose whole feature list is open. */
   readonly expanded = signal<ReadonlySet<number>>(new Set());
-  readonly featurePreview = 5;
-
-  toggleMenu(): void {
-    this.menuOpen.update((v) => !v);
-  }
-
-  closeMenu(): void {
-    this.menuOpen.set(false);
-  }
-
-  readonly menuOpen = signal(false);
-
-  readonly features: Feature[] = [
-    { icon: 'fitness_center', tone: 'orange', size: 'wide', title: 'Rutinas y registro de entrenos con RIR', text: 'Tu rutina en el móvil: apunta series, kilos y RIR en cada sesión y tu entrenador ve exactamente cómo rindes.' },
-    { icon: 'restaurant', tone: 'green', title: 'Dieta a medida', text: 'Plan de alimentación adaptado a tus objetivos y a tu día a día.' },
-    { icon: 'event_repeat', tone: 'blue', title: 'Seguimiento y revisiones', text: 'Envía tus fotos, tu peso y un comentario; tu coach lo revisa y te da feedback.' },
-    { icon: 'forum', tone: 'violet', title: 'Chat con tu entrenador', text: 'Resuelve dudas al momento, sin esperar a la próxima revisión.' },
-    { icon: 'photo_camera', tone: 'orange', title: 'Fotos y progreso', text: 'Todas tus fotos de seguimiento en una galería para comparar tu evolución.' },
-    { icon: 'credit_card', tone: 'green', size: 'wide', title: 'Pagos con tarjeta o Bizum', text: 'Paga cada mes, trimestre, semestre o año en segundos, sin letra pequeña.' },
-  ];
-
-  readonly steps: Step[] = [
-    { number: '01', title: 'El entrenador crea tu plan', text: 'Diseñamos tu entrenamiento y dieta a partir de tus objetivos.' },
-    { number: '02', title: 'Tú sigues dieta y rutina', text: 'Accede a todo desde tu área privada, estés donde estés.' },
-    { number: '03', title: 'Envías tu seguimiento', text: 'Sube de 4 a 6 fotos, tu peso y un comentario de cómo te sientes.' },
-    { number: '04', title: 'Recibes feedback personalizado', text: 'Tu coach revisa y ajusta tu plan para seguir progresando.' },
-  ];
-
-  readonly testimonials = signal<PublicTestimonial[]>([]);
-  readonly starSlots = [1, 2, 3, 4, 5];
-
-  readonly averageRating = computed(() => {
-    const list = this.testimonials();
-    if (list.length === 0) return null;
-    return list.reduce((sum, t) => sum + t.rating, 0) / list.length;
-  });
+  readonly featurePreview = 3;
 
   ngOnInit(): void {
     this.planService.findAll(true).subscribe({
@@ -127,6 +195,15 @@ export class Landing implements OnInit {
       next: (list) => this.testimonials.set(list),
       error: () => this.testimonials.set([]),
     });
+    // Without it the pill just says the spots are open and no payment method is announced.
+    this.availabilityService.findPublic().subscribe({
+      next: (a) => this.availability.set(a),
+      error: () => this.availability.set(null),
+    });
+  }
+
+  private capitalize(text: string): string {
+    return text.charAt(0).toUpperCase() + text.slice(1);
   }
 
   initials(name: string): string {
@@ -154,6 +231,11 @@ export class Landing implements OnInit {
         savingPercent: 0,
       }
     );
+  }
+
+  /** Whole euros without decimals ("667 €"), otherwise two ("117,50 €"). */
+  digits(price: number): string {
+    return Number.isInteger(price) ? '1.0-0' : '1.2-2';
   }
 
   featureItems(plan: Plan): { title: string; detail: string }[] {

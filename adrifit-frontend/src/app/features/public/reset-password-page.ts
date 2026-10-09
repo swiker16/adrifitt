@@ -1,126 +1,229 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { AuthService } from '../../core/auth/auth.service';
+import { PasswordResetInfo } from '../../shared/models/auth.model';
 import { apiErrorMessage } from '../../shared/utils/download';
-import { PublicFrame } from './public-frame';
+import { passwordChecks, passwordLevel } from '../../shared/utils/password-strength';
+import { AuthShell } from './auth-shell';
 
-/** Link of the "¿Has olvidado tu contraseña?" e-mail: choose a new password and enter the app. */
+/** How long a link lasts (PasswordResetService.VALIDITY on the server). */
+const VALIDITY_MS = 60 * 60_000;
+
+/** "ok" / "bad" while typing the repeat; "empty" when sent without it; null when there is nothing to say. */
+type Match = 'ok' | 'bad' | 'empty' | null;
+
+/**
+ * Link of the "¿Has olvidado tu contraseña?" e-mail (mockup 56): choose a new password and enter the app.
+ * Minutes left on the link, the username (with copy), strength and rules ticked while typing, and whether
+ * the repeat matches. The server ends every other session when the password changes (token version).
+ */
 @Component({
   selector: 'app-reset-password-page',
-  imports: [FormsModule, RouterLink, MatIconModule, PublicFrame],
-  template: `
-    <app-public-frame>
-      @if (loading()) {
-        <div class="card"><div class="skeleton" style="height: 260px"></div></div>
-      } @else if (invalid()) {
-        <div class="card"><div class="state">
-          <div class="big-icon muted"><mat-icon>link_off</mat-icon></div>
-          <h2>Enlace no disponible</h2>
-          <p>{{ invalid() }}</p>
-          <a routerLink="/recuperar-contrasena" class="btn btn-primary">Pedir un enlace nuevo</a>
-        </div></div>
-      } @else if (info(); as i) {
-        <div class="page-head">
-          <h1>Nueva <span class="accent">contraseña</span></h1>
-          <p>Hola, {{ i.firstName }}. Elige tu nueva contraseña y entrarás directamente.</p>
-        </div>
-        <form class="card" (ngSubmit)="save()" novalidate>
-          <div class="user-box">
-            <mat-icon>person</mat-icon>
-            <div><span>Tu usuario</span><strong>{{ i.username }}</strong></div>
-          </div>
-          <div class="field">
-            <label for="rp-pass">Nueva contraseña</label>
-            <div class="pw">
-              <input id="rp-pass" [type]="show() ? 'text' : 'password'" name="password" [(ngModel)]="password"
-                     autocomplete="new-password" minlength="8" maxlength="100" placeholder="Mínimo 8 caracteres" />
-              <button type="button" class="toggle" (click)="show.set(!show())" [attr.aria-label]="show() ? 'Ocultar contraseña' : 'Mostrar contraseña'">
-                <mat-icon>{{ show() ? 'visibility_off' : 'visibility' }}</mat-icon>
-              </button>
-            </div>
-            <div class="strength" [attr.data-level]="strength()"><span></span><span></span><span></span></div>
-          </div>
-          <div class="field">
-            <label for="rp-repeat">Repite la contraseña</label>
-            <input id="rp-repeat" [type]="show() ? 'text' : 'password'" name="repeat" [(ngModel)]="repeat" autocomplete="new-password" />
-          </div>
-          <!-- Lets password managers save the username with the new password -->
-          <input type="text" name="username" [value]="i.username" autocomplete="username" hidden />
-
-          @if (error()) { <div class="alert error"><mat-icon>error</mat-icon><span>{{ error() }}</span></div> }
-
-          <button type="submit" class="btn btn-primary btn-lg btn-block" [disabled]="sending()">
-            @if (sending()) { Guardando… } @else { Guardar y entrar <mat-icon>arrow_forward</mat-icon> }
-          </button>
-        </form>
-      }
-    </app-public-frame>
-  `,
-  styleUrl: './activate-page.scss',
+  imports: [ReactiveFormsModule, RouterLink, MatIconModule, AuthShell],
+  templateUrl: './reset-password-page.html',
+  styleUrl: './reset-password-page.scss',
 })
-export class ResetPasswordPage implements OnInit {
+export class ResetPasswordPage {
   private readonly auth = inject(AuthService);
-  private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
+  private readonly injector = inject(Injector);
 
-  readonly token = this.route.snapshot.paramMap.get('token') ?? '';
-  readonly info = signal<{ firstName: string; username: string } | null>(null);
+  readonly token = inject(ActivatedRoute).snapshot.paramMap.get('token') ?? '';
+  readonly info = signal<PasswordResetInfo | null>(null);
   readonly loading = signal(true);
+  /** The link can't be used (404 / 409 from the server): ask for a new one. */
   readonly invalid = signal<string | null>(null);
-  readonly error = signal<string | null>(null);
+  /** No answer from the server: the link may still be fine, so "Reintentar". */
+  readonly loadFailed = signal<string | null>(null);
+
+  readonly form = new FormGroup({
+    password: new FormControl('', { nonNullable: true }),
+    repeat: new FormControl('', { nonNullable: true }),
+  });
+  private readonly value = toSignal(this.form.valueChanges, { initialValue: this.form.getRawValue() });
+  private readonly pw = computed(() => this.value().password ?? '');
+  private readonly rep = computed(() => this.value().repeat ?? '');
+
+  /** The form was sent once: errors show even if nothing was typed. */
+  private readonly tried = signal(false);
   readonly sending = signal(false);
+  readonly error = signal<string | null>(null);
+  /** The server said the link expired while the page was open. */
+  readonly expiredOnServer = signal(false);
   readonly show = signal(false);
-  private readonly pw = signal('');
 
-  get password(): string { return this.pw(); }
-  set password(v: string) { this.pw.set(v); }
-  repeat = '';
+  readonly canCopy = typeof navigator !== 'undefined' && !!navigator.clipboard?.writeText;
+  readonly copied = signal(false);
+  private copiedTimer: ReturnType<typeof setTimeout> | null = null;
 
-  /** 0-3 bars: length, mix of letters/numbers, symbols or 12+ chars. */
-  readonly strength = computed(() => {
-    const p = this.pw();
-    if (p.length < 8) return 0;
-    let s = 1;
-    if (/[a-zA-Z]/.test(p) && /\d/.test(p)) s++;
-    if (/[^a-zA-Z0-9]/.test(p) || p.length >= 12) s++;
-    return s;
+  /** When the link stops working (this device's clock), or null when that clock can't be trusted. */
+  private readonly deadline = signal<number | null>(null);
+  private readonly now = signal(Date.now());
+  private ticker: ReturnType<typeof setInterval> | null = null;
+
+  private readonly stateTitle = viewChild<ElementRef<HTMLElement>>('stateTitle');
+  private readonly passInput = viewChild<ElementRef<HTMLInputElement>>('passInput');
+  private readonly repeatInput = viewChild<ElementRef<HTMLInputElement>>('repeatInput');
+
+  readonly checks = computed(() => passwordChecks(this.pw()));
+  readonly level = computed(() => passwordLevel(this.pw()));
+  readonly levelText = computed(() => {
+    if (!this.pw()) return '';
+    return ['Demasiado corta', 'Contraseña débil', 'Contraseña aceptable', 'Contraseña fuerte'][this.level()];
+  });
+  readonly countText = computed(() => {
+    const n = this.pw().length;
+    if (!n) return '';
+    return n === 1 ? '1 carácter' : `${n} caracteres`;
   });
 
-  ngOnInit(): void {
+  readonly match = computed<Match>(() => {
+    const p = this.pw();
+    const r = this.rep();
+    if (!r) return this.tried() && p.length >= 8 ? 'empty' : null;
+    if (r === p) return 'ok';
+    // Still typing it: no red until it goes wrong (or the form was sent).
+    return !this.tried() && p.startsWith(r) ? null : 'bad';
+  });
+
+  /** Whole minutes left (rounded up), 0 once expired, null without a trustworthy clock. */
+  readonly minutesLeft = computed(() => {
+    const d = this.deadline();
+    return d === null ? null : Math.max(0, Math.ceil((d - this.now()) / 60_000));
+  });
+  readonly expired = computed(() => {
+    const d = this.deadline();
+    return d !== null && this.now() >= d;
+  });
+  readonly expiryText = computed(() => {
+    const d = this.deadline();
+    if (d === null) return '';
+    const ms = d - this.now();
+    return ms < 60_000 ? 'menos de 1 min' : `${this.minutesLeft()} min`;
+  });
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => {
+      this.stopTicker();
+      if (this.copiedTimer) clearTimeout(this.copiedTimer);
+    });
+    this.load();
+  }
+
+  load(): void {
+    this.loading.set(true);
+    this.loadFailed.set(null);
+    this.invalid.set(null);
     this.auth.passwordResetInfo(this.token).subscribe({
       next: (i) => {
         this.info.set(i);
+        this.startCountdown(i.expiresAt);
         this.loading.set(false);
       },
       error: (err) => {
         this.loading.set(false);
-        this.invalid.set(apiErrorMessage(err, 'Este enlace no es válido o ya se ha usado. Pide uno nuevo.'));
+        const status = (err as { status?: number })?.status ?? 0;
+        if (status === 0 || status >= 500) {
+          this.loadFailed.set(status === 0
+            ? 'No se pudo conectar con el servidor. Revisa tu conexión y vuelve a intentarlo.'
+            : 'El servidor no responde ahora mismo. Vuelve a intentarlo en un momento.');
+        } else {
+          this.invalid.set(apiErrorMessage(err, 'Este enlace no es válido o ya se ha usado. Pide uno nuevo.'));
+        }
+        this.focusTitle();
       },
     });
   }
 
+  showPasswordError(): boolean {
+    return this.tried() && this.pw().length < 8;
+  }
+
+  /** Enter in the first field goes to the second one while it's empty. */
+  nextField(event: Event): void {
+    if (this.pw() && !this.rep()) {
+      event.preventDefault();
+      this.repeatInput()?.nativeElement.focus();
+    }
+  }
+
+  async copyUsername(username: string): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(username);
+      this.copied.set(true);
+      if (this.copiedTimer) clearTimeout(this.copiedTimer);
+      this.copiedTimer = setTimeout(() => this.copied.set(false), 2000);
+    } catch {
+      // Not allowed (permissions or an old browser): the username is on screen anyway.
+    }
+  }
+
   save(): void {
-    if (this.password.length < 8) {
-      this.error.set('La contraseña debe tener al menos 8 caracteres.');
+    if (this.sending()) return;
+    this.tried.set(true);
+    this.error.set(null);
+    if (this.pw().length < 8) {
+      this.passInput()?.nativeElement.focus();
       return;
     }
-    if (this.password !== this.repeat) {
-      this.error.set('Las contraseñas no coinciden.');
+    if (this.pw() !== this.rep()) {
+      this.repeatInput()?.nativeElement.focus();
       return;
     }
     this.sending.set(true);
-    this.error.set(null);
-    this.auth.resetPassword(this.token, this.password).subscribe({
+    this.expiredOnServer.set(false);
+    this.auth.resetPassword(this.token, this.pw()).subscribe({
       next: (res) => {
+        this.stopTicker();
         this.auth.completeLogin(res);
         this.auth.redirectByRole();
       },
       error: (err) => {
         this.sending.set(false);
-        this.error.set(apiErrorMessage(err, 'No se pudo guardar la contraseña. Inténtalo de nuevo.'));
+        const status = (err as { status?: number })?.status;
+        if (status === 404) {
+          // Used meanwhile (another tab) or unknown: nothing to save here any more.
+          this.stopTicker();
+          this.invalid.set(apiErrorMessage(err, 'Este enlace no es válido o ya se ha usado. Pide uno nuevo.'));
+          this.focusTitle();
+          return;
+        }
+        if (status === 409) this.expiredOnServer.set(true);
+        this.error.set(status === 0
+          ? 'No se pudo conectar con el servidor. Revisa tu conexión.'
+          : apiErrorMessage(err, 'No se pudo guardar la contraseña. Inténtalo de nuevo.'));
       },
     });
+  }
+
+  /**
+   * Counts down on this device's clock. A clock far off (the link would have more than an hour left, or
+   * none although the server has just accepted it) would show nonsense, so then there is no countdown.
+   */
+  private startCountdown(expiresAt: string | null): void {
+    const at = expiresAt ? Date.parse(expiresAt) : NaN;
+    const left = at - Date.now();
+    if (!Number.isFinite(left) || left <= 0 || left > VALIDITY_MS + 60_000) {
+      this.deadline.set(null);
+      return;
+    }
+    this.now.set(Date.now());
+    this.deadline.set(at);
+    this.stopTicker();
+    this.ticker = setInterval(() => {
+      this.now.set(Date.now());
+      if (this.expired()) this.stopTicker();
+    }, 10_000);
+  }
+
+  private stopTicker(): void {
+    if (this.ticker) clearInterval(this.ticker);
+    this.ticker = null;
+  }
+
+  private focusTitle(): void {
+    afterNextRender(() => this.stateTitle()?.nativeElement.focus({ preventScroll: true }), { injector: this.injector });
   }
 }

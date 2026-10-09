@@ -1,203 +1,331 @@
-<app-public-frame>
-  @if (loadError()) {
-    <div class="card"><div class="state">
-      <div class="big-icon muted"><mat-icon>wifi_off</mat-icon></div>
-      <h2>No se pudo abrir</h2><p>{{ loadError() }}</p>
-    </div></div>
-  } @else if (!info()) {
-    <div class="card"><div class="skeleton" style="height: 320px"></div></div>
-  } @else if (done()) {
-    <div class="card"><div class="state">
-      <div class="big-icon"><mat-icon>task_alt</mat-icon></div>
-      <h2>¡Gracias, {{ info()!.firstName }}!</h2>
-      <p>Hemos recibido tu cuestionario. Adri lo revisará y te escribiremos muy pronto con la respuesta.</p>
-      <a routerLink="/" class="btn btn-outline">Ir a la web</a>
-    </div></div>
-  } @else if (info()!.state !== 'OPEN') {
-    <div class="card"><div class="state">
-      @switch (info()!.state) {
-        @case ('COMPLETED') {
-          <div class="big-icon"><mat-icon>task_alt</mat-icon></div>
-          <h2>Ya nos enviaste el cuestionario</h2>
-          <p>Adri lo está revisando. Te escribiremos pronto con la respuesta.</p>
+@if (loadError() || !info() || done() || info()!.state !== 'OPEN' || !template()) {
+  <app-public-frame>
+    @if (loadError()) {
+      <div class="card"><div class="state" role="alert">
+        <div class="big-icon muted"><mat-icon>wifi_off</mat-icon></div>
+        <h2>No se pudo abrir</h2><p>{{ loadError() }}</p>
+      </div></div>
+    } @else if (!info()) {
+      <div class="card" aria-busy="true"><div class="skeleton" style="height: 320px"></div></div>
+    } @else if (done()) {
+      <div class="card"><div class="state" role="status">
+        <div class="big-icon"><mat-icon>task_alt</mat-icon></div>
+        <h2>¡Gracias, {{ info()!.firstName }}!</h2>
+        <p>Hemos recibido tu cuestionario. Adri lo revisará y te escribiremos muy pronto con la respuesta.</p>
+        <a routerLink="/" class="btn btn-outline">Ir a la web</a>
+      </div></div>
+    } @else {
+      <div class="card"><div class="state">
+        @switch (info()!.state) {
+          @case ('COMPLETED') {
+            <div class="big-icon"><mat-icon>task_alt</mat-icon></div>
+            <h2>Ya nos enviaste el cuestionario</h2>
+            <p>Adri lo está revisando. Te escribiremos pronto con la respuesta.</p>
+          }
+          @case ('EXPIRED') {
+            <div class="big-icon muted"><mat-icon>timer_off</mat-icon></div>
+            <h2>Este enlace ha caducado</h2>
+            <p>Por seguridad los enlaces caducan. Responde al email que recibiste y te enviaremos uno nuevo.</p>
+          }
+          @default {
+            <div class="big-icon muted"><mat-icon>link_off</mat-icon></div>
+            <h2>Enlace no disponible</h2>
+            <p>Este cuestionario ya no está activo. Si crees que es un error, responde al email que recibiste.</p>
+          }
         }
-        @case ('EXPIRED') {
-          <div class="big-icon muted"><mat-icon>timer_off</mat-icon></div>
-          <h2>Este enlace ha caducado</h2>
-          <p>Por seguridad los enlaces caducan. Responde al email que recibiste y te enviaremos uno nuevo.</p>
+        <a routerLink="/" class="btn btn-outline">Ir a la web</a>
+      </div></div>
+    }
+  </app-public-frame>
+} @else {
+  <!-- Fixed header: questionnaire, step, «Guardado» and the segmented progress. -->
+  <header class="qtop">
+    <div class="qtop-in">
+      <div class="qhead">
+        <img class="mark" src="brand/logo-96.png" alt="" width="30" height="30" />
+        <div class="t">
+          <small>{{ template()!.title }}@if (fullName()) { · {{ fullName() }}}</small>
+          <h1 #stepTitle tabindex="-1">{{ current()?.title }}</h1>
+        </div>
+        @if (saveState() === 'saved') {
+          @for (t of [savedTick()]; track t) {
+            <span class="saved" title="Tus respuestas (no las fotos) se guardan en este dispositivo mientras rellenas">
+              <mat-icon aria-hidden="true">cloud_done</mat-icon>Guardado
+            </span>
+          }
+        } @else if (saveState() === 'error') {
+          <span class="saved off" title="Este navegador no deja guardar el borrador: no cierres la página hasta enviarlo">
+            <mat-icon aria-hidden="true">cloud_off</mat-icon>Sin guardar
+          </span>
         }
-        @default {
-          <div class="big-icon muted"><mat-icon>link_off</mat-icon></div>
-          <h2>Enlace no disponible</h2>
-          <p>Este cuestionario ya no está activo. Si crees que es un error, responde al email que recibiste.</p>
-        }
-      }
-      <a routerLink="/" class="btn btn-outline">Ir a la web</a>
-    </div></div>
-  } @else {
-    <div class="page-head">
-      <h1>Hola, <span class="accent">{{ info()!.firstName }}</span></h1>
-      <p class="q-title">{{ template()?.title }}</p>
-      <p>{{ template()?.subtitle }}. Responde con calma: solo lo verá Adri y se guarda en este dispositivo mientras rellenas.</p>
-    </div>
-
-    <div class="stepper" aria-label="Progreso del cuestionario">
-      <div class="stepper-top">
-        <strong>{{ step() + 1 }}. {{ current()?.title }}</strong>
-        <span>Paso {{ step() + 1 }} de {{ steps().length }}</span>
+        <app-theme-toggle class="theme" variant="icon" />
       </div>
-      <div class="progress" role="progressbar" [attr.aria-valuenow]="progress()" aria-valuemin="0" aria-valuemax="100">
-        <span [style.width.%]="progress()"></span>
+      <div class="segs" role="progressbar" aria-label="Progreso del cuestionario" aria-valuemin="1"
+           [attr.aria-valuemax]="steps().length" [attr.aria-valuenow]="step() + 1"
+           [attr.aria-valuetext]="'Paso ' + (step() + 1) + ' de ' + steps().length + ': ' + current()?.title">
+        @for (s of steps(); track $index) {
+          <i [class.done]="$index < step()" [class.cur]="$index === step()"></i>
+        }
+      </div>
+      <div class="stepinfo">
+        <span>Paso {{ step() + 1 }} de {{ steps().length }}@if (isLast()) { · último}</span>
+        @if (expiresLabel()) { <span>{{ expiresLabel() }}</span> }
       </div>
     </div>
+  </header>
 
-    <form class="card" (ngSubmit)="step() === steps().length - 1 ? submit() : next()" (change)="saveDraft()" (input)="revalidate()" novalidate>
+  <main class="wrap">
+    <form [formGroup]="form" (ngSubmit)="primary()" novalidate>
       @if (current(); as st) {
         @if (st.kind === 'personal') {
-          <div class="form-grid">
-            <div class="field">
-              <label for="q-name">Nombre y apellidos</label>
-              <input id="q-name" [value]="fullName()" disabled />
+          <div class="intro">
+            <span class="ic" aria-hidden="true"><mat-icon>waving_hand</mat-icon></span>
+            <p><b>Hola, {{ info()!.firstName }}.</b> {{ intro() }} Responde con calma: solo lo verá Adri. Tus respuestas
+              (no las fotos) se guardan en este dispositivo mientras rellenas.</p>
+          </div>
+
+          <div class="sec"><span>Tus datos</span><small>solo los verá Adri</small></div>
+          <div class="fld">
+            <label class="lbl" for="qp-name">Nombre y apellidos</label>
+            <input id="qp-name" class="inpt" [value]="fullName()" disabled />
+          </div>
+          <div class="fld">
+            <label class="lbl" for="qp-birth">Fecha de nacimiento</label>
+            <input id="qp-birth" class="inpt" type="date" formControlName="birthDate" [max]="maxBirthDate" min="1900-01-01" autocomplete="bday"
+                   [attr.aria-invalid]="!!err('qp-birth')" [attr.aria-describedby]="err('qp-birth') ? 'qp-birth-e' : null" />
+            @if (err('qp-birth'); as e) { <small class="err" id="qp-birth-e">{{ e }}</small> }
+          </div>
+          <div class="row2">
+            <div class="fld">
+              <label class="lbl" for="qp-weight">Peso actual (kg)</label>
+              <input id="qp-weight" class="inpt" type="number" inputmode="decimal" step="0.1" min="30" max="300" formControlName="weightKg" placeholder="70"
+                     [attr.aria-invalid]="!!err('qp-weight')" [attr.aria-describedby]="err('qp-weight') ? 'qp-weight-e' : null" />
+              @if (err('qp-weight'); as e) { <small class="err" id="qp-weight-e">{{ e }}</small> }
             </div>
-            <div class="field">
-              <label for="q-birth">Fecha de nacimiento</label>
-              <input id="q-birth" type="date" name="birthDate" [(ngModel)]="q.birthDate" max="2015-01-01" />
-            </div>
-            <div class="field">
-              <label for="q-weight">Peso actual (kg)</label>
-              <input id="q-weight" type="number" inputmode="decimal" step="0.1" name="weightKg" [(ngModel)]="q.weightKg" placeholder="70" />
-            </div>
-            <div class="field">
-              <label for="q-height">Altura (cm)</label>
-              <input id="q-height" type="number" inputmode="numeric" name="heightCm" [(ngModel)]="q.heightCm" placeholder="170" />
+            <div class="fld">
+              <label class="lbl" for="qp-height">Altura (cm)</label>
+              <input id="qp-height" class="inpt" type="number" inputmode="numeric" min="100" max="250" formControlName="heightCm" placeholder="170"
+                     [attr.aria-invalid]="!!err('qp-height')" [attr.aria-describedby]="err('qp-height') ? 'qp-height-e' : null" />
+              @if (err('qp-height'); as e) { <small class="err" id="qp-height-e">{{ e }}</small> }
             </div>
           </div>
-          @if (!template()?.sex) {
-            <fieldset class="group">
-              <legend>Sexo</legend>
-              <div class="cards">
+          @if (!template()!.sex) {
+            <div class="fld" role="radiogroup" aria-labelledby="qp-sex-l" [attr.aria-describedby]="err('qp-sex') ? 'qp-sex-e' : null">
+              <span class="lbl" id="qp-sex-l">Sexo</span>
+              <div class="choices">
                 @for (o of sexOptions; track o[0]) {
-                  <button type="button" class="opt-card" [class.on]="q.sex === o[0]" [attr.aria-pressed]="q.sex === o[0]" (click)="q.sex = o[0]; saveDraft()">
-                    <strong>{{ o[1] }}</strong>
-                  </button>
+                  <label class="choice" [class.on]="value().sex === o[0]">
+                    <input type="radio" formControlName="sex" [value]="o[0]" [attr.id]="$first ? 'qp-sex' : null" />
+                    <span>{{ o[1] }}</span>
+                  </label>
                 }
               </div>
-            </fieldset>
+              @if (err('qp-sex'); as e) { <small class="err" id="qp-sex-e">{{ e }}</small> }
+            </div>
           }
         } @else if (st.kind === 'measures') {
-          <p class="section-hint"><mat-icon>straighten</mat-icon> {{ template()?.measurementsHint }}</p>
-          <div class="measures">
+          @if (template()!.measurementsHint) {
+            <p class="note lead-note"><mat-icon aria-hidden="true">straighten</mat-icon><span>{{ template()!.measurementsHint }}</span></p>
+          }
+          <div class="sec"><span>Tus medidas</span><small>en centímetros</small></div>
+          <div class="measures" formGroupName="measurements">
             @for (m of template()!.measurements; track m.key) {
-              <div class="measure">
-                <label [for]="'m-' + m.key">
+              <div class="measure" [class.bad]="!!err('qm-' + m.key)">
+                <label [for]="'qm-' + m.key">
                   <strong>{{ m.label }}</strong>
                   @if (m.howTo) { <small>{{ m.howTo }}</small> }
                 </label>
                 <div class="cm">
-                  <input [id]="'m-' + m.key" type="number" inputmode="decimal" step="0.1" min="15" max="250"
-                    [name]="'m_' + m.key" [(ngModel)]="q.measurements[m.key]" placeholder="0" />
-                  <span>cm</span>
+                  <input [id]="'qm-' + m.key" class="inpt" type="number" inputmode="decimal" step="0.1" min="15" max="250"
+                         [formControlName]="m.key" placeholder="0"
+                         [attr.aria-invalid]="!!err('qm-' + m.key)" [attr.aria-describedby]="err('qm-' + m.key) ? 'qm-' + m.key + '-e' : null" />
+                  <span aria-hidden="true">cm</span>
                 </div>
+                @if (err('qm-' + m.key); as e) { <small class="err" [id]="'qm-' + m.key + '-e'">{{ e }}</small> }
               </div>
             }
           </div>
         } @else if (st.kind === 'section') {
-          @if (st.section.hint) { <p class="section-hint"><mat-icon>info</mat-icon> {{ st.section.hint }}</p> }
-          @for (question of st.section.questions; track question.id) {
-            <div class="field q-field">
-              <label [for]="'q-' + question.id">{{ question.label }}@if (question.goal) { <span class="req">*</span> }</label>
-              @if (question.hint) { <span class="hint">{{ question.hint }}</span> }
-              @if (question.type === 'SCALE') {
-                <div class="scale" role="radiogroup" [attr.aria-label]="question.label">
-                  @for (n of scale; track n) {
-                    <button type="button" class="chip" role="radio" [class.on]="isScale(question.id, n)"
-                      [attr.aria-checked]="isScale(question.id, n)" (click)="setScale(question.id, n)">{{ n }}</button>
-                  }
-                </div>
-              } @else if (question.type === 'TEXTAREA') {
-                <textarea [id]="'q-' + question.id" [name]="question.id" rows="3" maxlength="2000" [(ngModel)]="q.answers[question.id]"></textarea>
-              } @else {
-                <input [id]="'q-' + question.id" [name]="question.id" maxlength="2000" [(ngModel)]="q.answers[question.id]" />
-              }
-            </div>
+          @if (st.section.hint) {
+            <p class="note lead-note"><mat-icon aria-hidden="true">info</mat-icon><span>{{ st.section.hint }}</span></p>
           }
-        } @else {
-          @if (template()?.photos) {
-            <fieldset class="group">
-              <legend>Material fotográfico <span class="opt">(recomendado)</span></legend>
-              <p class="section-hint"><mat-icon>photo_camera</mat-icon> {{ template()?.photosHint }}</p>
-              <div class="q-photos">
-                @for (p of photos(); track p.url; let i = $index) {
-                  <div class="q-thumb">
-                    <img [src]="p.url" [alt]="'Foto ' + (i + 1)" />
-                    <button type="button" class="q-del" (click)="removePhoto(i)" aria-label="Quitar foto"><mat-icon>close</mat-icon></button>
+          <div formGroupName="answers">
+            @for (q of st.section.questions; track q.id) {
+              <div class="qf">
+                @if (q.type === 'SCALE') {
+                  <span class="ql" [id]="'qa-' + q.id + '-l'">{{ q.label }}</span>
+                  @if (q.hint) { <small class="hint" [id]="'qa-' + q.id + '-h'">{{ q.hint }}</small> }
+                  <div class="scale" role="radiogroup" [attr.aria-labelledby]="'qa-' + q.id + '-l'"
+                       [attr.aria-describedby]="q.hint ? 'qa-' + q.id + '-h' : null">
+                    @for (n of scale; track n) {
+                      <label class="sc" [class.on]="value().answers[q.id] === '' + n">
+                        <input type="radio" [formControlName]="q.id" [value]="'' + n" [attr.id]="n === 1 ? 'qa-' + q.id : null" />
+                        <span>{{ n }}</span>
+                      </label>
+                    }
                   </div>
+                } @else {
+                  <label class="ql" [for]="'qa-' + q.id">{{ q.label }}@if (q.goal) {<span class="req" aria-hidden="true">*</span>}</label>
+                  @if (q.hint) { <small class="hint" [id]="'qa-' + q.id + '-h'">{{ q.hint }}</small> }
+                  @if (q.type === 'TEXTAREA') {
+                    <textarea [id]="'qa-' + q.id" class="ta" rows="3" [attr.maxlength]="answerMax" [formControlName]="q.id"
+                              [attr.aria-required]="q.goal || null" [attr.aria-invalid]="!!err('qa-' + q.id)"
+                              [attr.aria-describedby]="err('qa-' + q.id) ? 'qa-' + q.id + '-e' : q.hint ? 'qa-' + q.id + '-h' : null"></textarea>
+                  } @else {
+                    <input [id]="'qa-' + q.id" class="inpt" [attr.maxlength]="answerMax" [formControlName]="q.id"
+                           [attr.aria-required]="q.goal || null" [attr.aria-invalid]="!!err('qa-' + q.id)"
+                           [attr.aria-describedby]="err('qa-' + q.id) ? 'qa-' + q.id + '-e' : q.hint ? 'qa-' + q.id + '-h' : null" />
+                  }
+                  @if (err('qa-' + q.id); as e) { <small class="err" [id]="'qa-' + q.id + '-e'">{{ e }}</small> }
                 }
-                @if (photos().length < maxPhotos) {
-                  <label class="q-add" [class.busy]="preparing()">
-                    <mat-icon>{{ preparing() ? 'hourglass_top' : 'add_a_photo' }}</mat-icon>
-                    <span>{{ preparing() ? 'Preparando…' : 'Añadir fotos' }}</span>
-                    <input type="file" accept="image/*" multiple (change)="onPhotos($event)" hidden />
+              </div>
+            }
+          </div>
+        } @else {
+          @if (template()!.photos) {
+            <div class="sec"><span id="qp-photos-l">Tus fotos de inicio</span><small>recomendado · {{ photos().length }} de {{ maxPhotos }}</small></div>
+            <ul class="slots" aria-labelledby="qp-photos-l">
+              @for (s of slots; track s.pose) {
+                <li>
+                  @if (photoFor(s.pose); as p) {
+                    <div class="slot full">
+                      <img [src]="p.url" [alt]="'Foto: ' + s.label" />
+                      <span class="tag">{{ s.label }}</span>
+                      <span class="ok" aria-hidden="true"><mat-icon>check</mat-icon></span>
+                      <button type="button" class="del" (click)="removePhoto(p)" [attr.aria-label]="'Quitar la foto: ' + s.label" title="Quitar">
+                        <mat-icon aria-hidden="true">close</mat-icon>
+                      </button>
+                    </div>
+                  } @else {
+                    <label class="slot add guided" [class.busy]="preparing() === s.pose">
+                      <input [id]="'qp-add-' + s.pose" class="sr" type="file" accept="image/*" [disabled]="!!preparing()"
+                             (change)="addPhotos($event, s.pose)" [attr.aria-label]="'Añadir foto: ' + s.label" />
+                      <mat-icon aria-hidden="true">{{ preparing() === s.pose ? 'hourglass_top' : 'add_a_photo' }}</mat-icon>
+                      <span>{{ preparing() === s.pose ? 'Preparando…' : s.label }}</span>
+                    </label>
+                  }
+                </li>
+              }
+              @for (p of extras(); track p.url; let i = $index) {
+                <li>
+                  <div class="slot full">
+                    <img [src]="p.url" [alt]="'Foto: otra ' + (i + 1)" />
+                    <span class="tag">Otra</span>
+                    <span class="ok" aria-hidden="true"><mat-icon>check</mat-icon></span>
+                    <button type="button" class="del" (click)="removePhoto(p)" [attr.aria-label]="'Quitar la foto: otra ' + (i + 1)" title="Quitar">
+                      <mat-icon aria-hidden="true">close</mat-icon>
+                    </button>
+                  </div>
+                </li>
+              }
+              @if (extras().length < maxExtras) {
+                <li>
+                  <label class="slot add other" [class.busy]="preparing() === 'OTHER'">
+                    <input id="qp-add-OTHER" class="sr" type="file" accept="image/*" multiple [disabled]="!!preparing()"
+                           (change)="addPhotos($event, 'OTHER')" aria-label="Añadir otra foto (opcional)" />
+                    <mat-icon aria-hidden="true">{{ preparing() === 'OTHER' ? 'hourglass_top' : 'add_photo_alternate' }}</mat-icon>
+                    @if (preparing() === 'OTHER') { <span>Preparando…</span> } @else { <span>Otra<br />(opcional)</span> }
+                  </label>
+                </li>
+              }
+            </ul>
+            <p class="note photo-note">
+              <mat-icon aria-hidden="true">photo_camera</mat-icon>
+              <span>{{ template()!.photosHint || 'De cuerpo entero, con buena luz y ropa ajustada. Solo las verá Adri.' }}
+                <small>Las fotos no se guardan en el borrador: si cierras la página, tendrás que añadirlas otra vez.</small></span>
+            </p>
+            @if (photoErrors().length) {
+              <div class="alert error box-gap" role="alert"><mat-icon>error</mat-icon>
+                <ul class="errs">@for (e of photoErrors(); track e) { <li>{{ e }}</li> }</ul></div>
+            }
+          }
+
+          @if (plans().length) {
+            <div class="sec" id="qp-plan-l"><span>¿Qué plan te interesa?</span></div>
+            <div class="plans" role="radiogroup" aria-labelledby="qp-plan-l">
+              @for (p of plans(); track p.id) {
+                <label class="pq" [class.on]="value().planId === p.id">
+                  <input type="radio" formControlName="planId" [value]="p.id" />
+                  <span class="pq-t"><b>{{ p.name }}</b><span class="s">{{ reviewLabel(p) }}</span></span>
+                </label>
+              }
+              <label class="pq" [class.on]="value().planId === null">
+                <input type="radio" formControlName="planId" [value]="null" />
+                <span class="pq-t"><b>Aún no lo sé</b><span class="s">Adri te recomendará uno</span></span>
+              </label>
+            </div>
+            @if (periods().length) {
+              <div class="per" role="radiogroup" aria-label="¿Cómo prefieres pagar?" [style.--n]="periods().length">
+                @for (pp of periods(); track pp.period) {
+                  <label class="pp" [class.on]="value().billingPeriod === pp.period">
+                    <input type="radio" formControlName="billingPeriod" [value]="pp.period" />
+                    <small>{{ periodLabel[pp.period] }}</small>
+                    <b>{{ pp.price | number: digits(pp.price) }}&nbsp;€</b>
+                    @if (pp.period === 'MONTHLY') {
+                      <em class="plain">al mes</em>
+                    } @else if (pp.savingPercent > 0) {
+                      <em>−{{ pp.savingPercent | number: '1.0-1' }}&nbsp;%</em>
+                    } @else {
+                      <em class="plain">{{ pp.months }} meses</em>
+                    }
                   </label>
                 }
               </div>
-            </fieldset>
+            }
           }
-          <fieldset class="group">
-            <legend>¿Qué plan te interesa?</legend>
-            <div class="plan-cards">
-              @for (p of plans(); track p.id) {
-                <button type="button" class="plan-card" [class.on]="q.planId === p.id" [attr.aria-pressed]="q.planId === p.id" (click)="q.planId = p.id; saveDraft()">
-                  <strong>{{ p.name }}</strong>
-                  <span>desde {{ p.monthlyPrice | number: '1.0-2' }} €/mes</span>
-                </button>
-              }
-              <button type="button" class="plan-card" [class.on]="!q.planId" (click)="q.planId = null; saveDraft()">
-                <strong>Aún no lo sé</strong><span>Adri te recomendará uno</span>
-              </button>
-            </div>
-          </fieldset>
-          @if (selectedPlan(); as plan) {
-            <fieldset class="group">
-              <legend>¿Cómo prefieres pagar?</legend>
-              <div class="cards periods">
-                @for (pp of periodsOf(plan); track pp.period) {
-                  <button type="button" class="opt-card" [class.on]="q.billingPeriod === pp.period" (click)="q.billingPeriod = pp.period; saveDraft()">
-                    <strong>{{ periodLabel[pp.period] }}</strong>
-                    <span>{{ pp.price | number: '1.0-2' }} €@if (pp.savingPercent > 0) { · ahorras {{ pp.savingPercent }} % }</span>
-                  </button>
-                }
-              </div>
-            </fieldset>
-          }
-          <label class="check">
-            <input type="checkbox" name="healthConsent" [(ngModel)]="q.healthConsent" />
-            <span>Doy mi consentimiento expreso para que AdriFitt trate mis datos de salud con el único fin de valorar mi
-              solicitud y preparar mi plan. Puedo pedir que se borren en cualquier momento.</span>
+
+          <label class="consent" [class.bad]="!!err('qp-consent')">
+            <input id="qp-consent" class="sr" type="checkbox" formControlName="healthConsent"
+                   [attr.aria-invalid]="!!err('qp-consent')" [attr.aria-describedby]="err('qp-consent') ? 'qp-consent-e' : null" />
+            <span class="cb" aria-hidden="true"><mat-icon>check</mat-icon></span>
+            <span>Doy mi consentimiento expreso para que AdriFitt trate mis datos de salud solo para valorar mi solicitud y
+              preparar mi plan. Puedo pedir que se borren cuando quiera.</span>
           </label>
-          @if (template()?.closing) { <p class="closing">{{ template()?.closing }}</p> }
+          @if (err('qp-consent'); as e) { <small class="err" id="qp-consent-e">{{ e }}</small> }
+
+          <div class="sec"><span id="qp-rev-l">Revisa antes de enviar</span><small>toca para editar</small></div>
+          <ul class="rev" aria-labelledby="qp-rev-l">
+            @for (s of steps(); track $index) {
+              @if (s.kind !== 'final') {
+                <li>
+                  <button type="button" [class.bad]="!stepOk($index)" (click)="edit($index)"
+                          [attr.aria-label]="s.title + (stepOk($index) ? ': completo. Editar' : ': falta algo. Corregir')">
+                    <mat-icon aria-hidden="true">{{ stepOk($index) ? 'check_circle' : 'warning' }}</mat-icon>{{ s.title }}
+                  </button>
+                </li>
+              }
+            }
+          </ul>
+
+          @if (template()!.closing) { <p class="closing">{{ template()!.closing }}</p> }
+          @if (serverError()) {
+            <div class="alert error box-gap" role="alert"><mat-icon>error</mat-icon><span>{{ serverError() }}</span></div>
+          }
         }
       }
 
-      @if (errors().length) {
-        <div class="alert error" role="alert"><mat-icon>error</mat-icon>
-          <ul class="errs">@for (e of errors(); track e) { <li>{{ e }}</li> }</ul></div>
-      }
-
-      <div class="nav-buttons">
-        @if (step() > 0) {
-          <button type="button" class="btn btn-outline" (click)="back()"><mat-icon>arrow_back</mat-icon> Atrás</button>
-        }
-        <span class="grow"></span>
-        @if (step() < steps().length - 1) {
-          <button type="submit" class="btn btn-primary">Siguiente <mat-icon>arrow_forward</mat-icon></button>
-        } @else {
-          <button type="submit" class="btn btn-primary" [disabled]="sending() || preparing()">
-            @if (sending()) { Enviando… } @else { Enviar cuestionario <mat-icon>send</mat-icon> }
+      <div class="bar">
+        <div class="bar-in">
+          @if (step() > 0) {
+            <button type="button" class="back" (click)="back()" aria-label="Atrás" title="Atrás" [disabled]="sending()">
+              <mat-icon aria-hidden="true">arrow_back</mat-icon>
+            </button>
+          }
+          <button type="submit" class="next" [disabled]="sending() || (isLast() && !!preparing())">
+            @if (!isLast()) {
+              @if (returnToReview()) {
+                Volver a revisar <mat-icon aria-hidden="true">fact_check</mat-icon>
+              } @else {
+                Siguiente <mat-icon aria-hidden="true">arrow_forward</mat-icon>
+              }
+            } @else if (sending()) {
+              Enviando…
+            } @else {
+              Enviar cuestionario <mat-icon aria-hidden="true">send</mat-icon>
+            }
           </button>
-        }
+        </div>
       </div>
-      <p class="saved"><mat-icon>cloud_done</mat-icon> Tus respuestas (no las fotos) se guardan en este dispositivo mientras rellenas.</p>
     </form>
-  }
-</app-public-frame>
+  </main>
+}

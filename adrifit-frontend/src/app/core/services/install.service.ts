@@ -28,6 +28,21 @@ export class InstallService {
   /** Instagram/Facebook/TikTok built-in browsers cannot install apps: the user must open the link in the real browser. */
   readonly inAppBrowser = /Instagram|FBAN|FBAV|FB_IAB|TikTok|musical_ly|Line\//i.test(this.ua);
   readonly isMobile = this.platform !== 'desktop';
+  /** "iPhone", "iPad", "Android" or "ordenador". */
+  readonly deviceName = this.detectDevice();
+  /** Browser in use (Safari, Chrome…) or, inside another app, that app (Instagram…). Null when unknown. */
+  readonly browserName = this.detectBrowser();
+  /** What the download page says it detected: "iPhone con Safari", "Android dentro de Instagram"… */
+  readonly detectedLabel = !this.browserName
+    ? this.deviceName
+    : `${this.deviceName} ${this.inAppBrowser ? 'dentro de' : 'con'} ${this.browserName}`;
+  /**
+   * Safari's major version on iPhone/iPad (Safari 26 = iOS 26, whose compact bar hides Compartir
+   * inside "⋯"). Null in other browsers. iOS 26 freezes the OS number in the user agent, not this one.
+   */
+  readonly iosSafariVersion: number | null = this.platform === 'ios' && this.iosBrowser === 'safari' && !this.inAppBrowser
+    ? Number(/Version\/(\d+)/.exec(this.ua)?.[1] ?? 0) || null
+    : null;
 
   readonly installed = signal(this.detectStandalone());
   // iOS has no install API (any event there would come from an emulator): always use the steps.
@@ -75,6 +90,33 @@ export class InstallService {
     if (/iPhone|iPad|iPod/.test(this.ua) || (/Macintosh/.test(this.ua) && (nav?.maxTouchPoints ?? 0) > 1)) return 'ios';
     if (/Android/.test(this.ua)) return 'android';
     return 'desktop';
+  }
+
+  private detectDevice(): string {
+    if (this.platform === 'ios') return /iPhone|iPod/.test(this.ua) ? 'iPhone' : 'iPad';
+    return this.platform === 'android' ? 'Android' : 'ordenador';
+  }
+
+  private detectBrowser(): string | null {
+    const ua = this.ua;
+    if (/Instagram/i.test(ua)) return 'Instagram';
+    if (/FBAN|FBAV|FB_IAB/.test(ua)) return 'Facebook';
+    if (/TikTok|musical_ly/i.test(ua)) return 'TikTok';
+    if (/Line\//i.test(ua)) return 'LINE';
+    if (this.platform === 'ios') {
+      if (/CriOS/.test(ua)) return 'Chrome';
+      if (/FxiOS/.test(ua)) return 'Firefox';
+      if (/EdgiOS/.test(ua)) return 'Edge';
+      if (/OPiOS/.test(ua)) return 'Opera';
+      return 'Safari';
+    }
+    if (/SamsungBrowser/.test(ua)) return 'Samsung Internet';
+    if (/Edg(A|e)?\//.test(ua)) return 'Edge';
+    if (/OPR\/|Opera/.test(ua)) return 'Opera';
+    if (/Firefox\//.test(ua)) return 'Firefox';
+    if (/Chrome\//.test(ua)) return 'Chrome';
+    if (/Safari\//.test(ua)) return 'Safari';
+    return null;
   }
 
   private detectStandalone(): boolean {

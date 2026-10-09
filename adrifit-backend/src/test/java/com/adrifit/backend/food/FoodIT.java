@@ -382,6 +382,46 @@ class FoodIT extends AbstractIntegrationTest {
         assertThat(((Number) res.getBody().get("products")).intValue()).isEqualTo(SAMPLE_PRODUCTS);
     }
 
+    @Test
+    void datasetInfo_givesTheRealSizeOfTheZip_andTheChainsWithMostProducts() {
+        Map<String, Object> info = get("/api/public/foods/dataset/info", null).getBody();
+        byte[] zip = rest.exchange("/api/public/foods/dataset", HttpMethod.GET, new HttpEntity<>(new HttpHeaders()), byte[].class).getBody();
+        assertThat(((Number) info.get("sizeBytes")).longValue()).isEqualTo(zip.length);
+
+        // Same counts as /api/foods/supermarkets (only for the trainer), most first, ties alphabetically:
+        // Mercadona 7, Carrefour 3, then Alcampo, Dia, Eroski and Lidl with 2 (Lidl is the 6th).
+        List<Map<String, Object>> top = (List<Map<String, Object>>) info.get("topSupermarkets");
+        assertThat(top).extracting(m -> m.get("name")).containsExactly("Mercadona", "Carrefour", "Alcampo", "Dia", "Eroski");
+        assertThat(top).extracting(m -> ((Number) m.get("products")).intValue()).containsExactly(7, 3, 2, 2, 2);
+    }
+
+    @Test
+    void sample_isPublic_realRowsWrittenAsInTheFile_withOneLabelToReviewLast() throws IOException {
+        ResponseEntity<Map<String, Object>> res = get("/api/public/foods/sample?limit=4", null);
+        assertThat(res.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat((List<String>) res.getBody().get("columns")).isEqualTo(FoodCsv.HEADER);
+        List<List<String>> rows = (List<List<String>>) res.getBody().get("rows");
+        // One product per everyday food, with brand, chain and size (no yogurt or egg whites in the test file;
+        // "Pechuga de pollo" before "... finas lonchas": the narrowest), then the label to check.
+        assertThat(rows).containsExactly(
+                List.of("Copos de avena", "Hacendado", "Mercadona", "500 g", "372", "13,5", "58,7", "7", ""),
+                List.of("Pechuga de pollo", "Hacendado", "Mercadona", "500 g", "104", "21,5", "1", "1,5", ""),
+                List.of("Arroz largo", "Hacendado", "Mercadona", "1 kg", "350", "7", "77", "0,9", ""),
+                List.of("Galletas María", "Fontaneda", "Dia", "800 g", "440", "7", "72", "14", "si"));
+        // They are rows of the file people download, written the same way.
+        String csv = unzip(rest.exchange("/api/public/foods/dataset", HttpMethod.GET, new HttpEntity<>(new HttpHeaders()), byte[].class)
+                .getBody()).get("alimentos_espana.csv");
+        rows.forEach(row -> assertThat(csv).contains(FoodCsv.line(row)));
+
+        // Default 4; at most 8 (here the 5 complete everyday products + the one to check); one row = no label to check.
+        assertThat((List<?>) get("/api/public/foods/sample", null).getBody().get("rows")).hasSize(4);
+        List<List<String>> all = (List<List<String>>) get("/api/public/foods/sample?limit=50", null).getBody().get("rows");
+        assertThat(all).extracting(r -> r.get(0))
+                .containsExactly("Copos de avena", "Pechuga de pollo", "Arroz largo", "Leche entera", "Huevos frescos L", "Galletas María");
+        assertThat((List<List<String>>) get("/api/public/foods/sample?limit=1", null).getBody().get("rows"))
+                .extracting(r -> r.get(0)).containsExactly("Copos de avena");
+    }
+
     // ── helpers ──────────────────────────────────────────────────────────
 
     private static Map<String, String> unzip(byte[] zip) throws IOException {

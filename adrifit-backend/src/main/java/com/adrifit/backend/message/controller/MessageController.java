@@ -1,11 +1,13 @@
 package com.adrifit.backend.message.controller;
 
+import com.adrifit.backend.message.dto.MessageDtos.ClientContextResponse;
 import com.adrifit.backend.message.dto.MessageDtos.ConversationResponse;
 import com.adrifit.backend.message.dto.MessageDtos.ConversationSummary;
 import com.adrifit.backend.message.dto.MessageDtos.MessageResponse;
 import com.adrifit.backend.message.dto.MessageDtos.MyConversationResponse;
 import com.adrifit.backend.message.dto.MessageDtos.SendMessageRequest;
 import com.adrifit.backend.message.dto.MessageDtos.UnreadCountResponse;
+import com.adrifit.backend.message.service.ClientChatContextService;
 import com.adrifit.backend.message.service.MessageService;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -24,9 +26,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class MessageController {
 
     private final MessageService messageService;
+    private final ClientChatContextService contextService;
 
-    public MessageController(MessageService messageService) {
+    public MessageController(MessageService messageService, ClientChatContextService contextService) {
         this.messageService = messageService;
+        this.contextService = contextService;
     }
 
     // ── Client ──────────────────────────────────────────────────────────────
@@ -81,6 +85,13 @@ public class MessageController {
     public ResponseEntity<MessageResponse> sendToClient(@PathVariable Long clientId,
                                                         @Valid @RequestBody SendMessageRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(messageService.sendToClient(clientId, request.content()));
+    }
+
+    /** Side panel of the chat: plan, last workout, adherence, next review, latest check-in, note. */
+    @GetMapping("/clients/{clientId}/context")
+    @PreAuthorize("hasRole('TRAINER')")
+    public ResponseEntity<ClientContextResponse> context(@PathVariable Long clientId) {
+        return ResponseEntity.ok(contextService.contextOf(clientId));
     }
 
     @PostMapping("/clients/{clientId}/read")

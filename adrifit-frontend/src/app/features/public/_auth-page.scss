@@ -1,0 +1,146 @@
+/* Pieces shared by the account pages in app-auth-shell (mockups 55-57). Tokens only (light and dark). */
+.sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.accent { color: var(--brand); }
+
+/* Big round-cornered icon above the title */
+.heroic {
+  width: 64px; height: 64px; border-radius: 22px; flex: none; display: grid; place-items: center;
+  background: var(--brand-gradient); color: var(--on-dark-1); box-shadow: var(--brand-glow);
+}
+.heroic mat-icon { font-size: 32px; width: 32px; height: 32px; }
+.heroic.ok {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--success) 72%, var(--on-dark-1)), var(--success));
+  box-shadow: 0 10px 30px -8px color-mix(in srgb, var(--success) 55%, transparent);
+}
+
+h1 { margin: 18px 0 0; font: 800 27px/1.12 'Sora', sans-serif; letter-spacing: -.035em; color: var(--text); }
+/* Titles get the focus by code (tabindex="-1") so screen readers read them: no ring around them */
+h1:focus, h1:focus-visible { outline: none; box-shadow: none; }
+.lead { margin: 8px 0 0; font-size: 14.5px; line-height: 1.5; color: var(--text-muted); }
+.lead b { color: var(--text); overflow-wrap: anywhere; }
+
+/* Field: label, then a box with an icon and the input */
+.fld label { display: block; margin-bottom: 6px; font-size: 12.5px; line-height: 16px; font-weight: 600; color: var(--text-muted); }
+.box {
+  position: relative; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 14px;
+  border-radius: 14px; border: 1px solid var(--border); background: var(--surface); box-shadow: var(--shadow-xs);
+  transition: border-color .2s, box-shadow .2s;
+}
+.box:hover { border-color: var(--border-strong); }
+.box:focus-within { border-color: var(--brand-400); box-shadow: var(--ring); }
+.box.bad { border-color: var(--danger); }
+.box.bad:focus-within { box-shadow: 0 0 0 4px color-mix(in srgb, var(--danger) 16%, transparent); }
+.box > mat-icon { flex: none; font-size: 20px; width: 20px; height: 20px; color: var(--text-subtle); transition: color .2s; }
+.box:focus-within > mat-icon { color: var(--brand); }
+.box input {
+  flex: 1; min-width: 0; height: 46px; padding: 0; border: 0; outline: 0; background: transparent;
+  font: inherit; font-size: 15px; color: var(--text);
+}
+.box input::placeholder { color: var(--text-subtle); }
+/* 16 px on touch screens: below that iOS zooms into the field when it gets the focus */
+@media (pointer: coarse) { .box input { font-size: 16px; } }
+.box input:focus-visible { box-shadow: none; }
+.box input:-webkit-autofill { -webkit-box-shadow: 0 0 0 40px var(--surface) inset; -webkit-text-fill-color: var(--text); caret-color: var(--text); }
+.fld .err { display: flex; align-items: flex-start; gap: 5px; margin: 6px 0 0; font-size: 12.5px; line-height: 1.4; }
+.fld .err mat-icon { flex: none; font-size: 15px; width: 15px; height: 15px; margin-top: 1px; }
+
+/* Small grey line with an icon */
+.note { display: flex; align-items: flex-start; gap: 8px; margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--text-muted); }
+.note > mat-icon { flex: none; font-size: 17px; width: 17px; height: 17px; color: var(--text-subtle); }
+
+/* Errors from the server */
+.note-box {
+  display: flex; align-items: flex-start; gap: 10px; padding: 11px 14px; border-radius: 14px;
+  font-size: 13.5px; font-weight: 500; line-height: 1.45;
+}
+.note-box mat-icon { flex: none; font-size: 19px; width: 19px; height: 19px; }
+.note-box.error { background: var(--danger-bg); color: var(--danger-fg); }
+
+/* Main action (orange) and secondary one (white) */
+.big {
+  width: 100%; min-height: 54px; border-radius: 17px; font-size: 16px; font-weight: 700; white-space: normal; text-align: center;
+  box-shadow: var(--brand-glow);
+}
+.big mat-icon { font-size: 21px; width: 21px; height: 21px; }
+.ghost {
+  width: 100%; min-height: 50px; padding: 8px 16px; border-radius: 16px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; gap: 8px; text-align: center;
+  border: 1px solid var(--border); background: var(--surface); color: var(--text);
+  font: 600 15px/1.25 'Inter', sans-serif; transition: border-color .2s, background .2s, transform .15s var(--ease);
+}
+.ghost:hover { border-color: var(--border-strong); background: var(--surface-2); }
+.ghost:active { transform: scale(.99); }
+.ghost:disabled { opacity: .7; cursor: progress; }
+.ghost mat-icon { flex: none; font-size: 22px; width: 22px; height: 22px; }
+.big:focus-visible, .ghost:focus-visible { box-shadow: var(--ring); }
+
+/* Orange text link with a 44 px tall tap area */
+.linkc {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 44px; padding: 0 6px;
+  font-size: 13.5px; font-weight: 600; color: var(--brand-fg); border-radius: 10px;
+}
+.linkc:hover { text-decoration: underline; }
+.linkc mat-icon { font-size: 18px; width: 18px; height: 18px; }
+
+.spinner {
+  width: 16px; height: 16px; border-radius: 50%; flex: none;
+  border: 2px solid color-mix(in srgb, var(--on-dark-1) 40%, transparent); border-top-color: var(--on-dark-1);
+  animation: spin .7s linear infinite;
+}
+.ghost .spinner { border-color: var(--ink-150); border-top-color: var(--brand); }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ─── Choosing a password from an e-mail link (restablecer 56, activar 57) ─── */
+
+/* Username box (56 adds a copy button) */
+.userbox {
+  display: flex; align-items: center; gap: 12px; margin-top: 16px; padding: 12px 14px;
+  border-radius: 16px; background: var(--ink-100);
+}
+.userbox .ic {
+  flex: none; width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center;
+  background: var(--surface); color: var(--brand);
+}
+.userbox .ic mat-icon { font-size: 22px; width: 22px; height: 22px; }
+.who { flex: 1; min-width: 0; }
+.who small { display: block; font-size: 11.5px; line-height: 1.3; font-weight: 600; color: var(--text-subtle); }
+.who b { display: block; font-size: 15px; line-height: 1.35; color: var(--text); overflow-wrap: anywhere; }
+
+/* Bigger dots in the password fields, as in the mockup */
+.box input[type='password']:not(:placeholder-shown) { letter-spacing: 2px; }
+.box.ok { border-color: color-mix(in srgb, var(--success) 45%, var(--border)); }
+.box.ok:focus-within { border-color: var(--success); box-shadow: 0 0 0 4px color-mix(in srgb, var(--success) 14%, transparent); }
+.box.ok > mat-icon, .box.ok:focus-within > mat-icon { color: var(--text-subtle); }
+.eye {
+  flex: none; width: 44px; height: 44px; margin-right: -10px; border: 0; border-radius: 12px; cursor: pointer;
+  display: grid; place-items: center; background: transparent; color: var(--text-subtle); transition: color .2s, background .2s;
+}
+.eye:hover { color: var(--text-muted); background: var(--ink-100); }
+.eye:focus-visible { box-shadow: var(--ring); outline: none; }
+.eye mat-icon { font-size: 22px; width: 22px; height: 22px; }
+
+/* Strength: 3 bars (shared/utils/password-strength) */
+.meter { display: flex; gap: 5px; margin-top: 8px; }
+.meter i { flex: 1; height: 5px; border-radius: 5px; background: var(--ink-150); transition: background .2s; }
+.meter[data-level='1'] i:nth-child(1) { background: var(--danger); }
+.meter[data-level='2'] i:nth-child(-n + 2) { background: var(--warning); }
+.meter[data-level='3'] i { background: var(--success); }
+
+/* Rules, ticked while typing */
+.reqs { list-style: none; display: grid; gap: 6px; margin: 10px 0 0; padding: 0; }
+.reqs li { display: flex; align-items: center; gap: 7px; font-size: 12.5px; line-height: 1.35; color: var(--text-muted); }
+.reqs mat-icon { flex: none; font-size: 16px; width: 16px; height: 16px; color: var(--ink-300); transition: color .2s; }
+.reqs .y mat-icon { color: var(--success); }
+
+/* "Las contraseñas coinciden" */
+.match { display: flex; align-items: center; gap: 5px; min-height: 16px; margin: 7px 0 0; font-size: 12.5px; line-height: 1.35; font-weight: 600; }
+.match:empty { margin: 0; min-height: 0; }
+.match[data-state='ok'] { color: var(--success-fg); }
+.match[data-state='bad'], .match[data-state='empty'] { color: var(--danger-fg); }
+.match mat-icon { flex: none; font-size: 16px; width: 16px; height: 16px; }
+
+/* Link that can't be used, or no connection */
+.heroic.muted { background: var(--ink-100); color: var(--text-subtle); box-shadow: none; }
+.state-btn { margin-top: 24px; }
+.back { margin-top: 10px; text-align: center; }
+.linkc:focus-visible { box-shadow: var(--ring); outline: none; }

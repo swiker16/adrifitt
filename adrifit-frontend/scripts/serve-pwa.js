@@ -28,6 +28,9 @@ http.createServer((req, res) => {
       (r) => { res.writeHead(r.statusCode, r.headers); r.pipe(res); }
     );
     upstream.on('error', () => { if (!res.headersSent) res.writeHead(502); res.end(); });
+    // The browser left before the answer ended (e.g. the chat's event stream): close the backend side
+    // too, as nginx does, so the backend sees the disconnection.
+    res.on('close', () => { if (!res.writableFinished) upstream.destroy(); });
     req.pipe(upstream);
     return;
   }

@@ -1,81 +1,127 @@
 <div class="auth">
-  <!-- Brand panel (desktop) -->
+  <!-- Brand panel (computers; hidden under 900 px) -->
   <aside class="brand-panel">
-    <a routerLink="/" class="brand">
-      <img class="logo-img" src="brand/logo-192.png" alt="" width="40" height="40" />
-      <span>Adri<span class="dot">Fitt</span></span>
+    <a routerLink="/" class="brand" aria-label="AdriFitt, inicio">
+      <img src="brand/logo-192.png" alt="" width="38" height="38" />
+      <span>Adri<em>Fitt</em></span>
     </a>
 
-    <div class="brand-copy">
-      <span class="over">Tu área privada</span>
-      <h1>Bienvenido de nuevo a tu <span class="accent">mejor versión.</span></h1>
-      <ul class="points">
-        <li>
-          <span class="point-icon"><mat-icon>fitness_center</mat-icon></span>
-          <div><strong>Registra cada entreno</strong><span>Series, kilos y RIR desde el móvil.</span></div>
-        </li>
-        <li>
-          <span class="point-icon"><mat-icon>event_repeat</mat-icon></span>
-          <div><strong>Revisiones con feedback</strong><span>Tu coach ajusta el plan cada semana.</span></div>
-        </li>
-        <li>
-          <span class="point-icon"><mat-icon>trending_up</mat-icon></span>
-          <div><strong>Mide tu progreso</strong><span>Peso, medidas y fotos siempre contigo.</span></div>
-        </li>
-      </ul>
+    <p class="over">Tu área privada</p>
+    <h2 class="headline">Bienvenido de nuevo a tu <span class="accent">mejor versión.</span></h2>
+    <ul class="points">
+      <li>
+        <span class="point-icon" aria-hidden="true"><mat-icon>fitness_center</mat-icon></span>
+        <div><strong>Registra cada entreno</strong><span>Series, kilos y RIR desde el móvil.</span></div>
+      </li>
+      <li>
+        <span class="point-icon" aria-hidden="true"><mat-icon>event_repeat</mat-icon></span>
+        <div><strong>Revisiones con feedback</strong><span>Tu coach ajusta el plan cada semana.</span></div>
+      </li>
+      <li>
+        <span class="point-icon" aria-hidden="true"><mat-icon>trending_up</mat-icon></span>
+        <div><strong>Mide tu progreso</strong><span>Peso, medidas y fotos siempre contigo.</span></div>
+      </li>
+    </ul>
+
+    <!-- Decorative: what the progress screen looks like (not the user's data). Only where it fits. -->
+    <div class="stage" aria-hidden="true">
+      <div class="mock">
+        <small>Sentadilla · 1RM estimado</small>
+        <div class="mock-v">127,5 kg<em>+12,5 kg</em></div>
+        <div class="bars">
+          <i style="height: 40%"></i><i style="height: 52%"></i><i style="height: 48%"></i>
+          <i style="height: 66%"></i><i style="height: 78%"></i><i class="hi" style="height: 96%"></i>
+        </div>
+      </div>
     </div>
 
     @if (quote(); as q) {
       <figure class="quote">
-        <div class="stars" [attr.aria-label]="q.rating + ' de 5 estrellas'">
+        <div class="stars" role="img" [attr.aria-label]="q.rating + ' de 5 estrellas'">
           @for (s of [1, 2, 3, 4, 5]; track s) {
-            <mat-icon [class.off]="s > q.rating">star</mat-icon>
+            <mat-icon aria-hidden="true" [class.off]="s > q.rating">star</mat-icon>
           }
         </div>
         <blockquote>“{{ q.content }}”</blockquote>
-        <figcaption>{{ q.authorName }}@if (q.planName) { <span> · plan {{ q.planName }}</span> }</figcaption>
+        <figcaption>
+          <span class="av" aria-hidden="true">{{ initials(q.authorName) }}</span>
+          <span><strong>{{ q.authorName }}</strong>@if (q.planName) {<span class="plan"> · plan {{ q.planName }}</span>}</span>
+        </figcaption>
       </figure>
     } @else {
-      <p class="foot">© 2026 AdriFitt · Entrenamiento personal</p>
+      <p class="foot">© {{ year }} AdriFitt · Entrenamiento personal</p>
     }
   </aside>
 
   <!-- Form -->
   <main class="form-panel">
-    <app-theme-toggle variant="icon" class="theme-corner" />
-    <div class="mobile-head">
-      <a routerLink="/" class="brand">
-        <img class="logo-img" src="brand/logo-192.png" alt="" width="40" height="40" />
-        <span>Adri<span class="dot">Fitt</span></span>
+    <header class="top">
+      <a routerLink="/" class="back"><mat-icon aria-hidden="true">arrow_back</mat-icon>Volver al inicio</a>
+      <a routerLink="/" class="brand m-brand" aria-label="AdriFitt, inicio">
+        <img src="brand/logo-96.png" alt="" width="30" height="30" />
+        <span>Adri<em>Fitt</em></span>
       </a>
-    </div>
+      <app-theme-toggle variant="icon" class="theme" />
+    </header>
 
     <div class="form-card">
-      <a routerLink="/" class="back"><mat-icon>arrow_back</mat-icon> Volver al inicio</a>
-      <h2>Iniciar sesión</h2>
-      <p class="subtitle">Introduce tus credenciales para acceder.</p>
+      <h1>Iniciar sesión</h1>
+      <p class="sub">{{ subtitle }}</p>
 
       @if (error()) {
-        <div class="alert error" role="alert"><mat-icon>error</mat-icon> {{ error() }}</div>
+        <div class="note-box error" role="alert"><mat-icon aria-hidden="true">error_outline</mat-icon><span>{{ error() }}</span></div>
       } @else if (expired) {
-        <div class="alert info" role="status"><mat-icon>schedule</mat-icon> Tu sesión ha caducado. Vuelve a iniciar sesión para continuar.</div>
+        <div class="note-box info" role="status"><mat-icon aria-hidden="true">schedule</mat-icon><span>Tu sesión ha caducado. Vuelve a entrar para continuar.</span></div>
       }
 
-      <form [formGroup]="form" (ngSubmit)="submit()">
-        <div class="field">
+      @if (passkeySupported) {
+        <button type="button" class="pk" (click)="signInWithPasskey()" [disabled]="passkeyLoading()" [attr.aria-busy]="passkeyLoading()">
+          <mat-icon aria-hidden="true">fingerprint</mat-icon>
+          <span>{{ passkeyLoading() ? 'Esperando a tu dispositivo…' : 'Entrar con ' + biometric }}</span>
+        </button>
+        <div class="or"><span>o con tu usuario</span></div>
+      }
+
+      <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+        <div class="fld">
           <label for="login-username">Usuario</label>
-          <div class="input-wrap">
+          <div class="box" [class.bad]="form.controls.username.touched && form.controls.username.invalid">
             <mat-icon aria-hidden="true">person</mat-icon>
-            <input id="login-username" type="text" formControlName="username" placeholder="Tu usuario" autocomplete="username webauthn" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" />
+            <input
+              id="login-username"
+              type="text"
+              formControlName="username"
+              placeholder="Tu usuario"
+              autocomplete="username webauthn"
+              autocapitalize="none"
+              autocorrect="off"
+              spellcheck="false"
+              enterkeyhint="next"
+              [attr.aria-invalid]="form.controls.username.touched && form.controls.username.invalid"
+              [attr.aria-describedby]="(form.controls.username.touched && form.controls.username.invalid ? 'login-username-err ' : '') + (autofill() ? 'login-username-help' : '') || null"
+            />
+            @if (autofill() && passkeyOnDevice()) {
+              <span class="kp" aria-hidden="true"><mat-icon>key</mat-icon>Clave<span class="long"> de acceso</span> guardada</span>
+            }
           </div>
           @if (form.controls.username.touched && form.controls.username.invalid) {
-            <small class="err">El usuario es obligatorio.</small>
+            <small class="err" id="login-username-err">El usuario es obligatorio.</small>
+          }
+          @if (autofill()) {
+            <p class="help" id="login-username-help">
+              <mat-icon aria-hidden="true">info</mat-icon>
+              @if (passkeyOnDevice()) {
+                <span>Elige tu clave de acceso en la sugerencia y entras sin contraseña.</span>
+              } @else {
+                <span>¿Tienes clave de acceso? Elígela en las sugerencias de este campo y entras sin contraseña.</span>
+              }
+            </p>
           }
         </div>
 
-        <div class="field">
+        <div class="fld pw">
           <label for="login-password">Contraseña</label>
-          <div class="input-wrap with-toggle">
+          <div class="box" [class.bad]="form.controls.password.touched && form.controls.password.invalid">
             <mat-icon aria-hidden="true">lock</mat-icon>
             <input
               id="login-password"
@@ -84,35 +130,48 @@
               placeholder="••••••••"
               autocomplete="current-password"
               enterkeyhint="go"
+              [attr.aria-invalid]="form.controls.password.touched && form.controls.password.invalid"
+              [attr.aria-describedby]="form.controls.password.touched && form.controls.password.invalid ? 'login-password-err' : null"
             />
-            <button type="button" class="toggle" (click)="togglePassword()" [attr.aria-label]="showPassword() ? 'Ocultar contraseña' : 'Mostrar contraseña'" [attr.aria-pressed]="showPassword()">
-              <mat-icon>{{ showPassword() ? 'visibility_off' : 'visibility' }}</mat-icon>
+            <button type="button" class="eye" (click)="togglePassword()" [attr.aria-label]="showPassword() ? 'Ocultar contraseña' : 'Mostrar contraseña'" [attr.aria-pressed]="showPassword()">
+              <mat-icon aria-hidden="true">{{ showPassword() ? 'visibility_off' : 'visibility' }}</mat-icon>
             </button>
           </div>
+          <!-- After the field in the tab order, shown on the label's line. -->
+          <a routerLink="/recuperar-contrasena" class="forgot">¿La has olvidado?</a>
           @if (form.controls.password.touched && form.controls.password.invalid) {
-            <small class="err">La contraseña es obligatoria.</small>
+            <small class="err" id="login-password-err">La contraseña es obligatoria.</small>
           }
-          <a routerLink="/recuperar-contrasena" class="forgot">¿Has olvidado tu contraseña?</a>
         </div>
 
-        <button type="submit" class="btn btn-primary btn-lg btn-block" [disabled]="loading()">
-          @if (loading()) { <span class="spinner" aria-hidden="true"></span> Accediendo... } @else { Acceder <mat-icon>arrow_forward</mat-icon> }
+        <button type="submit" class="btn btn-primary go" [disabled]="loading()" [attr.aria-busy]="loading()">
+          @if (loading()) { <span class="spinner" aria-hidden="true"></span> Accediendo… } @else { Acceder <mat-icon aria-hidden="true">arrow_forward</mat-icon> }
         </button>
       </form>
 
-      @if (passkeySupported) {
-        <div class="or"><span>o</span></div>
-        <button type="button" class="btn btn-outline btn-lg btn-block passkey-btn" (click)="signInWithPasskey()" [disabled]="passkeyLoading()">
-          <mat-icon>fingerprint</mat-icon>
-          {{ passkeyLoading() ? 'Esperando a tu dispositivo…' : 'Entrar con ' + biometric }}
-        </button>
+      @if (install.available()) {
+        @if (install.isMobile) {
+          <div class="get-app">
+            <app-install-button variant="outline" [block]="true" [large]="true" label="Descargar la app" />
+          </div>
+        } @else {
+          <a routerLink="/app" class="app-card">
+            <span class="qr">
+              @if (qr(); as src) {
+                <img [src]="src" alt="" width="52" height="52" />
+              } @else {
+                <mat-icon aria-hidden="true">qr_code_2</mat-icon>
+              }
+            </span>
+            <span class="app-txt">
+              <strong>Llévatela en el móvil</strong>
+              <span>Escanea el código con la cámara e instala AdriFitt en 10 segundos.</span>
+            </span>
+          </a>
+        }
       }
 
-      <div class="get-app">
-        <app-install-button variant="outline" [block]="true" label="Descargar la app en el móvil" />
-      </div>
-
-      <p class="hint">¿Aún no eres cliente? <a routerLink="/empezar" class="apply-link">Solicita tu plaza</a> y Adri revisará tu caso.</p>
+      <p class="hint">¿Aún no eres cliente? <a routerLink="/empezar">Solicita tu plaza</a></p>
     </div>
   </main>
 </div>

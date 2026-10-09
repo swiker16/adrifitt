@@ -112,7 +112,18 @@ public final class LeadDtos {
     ) {
     }
 
-    public record ActivationInfo(String firstName, String username, String email) {
+    /** What the "Activar cuenta" page shows before the person chooses a password. */
+    public record ActivationInfo(
+            String firstName,
+            String username,
+            String email,
+            /** Plan of the active subscription ("Tu entrenador · plan Premium"), or null. */
+            String planName,
+            /** MUJER | HOMBRE | OTRO, or null: "¡Bienvenida!" / "¡Bienvenido!" / "¡Bienvenido/a!". */
+            String sex,
+            /** Personal message the trainer wrote when accepting the request (also in the e-mail), or null. */
+            String welcomeMessage
+    ) {
     }
 
     public record ActivateRequest(

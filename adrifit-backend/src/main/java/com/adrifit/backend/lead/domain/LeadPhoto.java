@@ -1,8 +1,11 @@
 package com.adrifit.backend.lead.domain;
 
+import com.adrifit.backend.photo.domain.PhotoPose;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EntityListeners;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -16,7 +19,7 @@ import lombok.Setter;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
-/** Photo sent with the initial questionnaire (front / side / back). */
+/** Photo sent with the initial questionnaire, in its slot (front / side / back / other). */
 @Entity
 @Table(name = "lead_photos")
 @EntityListeners(AuditingEntityListener.class)
@@ -42,6 +45,11 @@ public class LeadPhoto {
 
     @Column(name = "file_size", nullable = false)
     private Long fileSize;
+
+    /** Slot it was sent in (FRONT, SIDE, BACK, OTHER); null for photos sent before the slots existed. */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 10)
+    private PhotoPose pose;
 
     @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)

@@ -2,6 +2,7 @@ package com.adrifit.backend.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.adrifit.backend.auth.service.PasswordResetService;
 import com.adrifit.backend.support.AbstractIntegrationTest;
 import java.util.Map;
 import java.util.regex.Matcher;
@@ -39,6 +40,25 @@ class PasswordResetIT extends AbstractIntegrationTest {
         // Single use.
         assertThat(post("/api/public/password-reset/" + token, Map.of("password", "otra-clave-1"), null).getStatusCode())
                 .isEqualTo(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void theLinkSaysWhenItExpires_soThePageCanCountDownTheMinutesLeft() {
+        createClient(trainerToken(), "caduca", "caduca@mail.com", "vieja-clave-1");
+        java.time.Instant before = java.time.Instant.now();
+        post("/api/public/password-reset", Map.of("emailOrUsername", "caduca"), null);
+        String token = linkToken("caduca@mail.com");
+
+        ResponseEntity<Map<String, Object>> info = get("/api/public/password-reset/" + token, null);
+        assertThat(info.getStatusCode()).isEqualTo(HttpStatus.OK);
+        // An ISO-8601 instant, one hour after the request (PasswordResetService.VALIDITY).
+        java.time.Instant expiresAt = java.time.Instant.parse((String) info.getBody().get("expiresAt"));
+        assertThat(expiresAt).isBetween(before.plus(PasswordResetService.VALIDITY).minusSeconds(5),
+                java.time.Instant.now().plus(PasswordResetService.VALIDITY).plusSeconds(5));
+        // The same moment the server checks against.
+        java.sql.Timestamp stored = jdbc.queryForObject("SELECT reset_expires_at FROM users WHERE username = ?",
+                java.sql.Timestamp.class, "caduca");
+        assertThat(expiresAt.toEpochMilli()).isEqualTo(stored.toInstant().toEpochMilli());
     }
 
     @Test

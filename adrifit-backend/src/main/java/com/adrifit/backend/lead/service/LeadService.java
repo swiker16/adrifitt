@@ -174,8 +174,13 @@ public class LeadService {
                 lead.getLastName(), "OPEN".equals(state) ? templateOf(lead) : null);
     }
 
+    /**
+     * Answers plus the photos ({@code files}) and the slot of each one ({@code poses}, same order:
+     * FRONT, SIDE, BACK or OTHER; missing = OTHER).
+     */
     @Transactional
-    public void submitQuestionnaire(String token, Questionnaire answers, List<org.springframework.web.multipart.MultipartFile> files) {
+    public void submitQuestionnaire(String token, Questionnaire answers, List<org.springframework.web.multipart.MultipartFile> files,
+                                    List<String> poses) {
         Lead lead = byToken(token);
         if (lead == null || lead.getStatus() != LeadStatus.QUESTIONNAIRE_SENT) {
             throw new ResourceNotFoundException("Este cuestionario ya no está disponible");
@@ -187,7 +192,7 @@ public class LeadService {
             throw new BusinessException("El plan elegido no existe");
         }
         Questionnaire clean = questionnaires.validate(templateOf(lead), answers);
-        photos.validate(files);
+        List<LeadPhotoService.Upload> uploads = photos.validate(files, poses);
         lead.setQuestionnaireJson(questionnaires.write(clean));
         if (lead.getSex() == null) {
             lead.setSex(clean.sex());
@@ -197,7 +202,7 @@ public class LeadService {
         lead.setStatus(LeadStatus.QUESTIONNAIRE_COMPLETED);
         // The link stays readable ("ya lo has enviado") until the decision, but accepts no more answers.
         repository.save(lead);
-        photos.store(lead.getId(), files);
+        photos.store(lead.getId(), uploads);
 
         boolean flag = questionnaires.healthFlag(clean);
         emailService.queue(null, lead.getEmail(), lead.fullName(), EmailType.LEAD_RECEIVED, "Cuestionario recibido",

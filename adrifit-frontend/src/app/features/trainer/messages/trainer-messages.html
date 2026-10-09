@@ -1,150 +1,403 @@
-<div class="topbar">
+<div class="topbar" [class.over-chat]="selectedId() !== null">
   <div>
-    <div class="page-title">Mensajes</div>
-    <div class="subtitle">Conversaciones con tus clientes (la mensajería depende del plan de cada cliente)</div>
+    <h1 class="page-title">Mensajes</h1>
+    <div class="subtitle">
+      @if (listLoading()) {
+        Conversaciones con tus clientes
+      } @else {
+        @if (totalUnread() > 0) {
+          <b class="strong">{{ totalUnread() }} sin leer</b> en {{ unreadConversations() }} {{ unreadConversations() === 1 ? 'conversación' : 'conversaciones' }}
+        } @else {
+          <b class="strong">Todo leído</b>
+        }
+        · {{ withChat() }} {{ withChat() === 1 ? 'cliente' : 'clientes' }} con chat en su plan
+      }
+    </div>
   </div>
   <div class="topbar-actions">
-    @if (totalUnread() > 0) {
-      <span class="badge orange">{{ totalUnread() }} sin leer</span>
-    }
+    <span class="live" [class.on]="liveState().on" role="status">
+      <i class="live-dot" aria-hidden="true"></i>{{ liveState().text }}
+    </span>
   </div>
 </div>
 
 <div class="content chat-content">
-  <div class="inbox" [class.chat-open]="selectedId() !== null">
-    <!-- ── Conversation list ── -->
-    <aside class="conv-list">
-      <div class="conv-search">
-        <mat-icon>search</mat-icon>
-        <input type="search" placeholder="Buscar cliente..." autocomplete="off"
-               [ngModel]="search()" (ngModelChange)="search.set($event)" aria-label="Buscar cliente" />
+  <div class="inbox" [class.chat-open]="selectedId() !== null" [class.ctx-open]="contextOpen()">
+    <!-- ── Inbox ── -->
+    <aside class="conv-list" aria-label="Conversaciones">
+      <div class="conv-tools">
+        <label class="conv-search">
+          <mat-icon aria-hidden="true">search</mat-icon>
+          <input type="search" placeholder="Buscar cliente…" autocomplete="off"
+                 [ngModel]="search()" (ngModelChange)="search.set($event)" aria-label="Buscar cliente" />
+        </label>
+        <div class="chips" role="group" aria-label="Filtrar conversaciones">
+          <button type="button" class="chip" [class.on]="inboxFilter() === 'all'" [attr.aria-pressed]="inboxFilter() === 'all'"
+                  (click)="setFilter('all')"><span>Todos</span></button>
+          <button type="button" class="chip" [class.on]="inboxFilter() === 'unread'" [attr.aria-pressed]="inboxFilter() === 'unread'"
+                  (click)="setFilter('unread')">
+            <span>Sin leer @if (unreadConversations() > 0) { <b>{{ unreadConversations() }}</b> }</span>
+          </button>
+          <button type="button" class="chip" [class.on]="inboxFilter() === 'priority'" [attr.aria-pressed]="inboxFilter() === 'priority'"
+                  (click)="setFilter('priority')">
+            <span>Prioritario @if (priorityCount() > 0) { <b>{{ priorityCount() }}</b> }</span>
+          </button>
+        </div>
       </div>
+
       <div class="conv-scroll">
         @if (listLoading()) {
-          @for (i of [1,2,3,4,5]; track i) {
+          @for (i of [1, 2, 3, 4, 5]; track i) {
             <div class="sk-conv"><div class="skeleton sk-av"></div><div class="sk-lines"><div class="skeleton"></div><div class="skeleton short"></div></div></div>
           }
         } @else if (listError()) {
           <div class="empty">
             <mat-icon>cloud_off</mat-icon>
             <p>No se pudieron cargar las conversaciones.</p>
-            <button class="btn btn-outline btn-sm" (click)="loadConversations()">Reintentar</button>
+            <button type="button" class="btn btn-outline btn-sm" (click)="loadConversations()">Reintentar</button>
           </div>
         } @else if (filtered().length === 0) {
-          <div class="empty"><mat-icon>forum</mat-icon><p>No hay conversaciones.</p></div>
+          <div class="empty">
+            <mat-icon>forum</mat-icon>
+            <p>
+              @if (search().trim()) { Ningún cliente coincide con «{{ search().trim() }}». }
+              @else if (inboxFilter() === 'unread') { No tienes mensajes sin leer. }
+              @else if (inboxFilter() === 'priority') { Ningún cliente tiene soporte prioritario. }
+              @else { Aún no hay conversaciones: aparecen los clientes con chat en su plan. }
+            </p>
+          </div>
         } @else {
-          @for (c of filtered(); track c.clientId) {
-            <button class="conv-item" [class.active]="c.clientId === selectedId()" [class.disabled]="!c.messagingEnabled"
-                    (click)="open(c.clientId)">
-              @if (c.photoBase64) {
-                <img class="conv-avatar" [src]="c.photoBase64" alt="" />
-              } @else {
-                <span class="conv-avatar initials">{{ initials(c.clientName) }}</span>
-              }
-              <div class="conv-main">
-                <div class="conv-top">
-                  <span class="conv-name">{{ c.clientName }}</span>
-                  @if (c.lastMessageAt) {
-                    <span class="conv-time">{{ isToday(c.lastMessageAt) ? (c.lastMessageAt | date: 'HH:mm') : (c.lastMessageAt | date: 'd MMM') }}</span>
+          <ul class="conv-items">
+            @for (c of filtered(); track c.clientId) {
+              <li>
+                <button type="button" class="cv" [class.on]="c.clientId === selectedId()" [class.locked]="!c.messagingEnabled"
+                        [attr.aria-current]="c.clientId === selectedId() ? 'true' : null" (click)="open(c.clientId)">
+                  <span class="av-wrap">
+                    @if (c.photoBase64) {
+                      <img class="av" [src]="c.photoBase64" alt="" />
+                    } @else {
+                      <span class="av initials" [class]="tone(c.clientId)" aria-hidden="true">{{ initials(c.clientName) }}</span>
+                    }
+                    @if (isOnline(c.clientId)) { <i class="online-dot" aria-hidden="true"></i><span class="sr-only">(en línea)</span> }
+                  </span>
+                  <span class="cv-main">
+                    <span class="cv-top">
+                      <span class="cv-name">{{ c.clientName }}</span>
+                      @if (!c.messagingEnabled) {
+                        <mat-icon class="lock" aria-label="Sin mensajería">lock</mat-icon>
+                      } @else if (c.lastMessageAt) {
+                        <span class="cv-time">{{ listTime(c.lastMessageAt) }}</span>
+                      }
+                    </span>
+                    <span class="cv-plan">
+                      {{ c.planName ?? 'Sin plan' }}@if (!c.messagingEnabled) { sin chat }
+                      @if (c.prioritySupport) { <span class="tag">Prioritario</span> }
+                    </span>
+                    @if (!c.messagingEnabled) {
+                      <span class="cv-pv">Sin mensajería en su plan</span>
+                    } @else if (isTyping(c.clientId)) {
+                      <span class="cv-pv typing-now">Escribiendo…</span>
+                    } @else if (c.lastMessage) {
+                      <span class="cv-pv" [class.u]="c.unreadCount > 0">
+                        @if (c.lastMessageFrom === 'TRAINER') { <span class="you">Tú:</span> }{{ c.lastMessage }}
+                      </span>
+                    } @else {
+                      <span class="cv-pv subtle">Sin mensajes todavía · <span class="greet">Saludar</span></span>
+                    }
+                  </span>
+                  @if (c.unreadCount > 0) {
+                    <span class="ub" [attr.aria-label]="c.unreadCount + ' sin leer'">{{ c.unreadCount }}</span>
                   }
-                </div>
-                <div class="conv-badges">
-                  @if (c.planName) { <span class="conv-plan">{{ c.planName }}</span> }
-                  @if (c.prioritySupport) { <span class="badge violet">Prioritario</span> }
-                </div>
-                @if (!c.messagingEnabled) {
-                  <div class="conv-preview muted">Sin mensajería en su plan</div>
-                } @else if (c.lastMessage) {
-                  <div class="conv-preview" [class.unread]="c.unreadCount > 0">
-                    @if (c.lastMessageFrom === 'TRAINER') { <span class="muted">Tú: </span> }{{ c.lastMessage }}
-                  </div>
-                } @else {
-                  <div class="conv-preview muted">Sin mensajes todavía</div>
-                }
-              </div>
-              @if (c.unreadCount > 0) {
-                <span class="unread-badge">{{ c.unreadCount }}</span>
-              }
-            </button>
-          }
+                </button>
+              </li>
+            }
+          </ul>
         }
       </div>
     </aside>
 
     <!-- ── Chat ── -->
-    <section class="chat">
+    <section class="chat" [attr.aria-label]="selectedId() !== null ? 'Chat con ' + selectedName() : 'Chat'">
       @if (selectedId() === null) {
         <div class="chat-placeholder">
           <span class="ph-tile"><mat-icon>forum</mat-icon></span>
-          <h3>Tus conversaciones</h3>
-          <p>Selecciona un cliente de la lista para ver el historial y responder.</p>
+          <h2>Tus conversaciones</h2>
+          <p>Elige un cliente de la lista para ver el historial y responder.</p>
         </div>
       } @else {
-        <header class="chat-head">
-          <button class="back-btn" (click)="back()" aria-label="Volver a la lista">
-            <mat-icon>arrow_back</mat-icon>
+        <header class="chh">
+          <button type="button" class="hbtn back" (click)="back()" aria-label="Volver a la lista">
+            <mat-icon>arrow_back_ios_new</mat-icon>
           </button>
-          @if (selectedSummary()?.photoBase64) {
-            <img class="conv-avatar sm" [src]="selectedSummary()!.photoBase64" alt="" />
-          } @else {
-            <span class="conv-avatar sm initials">{{ initials(conversation()?.clientName ?? selectedSummary()?.clientName ?? '') }}</span>
-          }
-          <div class="chat-title">
-            <a [routerLink]="['/trainer/clients', selectedId()]">{{ conversation()?.clientName ?? selectedSummary()?.clientName }}</a>
-            <span>{{ conversation()?.planName ?? selectedSummary()?.planName ?? 'Sin plan' }}</span>
+          <span class="av-wrap">
+            @if (selectedSummary()?.photoBase64) {
+              <img class="av" [src]="selectedSummary()!.photoBase64" alt="" />
+            } @else {
+              <span class="av initials" [class]="tone(selectedId()!)" aria-hidden="true">{{ initials(selectedName()) }}</span>
+            }
+            @if (isOnline(selectedId()!)) { <i class="online-dot" aria-hidden="true"></i> }
+          </span>
+          <div class="who">
+            <h2 class="name">{{ selectedName() }}</h2>
+            @if (presence().text) {
+              <div class="status" [class.on]="presence().on">{{ presence().text }}</div>
+            } @else {
+              <div class="status">{{ conversation()?.planName ?? selectedSummary()?.planName ?? 'Sin plan' }}</div>
+            }
           </div>
-          @if (selectedSummary()?.prioritySupport) { <span class="badge violet">Prioritario</span> }
+          <a class="btn btn-outline btn-sm file-btn" [routerLink]="['/trainer/clients', selectedId()]" aria-label="Ver ficha del cliente">
+            <mat-icon>person</mat-icon><span class="file-txt">Ver ficha</span>
+          </a>
+          <button #ctxBtn type="button" class="hbtn ctx-btn" (click)="toggleContext()" [attr.aria-expanded]="contextOpen()"
+                  aria-controls="chat-context" aria-label="Contexto del cliente" title="Contexto del cliente">
+            <mat-icon>contact_page</mat-icon>
+          </button>
+          <div class="pop-wrap">
+            <button type="button" class="hbtn more" aria-label="Más opciones" aria-controls="chat-more"
+                    [attr.aria-expanded]="menuOpen()" (click)="toggleMenu()">
+              <mat-icon>more_horiz</mat-icon>
+            </button>
+            @if (menuOpen()) {
+              <div class="pop pop-down" id="chat-more">
+                <a [routerLink]="['/trainer/clients', selectedId()]" (click)="closeMenus()"><mat-icon>person</mat-icon> Ficha del cliente</a>
+                @if (context()?.workoutId) {
+                  <a [routerLink]="['/trainer/workouts', context()!.workoutId]" (click)="closeMenus()"><mat-icon>fitness_center</mat-icon> Rutina actual</a>
+                }
+                @if (context()?.dietId) {
+                  <a [routerLink]="['/trainer/diets', context()!.dietId]" (click)="closeMenus()"><mat-icon>restaurant</mat-icon> Dieta actual</a>
+                }
+                <button type="button" (click)="editNote()"><mat-icon>edit_note</mat-icon> Nota privada</button>
+              </div>
+            }
+          </div>
         </header>
 
-        <div class="chat-scroll" #scroller>
+        <div class="msgs-scroll" #scroller>
           @if (chatLoading() && !conversation()) {
-            <div class="sk-chat">
+            <div class="sk-chat" aria-busy="true" aria-label="Cargando conversación">
               <div class="skeleton b1"></div><div class="skeleton b2"></div><div class="skeleton b3"></div>
             </div>
           } @else if (chatError() && !conversation()) {
-            <div class="empty"><mat-icon>cloud_off</mat-icon><p>No se pudo cargar la conversación.</p></div>
+            <div class="empty">
+              <mat-icon>cloud_off</mat-icon>
+              <p>No se pudo cargar la conversación.</p>
+              <button type="button" class="btn btn-outline btn-sm" (click)="retryConversation()">Reintentar</button>
+            </div>
           } @else if (conversation(); as conv) {
-            @if (conv.messages.length === 0) {
-              <div class="empty"><mat-icon>forum</mat-icon><p>Aún no hay mensajes con este cliente.</p></div>
-            }
-            @for (g of groups(); track g.day) {
-              <div class="day-sep"><span>{{ dayLabel(g.day) }}</span></div>
-              @for (m of g.messages; track m.id) {
-                <div class="bubble-row" [class.mine]="m.senderRole === 'TRAINER'">
-                  <div class="bubble">
-                    <div class="bubble-text">{{ m.content }}</div>
-                    <div class="bubble-meta">
-                      {{ m.createdAt | date: 'HH:mm' }}
-                      @if (m.senderRole === 'TRAINER') {
-                        <mat-icon [class.read]="m.readAt">{{ m.readAt ? 'done_all' : 'done' }}</mat-icon>
-                      }
-                    </div>
-                  </div>
+            <div class="msgs" role="log" aria-live="polite" aria-label="Mensajes">
+              @if (conv.messages.length === 0) {
+                <div class="chat-empty">
+                  <mat-icon>waving_hand</mat-icon>
+                  <p>Aún no hay mensajes con {{ firstName() }}.</p>
+                  @if (canWrite()) {
+                    <button type="button" class="btn btn-primary btn-sm" (click)="greet()">Saludar</button>
+                  }
                 </div>
               }
-            }
+              @for (g of groups(); track g.day) {
+                <div class="day">{{ dayLabel(g.day) }}</div>
+                @for (it of g.items; track it.m.id) {
+                  <div class="b" [class.out]="it.mine" [class.in]="!it.mine">
+                    <span class="sr-only">{{ it.mine ? 'Tú' : firstName() }}, {{ it.m.createdAt | date: 'HH:mm' }}: </span>{{ it.m.content }}
+                  </div>
+                  @if (it.meta) {
+                    <div class="meta" [class.out]="it.mine" aria-hidden="true">
+                      {{ it.m.createdAt | date: 'HH:mm' }}
+                      @if (it.mine) {
+                        <mat-icon class="tick" [class.read]="it.m.readAt">{{ it.m.readAt ? 'done_all' : 'done' }}</mat-icon>
+                        <span>{{ it.m.readAt ? 'Leído' : 'Entregado' }}</span>
+                      }
+                    </div>
+                  }
+                }
+              }
+              @if (clientTyping()) {
+                <div class="typing" role="status"><i></i><i></i><i></i></div>
+                <div class="typing-txt">{{ firstName() }} está escribiendo…</div>
+              }
+            </div>
           }
         </div>
 
-        @if (conversation() && !conversation()!.messagingEnabled) {
+        @if (conversation() && !canWrite()) {
           <div class="alert warn chat-alert">
             <mat-icon>lock</mat-icon>
             <span>El plan de este cliente no incluye mensajería. Solo puedes consultar el historial.</span>
           </div>
+        } @else {
+          <div class="quick-bar">
+          <div class="quick" role="group" aria-label="Respuestas rápidas">
+            @for (r of replies(); track r.id) {
+              <button type="button" class="qr" (click)="useReply(r.text)" [disabled]="!canWrite() || sending()" [title]="r.text">
+                <span>{{ r.label }}</span>
+              </button>
+            }
+          </div>
+          <div class="pop-wrap add-wrap">
+            <button type="button" class="qr add" (click)="toggleReplies()" [attr.aria-expanded]="repliesOpen()"
+                    aria-controls="quick-edit" aria-label="Crear respuestas rápidas">
+              <span><mat-icon>add</mat-icon></span>
+            </button>
+          </div>
+          @if (repliesOpen()) {
+            <div class="pop-wrap replies-wrap">
+              <form class="pop replies" id="quick-edit" (ngSubmit)="addReply()" aria-label="Tus respuestas rápidas">
+                <div class="replies-head">
+                  <b>Tus respuestas rápidas</b>
+                  <button type="button" class="hbtn sm" (click)="closeMenus()" aria-label="Cerrar"><mat-icon>close</mat-icon></button>
+                </div>
+                @if (customReplies().length) {
+                  <ul class="own">
+                    @for (r of customReplies(); track r.id) {
+                      <li>
+                        <span class="own-l">{{ r.label }}</span>
+                        <button type="button" class="hbtn sm" (click)="removeReply(r.id)" [attr.aria-label]="'Borrar ' + r.label">
+                          <mat-icon>delete_outline</mat-icon>
+                        </button>
+                      </li>
+                    }
+                  </ul>
+                }
+                @if (canAddReply()) {
+                  <label class="fl">
+                    <span>Botón</span>
+                    <input name="qlabel" [maxlength]="labelMax" placeholder="Ej.: 💧 Agua" [ngModel]="newLabel()" (ngModelChange)="newLabel.set($event)" />
+                  </label>
+                  <label class="fl">
+                    <span>Mensaje</span>
+                    <textarea name="qtext" rows="3" [maxlength]="textMax" placeholder="Recuerda beber 2–3 litros de agua al día."
+                              [ngModel]="newText()" (ngModelChange)="newText.set($event)"></textarea>
+                  </label>
+                  <div class="replies-foot">
+                    <small>Se guardan en este dispositivo.</small>
+                    <button type="submit" class="btn btn-primary btn-sm" [disabled]="!newLabel().trim() || !newText().trim()">Guardar</button>
+                  </div>
+                } @else {
+                  <small>Has llegado al máximo de respuestas propias: borra alguna para crear otra.</small>
+                }
+              </form>
+            </div>
+          }
+          </div>
         }
 
         <form class="composer" (submit)="$event.preventDefault(); send()">
-          <textarea rows="1" placeholder="Escribe un mensaje... (Enter para enviar, Mayús+Enter para salto de línea)"
-                    [ngModel]="draft()" (ngModelChange)="draft.set($event)" name="draft"
-                    (keydown)="onKeydown($event)" maxlength="2000"
-                    [disabled]="!conversation() || !conversation()!.messagingEnabled || sending()"
-                    aria-label="Mensaje"></textarea>
-          <button type="submit" class="send-btn" aria-label="Enviar"
-                  [disabled]="!draft().trim() || sending() || !conversation()?.messagingEnabled">
+          <textarea #field class="field" rows="1" placeholder="Escribe un mensaje…"
+                    [ngModel]="draft()" (ngModelChange)="onDraft($event)" name="draft"
+                    (keydown)="onKeydown($event)" [maxlength]="textMax" enterkeyhint="send"
+                    [disabled]="!conversation() || !canWrite() || sending()"
+                    aria-label="Mensaje" aria-describedby="composer-hint"></textarea>
+          <button type="submit" class="send" aria-label="Enviar"
+                  [disabled]="!draft().trim() || sending() || !canWrite()">
             <mat-icon>{{ sending() ? 'hourglass_empty' : 'send' }}</mat-icon>
           </button>
         </form>
+        <div class="hint" id="composer-hint">Enter para enviar · Mayús + Enter para salto de línea · el borrador se guarda por cliente</div>
       }
     </section>
+
+    <!-- ── Context of the client ── -->
+    @if (selectedId() !== null) {
+      <aside class="ctx" id="chat-context" aria-label="Contexto del cliente">
+        <div class="ctx-head">
+          <b>{{ selectedName() }}</b>
+          <button #ctxClose type="button" class="hbtn" (click)="closeContext()" aria-label="Cerrar el contexto">
+            <mat-icon>close</mat-icon>
+          </button>
+        </div>
+        @if (contextLoading()) {
+          <div class="ctx-sk" aria-busy="true" aria-label="Cargando contexto">
+            @for (i of [1, 2, 3, 4]; track i) { <div class="skeleton"></div> }
+          </div>
+        } @else if (contextError()) {
+          <div class="empty">
+            <mat-icon>cloud_off</mat-icon>
+            <p>No se pudo cargar el contexto.</p>
+            <button type="button" class="btn btn-outline btn-sm" (click)="reloadContext()">Reintentar</button>
+          </div>
+        } @else if (context(); as ctx) {
+          <section>
+            <h3>Cliente</h3>
+            <dl class="kvs">
+              <div class="kv"><dt>Plan</dt><dd>{{ planLabel(ctx) }}</dd></div>
+              <div class="kv"><dt>Último entreno</dt><dd>{{ workoutLabel(ctx) }}</dd></div>
+              <div class="kv">
+                <dt>Próx. revisión</dt>
+                <dd [class.late]="ctx.reviewState === 'OVERDUE'">
+                  {{ reviewLabel(ctx) }}@if (ctx.reviewState === 'OVERDUE') { <span class="sr-only"> (vencida)</span> }
+                </dd>
+              </div>
+              <div class="kv">
+                <dt>Adherencia</dt>
+                <dd [class]="adherenceTone(ctx)" [title]="adherenceHint(ctx)">
+                  {{ ctx.adherencePercent === null ? '—' : ctx.adherencePercent + ' %' }}
+                  <span class="sr-only">: {{ adherenceHint(ctx) }}</span>
+                </dd>
+              </div>
+            </dl>
+          </section>
+
+          <section>
+            <h3>Último seguimiento</h3>
+            @if (ctx.lastReport) {
+              <p class="rep">{{ reportLine(ctx) }}</p>
+              <a class="rep-state" routerLink="/trainer/reports" [class.done]="ctx.lastReport.status === 'REVIEWED'">
+                {{ ctx.lastReport.status === 'REVIEWED' ? 'Revisado' : 'Pendiente de revisar' }}
+              </a>
+            } @else {
+              <p class="rep">Aún no ha enviado ninguno.</p>
+            }
+          </section>
+
+          <section class="links">
+            <h3>Atajos</h3>
+            @if (ctx.workoutId) {
+              <a class="lnk" [routerLink]="['/trainer/workouts', ctx.workoutId]" [title]="ctx.workoutName ?? ''">
+                <mat-icon>fitness_center</mat-icon><span>Rutina actual</span>
+              </a>
+            } @else {
+              <a class="lnk off" [routerLink]="['/trainer/clients', ctx.clientId]">
+                <mat-icon>fitness_center</mat-icon><span>Sin rutina · asignar</span>
+              </a>
+            }
+            @if (ctx.dietId) {
+              <a class="lnk" [routerLink]="['/trainer/diets', ctx.dietId]" [title]="ctx.dietName ?? ''">
+                <mat-icon>restaurant</mat-icon><span>Dieta actual</span>
+              </a>
+            } @else {
+              <a class="lnk off" [routerLink]="['/trainer/clients', ctx.clientId]">
+                <mat-icon>restaurant</mat-icon><span>Sin dieta · asignar</span>
+              </a>
+            }
+            <button type="button" class="lnk" (click)="editNote()" [attr.aria-expanded]="noteEditing()">
+              <mat-icon>edit_note</mat-icon><span>{{ ctx.notes ? 'Editar nota privada' : 'Añadir nota privada' }}</span>
+            </button>
+          </section>
+
+          <section>
+            <h3>Nota privada</h3>
+            @if (noteEditing()) {
+              <form class="note-form" (ngSubmit)="saveNote()">
+                <textarea id="ctx-note" name="note" rows="5" maxlength="2000" aria-label="Nota privada (solo la ves tú)"
+                          [ngModel]="noteDraft()" (ngModelChange)="noteDraft.set($event)"></textarea>
+                <div class="note-actions">
+                  <button type="button" class="btn btn-light btn-sm" (click)="cancelNote()">Cancelar</button>
+                  <button type="submit" class="btn btn-primary btn-sm" [disabled]="noteSaving()">
+                    {{ noteSaving() ? 'Guardando…' : 'Guardar' }}
+                  </button>
+                </div>
+              </form>
+            } @else if (ctx.notes) {
+              <p class="note">{{ ctx.notes }}</p>
+            } @else {
+              <p class="rep">Sin nota. Solo la ves tú.</p>
+            }
+          </section>
+        }
+      </aside>
+      @if (contextOpen()) {
+        <button type="button" class="ctx-scrim" (click)="closeContext()" aria-label="Cerrar el contexto" tabindex="-1"></button>
+      }
+    }
   </div>
 </div>

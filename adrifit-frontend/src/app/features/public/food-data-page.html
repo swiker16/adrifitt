@@ -1,0 +1,181 @@
+<app-public-frame [wide]="true">
+  @if (!auth.isAuthenticated()) {
+    <a frame-actions routerLink="/login" class="enter">Entrar</a>
+  }
+
+  <div class="hero">
+    <div class="hero-text">
+      <p class="eyebrow"><mat-icon aria-hidden="true">restaurant</mat-icon>Datos abiertos</p>
+      <h1>Datos de <span class="accent">alimentos</span></h1>
+      <p class="lead">De dónde salen los alimentos y los valores nutricionales que ves en AdriFitt, con qué licencia se usan y cómo descargarlos.</p>
+    </div>
+    @if (canGoBack) {
+      <button type="button" class="back" (click)="back()"><mat-icon aria-hidden="true">arrow_back</mat-icon>{{ backLabel }}</button>
+    } @else {
+      <a [routerLink]="homeLink()" class="back"><mat-icon aria-hidden="true">arrow_back</mat-icon>Ir a AdriFitt</a>
+    }
+  </div>
+
+  <div class="cols">
+    <div class="col">
+      <section class="card db" aria-labelledby="fd-db">
+        <h2 id="fd-db" class="sr-only">La base de datos</h2>
+        <dl class="facts" [class.three]="infoState() === 'error'">
+          <div class="f">
+            <dt class="l"><mat-icon aria-hidden="true">public</mat-icon>Fuente</dt>
+            <dd class="v"><a [href]="info()?.sourceUrl ?? 'https://es.openfoodfacts.org'" target="_blank" rel="noopener">Open Food Facts</a></dd>
+            <dd class="s">Base colaborativa abierta</dd>
+          </div>
+          <div class="f">
+            <dt class="l"><mat-icon aria-hidden="true">gavel</mat-icon>Licencia</dt>
+            <dd class="v"><a [href]="odblUrl" target="_blank" rel="noopener">ODbL 1.0</a></dd>
+            <dd class="s">Contenidos: <a [href]="dbclUrl" target="_blank" rel="noopener">DbCL 1.0</a></dd>
+          </div>
+          <div class="f">
+            <dt class="l"><mat-icon aria-hidden="true">event</mat-icon>Fecha de los datos</dt>
+            <dd class="v">{{ dataDate() }}</dd>
+            <dd class="s">Productos vendidos en España</dd>
+          </div>
+          @if (infoState() !== 'error') {
+            <div class="f">
+              <dt class="l"><mat-icon aria-hidden="true">inventory_2</mat-icon>Productos</dt>
+              <dd class="v">
+                @if (info(); as i) { {{ i.products | number }} } @else { <span class="skeleton sk-num" aria-label="Cargando"></span> }
+              </dd>
+              <dd class="s">Sin duplicados</dd>
+            </div>
+          }
+        </dl>
+
+        <div class="dl">
+          <span class="zip" aria-hidden="true"><mat-icon>folder_zip</mat-icon></span>
+          <div class="dl-main">
+            <div class="dl-info">
+              <p class="dl-name"><b>{{ fileName }}</b><span class="dl-meta"><span class="sep"> · </span>{{ size() }} · gratis, licencia ODbL</span></p>
+              <ul class="files" aria-label="Contenido del fichero">
+                <li class="chip2"><mat-icon aria-hidden="true">table_view</mat-icon>alimentos_espana.csv</li>
+                <li class="chip2"><mat-icon aria-hidden="true">description</mat-icon>LEEME.txt (licencia y cambios)</li>
+                <li class="chip2">UTF-8 · separador «;» · coma decimal · por 100 g</li>
+              </ul>
+            </div>
+            <a class="btn btn-primary dl-btn" [href]="downloadUrl" [attr.download]="fileName">
+              <mat-icon aria-hidden="true">download</mat-icon> Descargar la base de datos
+            </a>
+          </div>
+        </div>
+
+        @if (sample(); as s) {
+          <div class="pv">
+            <p class="pvh" id="fd-preview"><span><b>Así es el fichero</b> · unas filas de ejemplo</span><span>{{ s.columns.length }} columnas</span></p>
+            <div class="table-scroll" role="region" aria-labelledby="fd-preview" tabindex="0">
+              <table>
+                <thead>
+                  <tr>
+                    @for (c of s.columns; track $index) { <th scope="col" [class.r]="isNumeric(c)">{{ c }}</th> }
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of s.rows; track $index) {
+                    <tr>
+                      @for (cell of row; track $index; let ci = $index) {
+                        <td [class.r]="isNumeric(s.columns[ci])">
+                          @if (s.columns[ci] === 'revisar' && cell) {
+                            <span class="rv">{{ cell }}</span>
+                          } @else if (ci < 3) {
+                            <span class="cut" [attr.title]="cell || null">{{ cell }}</span>
+                          } @else {
+                            {{ cell }}
+                          }
+                        </td>
+                      }
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        }
+      </section>
+
+      <section class="card legal" aria-labelledby="fd-legal">
+        <div class="legal-head">
+          <h2 id="fd-legal">Nota legal</h2>
+          <span class="legal-src">© Contribuidores de Open Food Facts · <a [href]="odblUrl" target="_blank" rel="noopener">Texto completo de la ODbL<span class="sr-only"> (se abre en otra pestaña)</span> ↗</a></span>
+        </div>
+        <div class="legal-grid">
+          <div class="lg">
+            <h3><mat-icon aria-hidden="true">gavel</mat-icon>Base de datos derivada</h3>
+            <p>Extracto adaptado (España, sin códigos de barras, sin duplicados, normalizado), ofrecido gratis bajo la ODbL. Nuestras condiciones no limitan esos derechos.</p>
+          </div>
+          <div class="lg">
+            <h3><mat-icon aria-hidden="true">storefront</mat-icon>Marcas y supermercados</h3>
+            <p>Se citan solo para identificar los productos. Open Food Facts no avala ni patrocina AdriFitt.</p>
+          </div>
+          <div class="lg">
+            <h3><mat-icon aria-hidden="true">health_and_safety</mat-icon>No es consejo sanitario</h3>
+            <p>Los valores no sustituyen el etiquetado (alérgenos) ni el consejo de un profesional sanitario.</p>
+          </div>
+        </div>
+        <details class="full">
+          <summary><mat-icon aria-hidden="true">article</mat-icon>Leer nota legal completa<mat-icon class="ch" aria-hidden="true">expand_more</mat-icon></summary>
+          <div class="full-text">
+            <p>La información de productos (nombre, marca, supermercado, cantidad y valores por 100 g de energía, proteínas,
+              hidratos de carbono y grasas) procede de <a href="https://openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a>,
+              una base de datos colaborativa publicada por la asociación sin ánimo de lucro Open Food Facts.</p>
+            <p>La base de datos está disponible bajo la
+              <a [href]="odblUrl" target="_blank" rel="noopener">Open Database License (ODbL) 1.0</a>
+              y sus contenidos individuales bajo la
+              <a [href]="dbclUrl" target="_blank" rel="noopener">Database Contents License (DbCL) 1.0</a>.
+              AdriFitt usa un extracto adaptado (productos vendidos en España, sin códigos de barras, con duplicados eliminados y
+              normalizado). Conforme a la ODbL, ofrecemos gratis esta base de datos derivada, bajo la misma licencia, para descargar
+              en esta página. Las condiciones de uso de AdriFitt no limitan los derechos que la ODbL concede sobre estos datos.</p>
+            <p>Open Food Facts no avala ni patrocina AdriFitt. Las marcas y los nombres de supermercados se citan solo para
+              identificar los productos y pertenecen a sus titulares; el supermercado indica dónde se ha visto el producto y puede no
+              estar actualizado.</p>
+            <p>Los datos los aportan voluntarios y pueden contener errores u omisiones: los valores son orientativos y no sustituyen
+              la información del etiquetado (consulta siempre la etiqueta, sobre todo los alérgenos) ni el consejo de un profesional
+              sanitario.</p>
+            <p>La búsqueda de alimentos se hace en nuestros propios servidores: no enviamos ninguna consulta ni dato personal a
+              Open Food Facts.</p>
+          </div>
+        </details>
+      </section>
+    </div>
+
+    <aside class="col side" aria-label="Uso de los datos">
+      <section class="card panel" aria-labelledby="fd-use">
+        <h2 id="fd-use">Cómo se usan en AdriFitt</h2>
+        <ol class="steps">
+          <li class="step">
+            <span class="ic ok" aria-hidden="true"><mat-icon>lock</mat-icon></span>
+            <div><b>Búsqueda en nuestros servidores</b><p>Ni tus búsquedas ni tus datos se envían a Open Food Facts.</p></div>
+          </li>
+          <li class="step">
+            <span class="ic info" aria-hidden="true"><mat-icon>calculate</mat-icon></span>
+            <div><b>Macros según la cantidad</b><p>Tu entrenador elige el producto y las kcal se calculan con los valores por 100 g.</p></div>
+          </li>
+          <li class="step">
+            <span class="ic warn" aria-hidden="true"><mat-icon>fact_check</mat-icon></span>
+            <div><b>Valores orientativos</b><p>Los aportan voluntarios. Si las kcal no cuadran con los macros, el producto sale marcado como <span class="rv">Revisar</span>. Consulta siempre la etiqueta, sobre todo los alérgenos.</p></div>
+          </li>
+        </ol>
+      </section>
+
+      @if (chains().length) {
+        <section class="card panel" aria-labelledby="fd-chains">
+          <div class="panel-head"><h2 id="fd-chains">Dónde se han visto</h2><span aria-hidden="true">productos</span></div>
+          <ul class="chains">
+            @for (c of chains(); track c.name) {
+              <li class="sm">
+                <span class="sm-name">{{ c.name }}</span>
+                <i aria-hidden="true"><b [style.width.%]="c.pct"></b></i>
+                <span class="sm-n">{{ c.products | number }}<span class="sr-only"> productos</span></span>
+              </li>
+            }
+          </ul>
+          <p class="hint">Dónde se vio el producto; puede no estar actualizado.</p>
+        </section>
+      }
+    </aside>
+  </div>
+</app-public-frame>

@@ -1,23 +1,27 @@
 <div class="landing">
-  <!-- Navbar -->
+  <!-- Navigation -->
   <header class="nav" [class.open]="menuOpen()">
-    <div class="container nav-inner">
+    <div class="wrap nav-inner">
       <a class="brand" href="#inicio" (click)="closeMenu()" aria-label="AdriFitt, inicio">
-        <img class="logo-img" src="brand/logo-192.png" alt="" width="40" height="40" />
-        <span>Adri<span class="dot">Fitt</span></span>
+        <img class="logo-img" src="brand/logo-192.png" alt="" width="36" height="36" />
+        <span>Adri<em>Fitt</em></span>
       </a>
       <nav class="nav-links" id="nav-links" aria-label="Principal">
-        <a href="#servicios" (click)="closeMenu()">Servicios</a>
         <a href="#como-funciona" (click)="closeMenu()">Cómo funciona</a>
         @if (testimonials().length > 0) { <a href="#opiniones" (click)="closeMenu()">Opiniones</a> }
+        <a href="#servicios" (click)="closeMenu()">Servicios</a>
         <a href="#planes" (click)="closeMenu()">Planes</a>
-        <a routerLink="/app" class="btn btn-outline btn-block nav-cta-mobile" (click)="closeMenu()"><mat-icon>install_mobile</mat-icon> Descargar la app</a>
-        <a routerLink="/login" class="btn btn-primary btn-block nav-cta-mobile">Acceder</a>
+        <div class="menu-ctas">
+          <a routerLink="/empezar" class="lb lb-p lb-lg" (click)="closeMenu()">Empezar ahora <mat-icon>arrow_forward</mat-icon></a>
+          <a routerLink="/app" class="lb lb-s lb-lg" (click)="closeMenu()"><mat-icon>install_mobile</mat-icon> Descargar la app</a>
+          <a routerLink="/login" class="lb lb-s lb-lg" (click)="closeMenu()">Acceder</a>
+        </div>
       </nav>
       <div class="nav-actions">
         <app-theme-toggle variant="icon" />
-        <a routerLink="/app" class="btn btn-outline btn-sm nav-cta nav-download"><mat-icon>install_mobile</mat-icon> Descargar app</a>
-        <a routerLink="/login" class="btn btn-primary btn-sm nav-cta">Acceder</a>
+        <a routerLink="/app" class="lb lb-s nav-desk nav-download"><mat-icon>install_mobile</mat-icon> Descargar app</a>
+        <a routerLink="/login" class="lb lb-s nav-desk">Acceder</a>
+        <a routerLink="/empezar" class="lb lb-p nav-desk">Empezar ahora</a>
         <button
           type="button"
           class="menu-btn"
@@ -32,284 +36,284 @@
     </div>
   </header>
 
-  <!-- Hero -->
-  <section id="inicio" class="hero">
-    <div class="hero-bg" aria-hidden="true"></div>
-    <div class="container hero-inner">
-      <div class="hero-copy">
-        <span class="pill"><span class="ping"></span> Plazas abiertas este mes</span>
-        <h1>Entrena con un plan hecho para ti. <span class="accent">Progresa de verdad.</span></h1>
-        <p class="lead">
-          Rutinas, dieta y revisiones con tu entrenador personal en una sola app. Registra cada entreno,
-          sigue tu evolución y recibe feedback en cada revisión.
-        </p>
-        <div class="hero-actions">
-          <a routerLink="/empezar" class="btn btn-primary btn-lg">Empezar ahora <mat-icon>arrow_forward</mat-icon></a>
-          <a href="#planes" class="btn btn-outline btn-lg">Ver planes</a>
-          <a routerLink="/app" class="get-app-link"><mat-icon>install_mobile</mat-icon> Descarga la app en tu móvil</a>
-        </div>
-        <ul class="trust">
-          @if (averageRating(); as avg) {
-            <li>
-              <span class="trust-stars" aria-hidden="true"><mat-icon>star</mat-icon></span>
-              <strong>{{ avg | number: '1.1-1' }}</strong>&nbsp;· {{ testimonials().length }}
-              {{ testimonials().length === 1 ? 'opinión' : 'opiniones' }}
-            </li>
-          }
-          <li><mat-icon>verified</mat-icon> Sin permanencia</li>
-          <li><mat-icon>bolt</mat-icon> Tarjeta o Bizum</li>
-        </ul>
-      </div>
-
-      <!-- Product mockup (pure HTML/CSS) -->
-      <div class="hero-visual" aria-hidden="true">
-        <div class="phone">
-          <div class="phone-notch"></div>
-          <div class="phone-screen">
-            <div class="app-head">
-              <span class="app-over">Hoy · Pierna</span>
-              <strong>Registrar entreno</strong>
-            </div>
-            <div class="ex-card">
-              <div class="ex-title">
-                <span class="ex-icon"><mat-icon>fitness_center</mat-icon></span>
-                <div><strong>Sentadilla</strong><span>4 series · 6-8 reps</span></div>
-              </div>
-              <div class="sets">
-                <div class="set-row set-head"><span>Serie</span><span>kg</span><span>Reps</span><span>RIR</span></div>
-                <div class="set-row done"><span>1</span><span>100</span><span>8</span><span>2</span></div>
-                <div class="set-row done"><span>2</span><span>105</span><span>7</span><span>2</span></div>
-                <div class="set-row current"><span>3</span><span>105</span><span>7</span><span>1</span></div>
-                <div class="set-row"><span>4</span><span>—</span><span>—</span><span>—</span></div>
-              </div>
-              <div class="fake-btn">Guardar serie</div>
-            </div>
-            <div class="mini-chart">
-              <span>Volumen semanal</span>
-              <div class="bars"><i style="height:40%"></i><i style="height:55%"></i><i style="height:48%"></i><i style="height:70%"></i><i style="height:82%"></i><i class="hi" style="height:96%"></i></div>
-            </div>
+  <main>
+    <!-- Hero -->
+    <section id="inicio" class="hero">
+      <div class="wrap hero-inner">
+        <div class="hero-copy">
+          <p class="pill" [class.full]="openSpots() === 0">
+            <span class="ping" aria-hidden="true"></span>{{ spotsText() }}
+          </p>
+          <h1>Entrena con un plan hecho para ti. <span class="accent">Progresa de verdad.</span></h1>
+          <p class="lead">
+            Rutina, dieta y revisiones con Adri, tu entrenador personal, en una sola app. Registra cada entreno,
+            sigue tu evolución y recibe feedback en cada revisión.
+          </p>
+          <div class="hero-ctas">
+            <a routerLink="/empezar" class="lb lb-p lb-lg">Solicitar mi plaza <mat-icon>arrow_forward</mat-icon></a>
+            <a href="#planes" class="lb lb-s lb-lg">Ver planes</a>
           </div>
-        </div>
-        <div class="float-chip chip-progress">
-          <span class="chip-icon"><mat-icon>trending_up</mat-icon></span>
-          <div><strong>+12,5 kg</strong><span>en sentadilla este mes</span></div>
-        </div>
-        <div class="float-chip chip-review">
-          <span class="chip-icon green"><mat-icon>check</mat-icon></span>
-          <div><strong>Revisión enviada</strong><span>Tu coach responde hoy</span></div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Opiniones (right after the hero; hidden only when there are none) -->
-  @if (testimonials().length > 0) {
-    <section id="opiniones" class="section reviews">
-      <div class="container">
-        <div class="reviews-head">
-          <div class="section-head left">
-            <span class="eyebrow">Opiniones reales</span>
-            <h2>Lo que dicen nuestros clientes</h2>
-          </div>
-          @if (averageRating(); as avg) {
-            <div class="rating-summary">
-              <span class="rating-big">{{ avg | number: '1.1-1' }}</span>
-              <div>
-                <div class="stars" [attr.aria-label]="'Valoración media ' + (avg | number: '1.1-1') + ' de 5'">
-                  @for (s of starSlots; track s) {
-                    <mat-icon [class.off]="s > avg + 0.25">{{ s <= avg + 0.25 ? 'star' : 'star_border' }}</mat-icon>
+          <ul class="trust">
+            @if (averageRating(); as avg) {
+              <li>
+                <span class="avs" aria-hidden="true">
+                  @for (t of testimonials().slice(0, 3); track t.id) {
+                    <span class="av" [attr.data-tone]="$index % 4">{{ initials(t.authorName) }}</span>
                   }
+                </span>
+                <span><span class="sr-only">Valoración media </span><strong>{{ avg | number: '1.1-1' }}</strong> · {{ testimonials().length }}
+                  {{ testimonials().length === 1 ? 'opinión' : 'opiniones' }}</span>
+              </li>
+            }
+            <li><mat-icon aria-hidden="true">verified</mat-icon> Sin permanencia</li>
+            @if (paymentLabel(); as pay) {
+              <li><mat-icon aria-hidden="true">bolt</mat-icon> {{ pay }}</li>
+            }
+          </ul>
+        </div>
+
+        <!-- Product mockup (pure HTML/CSS) -->
+        <div class="hero-visual" aria-hidden="true">
+          <div class="phone">
+            <div class="screen">
+              <small>Hoy · Día 2 · Pierna</small>
+              <strong class="screen-title">Registrar entreno</strong>
+              <div class="ph-card">
+                <div class="ph-ex">
+                  <span class="ph-ex-ic"><mat-icon>fitness_center</mat-icon></span>
+                  <div><b>Sentadilla</b><span>4 series · 6-8 reps · RIR 2</span></div>
                 </div>
-                <span class="rating-count">{{ testimonials().length }} {{ testimonials().length === 1 ? 'opinión verificada' : 'opiniones verificadas' }}</span>
+                <div class="ph-set head"><span>#</span><span>kg</span><span>Reps</span><span>RIR</span></div>
+                <div class="ph-set done"><span class="n">1</span><b>100</b><b>8</b><b>2</b></div>
+                <div class="ph-set done"><span class="n">2</span><b>105</b><b>7</b><b>2</b></div>
+                <div class="ph-set cur"><span class="n">3</span><b>105</b><b>7</b><b>1</b></div>
+                <div class="ph-set"><span class="n">4</span><span>—</span><span>—</span><span>—</span></div>
+              </div>
+              <div class="ph-card ph-chart">
+                <small>Volumen semanal</small>
+                <div class="bars"><i style="height: 40%"></i><i style="height: 55%"></i><i style="height: 48%"></i><i style="height: 70%"></i><i style="height: 82%"></i><i class="hi" style="height: 96%"></i></div>
               </div>
             </div>
-          }
-        </div>
-        <div class="review-track" role="list">
-          @for (t of testimonials(); track t.id) {
-            <article class="review-card" role="listitem">
-              <div class="stars" [attr.aria-label]="t.rating + ' de 5 estrellas'">
-                @for (s of starSlots; track s) {
-                  <mat-icon [class.off]="s > t.rating">{{ s <= t.rating ? 'star' : 'star_border' }}</mat-icon>
-                }
-              </div>
-              <p class="quote">“{{ t.content }}”</p>
-              <div class="author">
-                <span class="avatar">{{ initials(t.authorName) }}</span>
-                <div>
-                  <strong>{{ t.authorName }}</strong>
-                  <span>{{ t.planName ? 'Cliente · plan ' + t.planName : 'Cliente' }}</span>
-                </div>
-              </div>
-            </article>
-          }
+          </div>
+          <div class="chip chip-1">
+            <span class="chip-ic brand"><mat-icon>trending_up</mat-icon></span>
+            <div><b>+12,5 kg</b><span>en sentadilla este mes</span></div>
+          </div>
+          <div class="chip chip-2">
+            <span class="chip-ic ok"><mat-icon>check</mat-icon></span>
+            <div><b>Revisión enviada</b><span>Adri responde hoy</span></div>
+          </div>
+          <div class="chip chip-3">
+            <span class="chip-ic dark"><mat-icon>forum</mat-icon></span>
+            <div><b>«¡Buen RIR hoy!»</b><span>Chat con tu entrenador</span></div>
+          </div>
         </div>
       </div>
     </section>
-  }
 
-  <!-- Servicios (bento) -->
-  <section id="servicios" class="section">
-    <div class="container">
-      <div class="section-head">
-        <span class="eyebrow">Servicios</span>
-        <h2>Todo lo que necesitas para progresar</h2>
-        <p>Una plataforma completa entre tú y tu entrenador, desde el primer entreno hasta tu mejor marca.</p>
-      </div>
-      <div class="bento">
-        @for (f of features; track f.title) {
-          <article class="bento-card" [class.wide]="f.size === 'wide'">
-            <span [class]="'tile ' + f.tone"><mat-icon>{{ f.icon }}</mat-icon></span>
-            <h3>{{ f.title }}</h3>
-            <p>{{ f.text }}</p>
-            @if ($first) {
-              <div class="bento-demo" aria-hidden="true">
-                <span>100 kg × 8 <em>RIR 2</em></span>
-                <span>105 kg × 7 <em>RIR 2</em></span>
-                <span class="hot">105 kg × 7 <em>RIR 1</em></span>
+    <!-- Opiniones (right after the hero; hidden when there are none) -->
+    @if (testimonials().length > 0) {
+      <section id="opiniones" class="reviews" aria-labelledby="opiniones-title">
+        <div class="wrap">
+          <div class="reviews-head">
+            <div>
+              <span class="eyebrow">Opiniones reales</span>
+              <h2 id="opiniones-title" class="h2">Lo que dicen nuestros clientes</h2>
+            </div>
+            @if (averageRating(); as avg) {
+              <div class="rate">
+                <span class="rate-big">{{ avg | number: '1.1-1' }}</span>
+                <div>
+                  <div class="stars" role="img" [attr.aria-label]="'Valoración media ' + (avg | number: '1.1-1') + ' de 5'">
+                    @for (s of averageStars(); track $index) {
+                      <mat-icon [class.off]="s === 'off'">{{ s === 'half' ? 'star_half' : 'star' }}</mat-icon>
+                    }
+                  </div>
+                  <span class="rate-count">{{ testimonials().length }} {{ testimonials().length === 1 ? 'opinión verificada' : 'opiniones verificadas' }}</span>
+                </div>
               </div>
             }
-            @if ($last) {
-              <div class="bento-demo" aria-hidden="true">
-                <span><mat-icon>credit_card</mat-icon> Tarjeta</span>
-                <span><mat-icon>smartphone</mat-icon> Bizum</span>
-                <span class="ok"><mat-icon>check_circle</mat-icon> Pagado</span>
-              </div>
+          </div>
+          <ul class="review-grid">
+            @for (t of visibleReviews(); track t.id) {
+              <li class="review">
+                <div class="stars" role="img" [attr.aria-label]="t.rating + ' de 5 estrellas'">
+                  @for (s of starSlots; track s) {
+                    <mat-icon [class.off]="s > t.rating">star</mat-icon>
+                  }
+                </div>
+                <p class="quote">“{{ t.content }}”</p>
+                <div class="by">
+                  <span class="av lg" [attr.data-tone]="$index % 4" aria-hidden="true">{{ initials(t.authorName) }}</span>
+                  <div>
+                    <b>{{ t.authorName }}</b>
+                    <span>{{ t.planName ? 'Cliente · plan ' + t.planName : 'Cliente' }}</span>
+                  </div>
+                </div>
+              </li>
             }
-          </article>
-        }
-      </div>
-    </div>
-  </section>
+          </ul>
+          @if (testimonials().length > reviewPreview) {
+            <div class="center">
+              <button type="button" class="more" (click)="showAllReviews.set(!showAllReviews())" [attr.aria-expanded]="showAllReviews()">
+                {{ showAllReviews() ? 'Ver menos opiniones' : 'Ver las ' + testimonials().length + ' opiniones' }}
+                <mat-icon aria-hidden="true">{{ showAllReviews() ? 'expand_less' : 'expand_more' }}</mat-icon>
+              </button>
+            </div>
+          }
+        </div>
+      </section>
+    }
 
-  <!-- Cómo funciona -->
-  <section id="como-funciona" class="section how">
-    <div class="container">
-      <div class="section-head">
+    <!-- Cómo funciona: the real path, and what's included -->
+    <section id="como-funciona" class="section" aria-labelledby="como-title">
+      <div class="wrap center">
         <span class="eyebrow">Cómo funciona</span>
-        <h2>Tu progreso en 4 pasos</h2>
+        <h2 id="como-title" class="h2">De la solicitud a tu primer entreno</h2>
+        <p class="sub">Sin compromiso: Adri revisa tu caso antes de que pagues nada.</p>
+        <ol class="steps">
+          @for (s of steps(); track s.title) {
+            <li class="step" [class.first]="$first">
+              <span class="step-ic" aria-hidden="true"><mat-icon>{{ s.icon }}</mat-icon></span>
+              <div class="step-body">
+                <small>{{ s.over }}</small>
+                <h3>{{ s.title }}</h3>
+                <p>{{ s.text }}</p>
+              </div>
+            </li>
+          }
+        </ol>
+        <ul id="servicios" class="fchips" aria-label="Qué incluye">
+          @for (f of features; track f.title) {
+            <li><mat-icon aria-hidden="true">{{ f.icon }}</mat-icon>{{ f.title }}</li>
+          }
+        </ul>
       </div>
-      <ol class="steps">
-        @for (s of steps; track s.number) {
-          <li class="step">
-            <span class="step-num">{{ s.number }}</span>
-            <h3>{{ s.title }}</h3>
-            <p>{{ s.text }}</p>
-          </li>
-        }
-      </ol>
-    </div>
-  </section>
+    </section>
 
-  <!-- Planes -->
-  <section id="planes" class="section">
-    <div class="container">
-      <div class="section-head">
+    <!-- Planes -->
+    <section id="planes" class="section plans-sec" aria-labelledby="planes-title">
+      <div class="wrap center">
         <span class="eyebrow">Planes</span>
-        <h2>Elige el plan que encaja contigo</h2>
-        <p>Paga mes a mes o ahorra eligiendo trimestre, semestre o año.</p>
-      </div>
-      @if (plansLoading()) {
-        <div class="plans">
-          <div class="skeleton plan-skeleton"></div>
-          <div class="skeleton plan-skeleton"></div>
-        </div>
-      } @else if (apiPlans().length === 0) {
-        <div class="plans-empty">
-          <span class="tile orange"><mat-icon>workspace_premium</mat-icon></span>
-          <p>Próximamente disponibles. Escríbenos para más información.</p>
-          <a routerLink="/empezar" class="btn btn-primary">Contactar</a>
-        </div>
-      } @else {
-        @if (periods().length > 1) {
-          <div class="period-toggle-wrap">
-            <div class="segmented period-toggle" role="tablist" aria-label="Periodo de pago">
+        <h2 id="planes-title" class="h2">Elige el plan que encaja contigo</h2>
+        <p class="sub">Paga mes a mes o ahorra eligiendo trimestre, semestre o año.</p>
+        @if (plansLoading()) {
+          <div class="plans n2" aria-busy="true">
+            <div class="skeleton plan-skeleton"></div>
+            <div class="skeleton plan-skeleton"></div>
+          </div>
+        } @else if (apiPlans().length === 0) {
+          <div class="plans-empty">
+            <span class="tile"><mat-icon>workspace_premium</mat-icon></span>
+            <p>Próximamente disponibles. Escríbenos para más información.</p>
+            <a routerLink="/empezar" class="lb lb-p">Contactar</a>
+          </div>
+        } @else {
+          @if (periods().length > 1) {
+            <div class="seg" role="radiogroup" aria-label="Periodo de pago">
               @for (b of periods(); track b) {
-                <button type="button" role="tab" [class.active]="period() === b" [attr.aria-selected]="period() === b" (click)="period.set(b)">
-                  {{ periodLabel[b] }}
-                  @if (bestSaving()[b]; as best) { <span class="seg-save">-{{ best | number: '1.0-0' }}%</span> }
+                <button type="button" role="radio" [class.on]="period() === b" [attr.aria-checked]="period() === b" (click)="period.set(b)">
+                  <span>{{ periodLabel[b] }}</span>
+                  @if (bestSaving()[b]; as best) {
+                    <em><span class="sr-only">ahorra hasta </span>−{{ best | number: '1.0-0' }} %</em>
+                  }
                 </button>
               }
             </div>
-          </div>
-        }
-        <div class="plans">
-          @for (p of apiPlans(); track p.id) {
-            <article class="plan-card" [class.featured]="isFeatured(p)" [class.expanded]="isExpanded(p)">
-              @if (isFeatured(p)) { <span class="plan-flag"><mat-icon>local_fire_department</mat-icon> Más completo</span> }
-              <h3>{{ p.name }}</h3>
-              @if (p.description) { <p class="plan-desc">{{ p.description }}</p> }
-              @if (priceFor(p); as pp) {
-                <div class="price">{{ pp.price | number: '1.0-2' }}€<span>{{ periodSuffix[pp.period] }}</span></div>
-                <div class="price-meta">
-                  @if (pp.months > 1) {
-                    <span>equivale a <strong>{{ pp.monthlyEquivalent | number: '1.0-2' }} €/mes</strong></span>
-                    @if (pp.savingPercent > 0) { <span class="save-badge">Ahorra {{ pp.savingPercent | number: '1.0-0' }} %</span> }
-                  } @else {
-                    <span>Pago mensual, sin permanencia</span>
-                  }
-                </div>
-              } @else {
-                <div class="price">{{ monthlyOption(p).price | number: '1.0-2' }}€<span>/mes</span></div>
-                <div class="price-meta"><span>Sin pago {{ periodLabel[period()].toLowerCase() }} en este plan</span></div>
-              }
-              <div class="review-line"><mat-icon>event_repeat</mat-icon> {{ reviewLabel(p) }}</div>
-              <ul>
-                @for (f of featureItems(p); track $index) {
-                  <li [class.extra]="$index >= featurePreview">
-                    <mat-icon>check</mat-icon>
-                    <span><strong>{{ f.title }}</strong>@if (f.detail) { <span class="f-detail">{{ f.detail }}</span> }</span>
-                  </li>
-                }
-              </ul>
-              @if (featureItems(p).length > featurePreview) {
-                <button type="button" class="more-btn" (click)="toggleExpanded(p)" [attr.aria-expanded]="isExpanded(p)">
-                  {{ isExpanded(p) ? 'Ver menos' : 'Ver todo (' + featureItems(p).length + ')' }}
-                  <mat-icon>{{ isExpanded(p) ? 'expand_less' : 'expand_more' }}</mat-icon>
-                </button>
-              }
-              <a routerLink="/empezar" [queryParams]="{ plan: p.id }" class="btn btn-lg btn-block" [class.btn-primary]="isFeatured(p)" [class.btn-outline]="!isFeatured(p)">
-                Empezar con {{ p.name }}
-              </a>
-            </article>
           }
-        </div>
-      }
-    </div>
-  </section>
+          <div class="plans" [class.n1]="apiPlans().length === 1" [class.n2]="apiPlans().length === 2" [class.n3]="apiPlans().length >= 3">
+            @for (p of apiPlans(); track p.id) {
+              <article class="plan" [class.featured]="isFeatured(p)">
+                @if (isFeatured(p)) {
+                  <span class="flag"><mat-icon aria-hidden="true">local_fire_department</mat-icon> Más completo</span>
+                }
+                <h3>{{ p.name }}</h3>
+                @if (p.description) { <p class="plan-desc">{{ p.description }}</p> }
+                @if (priceFor(p); as pp) {
+                  <div class="price">{{ pp.price | number: digits(pp.price) }} €<span> {{ periodSuffix[pp.period] }}</span></div>
+                  <div class="price-meta">
+                    @if (pp.months > 1) {
+                      <span>equivale a <b>{{ pp.monthlyEquivalent | number: '1.2-2' }} €/mes</b></span>
+                      @if (pp.savingPercent > 0) { <span class="save">Ahorra {{ pp.savingPercent | number: '1.0-0' }} %</span> }
+                    } @else {
+                      <span>Pago mensual, sin permanencia</span>
+                    }
+                  </div>
+                } @else {
+                  <div class="price">{{ monthlyOption(p).price | number: digits(monthlyOption(p).price) }} €<span> /mes</span></div>
+                  <div class="price-meta"><span>Sin pago {{ periodLabel[period()].toLowerCase() }} en este plan</span></div>
+                }
+                <div class="review-line"><mat-icon aria-hidden="true">event_repeat</mat-icon> {{ reviewLabel(p) }}</div>
+                @if (featureItems(p).length > 0) {
+                  <ul class="feats" [attr.id]="'feats-' + p.id">
+                    @for (f of featureItems(p); track $index) {
+                      @if ($index < featurePreview || isExpanded(p)) {
+                        <li>
+                          <mat-icon aria-hidden="true">check_circle</mat-icon>
+                          <span><b>{{ f.title }}</b>@if (f.detail) { <small>{{ f.detail }}</small> }</span>
+                        </li>
+                      }
+                    }
+                  </ul>
+                }
+                @if (featureItems(p).length > featurePreview) {
+                  <button type="button" class="more" (click)="toggleExpanded(p)" [attr.aria-expanded]="isExpanded(p)" [attr.aria-controls]="'feats-' + p.id">
+                    {{ isExpanded(p) ? 'Ver menos' : 'Ver todo (' + featureItems(p).length + ')' }}
+                    <mat-icon aria-hidden="true">{{ isExpanded(p) ? 'expand_less' : 'expand_more' }}</mat-icon>
+                  </button>
+                }
+                <a routerLink="/empezar" [queryParams]="{ plan: p.id }" class="lb lb-lg plan-cta" [class.lb-p]="isFeatured(p)" [class.lb-s]="!isFeatured(p)">
+                  Empezar con {{ p.name }}
+                  @if (isFeatured(p)) { <mat-icon aria-hidden="true">arrow_forward</mat-icon> }
+                </a>
+              </article>
+            }
+          </div>
+          <ul class="pay">
+            <li><mat-icon aria-hidden="true">verified</mat-icon>Sin permanencia</li>
+            @if (payWith(); as pw) {
+              @if (pw.card) { <li><mat-icon aria-hidden="true">credit_card</mat-icon>Tarjeta</li> }
+              @if (pw.bizum) { <li><mat-icon aria-hidden="true">smartphone</mat-icon>Bizum</li> }
+              @if (!pw.card && !pw.bizum && pw.transfer) { <li><mat-icon aria-hidden="true">account_balance</mat-icon>Transferencia bancaria</li> }
+            }
+            <li><mat-icon aria-hidden="true">lock</mat-icon>No pagas nada hasta que Adri acepta tu solicitud</li>
+          </ul>
+        }
+      </div>
+    </section>
 
-  <!-- CTA band -->
-  <section id="contacto" class="section cta-wrap">
-    <div class="container">
-      <div class="cta">
-        <div>
-          <h2>¿Listo para empezar tu transformación?</h2>
-          <p>Únete hoy y recibe tu primer plan personalizado esta misma semana.</p>
-        </div>
-        <div class="cta-actions">
-          <a routerLink="/empezar" class="btn btn-primary btn-lg">Quiero empezar</a>
-          <a routerLink="/login" class="btn btn-ghost btn-lg">Acceder al área privada</a>
+    <!-- Final CTA -->
+    <section class="cta-sec" aria-labelledby="cta-title">
+      <div class="wrap">
+        <div class="cta">
+          <div>
+            <h2 id="cta-title">¿Listo para empezar tu cambio?</h2>
+            <p>Solicita tu plaza hoy y recibe tu plan personalizado esta misma semana.</p>
+          </div>
+          <div class="cta-actions">
+            <a routerLink="/empezar" class="lb lb-p lb-lg">Quiero empezar <mat-icon aria-hidden="true">arrow_forward</mat-icon></a>
+            <a routerLink="/login" class="lb lb-gh lb-lg">Acceder al área privada</a>
+          </div>
         </div>
       </div>
-    </div>
-  </section>
+    </section>
+  </main>
 
   <!-- Footer -->
-  <footer class="footer">
-    <div class="container footer-inner">
-      <div class="footer-brand">
-        <a class="brand" href="#inicio">
-          <img class="logo-img" src="brand/logo-192.png" alt="" width="40" height="40" />
-          <span>Adri<span class="dot">Fitt</span></span>
+  <footer class="foot">
+    <div class="wrap foot-inner">
+      <div class="foot-brand">
+        <a class="brand" href="#inicio" aria-label="AdriFitt, volver arriba">
+          <img class="logo-img" src="brand/logo-192.png" alt="" width="36" height="36" />
+          <span>Adri<em>Fitt</em></span>
         </a>
         <p>Entrenamiento personal y seguimiento profesional, desde cualquier lugar.</p>
+        <p class="copy">© 2026 AdriFitt. Todos los derechos reservados.</p>
       </div>
-      <div class="footer-cols">
+      <div class="foot-cols">
         <div>
           <h4>Producto</h4>
-          <a href="#servicios">Servicios</a>
           <a href="#como-funciona">Cómo funciona</a>
-          @if (testimonials().length > 0) { <a href="#opiniones">Opiniones</a> }
           <a href="#planes">Planes</a>
         </div>
         <div>
@@ -319,7 +323,7 @@
         </div>
         <div>
           <h4>Contacto</h4>
-          <a class="contact-mail" href="mailto:Adrian.microbiologianutri@gmail.com">Adrian.microbiologianutri&#64;gmail.com</a>
+          <a [href]="'mailto:' + contactEmail" [attr.aria-label]="'Email de Adri: ' + contactEmail" [title]="contactEmail">Email de Adri</a>
         </div>
         <div>
           <h4>Información</h4>
@@ -327,6 +331,5 @@
         </div>
       </div>
     </div>
-    <div class="container footer-bottom">© 2026 AdriFitt. Todos los derechos reservados.</div>
   </footer>
 </div>

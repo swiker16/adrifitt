@@ -43,6 +43,16 @@ export interface FoodDatasetInfo {
   products: number;
   /** yyyy-MM-dd of the Open Food Facts export. */
   dataDate: string;
+  /** Size of the zip offered for download. */
+  sizeBytes: number;
+  /** Chains where most products were seen, most first (may be out of date). */
+  topSupermarkets: Supermarket[];
+}
+
+/** A few real rows of the downloadable file, written as in its CSV (decimal comma, "si" in «revisar»). */
+export interface FoodDatasetSample {
+  columns: string[];
+  rows: string[][];
 }
 
 /** The ODbL download of the catalog. ngsw-bypass: the service worker must not cache a file of several MB. */
@@ -74,5 +84,10 @@ export class FoodService {
 
   datasetInfo(): Observable<FoodDatasetInfo> {
     return this.http.get<FoodDatasetInfo>(`${API_BASE_URL}/public/foods/dataset/info`);
+  }
+
+  /** Preview of the downloadable file (public). */
+  datasetSample(limit = 4): Observable<FoodDatasetSample> {
+    return this.http.get<FoodDatasetSample>(`${API_BASE_URL}/public/foods/sample`, { params: new HttpParams().set('limit', limit) });
   }
 }

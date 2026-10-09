@@ -1,3 +1,4 @@
+import { PhotoPose } from './photo.model';
 import { BillingPeriod } from './plan.model';
 
 export type LeadStatus = 'NEW' | 'QUESTIONNAIRE_SENT' | 'QUESTIONNAIRE_COMPLETED' | 'ACCEPTED' | 'REJECTED';
@@ -104,7 +105,8 @@ export interface QuestionnaireView {
   personal: QvItem[];
   sections: { title: string; items: QvItem[] }[];
   measurements: QvItem[];
-  photos: { id: number; url: string }[];
+  /** `pose`: slot it was sent in (Frente, Perfil, Espalda, Otra); null for photos sent before the slots. */
+  photos: { id: number; url: string; pose: PhotoPose | null }[];
   planId: number | null;
   planName: string | null;
   billingPeriod: BillingPeriod | null;
@@ -171,4 +173,10 @@ export interface ActivationInfo {
   firstName: string;
   username: string;
   email: string;
+  /** Plan of the active subscription ("Tu entrenador · plan Premium"). */
+  planName: string | null;
+  /** For "¡Bienvenida!" / "¡Bienvenido!" (null or OTRO: "¡Bienvenido/a!"). */
+  sex: Sex | null;
+  /** What the trainer wrote when accepting the request (null: a fixed text). */
+  welcomeMessage: string | null;
 }

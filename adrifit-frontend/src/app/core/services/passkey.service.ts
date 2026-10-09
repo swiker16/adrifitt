@@ -5,6 +5,9 @@ import { AuthResponse } from '../../shared/models/auth.model';
 import { apiErrorMessage } from '../../shared/utils/download';
 import { API_BASE_URL } from '../config/api.config';
 
+/** Set when a passkey is created or used in this browser (see hasPasskeyOnDevice). */
+const DEVICE_HINT_KEY = 'adrifit_passkey_device';
+
 export interface Passkey {
   id: number;
   name: string;
@@ -99,13 +102,15 @@ export class PasskeyService {
       clientExtensionResults: credential.getClientExtensionResults?.() ?? {},
       ...(credential.authenticatorAttachment ? { authenticatorAttachment: credential.authenticatorAttachment } : {}),
     };
-    return firstValueFrom(
+    const created = await firstValueFrom(
       this.http.post<Passkey>(`${this.base}/passkeys/register/finish`, {
         requestId: options.requestId,
         credential: json,
         name: name || null,
       })
     );
+    this.rememberOnDevice(true);
+    return created;
   }
 
   /**
@@ -144,9 +149,17 @@ export class PasskeyService {
       clientExtensionResults: credential.getClientExtensionResults?.() ?? {},
       ...(credential.authenticatorAttachment ? { authenticatorAttachment: credential.authenticatorAttachment } : {}),
     };
-    return firstValueFrom(
-      this.http.post<AuthResponse>(`${this.base}/auth/passkey/finish`, { requestId: options.requestId, credential: json })
-    );
+    try {
+      const res = await firstValueFrom(
+        this.http.post<AuthResponse>(`${this.base}/auth/passkey/finish`, { requestId: options.requestId, credential: json })
+      );
+      this.rememberOnDevice(true);
+      return res;
+    } catch (err) {
+      // 401: the server no longer knows this passkey (deleted): the device has none that works.
+      if ((err as { status?: number })?.status === 401) this.rememberOnDevice(false);
+      throw err;
+    }
   }
 
   async conditionalMediationAvailable(): Promise<boolean> {
@@ -155,6 +168,27 @@ export class PasskeyService {
         && (await (PublicKeyCredential as any).isConditionalMediationAvailable());
     } catch {
       return false;
+    }
+  }
+
+  /**
+   * A passkey was created or used in this browser (login: "Clave de acceso guardada").
+   * Only a hint for this device: WebAuthn never tells a page which passkeys are saved.
+   */
+  hasPasskeyOnDevice(): boolean {
+    try {
+      return localStorage.getItem(DEVICE_HINT_KEY) === '1';
+    } catch {
+      return false;
+    }
+  }
+
+  private rememberOnDevice(saved: boolean): void {
+    try {
+      if (saved) localStorage.setItem(DEVICE_HINT_KEY, '1');
+      else localStorage.removeItem(DEVICE_HINT_KEY);
+    } catch {
+      // Storage blocked (private mode): the login just shows the generic help.
     }
   }
 
