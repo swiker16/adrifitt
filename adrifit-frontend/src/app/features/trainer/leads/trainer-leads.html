@@ -1,159 +1,288 @@
 <div class="topbar">
   <div>
-    <div class="page-title">Solicitudes</div>
+    <div class="eyebrow">Negocio</div>
+    <h1 class="page-title">Solicitudes</h1>
     <div class="subtitle">Personas que quieren entrenar contigo: revisa, envía el cuestionario y decide.</div>
   </div>
   <div class="topbar-actions">
-    <a routerLink="/empezar" target="_blank" class="btn btn-outline"><mat-icon>open_in_new</mat-icon> Ver formulario público</a>
+    <button type="button" class="btn btn-outline tb-btn" (click)="copyFormLink()" [attr.aria-label]="'Copiar enlace del formulario (' + formLink + ')'">
+      <mat-icon>{{ copied() ? 'check' : 'link' }}</mat-icon>
+      <span class="long">Copiar enlace del formulario</span><span class="short">Copiar enlace</span>
+    </button>
+    <a routerLink="/empezar" target="_blank" class="btn btn-outline tb-btn" aria-label="Ver formulario público (se abre en otra pestaña)">
+      <mat-icon>open_in_new</mat-icon>
+      <span class="long">Ver formulario público</span><span class="short">Ver formulario</span>
+    </a>
   </div>
 </div>
 
-<div class="content">
-  <div class="filters">
-    <div class="segmented" role="tablist" aria-label="Filtrar solicitudes">
-      @for (t of tabs; track t.id) {
-        <button type="button" role="tab" [attr.aria-selected]="tab() === t.id" [class.active]="tab() === t.id" (click)="tab.set(t.id)">
-          {{ t.label }}@if (countFor(t.id) !== null) { ({{ countFor(t.id) }}) }
-        </button>
-      }
-    </div>
+<div class="content" [class.has-detail]="selected() || loadingDetail()">
+  <!-- Funnel: each counter filters the list (the selected one again = all) -->
+  <div class="funnel" role="group" aria-label="Filtrar solicitudes">
+    @for (c of funnel(); track c.id) {
+      <button type="button" class="fs" [class.on]="filter() === c.id" [attr.aria-pressed]="filter() === c.id" (click)="pick(c.id)">
+        <span [class]="'tico t-' + c.tone" aria-hidden="true"><mat-icon>{{ c.icon }}</mat-icon></span>
+        <span class="fs-t"><span class="v">{{ c.value }}</span><span class="l">{{ c.label }}</span></span>
+      </button>
+    }
   </div>
 
-  <div class="layout" [class.has-detail]="selected() || loadingDetail()">
+  <div class="lay">
     <!-- List -->
-    <section class="list">
-      @if (loading()) {
-        @for (i of [1, 2, 3]; track i) { <div class="skeleton sk-row"></div> }
-      } @else if (loadError()) {
-        <div class="alert error"><mat-icon>error</mat-icon><span>{{ loadError() }}</span></div>
-      } @else if (visible().length === 0) {
-        <div class="panel"><div class="empty">
-          <mat-icon>{{ tab() === 'PENDING' ? 'inbox' : 'filter_alt_off' }}</mat-icon>
-          @if (tab() === 'PENDING') {
-            <p><strong>No tienes solicitudes pendientes</strong></p>
-            <p class="tip">Cuando alguien rellene el formulario «Quiero empezar» de tu web te llegará un aviso aquí, por email y en el móvil.</p>
-          } @else {
-            <p>No hay solicitudes en este apartado.</p>
-          }
-        </div></div>
-      } @else {
-        @for (l of visible(); track l.id) {
-          <button type="button" class="lead-row" [class.active]="selected()?.lead?.id === l.id" (click)="open(l.id)">
-            <span class="avatar">{{ initials(l) }}</span>
-            <span class="lead-main">
-              <span class="lead-top">
-                <strong>{{ l.firstName }} {{ l.lastName }}</strong>
-                <span class="badge" [class]="'badge ' + badgeClass(l.status)">{{ statusLabel[l.status] }}</span>
-              </span>
-              <span class="lead-obj">{{ l.objective }}</span>
-              <span class="lead-meta">
-                {{ l.createdAt | date: "d MMM, HH:mm" }}
-                @if (l.preferredPlanName) { · {{ l.preferredPlanName }} }
-                @if (l.healthFlag) { <span class="health-dot" title="Indica lesiones o condiciones médicas"><mat-icon>warning</mat-icon> salud</span> }
-              </span>
-            </span>
-          </button>
+    <section class="list" aria-label="Lista de solicitudes">
+      <div class="lcard">
+        @if (filter() === 'ALL' || filter() === 'DECIDED') {
+          <div class="lhead">
+            <span>{{ filterLabel() }}</span>
+            <button type="button" class="link-btn" (click)="filter.set('PENDING')">Ver pendientes</button>
+          </div>
         }
-      }
+        @if (loading()) {
+          @for (i of [1, 2, 3, 4]; track i) { <div class="sk-row"><span class="skeleton sk-av"></span><span class="skeleton sk-tx"></span></div> }
+        } @else if (loadError()) {
+          <div class="lpad">
+            <div class="alert error"><mat-icon>error</mat-icon><span>{{ loadError() }}</span></div>
+            <button type="button" class="btn btn-outline btn-sm retry" (click)="load()"><mat-icon>refresh</mat-icon> Reintentar</button>
+          </div>
+        } @else if (groups().length === 0) {
+          <div class="empty">
+            <mat-icon>{{ filter() === 'PENDING' ? 'inbox' : 'filter_alt_off' }}</mat-icon>
+            @if (filter() === 'PENDING') {
+              <p><strong>No tienes solicitudes pendientes</strong></p>
+              <p class="tip">Cuando alguien rellene el formulario «Quiero empezar» de tu web te llegará un aviso aquí, por email y en el móvil.
+                Comparte el enlace del formulario para recibir más.</p>
+            } @else {
+              <p>No hay solicitudes en este apartado.</p>
+            }
+          </div>
+        } @else {
+          @for (g of groups(); track g.id) {
+            <h2 class="grp" [id]="'grp-' + g.id">{{ g.title }} <span class="grp-n">{{ g.leads.length }}</span></h2>
+            <ul class="rows" [attr.aria-labelledby]="'grp-' + g.id">
+              @for (l of g.leads; track l.id) {
+                <li class="ld" [class.on]="selected()?.lead?.id === l.id">
+                  <span class="avatar" aria-hidden="true">{{ initials(l) }}</span>
+                  <div class="t">
+                    <div class="t-top">
+                      <button type="button" class="ld-open" (click)="open(l.id)" [attr.aria-current]="selected()?.lead?.id === l.id ? 'true' : null">
+                        {{ l.firstName }} {{ l.lastName }}
+                      </button>
+                      @if (l.questionnaireExpired) {
+                        <span class="pill t-danger">Enlace caducado</span>
+                      } @else {
+                        <span [class]="'pill t-' + tone(l.status)">{{ rowStatus[l.status].label }}</span>
+                      }
+                    </div>
+                    <div class="o">{{ l.objective }}</div>
+                    <div class="m">
+                      <span>{{ rowDate(l) }}</span>
+                      @if (l.status === 'QUESTIONNAIRE_SENT') {
+                        @if (l.questionnaireExpired) {
+                          <span aria-hidden="true">·</span>
+                          <button type="button" class="resend" (click)="open(l.id, 'questionnaire')"
+                                  [attr.aria-label]="'Reenviar el cuestionario a ' + l.firstName">Reenviar</button>
+                        } @else if (l.questionnaireExpiresAt) {
+                          <span aria-hidden="true">·</span><span>caduca {{ day(l.questionnaireExpiresAt) }}</span>
+                        }
+                      } @else if (l.preferredPlanName) {
+                        <span aria-hidden="true">·</span><span>{{ l.preferredPlanName }}</span>
+                      }
+                      @if (l.healthFlag) {
+                        <span class="health-dot" title="Indica lesiones o condiciones médicas"><mat-icon>warning</mat-icon>salud</span>
+                      }
+                    </div>
+                  </div>
+                </li>
+              }
+            </ul>
+          }
+        }
+      </div>
     </section>
 
     <!-- Detail -->
-    <section class="detail">
+    <section class="detail" aria-label="Solicitud abierta">
       @if (loadingDetail()) {
-        <div class="panel"><div class="skeleton" style="height: 420px"></div></div>
+        <div class="dcard"><div class="dbody"><div class="skeleton" style="height: 420px"></div></div></div>
       } @else if (selected(); as d) {
-        <div class="panel detail-panel">
-          <div class="d-head">
-            <button type="button" class="icon-btn back" (click)="close()" aria-label="Volver a la lista"><mat-icon>arrow_back</mat-icon></button>
-            <span class="avatar lg">{{ initials(d.lead) }}</span>
-            <div class="d-title">
-              <h2>{{ d.lead.firstName }} {{ d.lead.lastName }}</h2>
-              <span [class]="'badge ' + badgeClass(d.lead.status)">{{ statusLabel[d.lead.status] }}</span>
-              @if (d.questionnaireExpired) { <span class="badge red">Enlace caducado</span> }
-            </div>
-          </div>
+        <article class="dcard" aria-labelledby="lead-name">
+          <div class="dbody">
+            <header class="dhead">
+              <button type="button" class="icon-btn back" (click)="close()" aria-label="Volver a la lista"><mat-icon>arrow_back</mat-icon></button>
+              <span class="avatar xl" aria-hidden="true">{{ initials(d.lead) }}</span>
+              <div class="who">
+                <div class="name-row">
+                  <h2 id="lead-name">{{ d.lead.firstName }} {{ d.lead.lastName }}</h2>
+                  @if (d.questionnaireExpired) {
+                    <span class="pill t-danger">Enlace caducado</span>
+                  } @else {
+                    <span [class]="'pill t-' + tone(d.lead.status)">{{ d.lead.status === 'QUESTIONNAIRE_SENT' ? statusLabel[d.lead.status] : rowStatus[d.lead.status].label }}</span>
+                  }
+                </div>
+                <div class="contact-line">
+                  <span class="mail">{{ d.lead.email }}</span>
+                  @if (d.lead.phone) { <span>{{ d.lead.phone }}</span> }
+                  @if (interest()) { <span>Le interesa <b>{{ interest() }}</b></span> }
+                </div>
+              </div>
+              <div class="quick">
+                <a class="qbtn" [href]="'mailto:' + d.lead.email" [attr.aria-label]="'Enviar un email a ' + d.lead.firstName" title="Enviar un email">
+                  <mat-icon>mail</mat-icon><span class="ql" aria-hidden="true">Email</span></a>
+                @if (d.lead.phone) {
+                  <a class="qbtn" [href]="'tel:' + d.lead.phone" [attr.aria-label]="'Llamar a ' + d.lead.firstName" title="Llamar">
+                    <mat-icon>call</mat-icon><span class="ql" aria-hidden="true">Llamar</span></a>
+                  <a class="qbtn wa" [href]="whatsapp(d.lead.phone)" target="_blank" rel="noopener"
+                     [attr.aria-label]="'Escribir a ' + d.lead.firstName + ' por WhatsApp'" title="WhatsApp">
+                    <mat-icon>chat</mat-icon><span class="ql" aria-hidden="true">WhatsApp</span></a>
+                }
+              </div>
+            </header>
 
-          <div class="contact">
-            <a [href]="'mailto:' + d.lead.email"><mat-icon>mail</mat-icon> {{ d.lead.email }}</a>
-            @if (d.lead.phone) {
-              <a [href]="'tel:' + d.lead.phone"><mat-icon>call</mat-icon> {{ d.lead.phone }}</a>
-              <a [href]="whatsapp(d.lead.phone)" target="_blank" rel="noopener"><mat-icon>chat</mat-icon> WhatsApp</a>
+            <ol class="steps" aria-label="Progreso de la solicitud">
+              @for (s of steps(); track $index; let i = $index) {
+                <li [class]="'stp ' + s.state" [class.next-done]="steps()[i + 1]?.state === 'done'" [class.next-rejected]="steps()[i + 1]?.state === 'rejected'"
+                    [attr.aria-current]="s.state === 'current' ? 'step' : null">
+                  <span class="c" aria-hidden="true"><mat-icon>{{ s.icon }}</mat-icon></span>
+                  <span class="stp-t">{{ s.label }}<small>{{ s.sub }}</small></span>
+                </li>
+              }
+            </ol>
+
+            @if (healthItems().length) {
+              <div class="health" [class.multi]="healthItems().length > 1" role="note">
+                <mat-icon>warning</mat-icon>
+                <div>
+                  <b>Atención a la salud</b>
+                  @for (h of healthItems(); track $index) {
+                    <span class="hi"><span class="sep"> · </span>{{ h.label }}: «{{ h.value }}»</span>
+                  }
+                </div>
+              </div>
             }
-            @if (d.lead.preferredPlanName) { <span><mat-icon>workspace_premium</mat-icon> Le interesa {{ d.lead.preferredPlanName }}</span> }
-          </div>
 
-          <blockquote class="objective">
-            <span>Su objetivo</span>
-            {{ d.lead.objective }}
-          </blockquote>
+            @if (!d.questionnaire) {
+              <blockquote class="objective">
+                <span>Su objetivo</span>
+                {{ d.lead.objective }}
+              </blockquote>
+            }
 
-          <ol class="steps">
-            <li class="done"><mat-icon>edit_note</mat-icon><div><strong>Solicitud</strong><span>{{ d.lead.createdAt | date: "d MMM y, HH:mm" }}</span></div></li>
-            <li [class.done]="d.lead.questionnaireSentAt"><mat-icon>forward_to_inbox</mat-icon><div><strong>Cuestionario enviado</strong>
-              <span>{{ d.lead.questionnaireSentAt ? (d.lead.questionnaireSentAt | date: "d MMM, HH:mm") : '—' }}</span></div></li>
-            <li [class.done]="d.lead.questionnaireCompletedAt"><mat-icon>assignment_turned_in</mat-icon><div><strong>Cuestionario recibido</strong>
-              <span>{{ d.lead.questionnaireCompletedAt ? (d.lead.questionnaireCompletedAt | date: "d MMM, HH:mm") : '—' }}</span></div></li>
-            <li [class.done]="d.lead.decidedAt" [class.rejected]="d.lead.status === 'REJECTED'">
-              <mat-icon>{{ d.lead.status === 'REJECTED' ? 'block' : 'how_to_reg' }}</mat-icon>
-              <div><strong>{{ d.lead.status === 'REJECTED' ? 'Rechazada' : 'Alta como cliente' }}</strong>
-              <span>{{ d.lead.decidedAt ? (d.lead.decidedAt | date: "d MMM, HH:mm") : '—' }}</span></div></li>
-          </ol>
+            @if (d.lead.status === 'QUESTIONNAIRE_SENT') {
+              <div class="alert" [class.info]="!d.questionnaireExpired" [class.warn]="d.questionnaireExpired">
+                <mat-icon>{{ d.questionnaireExpired ? 'link_off' : 'hourglass_top' }}</mat-icon>
+                @if (d.questionnaireExpired) {
+                  <span>El enlace del cuestionario caducó@if (d.questionnaireExpiresAt) {<span> el {{ day(d.questionnaireExpiresAt) }}</span>} sin respuesta. Reenvíaselo si sigue interesado.</span>
+                } @else {
+                  <span>Esperando a que {{ d.lead.firstName }} rellene el cuestionario@if (d.questionnaireExpiresAt) {<span> (el enlace caduca el {{ day(d.questionnaireExpiresAt) }})</span>}.</span>
+                }
+              </div>
+            }
 
-          @if (d.questionnaire) {
-            <h3 class="section-title">Cuestionario</h3>
-            <app-questionnaire-view [q]="d.questionnaire" />
-          } @else if (d.lead.status === 'QUESTIONNAIRE_SENT') {
-            <div class="alert info"><mat-icon>hourglass_top</mat-icon>
-              <span>Esperando a que {{ d.lead.firstName }} rellene el cuestionario@if (d.questionnaireExpiresAt) {<span> (el enlace caduca el {{ d.questionnaireExpiresAt | date: "d MMM" }})</span>}.</span></div>
-          }
+            @if (d.lead.status === 'ACCEPTED') {
+              <div class="alert" [class.success]="!d.activationPending" [class.warn]="d.activationPending">
+                <mat-icon>{{ d.activationPending ? 'mark_email_unread' : 'verified_user' }}</mat-icon>
+                <span>{{ d.activationPending ? 'Todavía no ha activado su cuenta.' : 'Cuenta activada: ya puede entrar en la app.' }}</span>
+              </div>
+            }
 
-          @if (d.lead.status === 'ACCEPTED') {
-            <div class="alert" [class.success]="!d.activationPending" [class.warn]="d.activationPending">
-              <mat-icon>{{ d.activationPending ? 'mark_email_unread' : 'verified_user' }}</mat-icon>
-              <span>{{ d.activationPending ? 'Todavía no ha activado su cuenta.' : 'Cuenta activada: ya puede entrar en la app.' }}</span>
+            @if (d.questionnaire; as q) {
+              @if (summary().length) {
+                <div [class]="'qsum n' + summary().length">
+                  @for (c of summary(); track c.title) {
+                    <section class="qs" [class.wide]="c.qa">
+                      <h3><mat-icon>{{ c.icon }}</mat-icon>{{ c.title }}</h3>
+                      <dl [class]="c.qa ? 'qa' : 'kv'">
+                        @for (i of c.items; track $index) {
+                          <dt>{{ i.label }}</dt><dd [class.flag]="i.health">{{ i.value }}</dd>
+                        }
+                      </dl>
+                      @if (c.more) { <span class="more">y {{ c.more }} más</span> }
+                    </section>
+                  }
+                </div>
+              }
+
+              <div class="media" [class.no-photos]="!photos().length">
+                @if (photos().length) {
+                  <div class="pts">
+                    @for (p of photos().slice(0, 3); track p.id; let i = $index) {
+                      <button type="button" class="pt" (click)="lbIndex.set(i)" [attr.aria-label]="'Ver foto ' + (i + 1) + ' de ' + photos().length">
+                        <app-secure-img [src]="p.contentUrl" alt="" imgClass="pt-img" />
+                        @if (i === 2 && photos().length > 3) { <span class="pt-more">+{{ photos().length - 3 }}</span> }
+                      </button>
+                    }
+                  </div>
+                }
+                <div class="media-t">
+                  @if (photos().length) {
+                    <b>{{ photos().length }} {{ photos().length === 1 ? 'foto' : 'fotos' }} del cuestionario</b>
+                    @if (d.lead.status === 'QUESTIONNAIRE_COMPLETED') { <span>Pasan a su galería al aceptarlo · </span> }
+                    @else if (d.lead.status === 'ACCEPTED') { <span>Ya están en su galería · </span> }
+                  }
+                  <button type="button" class="link-btn" (click)="showAll.set(!showAll())" [attr.aria-expanded]="showAll()" aria-controls="full-q">
+                    {{ showAll() ? 'Ocultar el cuestionario completo' : 'Ver todo el cuestionario (' + answerCount() + ' respuestas)' }}
+                  </button>
+                </div>
+              </div>
+
+              @if (showAll()) {
+                <div id="full-q" class="full-q">
+                  <app-questionnaire-view [q]="q" [showHealth]="false" [showPhotos]="false" />
+                </div>
+              }
+            }
+
+            <div class="field note">
+              <label for="lead-note">Nota privada</label>
+              <textarea id="lead-note" rows="1" maxlength="2000" [(ngModel)]="note" (blur)="saveNote()" placeholder="Solo la ves tú. Se guarda al salir del campo."></textarea>
             </div>
-          }
-
-          <div class="field note">
-            <label for="lead-note">Nota privada</label>
-            <textarea id="lead-note" rows="2" maxlength="2000" [(ngModel)]="note" (blur)="saveNote()" placeholder="Solo la ves tú"></textarea>
           </div>
 
-          <div class="d-actions">
-            <button type="button" class="btn btn-light btn-sm" (click)="remove()" aria-label="Eliminar solicitud"><mat-icon>delete</mat-icon></button>
-            <span class="grow"></span>
+          <footer class="dbar">
+            <button type="button" class="icon-btn del" (click)="remove()" aria-label="Eliminar solicitud" title="Eliminar solicitud"><mat-icon>delete</mat-icon></button>
+            @if (decisionHint()) { <span class="hint">{{ decisionHint() }}</span> } @else { <span class="grow"></span> }
             @switch (d.lead.status) {
               @case ('NEW') {
                 <button type="button" class="btn btn-outline" (click)="startAction('reject')"><mat-icon>block</mat-icon> Rechazar</button>
-                <button type="button" class="btn btn-primary" (click)="startAction('questionnaire')"><mat-icon>send</mat-icon> Enviar cuestionario</button>
+                <button type="button" class="btn btn-primary" (click)="startAction('questionnaire')" aria-label="Enviar cuestionario">
+                  <mat-icon>send</mat-icon><span class="long">Enviar cuestionario</span><span class="short" aria-hidden="true">Enviar</span></button>
               }
               @case ('QUESTIONNAIRE_SENT') {
                 <button type="button" class="btn btn-outline" (click)="startAction('reject')"><mat-icon>block</mat-icon> Rechazar</button>
-                <button type="button" class="btn btn-primary" (click)="startAction('questionnaire')"><mat-icon>forward_to_inbox</mat-icon> Reenviar cuestionario</button>
+                <button type="button" class="btn btn-primary" (click)="startAction('questionnaire')" aria-label="Reenviar cuestionario">
+                  <mat-icon>forward_to_inbox</mat-icon><span class="long">Reenviar cuestionario</span><span class="short" aria-hidden="true">Reenviar</span></button>
               }
               @case ('QUESTIONNAIRE_COMPLETED') {
                 <button type="button" class="btn btn-outline" (click)="startAction('reject')"><mat-icon>block</mat-icon> Rechazar</button>
-                <button type="button" class="btn btn-primary" (click)="startAction('approve')"><mat-icon>how_to_reg</mat-icon> Aceptar y crear cuenta</button>
+                <button type="button" class="btn btn-primary" (click)="startAction('approve')" aria-label="Aceptar y crear cuenta">
+                  <mat-icon>how_to_reg</mat-icon><span class="long">Aceptar y crear cuenta</span><span class="short" aria-hidden="true">Aceptar</span></button>
               }
               @case ('ACCEPTED') {
                 @if (d.activationPending) {
-                  <button type="button" class="btn btn-outline" (click)="resendActivation()"><mat-icon>forward_to_inbox</mat-icon> Reenviar activación</button>
+                  <button type="button" class="btn btn-outline" (click)="resendActivation()" aria-label="Reenviar el email de activación">
+                    <mat-icon>forward_to_inbox</mat-icon><span class="long">Reenviar activación</span><span class="short" aria-hidden="true">Reenviar</span></button>
                 }
                 @if (d.lead.clientId) {
-                  <a class="btn btn-primary" [routerLink]="['/trainer/clients', d.lead.clientId]"><mat-icon>person</mat-icon> Ver ficha del cliente</a>
+                  <a class="btn btn-primary" [routerLink]="['/trainer/clients', d.lead.clientId]" aria-label="Ver ficha del cliente">
+                    <mat-icon>person</mat-icon><span class="long">Ver ficha del cliente</span><span class="short" aria-hidden="true">Ver ficha</span></a>
                 }
               }
             }
-          </div>
-        </div>
+          </footer>
+        </article>
       } @else {
-        <div class="panel placeholder"><div class="empty">
+        <div class="dcard placeholder"><div class="empty">
           <mat-icon>touch_app</mat-icon><p>Elige una solicitud para ver los detalles.</p>
         </div></div>
       }
     </section>
   </div>
 </div>
+
+<!-- Questionnaire photos, full screen (outside the animated content so it covers the whole app) -->
+@if (selected(); as d) {
+  <app-photo-lightbox [photos]="photos()" [title]="d.lead.firstName + ' ' + d.lead.lastName + ' · cuestionario'" [(index)]="lbIndex" />
+}
 
 <!-- Action dialog -->
 @if (action(); as a) {
@@ -162,7 +291,7 @@
       <div class="modal-head">
         <h2 id="lead-action-title">
           @switch (a) {
-            @case ('questionnaire') { Enviar cuestionario a {{ selected()?.lead?.firstName }} }
+            @case ('questionnaire') { {{ selected()?.lead?.questionnaireSentAt ? 'Reenviar' : 'Enviar' }} cuestionario a {{ selected()?.lead?.firstName }} }
             @case ('reject') { Rechazar solicitud }
             @case ('approve') { Aceptar a {{ selected()?.lead?.firstName }} como cliente }
           }
@@ -172,12 +301,13 @@
       <div class="modal-body">
         @switch (a) {
           @case ('questionnaire') {
-            <p class="muted">Recibirá un email con un enlace personal (válido 14 días) para rellenar el cuestionario.</p>
+            <p class="muted">Recibirá un email con un enlace personal (válido 14 días) para rellenar el cuestionario.
+              @if (selected()?.lead?.questionnaireSentAt) { El enlace anterior deja de funcionar. }</p>
             <div class="field">
-              <label>Cuestionario</label>
-              <div class="tpl-options">
+              <span class="label" id="tpl-label">Cuestionario</span>
+              <div class="tpl-options" role="radiogroup" aria-labelledby="tpl-label">
                 @for (t of templateOptions; track t[0]) {
-                  <button type="button" class="tpl-option" [class.on]="template === t[0]" (click)="template = t[0]">
+                  <button type="button" class="tpl-option" role="radio" [attr.aria-checked]="template === t[0]" [class.on]="template === t[0]" (click)="template = t[0]">
                     <strong>{{ t[1] }}</strong>
                     @if (t[0] === selected()?.suggestedTemplate) { <span>Recomendado</span> }
                   </button>
@@ -213,7 +343,7 @@
         <button type="button" class="btn btn-outline" (click)="action.set(null)" [disabled]="busy()">Cancelar</button>
         <button type="button" class="btn" [class.btn-primary]="a !== 'reject'" [class.btn-danger]="a === 'reject'" (click)="confirmAction()" [disabled]="busy()">
           @switch (a) {
-            @case ('questionnaire') { <mat-icon>send</mat-icon> Enviar cuestionario }
+            @case ('questionnaire') { <mat-icon>send</mat-icon> {{ selected()?.lead?.questionnaireSentAt ? 'Reenviar' : 'Enviar' }} cuestionario }
             @case ('reject') { <mat-icon>block</mat-icon> Rechazar y enviar email }
             @case ('approve') { <mat-icon>how_to_reg</mat-icon> Crear cuenta y enviar activación }
           }

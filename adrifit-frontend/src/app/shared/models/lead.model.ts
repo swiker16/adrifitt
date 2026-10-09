@@ -127,6 +127,10 @@ export interface LeadSummary {
   decidedAt: string | null;
   clientId: number | null;
   healthFlag: boolean;
+  /** Until when the questionnaire link works (null if none was sent). */
+  questionnaireExpiresAt: string | null;
+  /** Waiting for the questionnaire but the link has expired. */
+  questionnaireExpired: boolean;
 }
 
 export interface LeadDetail {

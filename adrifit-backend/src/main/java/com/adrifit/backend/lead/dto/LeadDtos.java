@@ -51,7 +51,11 @@ public final class LeadDtos {
             Instant decidedAt,
             Long clientId,
             /** Health warning in the questionnaire (injuries or medical conditions). */
-            boolean healthFlag
+            boolean healthFlag,
+            /** Until when the questionnaire link works (null if none was sent). */
+            Instant questionnaireExpiresAt,
+            /** Waiting for the questionnaire but the link has expired (the trainer should resend it). */
+            boolean questionnaireExpired
     ) {
     }
 
