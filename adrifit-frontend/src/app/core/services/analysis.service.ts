@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
-import { ClientAnalysis, ReviewAnalysisRequest } from '../../shared/models/analysis.model';
+import { AnalysisNoteRequest, ClientAnalysis, ReviewAnalysisRequest } from '../../shared/models/analysis.model';
 import { API_BASE_URL } from '../config/api.config';
 
 @Injectable({ providedIn: 'root' })
@@ -56,6 +56,12 @@ export class AnalysisService {
 
   review(id: number, request: ReviewAnalysisRequest): Observable<ClientAnalysis> {
     return this.http.patch<ClientAnalysis>(`${this.base}/analyses/${id}/review`, request);
+  }
+
+  /** Saves the internal note without marking the analysis as reviewed ('' removes it). */
+  saveNote(id: number, trainerInternalNote: string): Observable<ClientAnalysis> {
+    const body: AnalysisNoteRequest = { trainerInternalNote };
+    return this.http.patch<ClientAnalysis>(`${this.base}/analyses/${id}/note`, body);
   }
 
   getPendingCount(): Observable<number> {

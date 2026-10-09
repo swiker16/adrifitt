@@ -1,9 +1,11 @@
 package com.adrifit.backend.analysis.controller;
 
+import com.adrifit.backend.analysis.dto.AnalysisNoteRequest;
 import com.adrifit.backend.analysis.dto.AnalysisResponse;
 import com.adrifit.backend.analysis.dto.ReviewAnalysisRequest;
 import com.adrifit.backend.analysis.dto.UploadAnalysisRequest;
 import com.adrifit.backend.analysis.service.AnalysisService;
+import jakarta.validation.Valid;
 import java.io.InputStream;
 import java.net.URI;
 import java.time.Clock;
@@ -121,9 +123,18 @@ public class AnalysisController {
     @PreAuthorize("hasRole('TRAINER')")
     public ResponseEntity<AnalysisResponse> review(
             @PathVariable Long id,
-            @RequestBody(required = false) ReviewAnalysisRequest request) {
+            @Valid @RequestBody(required = false) ReviewAnalysisRequest request) {
         ReviewAnalysisRequest req = request != null ? request : new ReviewAnalysisRequest(null);
         return ResponseEntity.ok(service.review(id, req));
+    }
+
+    /** Saves the internal note without marking the analysis as reviewed (empty = no note). */
+    @PatchMapping("/api/analyses/{id}/note")
+    @PreAuthorize("hasRole('TRAINER')")
+    public ResponseEntity<AnalysisResponse> saveNote(
+            @PathVariable Long id,
+            @Valid @RequestBody AnalysisNoteRequest request) {
+        return ResponseEntity.ok(service.saveNote(id, request));
     }
 
     @GetMapping("/api/analyses")

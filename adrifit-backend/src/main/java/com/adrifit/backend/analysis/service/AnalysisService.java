@@ -2,11 +2,13 @@ package com.adrifit.backend.analysis.service;
 
 import com.adrifit.backend.analysis.domain.AnalysisStatus;
 import com.adrifit.backend.analysis.domain.ClientAnalysis;
+import com.adrifit.backend.analysis.dto.AnalysisNoteRequest;
 import com.adrifit.backend.analysis.dto.AnalysisResponse;
 import com.adrifit.backend.analysis.dto.ReviewAnalysisRequest;
 import com.adrifit.backend.analysis.dto.UploadAnalysisRequest;
 import com.adrifit.backend.analysis.mapper.AnalysisMapper;
 import com.adrifit.backend.analysis.repository.ClientAnalysisRepository;
+import com.adrifit.backend.analysis.repository.ClientLabel;
 import com.adrifit.backend.client.service.ClientService;
 import com.adrifit.backend.common.exception.BusinessException;
 import com.adrifit.backend.common.exception.ResourceNotFoundException;
@@ -20,7 +22,10 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.access.AccessDeniedException;
@@ -138,14 +143,13 @@ public class AnalysisService {
 
     public List<AnalysisResponse> getAnalysesForClient(Long clientId) {
         assertTrainerAccessToClient(clientId);
-        return repository.findByClientIdAndActiveTrueOrderByUploadedAtDesc(clientId)
-                .stream().map(a -> mapper.toTrainerResponse(a, trainerContentBaseUrl(a.getId()), null)).toList();
+        return toTrainerResponses(repository.findByClientIdAndActiveTrueOrderByUploadedAtDesc(clientId));
     }
 
     public AnalysisResponse getAnalysisForTrainer(Long analysisId) {
         ClientAnalysis a = getActiveOrThrow(analysisId);
         assertTrainerAccessToClient(a.getClientId());
-        return mapper.toTrainerResponse(a, trainerContentBaseUrl(a.getId()), null);
+        return toTrainerResponse(a);
     }
 
     public InputStream getContentForTrainer(Long analysisId) {
@@ -164,7 +168,20 @@ public class AnalysisService {
         if (request.trainerInternalNote() != null) {
             a.setTrainerInternalNote(request.trainerInternalNote());
         }
-        return mapper.toTrainerResponse(repository.save(a), trainerContentBaseUrl(a.getId()), null);
+        return toTrainerResponse(repository.save(a));
+    }
+
+    /**
+     * Saves the trainer's internal note on its own: the analysis stays pending (or reviewed, with its
+     * review date) as it was. An empty note removes it.
+     */
+    @Transactional
+    public AnalysisResponse saveNote(Long analysisId, AnalysisNoteRequest request) {
+        ClientAnalysis a = getActiveOrThrow(analysisId);
+        assertTrainerAccessToClient(a.getClientId());
+        String note = request == null || request.trainerInternalNote() == null ? null : request.trainerInternalNote().strip();
+        a.setTrainerInternalNote(note == null || note.isEmpty() ? null : note);
+        return toTrainerResponse(repository.save(a));
     }
 
     /** Trainer: every analysis of every client (optionally only the ones pending review). */
@@ -172,16 +189,29 @@ public class AnalysisService {
         List<ClientAnalysis> list = status != null
                 ? repository.findByStatusAndActiveTrueOrderByUploadedAtDesc(status)
                 : repository.findByActiveTrueOrderByUploadedAtDesc();
-        java.util.Map<Long, String> names = new java.util.HashMap<>();
-        return list.stream().map(a -> mapper.toTrainerResponse(a, trainerContentBaseUrl(a.getId()),
-                names.computeIfAbsent(a.getClientId(), id -> {
-                    try {
-                        com.adrifit.backend.client.domain.Client c = clientService.getEntityById(id);
-                        return c.getFirstName() + " " + c.getLastName();
-                    } catch (ResourceNotFoundException ex) {
-                        return null;
-                    }
-                }))).toList();
+        return toTrainerResponses(list);
+    }
+
+    /** Trainer responses with the client's name and active plan, looked up for all of them in one query. */
+    private List<AnalysisResponse> toTrainerResponses(List<ClientAnalysis> list) {
+        Map<Long, ClientLabel> labels = clientLabels(list.stream().map(ClientAnalysis::getClientId).distinct().toList());
+        return list.stream().map(a -> toTrainerResponse(a, labels.get(a.getClientId()))).toList();
+    }
+
+    private AnalysisResponse toTrainerResponse(ClientAnalysis a) {
+        return toTrainerResponse(a, clientLabels(List.of(a.getClientId())).get(a.getClientId()));
+    }
+
+    private AnalysisResponse toTrainerResponse(ClientAnalysis a, ClientLabel label) {
+        String name = label == null ? null : (label.getFirstName() + " " + label.getLastName()).strip();
+        return mapper.toTrainerResponse(a, trainerContentBaseUrl(a.getId()), name, label == null ? null : label.getPlanName());
+    }
+
+    private Map<Long, ClientLabel> clientLabels(List<Long> clientIds) {
+        if (clientIds.isEmpty()) return Map.of();
+        // A client has a single active subscription; should there ever be two, the first one wins.
+        return repository.findClientLabels(clientIds).stream()
+                .collect(Collectors.toMap(ClientLabel::getClientId, Function.identity(), (first, second) -> first));
     }
 
     @org.springframework.context.event.EventListener

@@ -9,6 +9,9 @@ public record AnalysisResponse(
         Long id,
         Long clientId,
         String clientName,
+        /* Trainer only: name of the client's active plan (left out when there is none, and for clients). */
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        String clientPlanName,
         String title,
         LocalDate analysisDate,
         String clientComment,
