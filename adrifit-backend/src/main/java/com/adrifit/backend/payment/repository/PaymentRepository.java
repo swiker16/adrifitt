@@ -21,6 +21,9 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
 
     List<Payment> findByStatusAndPaidAtBetween(PaymentStatus status, Instant from, Instant to);
 
+    /** Without an upper bound: a payment just marked as paid always counts, whatever the clock does. */
+    List<Payment> findByStatusAndPaidAtGreaterThanEqual(PaymentStatus status, Instant from);
+
     List<Payment> findByStatus(PaymentStatus status);
 
     List<Payment> findByClientId(Long clientId);

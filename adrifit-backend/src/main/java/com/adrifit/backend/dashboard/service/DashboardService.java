@@ -143,7 +143,10 @@ public class DashboardService {
         long totalReports = weeklyReportRepository.count();
         long activeClients = activeSubs.size();
         long reportsThisWeek = weeklyReportRepository.countByCreatedAtBetween(weekStart, weekEnd);
-        long newClientsThisMonth = clientRepository.countByCreatedAtBetween(monthStart, now);
+        // Never "until now": the clock can be a few ms behind a row written just before (Windows), and
+        // a client or payment saved right before opening the panel would be left out.
+        Instant nextMonthStart = today.withDayOfMonth(1).plusMonths(1).atStartOfDay(clock.getZone()).toInstant();
+        long newClientsThisMonth = clientRepository.countByCreatedAtBetween(monthStart, nextMonthStart);
 
         // ── Revisiones (calendario de revisiones según el plan) ──
         List<ReviewScheduleItem> schedule = taskService.reviewSchedule();
@@ -217,7 +220,7 @@ public class DashboardService {
         // ── Cobros ──
         List<Payment> pending = paymentRepository.findByStatus(PaymentStatus.PENDING);
         long overdue = pending.stream().filter(p -> p.getDueDate().isBefore(today)).count();
-        BigDecimal revenueThisMonth = sum(paymentRepository.findByStatusAndPaidAtBetween(PaymentStatus.PAID, monthStart, now));
+        BigDecimal revenueThisMonth = sum(paymentRepository.findByStatusAndPaidAtGreaterThanEqual(PaymentStatus.PAID, monthStart));
         BigDecimal mrr = activeSubs.stream().map(Subscription::monthlyEquivalent).reduce(BigDecimal.ZERO, BigDecimal::add);
 
         // ── Actividad reciente ──
@@ -247,7 +250,7 @@ public class DashboardService {
                         "Entreno registrado: " + l.getDayName(), l.getCreatedAt()));
             }
         });
-        paymentRepository.findByStatusAndPaidAtBetween(PaymentStatus.PAID, now.minus(30, ChronoUnit.DAYS), now).stream()
+        paymentRepository.findByStatusAndPaidAtGreaterThanEqual(PaymentStatus.PAID, now.minus(30, ChronoUnit.DAYS)).stream()
                 .sorted(Comparator.comparing(Payment::getPaidAt).reversed())
                 .limit(5)
                 .forEach(p -> {
@@ -286,15 +289,19 @@ public class DashboardService {
         LocalDate today = LocalDate.now(clock);
         YearMonth thisMonth = YearMonth.from(today);
         Instant now = Instant.now(clock);
+        YearMonth firstMonth = thisMonth.minusMonths(11);
 
         List<Subscription> activeSubs = subscriptionRepository.findByStatus(SubscriptionStatus.ACTIVE);
         long paused = subscriptionRepository.countByStatus(SubscriptionStatus.PAUSED);
-        long cancellations = subscriptionRepository.countByStatusAndEndDateBetween(
-                SubscriptionStatus.CANCELLED, today.minusDays(30), today);
+        // One query for the 12 months (the 30 days always fall inside them).
+        List<LocalDate> cancellationDates = subscriptionRepository.findCancellationDates(
+                SubscriptionStatus.CANCELLED, firstMonth.atDay(1), today);
+        long cancellations = cancellationDates.stream().filter(d -> !d.isBefore(today.minusDays(30))).count();
         BigDecimal mrr = activeSubs.stream().map(Subscription::monthlyEquivalent).reduce(BigDecimal.ZERO, BigDecimal::add);
+        long customPriceClients = activeSubs.stream().filter(s -> s.getCustomPrice() != null).count();
 
-        Instant from12 = thisMonth.minusMonths(11).atDay(1).atStartOfDay(clock.getZone()).toInstant();
-        List<Payment> paid12 = paymentRepository.findByStatusAndPaidAtBetween(PaymentStatus.PAID, from12, now);
+        Instant from12 = firstMonth.atDay(1).atStartOfDay(clock.getZone()).toInstant();
+        List<Payment> paid12 = paymentRepository.findByStatusAndPaidAtGreaterThanEqual(PaymentStatus.PAID, from12);
         List<Payment> refunded12 = paymentRepository.findByStatus(PaymentStatus.REFUNDED).stream()
                 .filter(p -> p.getPaidAt() != null && !p.getPaidAt().isBefore(from12)).toList();
 
@@ -334,18 +341,30 @@ public class DashboardService {
                 .sorted(Comparator.comparing(PlanBreakdown::mrr).reversed())
                 .toList();
 
-        Map<YearMonth, Long> newClients = new LinkedHashMap<>();
-        for (int i = 11; i >= 0; i--) {
-            newClients.put(thisMonth.minusMonths(i), 0L);
-        }
-        for (Client c : clientRepository.findAll()) {
+        Map<YearMonth, Long> newClients = emptyMonths(thisMonth);
+        Map<YearMonth, Long> cancelled = emptyMonths(thisMonth);
+        List<Client> clients = clientRepository.findAll();
+        Instant from30 = now.minus(30, ChronoUnit.DAYS);
+        long newClientsLast30Days = 0;
+        for (Client c : clients) {
             if (c.getCreatedAt() != null) {
                 newClients.computeIfPresent(YearMonth.from(LocalDate.ofInstant(c.getCreatedAt(), clock.getZone())), (k, v) -> v + 1);
+                if (!c.getCreatedAt().isBefore(from30)) {
+                    newClientsLast30Days++;
+                }
             }
         }
+        cancellationDates.forEach(d -> cancelled.computeIfPresent(YearMonth.from(d), (k, v) -> v + 1));
 
         List<Payment> pending = paymentRepository.findByStatus(PaymentStatus.PENDING);
-        BigDecimal overdue = sum(pending.stream().filter(p -> p.getDueDate().isBefore(today)).toList());
+        List<Payment> overduePayments = pending.stream().filter(p -> p.getDueDate().isBefore(today)).toList();
+        BigDecimal overdue = sum(overduePayments);
+        Set<Long> pendingClients = pending.stream().map(Payment::getClientId).collect(Collectors.toSet());
+        Set<Long> overdueClients = overduePayments.stream().map(Payment::getClientId).collect(Collectors.toSet());
+        String overdueClientName = overdueClients.size() != 1 ? null : clients.stream()
+                .filter(c -> overdueClients.contains(c.getId()))
+                .map(c -> (c.getFirstName() + " " + (c.getLastName() != null ? c.getLastName() : "")).trim())
+                .findFirst().orElse(null);
         long activeCount = activeSubs.size();
         BigDecimal arpc = activeCount == 0 ? BigDecimal.ZERO
                 : mrr.divide(BigDecimal.valueOf(activeCount), 2, RoundingMode.HALF_UP);
@@ -354,11 +373,25 @@ public class DashboardService {
                 : BigDecimal.valueOf(cancellations * 100.0 / base).setScale(1, RoundingMode.HALF_UP);
 
         return new BusinessOverviewResponse(
-                clientRepository.count(), activeCount, paused, cancellations, mrr,
+                clients.size(), activeCount, paused, cancellations, mrr,
                 monthRevenue(byMonth, thisMonth), monthRevenue(byMonth, thisMonth.minusMonths(1)),
                 sum(paid12), sum(refunded12), sum(pending), overdue, arpc, churn,
                 revenueByMonth, revenueByMethod, plans,
-                newClients.entrySet().stream().map(e -> new MonthCount(e.getKey().toString(), e.getValue())).toList());
+                monthCounts(newClients), monthCounts(cancelled),
+                newClientsLast30Days, customPriceClients,
+                pendingClients.size(), overdueClients.size(), overdueClientName);
+    }
+
+    private static Map<YearMonth, Long> emptyMonths(YearMonth thisMonth) {
+        Map<YearMonth, Long> months = new LinkedHashMap<>();
+        for (int i = 11; i >= 0; i--) {
+            months.put(thisMonth.minusMonths(i), 0L);
+        }
+        return months;
+    }
+
+    private static List<MonthCount> monthCounts(Map<YearMonth, Long> months) {
+        return months.entrySet().stream().map(e -> new MonthCount(e.getKey().toString(), e.getValue())).toList();
     }
 
     // ── Client ──────────────────────────────────────────────────────────────

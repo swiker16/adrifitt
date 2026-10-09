@@ -77,6 +77,10 @@ export class TrainerPayments {
   constructor() {
     const qp = Number(this.route.snapshot.queryParamMap.get('clientId'));
     if (qp > 0) this.clientFilter.set(qp);
+    // e.g. "Ver cobros pendientes" in the business overview: ?status=PENDING
+    const status = this.route.snapshot.queryParamMap.get('status');
+    const option = this.statusOptions.find((o) => o.value === status);
+    if (option) this.statusFilter.set(option.value);
     this.clientService.findAll().subscribe({
       next: (c) => this.clients.set(c),
       error: () => this.clients.set([]),

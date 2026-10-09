@@ -44,4 +44,14 @@ export interface BusinessOverview {
   revenueByMethod: MethodAmount[];
   plans: PlanBreakdown[];
   newClientsByMonth: MonthCount[];
+  /** Cancellations per month (a plan change is not one), same 12 months as newClientsByMonth. */
+  cancellationsByMonth: MonthCount[];
+  newClientsLast30Days: number;
+  /** Active subscriptions with a special price. */
+  customPriceClients: number;
+  /** Clients with something pending / overdue. */
+  pendingClients: number;
+  overdueClients: number;
+  /** Who it is, only when exactly one client is overdue. */
+  overdueClientName: string | null;
 }
