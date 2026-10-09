@@ -16,6 +16,7 @@ import {
 import { TestimonialService } from '../../core/services/testimonial.service';
 import { PublicTestimonial } from '../../shared/models/testimonial.model';
 import { AvailabilityService, PublicAvailability } from '../../core/services/availability.service';
+import { CONTACT_EMAIL } from '../../core/config/contact';
 
 interface Feature {
   icon: string;
@@ -30,9 +31,6 @@ interface Step {
 }
 
 type StarState = 'on' | 'half' | 'off';
-
-/** Contact address shown in the footer. */
-const CONTACT_EMAIL = 'Adrian.microbiologianutri@gmail.com';
 
 @Component({
   selector: 'app-landing',
