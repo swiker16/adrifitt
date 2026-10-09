@@ -158,6 +158,25 @@ export interface CreateDietAlternativeRequest {
   orderIndex?: number;
 }
 
+/** A client who follows the diet right now (GET /api/trainer/diets/{id}/clients). */
+export interface DietClient {
+  clientId: number;
+  firstName: string;
+  lastName: string;
+  /** yyyy-MM-dd */
+  startDate?: string;
+  assignedAt: string;
+}
+
+/** The active diet of a client, without the diet itself (GET /api/trainer/diets/active-assignments). */
+export interface ActiveDietAssignment {
+  clientId: number;
+  dietId: number;
+  dietName: string;
+  /** yyyy-MM-dd */
+  startDate?: string;
+}
+
 export interface AssignDietRequest {
   dietId: number;
   startDate?: string;

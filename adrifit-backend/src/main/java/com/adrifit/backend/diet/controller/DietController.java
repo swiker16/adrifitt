@@ -1,8 +1,10 @@
 package com.adrifit.backend.diet.controller;
 
+import com.adrifit.backend.diet.dto.ActiveDietAssignmentResponse;
 import com.adrifit.backend.diet.dto.AssignDietRequest;
 import com.adrifit.backend.diet.dto.ClientDietResponse;
 import com.adrifit.backend.diet.dto.CreateDietRequest;
+import com.adrifit.backend.diet.dto.DietClientResponse;
 import com.adrifit.backend.diet.dto.DietMacrosResponse;
 import com.adrifit.backend.diet.dto.DietResponse;
 import com.adrifit.backend.diet.dto.DietSummaryResponse;
@@ -51,6 +53,31 @@ public class DietController {
     @PreAuthorize("hasRole('TRAINER')")
     public ResponseEntity<DietResponse> findById(@PathVariable Long dietId) {
         return ResponseEntity.ok(dietService.findById(dietId));
+    }
+
+    /** Clients who follow this diet right now (start date included), newest assignment first. */
+    @GetMapping("/api/trainer/diets/{dietId}/clients")
+    @PreAuthorize("hasRole('TRAINER')")
+    public ResponseEntity<List<DietClientResponse>> activeClients(@PathVariable Long dietId) {
+        return ResponseEntity.ok(dietService.getActiveClients(dietId));
+    }
+
+    /** The active diet of every client (id and name only): who has none and whose diet an assignment replaces. */
+    @GetMapping("/api/trainer/diets/active-assignments")
+    @PreAuthorize("hasRole('TRAINER')")
+    public ResponseEntity<List<ActiveDietAssignmentResponse>> activeAssignments() {
+        return ResponseEntity.ok(dietService.getActiveAssignments());
+    }
+
+    /** PDF of the diet itself, assigned or not (without client data). */
+    @GetMapping("/api/trainer/diets/{dietId}/pdf")
+    @PreAuthorize("hasRole('TRAINER')")
+    public ResponseEntity<byte[]> exportPdf(@PathVariable Long dietId) {
+        byte[] pdf = dietPdfService.generateForDiet(dietId);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"dieta-" + dietId + ".pdf\"")
+                .contentType(MediaType.APPLICATION_PDF)
+                .body(pdf);
     }
 
     @PostMapping("/api/trainer/diets")
