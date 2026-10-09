@@ -63,6 +63,7 @@ public abstract class AbstractIntegrationTest {
         loginAttempts.clear();
         TABLES.forEach(t -> jdbc.execute("DELETE FROM " + t));
         jdbc.update("DELETE FROM app_settings WHERE setting_key LIKE 'questionnaire.%'");
+        jdbc.update("DELETE FROM app_settings WHERE setting_key LIKE 'landing.%'");
         jdbc.update("DELETE FROM users WHERE role <> 'TRAINER'");
         jdbc.update("DELETE FROM plans WHERE name NOT IN ('Básica', 'Premium')");
     }

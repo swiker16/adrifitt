@@ -7,11 +7,12 @@ import { NotifyService } from '../../../core/services/notify.service';
 import { PaymentService } from '../../../core/services/payment.service';
 import { DeviceSettings } from '../../../shared/components/device-settings';
 import { PasswordCard } from '../../../shared/components/password-card';
+import { LandingSpots } from './landing-spots';
 import { apiErrorMessage } from '../../../shared/utils/download';
 
 @Component({
   selector: 'app-trainer-settings',
-  imports: [DeviceSettings, FormsModule, MatIconModule, PasswordCard, RouterLink],
+  imports: [DeviceSettings, FormsModule, LandingSpots, MatIconModule, PasswordCard, RouterLink],
   template: `
     <div class="topbar">
       <div>
@@ -65,6 +66,9 @@ import { apiErrorMessage } from '../../../shared/utils/download';
               <mat-icon>save</mat-icon> {{ bankSaving() ? 'Guardando…' : 'Guardar cuenta' }}
             </button>
           </form>
+
+          <h2 class="settings-section">Web pública</h2>
+          <app-landing-spots />
 
           <h2 class="settings-section">Seguridad</h2>
           <app-password-card />
