@@ -1,13 +1,24 @@
-<div class="topbar">
-  <div>
-    <div class="page-title">Mi reseña</div>
-    <div class="subtitle">Cuenta tu experiencia: aparecerá en la página principal de AdriFitt</div>
+<header class="topbar tm-top">
+  <button type="button" class="hd-btn tm-back" (click)="back()" aria-label="Volver">
+    <mat-icon aria-hidden="true">arrow_back_ios_new</mat-icon>
+  </button>
+  <div class="tm-head">
+    <div class="eyebrow">Sale en la web de AdriFitt</div>
+    <h1 class="page-title">Mi reseña</h1>
   </div>
-</div>
+</header>
+
+<p class="sr-only" aria-live="polite">{{ announce() }}</p>
 
 <div class="content">
   @if (loading()) {
-    <div class="card" aria-busy="true" aria-label="Cargando"><div class="skeleton sk-line short"></div><div class="skeleton sk-line"></div><div class="skeleton sk-block"></div></div>
+    <div class="tm">
+      <div class="card rate" aria-busy="true" aria-label="Cargando">
+        <div class="skeleton sk-line short"></div>
+        <div class="skeleton sk-stars"></div>
+        <div class="skeleton sk-block"></div>
+      </div>
+    </div>
   } @else if (loadError()) {
     <div class="alert error">
       <mat-icon>error</mat-icon>
@@ -15,8 +26,8 @@
       <button class="btn btn-sm btn-outline" (click)="load()">Reintentar</button>
     </div>
   } @else if (mine(); as t) {
-    <!-- Read-only published review -->
-    <div class="card published">
+    <!-- Published: read only -->
+    <article class="card published">
       <div class="pub-head">
         @if (t.pending) {
           <span class="badge orange">Enviada el {{ t.createdAt | date: 'dd/MM/yyyy' }} · pendiente de aprobar</span>
@@ -27,98 +38,141 @@
           }
         }
       </div>
-      <div class="stars-ro" [attr.aria-label]="t.rating + ' de 5 estrellas'">
+      <div class="stars-ro" role="img" [attr.aria-label]="t.rating + ' de 5 estrellas'">
         @for (s of stars; track s) {
-          <mat-icon [class.on]="s <= t.rating">{{ s <= t.rating ? 'star' : 'star_border' }}</mat-icon>
+          <mat-icon aria-hidden="true" [class.on]="s <= t.rating">{{ s <= t.rating ? 'star' : 'star_border' }}</mat-icon>
         }
       </div>
-      <mat-icon class="quote-mark">format_quote</mat-icon>
-      <blockquote>{{ t.content }}</blockquote>
-      <div class="author">
-        <strong>{{ t.authorName }}</strong>
-        @if (t.planName) { <span>· Plan {{ t.planName }}</span> }
+      <blockquote>“{{ t.content }}”</blockquote>
+      <div class="who">
+        <span class="av" aria-hidden="true">{{ initials() || t.authorName[0] }}</span>
+        <div class="who-tx"><b>{{ t.authorName }}</b>@if (t.planName) { <span> · {{ planLabelOf(t.planName) }}</span> }</div>
       </div>
       <p class="ro-note">
-        <mat-icon>lock</mat-icon>
-        Las reseñas no se pueden editar una vez publicadas.
-        @if (t.pending) {
-          Saldrá en la web cuando tu entrenador la apruebe.
-        } @else if (!t.visible) {
-          Tu entrenador la ha ocultado, por lo que ahora no aparece en la web.
-        }
+        <mat-icon aria-hidden="true">lock</mat-icon>
+        <span>
+          Las reseñas no se pueden editar una vez publicadas.
+          @if (t.pending) {
+            Saldrá en la web cuando tu entrenador la apruebe.
+          } @else if (!t.visible) {
+            Tu entrenador la ha ocultado, por lo que ahora no aparece en la web.
+          }
+        </span>
       </p>
-    </div>
+    </article>
   } @else {
-    <!-- Form -->
-    <form class="card" (ngSubmit)="askPublish()">
-      <div class="alert warn">
-        <mat-icon>warning</mat-icon>
-        <div><strong>Solo puedes publicarla una vez y no se puede editar.</strong> Revísala bien antes de enviarla.</div>
-      </div>
-
-      <div class="block">
-        <span class="label" id="rating-label">Tu valoración</span>
-        <div class="stars" role="radiogroup" aria-labelledby="rating-label" (mouseleave)="hover.set(0)">
+    <!-- Writing it -->
+    <form class="tm" id="review-form" (submit)="$event.preventDefault(); askPublish()" novalidate>
+      <div class="card rate">
+        <p class="q" id="rating-q">{{ question() }}</p>
+        <div class="stars" role="radiogroup" aria-labelledby="rating-q" (mouseleave)="hover.set(0)">
           @for (s of stars; track s) {
             <button
               type="button"
               class="star"
               role="radio"
               [attr.aria-checked]="rating() === s"
-              [attr.aria-label]="s + (s === 1 ? ' estrella' : ' estrellas')"
+              [attr.aria-label]="s + (s === 1 ? ' estrella' : ' estrellas') + ' · ' + ratingLabels[s]"
               [attr.tabindex]="(rating() === s || (rating() === 0 && s === 1)) ? 0 : -1"
               [class.on]="s <= shownRating()"
               (click)="setRating(s)"
               (mouseenter)="hover.set(s)"
               (keydown)="onStarKey($event)"
             >
-              <mat-icon>{{ s <= shownRating() ? 'star' : 'star_border' }}</mat-icon>
+              <mat-icon aria-hidden="true">star</mat-icon>
             </button>
           }
-          @if (shownRating() > 0) { <span class="rating-text">{{ ratingLabels[shownRating()] }}</span> }
         </div>
-        @if (touched() && rating() === 0) { <span class="err">Elige de 1 a 5 estrellas.</span> }
-      </div>
+        <div class="rl" [class.none]="!shownRating()" aria-hidden="true">
+          {{ shownRating() ? ratingLabels[shownRating()] : 'Toca una estrella' }}
+        </div>
+        @if (touched() && rating() === 0) { <p class="err center" role="alert">Elige de 1 a 5 estrellas.</p> }
 
-      <div class="field block">
-        <label for="review-text">Tu experiencia</label>
-        <textarea id="review-text" name="content" rows="6" [maxlength]="MAX"
-                  placeholder="¿Qué tal ha sido entrenar con tu coach? ¿Qué resultados has conseguido?"
-                  [ngModel]="content()" (ngModelChange)="content.set($event)"></textarea>
-        <div class="counter-row">
-          @if (touched() && length() < MIN) {
-            <span class="err">Escribe al menos {{ MIN }} caracteres.</span>
-          } @else {
-            <span class="hint">Entre {{ MIN }} y {{ MAX }} caracteres.</span>
+        <p class="ideas-t" id="ideas-t">Ideas para empezar (toca para añadir)</p>
+        <div class="chips" role="group" aria-labelledby="ideas-t">
+          @for (idea of ideas; track idea.label) {
+            <button type="button" class="chip" [class.on]="ideaOn(idea)" [attr.aria-pressed]="ideaOn(idea)" (click)="toggleIdea(idea)">
+              @if (ideaOn(idea)) { <mat-icon aria-hidden="true">check</mat-icon> }
+              {{ idea.label }}
+            </button>
           }
-          <span class="counter" [class.bad]="length() > 0 && length() < MIN">{{ length() }}/{{ MAX }}</span>
         </div>
+        @if (ideaFull()) { <p class="hint-sm">No cabe: el texto ya está casi en el máximo de {{ MAX }} caracteres.</p> }
+
+        <div class="ta" [class.bad]="touched() && length() < MIN">
+          <label class="sr-only" for="review-text">Tu experiencia</label>
+          <textarea #ta id="review-text" name="content" rows="5" [attr.maxlength]="MAX"
+                    placeholder="¿Qué tal ha sido entrenar con Adri? ¿Qué has conseguido?"
+                    aria-describedby="review-count"
+                    [attr.aria-invalid]="touched() && length() < MIN"
+                    [value]="content()" (input)="onInput($event)"></textarea>
+          <span class="cnt" id="review-count" [class.low]="length() > 0 && length() < MIN">
+            <span class="sr-only">Entre {{ MIN }} y {{ MAX }} caracteres; llevas </span>{{ length() }} / {{ MAX }}
+          </span>
+        </div>
+        @if (touched() && length() < MIN) {
+          <p class="err" role="alert">Escribe al menos {{ MIN }} caracteres.</p>
+        }
       </div>
 
-      @if (saveError()) {
-        <div class="alert error"><mat-icon>error</mat-icon><span>{{ saveError() }}</span></div>
-      }
+      <div class="side">
+        <section class="prev" aria-labelledby="prev-t">
+          <div class="prev-h">
+            <h2 class="eyebrow" id="prev-t">Así se verá</h2>
+            <span class="mini-stars" role="img" [attr.aria-label]="rating() ? rating() + ' de 5 estrellas' : 'Sin estrellas'">
+              @for (s of stars; track s) {
+                <mat-icon aria-hidden="true" [class.on]="s <= rating()">{{ s <= rating() ? 'star' : 'star_border' }}</mat-icon>
+              }
+            </span>
+          </div>
+          @if (content().trim()) {
+            <p class="pq">“{{ content().trim() }}”</p>
+          } @else {
+            <p class="pq pq-empty">Aquí verás tu reseña mientras la escribes.</p>
+          }
+          <div class="who">
+            <span class="av" aria-hidden="true">{{ initials() }}</span>
+            <div class="who-tx"><b>{{ author() }}</b>@if (plan()) { <span> · {{ plan() }}</span> }</div>
+          </div>
+        </section>
 
-      <div class="actions">
-        <button type="submit" class="btn btn-primary" [disabled]="saving()">
-          <mat-icon>rate_review</mat-icon> Publicar reseña
-        </button>
+        <p class="warn"><mat-icon aria-hidden="true">info</mat-icon>Solo se publica una vez y no se puede editar.</p>
+
+        @if (saveError()) {
+          <div class="alert error"><mat-icon>error</mat-icon><span>{{ saveError() }}</span></div>
+        }
+
+        <!-- Wide screens: under the preview -->
+        <div class="foot foot-wide">
+          <button #goWide type="submit" class="go" [disabled]="saving()">
+            <mat-icon aria-hidden="true">rate_review</mat-icon> Revisar y publicar
+          </button>
+        </div>
       </div>
     </form>
   }
 </div>
 
+@if (showForm()) {
+  <!-- Phones: fixed over the bottom menu (outside .content, whose entry animation would move it) -->
+  <div class="foot foot-phone">
+    <button #goPhone type="submit" form="review-form" class="go" [disabled]="saving()">
+      <mat-icon aria-hidden="true">rate_review</mat-icon> Revisar y publicar
+    </button>
+  </div>
+}
+
 @if (confirming()) {
-  <div class="modal-backdrop" (click)="saving() ? null : confirming.set(false)">
-    <div class="modal" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
+  <div class="modal-backdrop" (click)="closeConfirm()">
+    <div class="modal" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-labelledby="confirm-t">
       <div class="modal-head">
-        <h2>¿Publicar tu reseña?</h2>
-        <button class="modal-close" (click)="confirming.set(false)" aria-label="Cerrar"><mat-icon>close</mat-icon></button>
+        <h2 id="confirm-t">¿Publicar tu reseña?</h2>
+        <button class="modal-close" (click)="closeConfirm()" [disabled]="saving()" aria-label="Cerrar"><mat-icon>close</mat-icon></button>
       </div>
       <div class="modal-body">
-        <div class="stars-ro">
+        <div class="stars-ro" role="img" [attr.aria-label]="rating() + ' de 5 estrellas'">
           @for (s of stars; track s) {
-            <mat-icon [class.on]="s <= rating()">{{ s <= rating() ? 'star' : 'star_border' }}</mat-icon>
+            <mat-icon aria-hidden="true" [class.on]="s <= rating()">{{ s <= rating() ? 'star' : 'star_border' }}</mat-icon>
           }
         </div>
         <blockquote class="preview">“{{ content().trim() }}”</blockquote>
@@ -128,8 +182,8 @@
         </div>
       </div>
       <div class="modal-foot">
-        <button class="btn btn-outline" (click)="confirming.set(false)" [disabled]="saving()">Revisar</button>
-        <button class="btn btn-primary" (click)="publish()" [disabled]="saving()">
+        <button class="btn btn-outline" (click)="closeConfirm()" [disabled]="saving()">Revisar</button>
+        <button #confirmBtn class="btn btn-primary" (click)="publish()" [disabled]="saving()">
           {{ saving() ? 'Publicando...' : 'Sí, publicar' }}
         </button>
       </div>

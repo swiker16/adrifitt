@@ -1,77 +1,224 @@
 @use '../../page';
 
 .grow { flex: 1; min-width: 0; }
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
+  clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+
+/* ════════ Header: back · "Sale en la web de AdriFitt" / Mi reseña (mockup) ════════ */
+.tm-top { flex-direction: row; align-items: center; justify-content: flex-start; gap: 12px; }
+.tm-head { flex: 1; min-width: 0; }
+.eyebrow {
+  margin: 0; font-family: inherit; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.06em;
+  text-transform: uppercase; color: var(--text-subtle); line-height: 1.4;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.tm-top .page-title { margin: 0; font-size: 1.5rem; line-height: 1.2; }
+.hd-btn {
+  position: relative; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center;
+  width: 42px; height: 42px; padding: 0; border-radius: 14px; border: 1px solid var(--border);
+  cursor: pointer; background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm);
+  transition: background 0.2s, color 0.2s, border-color 0.2s;
+  mat-icon { font-size: 19px; width: 19px; height: 19px; }
+}
+.hd-btn:hover { color: var(--brand); border-color: var(--brand-100); background: var(--brand-50); }
+.hd-btn::after { content: ''; position: absolute; inset: -3px; }
+
+/* ════════ Layout ════════ */
+.tm { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; max-width: 720px; }
+.side { min-width: 0; }
 
 .card {
-  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-sm); padding: 26px; max-width: 720px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 22px; box-shadow: var(--shadow-sm);
+  min-width: 0;
 }
-.sk-line { height: 18px; margin-bottom: 12px; border-radius: 8px; }
-.sk-line.short { width: 40%; }
-.sk-block { height: 140px; border-radius: var(--radius-md); }
+.rate { padding: 14px; }
 
-.block { margin-top: 22px; }
-.label { display: block; font-weight: 600; font-size: 0.84rem; color: var(--ink-700); margin-bottom: 8px; }
+.sk-line { height: 16px; margin: 4px auto 14px; border-radius: 8px; }
+.sk-line.short { width: 70%; }
+.sk-stars { height: 46px; width: 260px; max-width: 100%; margin: 0 auto 16px; border-radius: 12px; }
+.sk-block { height: 112px; border-radius: 16px; }
 
-/* Rating */
-.stars {
-  display: flex; align-items: center; gap: 4px; flex-wrap: wrap;
-  background: var(--surface-2); border: 1px solid var(--ink-100); border-radius: var(--radius-md); padding: 8px 12px;
-}
+/* ════════ Rating: question, big stars, label ════════ */
+.q { margin: 0; text-align: center; font-weight: 600; font-size: 0.875rem; line-height: 1.4; color: var(--text-muted); }
+.stars { display: flex; justify-content: center; gap: 6px; margin-top: 8px; }
 .star {
-  width: 50px; height: 50px; border: none; background: none; cursor: pointer; border-radius: 12px;
-  display: grid; place-items: center; color: var(--ink-300); transition: transform 0.15s var(--ease), color 0.15s;
-  mat-icon { font-size: 38px; width: 38px; height: 38px; }
+  width: 48px; height: 48px; padding: 0; border: none; background: none; cursor: pointer; border-radius: 14px;
+  display: grid; place-items: center; color: var(--ink-200);
+  transition: transform 0.15s var(--ease), color 0.15s;
+  mat-icon { font-size: 42px; width: 42px; height: 42px; }
 }
-.star:hover { transform: scale(1.1); }
-.star:active { transform: scale(0.95); }
-.star.on { color: #F5A524; }
-.rating-text {
-  margin-left: 8px; font-weight: 600; font-size: 0.86rem; color: var(--warning-fg);
-  background: var(--warning-bg); padding: 4px 12px; border-radius: 999px;
+.star.on { color: var(--brand); }
+.star:active { transform: scale(0.92); }
+.star:focus-visible { outline: none; box-shadow: var(--ring); }
+@media (hover: hover) {
+  .star:hover { transform: scale(1.08); }
+}
+.rl {
+  margin-top: 2px; text-align: center; font-family: 'Sora', sans-serif; font-weight: 700; font-size: 1rem;
+  letter-spacing: -0.01em; color: var(--text); min-height: 1.4em;
+}
+.rl.none { font-family: inherit; font-weight: 600; font-size: 0.82rem; color: var(--text-subtle); }
+
+.err { margin: 6px 0 0; font-size: 0.8rem; font-weight: 500; color: var(--danger); }
+.err.center { text-align: center; }
+.hint-sm { margin: 8px 0 0; font-size: 0.78rem; color: var(--text-muted); }
+
+/* ════════ Ideas to start ════════ */
+.ideas-t { margin: 12px 0 0; font-size: 0.78rem; font-weight: 600; color: var(--text-muted); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px 6px; margin-top: 10px; }
+.chip {
+  position: relative; display: inline-flex; align-items: center; gap: 3px; height: 32px; padding: 0 11px;
+  border-radius: 999px; border: 1px solid var(--border); background: var(--surface); cursor: pointer;
+  font: inherit; font-size: 0.75rem; font-weight: 600; color: var(--text-muted); white-space: nowrap;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+  mat-icon { font-size: 15px; width: 15px; height: 15px; margin-left: -2px; }
+}
+/* 44 px touch target without making the pill bigger */
+.chip::after { content: ''; position: absolute; inset: -6px -3px; }
+.chip.on { border-color: var(--brand); background: var(--brand-50); color: var(--brand-fg); }
+.chip:focus-visible { outline: none; box-shadow: var(--ring); }
+@media (hover: hover) {
+  .chip:not(.on):hover { border-color: var(--brand-400); color: var(--text); }
 }
 
-.counter-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-.counter { font-size: 0.78rem; color: var(--text-subtle); font-variant-numeric: tabular-nums; }
-.counter.bad { color: var(--danger); }
-.err { display: block; margin-top: 4px; }
+/* ════════ Text with the counter inside ════════ */
+.ta { position: relative; margin-top: 10px; }
+.ta textarea {
+  display: block; width: 100%; min-height: 112px; margin: 0; padding: 11px 12px 28px; resize: vertical;
+  border-radius: 16px; border: 1.5px solid var(--border); background: var(--surface); color: var(--text);
+  font: inherit; font-size: 0.875rem; line-height: 1.45; box-shadow: none; outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.ta textarea::placeholder { color: var(--text-subtle); }
+.ta textarea:focus { border-color: var(--brand-400); box-shadow: var(--ring); }
+.ta.bad textarea { border-color: var(--danger); }
+/* iPhone zooms into fields under 16 px (same rule as styles.scss, which this one would override) */
+@media (pointer: coarse) {
+  .ta textarea { font-size: 16px; }
+}
+.cnt {
+  position: absolute; right: 12px; bottom: 8px; pointer-events: none;
+  font-size: 0.72rem; font-weight: 600; color: var(--text-subtle); font-variant-numeric: tabular-nums;
+  background: var(--surface); padding: 0 2px; border-radius: 4px;
+}
+.cnt.low { color: var(--warning-fg); }
 
-.alert.error { margin-top: 16px; }
-.actions { display: flex; justify-content: flex-end; margin-top: 22px; }
-.actions .btn { min-height: 46px; }
+/* ════════ Live preview ("Así se verá") ════════ */
+.prev { padding: 13px; border-radius: 18px; background: var(--ink-100); min-width: 0; }
+.prev-h { display: flex; align-items: center; gap: 8px; }
+.prev-h .eyebrow { flex: 1; min-width: 0; }
+.mini-stars {
+  display: inline-flex; color: var(--ink-200); flex-shrink: 0;
+  mat-icon { font-size: 15px; width: 15px; height: 15px; }
+  mat-icon.on { color: var(--brand); }
+}
+.pq {
+  margin: 6px 0 0; font-size: 0.8125rem; line-height: 1.45; color: var(--text); overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.pq-empty { color: var(--text-subtle); }
+.who { display: flex; align-items: center; gap: 8px; margin-top: 8px; min-width: 0; }
+.av {
+  width: 30px; height: 30px; border-radius: 10px; flex-shrink: 0; display: grid; place-items: center;
+  background: var(--brand-gradient); color: var(--on-dark-1);
+  font-family: 'Sora', sans-serif; font-weight: 700; font-size: 0.75rem;
+}
+.who-tx {
+  min-width: 0; font-size: 0.78rem; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  b { font-weight: 600; }
+  span { color: var(--text-subtle); }
+}
 
-/* Published */
-.published { position: relative; }
-.pub-head { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+.warn {
+  display: flex; align-items: center; gap: 8px; margin: 10px 0 0; font-size: 0.75rem; line-height: 1.4; color: var(--text-muted);
+  mat-icon { font-size: 16px; width: 16px; height: 16px; flex-shrink: 0; color: var(--brand); }
+}
+.side .alert.error { margin-top: 12px; }
+
+/* ════════ "Revisar y publicar" (mockup: 56 px, radius 18) ════════ */
+.foot { margin-top: 16px; }
+.go {
+  width: 100%; height: 56px; border: 0; border-radius: 18px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 16px;
+  background: var(--brand-gradient); color: var(--on-dark-1); box-shadow: var(--brand-glow);
+  font: inherit; font-weight: 700; font-size: 1rem; white-space: nowrap;
+  transition: transform 0.15s var(--ease), opacity 0.2s, filter 0.2s;
+  mat-icon { font-size: 21px; width: 21px; height: 21px; flex-shrink: 0; }
+}
+.go:hover:not(:disabled) { filter: brightness(1.05); }
+.go:active:not(:disabled) { transform: scale(0.98); }
+.go:disabled { opacity: 0.6; cursor: default; }
+.go:focus-visible { outline: none; box-shadow: var(--brand-glow), var(--ring); }
+
+/* ════════ Published (read only) ════════ */
+.published { padding: 20px; max-width: 720px; }
+.pub-head { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
 .stars-ro {
-  display: flex; gap: 2px; color: var(--ink-300);
+  display: flex; gap: 2px; color: var(--ink-200);
   mat-icon { font-size: 26px; width: 26px; height: 26px; }
-  mat-icon.on { color: #F5A524; }
-}
-.quote-mark {
-  display: block; font-size: 40px; width: 40px; height: 40px; color: var(--brand-100); margin: 14px 0 -8px -4px;
+  mat-icon.on { color: var(--brand); }
 }
 blockquote {
-  margin: 14px 0; font-family: 'Sora', sans-serif; font-size: 1.1rem; line-height: 1.6; letter-spacing: -0.01em;
-  color: var(--text); white-space: pre-wrap; word-break: break-word;
+  margin: 12px 0; font-family: 'Sora', sans-serif; font-size: 1.05rem; line-height: 1.6; letter-spacing: -0.01em;
+  color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere;
 }
-.quote-mark + blockquote { margin-top: 4px; }
+.published .who { margin-top: 0; }
+.published .who-tx { font-size: 0.86rem; }
+.ro-note {
+  display: flex; align-items: flex-start; gap: 6px; margin: 18px 0 0; padding-top: 14px; border-top: 1px solid var(--ink-100);
+  color: var(--text-muted); font-size: 0.83rem; line-height: 1.45;
+  mat-icon { font-size: 16px; width: 16px; height: 16px; flex-shrink: 0; margin-top: 2px; color: var(--text-subtle); }
+}
+
+/* Confirmation */
 blockquote.preview {
   font-size: 0.95rem; max-height: 220px; overflow-y: auto;
   background: var(--surface-2); border: 1px solid var(--ink-100); border-radius: var(--radius-md); padding: 14px 16px;
 }
 .modal-body .alert { margin-top: 4px; }
-.author { font-size: 0.92rem; span { color: var(--text-muted); } }
-.ro-note {
-  display: flex; align-items: flex-start; gap: 6px; margin: 20px 0 0; padding-top: 16px; border-top: 1px solid var(--ink-100);
-  color: var(--text-muted); font-size: 0.83rem;
-  mat-icon { font-size: 16px; width: 16px; height: 16px; flex-shrink: 0; margin-top: 1px; color: var(--text-subtle); }
+
+/* ════════ Phones and tablets with the bottom menu: the button floats above it ════════ */
+.foot-phone { display: none; }
+@media (max-width: 860px) {
+  .foot-wide { display: none; }
+  .foot-phone {
+    display: block; position: fixed; z-index: 110; left: 16px; right: 16px; margin: 0; height: 56px;
+    top: calc(var(--app-height, 100dvh) - 68px - env(safe-area-inset-bottom, 0px) - 12px - 56px);
+  }
+  :host-context(html.quick-nav-off) .foot-phone {
+    top: calc(var(--app-height, 100dvh) - 16px - env(safe-area-inset-bottom, 0px) - 56px);
+  }
+  :host-context(html.ios-band:not(.quick-nav-off)) .foot-phone { top: auto; bottom: 64px; }
+  /* Room for the button at the end of the page */
+  .tm { padding-bottom: 76px; }
+}
+@media (max-width: 860px) and (min-width: 641px) {
+  .foot-phone { left: 40px; right: 40px; max-width: 720px; }
 }
 
+/* ════════ Phones (mockup sizes) ════════ */
 @media (max-width: 640px) {
-  .card { padding: 18px; border-radius: var(--radius); }
-  .stars { justify-content: center; }
-  .star { width: 48px; height: 48px; mat-icon { font-size: 36px; width: 36px; height: 36px; } }
-  .rating-text { margin: 4px auto 0; }
-  .actions .btn { width: 100%; }
+  .published { padding: 16px; }
+  .ro-note { font-size: 0.8rem; }
+}
+
+/* ════════ Wide screens: no back button (the sidebar has Mi reseña), card left and preview right ════════ */
+@media (min-width: 861px) {
+  .tm-back { display: none; }
+  .rate { padding: 22px; }
+  .stars { gap: 10px; margin-top: 12px; }
+  .star { width: 56px; height: 56px; mat-icon { font-size: 48px; width: 48px; height: 48px; } }
+  .rl { font-size: 1.1rem; margin-top: 4px; }
+  .q { font-size: 0.95rem; }
+  .ideas-t { margin-top: 18px; font-size: 0.84rem; }
+  .chip { height: 34px; padding: 0 13px; font-size: 0.8rem; }
+  .ta textarea { min-height: 160px; font-size: 0.94rem; padding: 13px 14px 30px; }
+  .prev { padding: 16px; }
+  .pq { font-size: 0.875rem; }
+}
+@media (min-width: 1024px) {
+  .tm { grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; max-width: 1080px; align-items: start; }
+  .side { position: sticky; top: 24px; }
 }
