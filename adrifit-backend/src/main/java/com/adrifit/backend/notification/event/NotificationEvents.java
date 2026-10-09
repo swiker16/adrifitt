@@ -61,8 +61,11 @@ public final class NotificationEvents {
     public record LeadReceived(Long leadId, String name, String objectivePreview) {
     }
 
-    /** A client wrote its review: hidden from the landing until the trainer approves it. */
-    public record TestimonialSubmitted(Long clientId, int rating) {
+    /**
+     * A client wrote its review: hidden from the landing until the trainer approves it, or already
+     * published when the trainer turned off "Revisar antes de publicar".
+     */
+    public record TestimonialSubmitted(Long clientId, int rating, boolean published) {
     }
 
     /** A prospect answered the questionnaire. */
