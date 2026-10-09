@@ -30,7 +30,7 @@ const PAGES: { label: string; icon: string; link: string; also?: string }[] = [
   { label: 'Revisiones y tareas', icon: 'event_available', link: '/trainer/tasks' },
   { label: 'Clientes', icon: 'group', link: '/trainer/clients' },
   { label: 'Seguimientos', icon: 'monitoring', link: '/trainer/reports', also: 'feedback revisiones' },
-  { label: 'Analíticas', icon: 'biotech', link: '/trainer/analyses' },
+  { label: 'Analíticas pendientes (todos los clientes)', icon: 'biotech', link: '/trainer/analyses' },
   { label: 'Mensajes', icon: 'chat_bubble', link: '/trainer/messages', also: 'chat' },
   { label: 'Rutinas', icon: 'fitness_center', link: '/trainer/biblioteca/rutinas', also: 'biblioteca entrenamientos' },
   { label: 'Dietas', icon: 'restaurant', link: '/trainer/biblioteca/dietas', also: 'biblioteca nutricion' },

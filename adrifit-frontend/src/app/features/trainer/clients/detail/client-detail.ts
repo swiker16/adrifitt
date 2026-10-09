@@ -18,9 +18,10 @@ import { PlanTab } from './plan-tab';
 import { ProgressTab } from './progress-tab';
 import { PaymentsTab } from './payments-tab';
 import { NotesTab } from './notes-tab';
+import { AnalysesTab } from './analyses-tab';
 
 const TAB_LABEL: Record<DetailTab, string> = {
-  resumen: 'Resumen', plan: 'Plan', progreso: 'Progreso', pagos: 'Pagos', notas: 'Notas',
+  resumen: 'Resumen', plan: 'Plan', progreso: 'Progreso', analiticas: 'Analíticas', pagos: 'Pagos', notas: 'Notas',
 };
 
 /**
@@ -30,7 +31,7 @@ const TAB_LABEL: Record<DetailTab, string> = {
  */
 @Component({
   selector: 'app-client-detail',
-  imports: [DatePipe, RouterLink, FormsModule, MatIconModule, A11yModule, SecureImg, LibraryMenu, SummaryTab, PlanTab, ProgressTab, PaymentsTab, NotesTab],
+  imports: [DatePipe, RouterLink, FormsModule, MatIconModule, A11yModule, SecureImg, LibraryMenu, SummaryTab, PlanTab, ProgressTab, PaymentsTab, NotesTab, AnalysesTab],
   providers: [ClientDetailStore],
   templateUrl: './client-detail.html',
   styleUrl: './client-detail.scss',
@@ -53,6 +54,7 @@ export class ClientDetail implements OnInit {
   /** The header is stuck at the top (page scrolled): it gets smaller. */
   readonly stuck = signal(false);
   private readonly sentinel = viewChild<ElementRef<HTMLElement>>('sentinel');
+  private readonly stickyHead = viewChild<ElementRef<HTMLElement>>('stickyHead');
 
   // Edit profile
   readonly editOpen = signal(false);
@@ -169,13 +171,49 @@ export class ClientDetail implements OnInit {
       observer?.disconnect();
       observer = null;
       if (!el || typeof IntersectionObserver === 'undefined') return;
-      observer = new IntersectionObserver(([entry]) => this.stuck.set(!entry.isIntersecting), {
+      observer = new IntersectionObserver(([entry]) => {
+        const stuck = !entry.isIntersecting;
+        // Before the header gets compact (shorter), the file keeps its height: a page only a bit taller
+        // than the screen would otherwise lose its scroll, the header would grow again… and loop.
+        const box = this.host.nativeElement.querySelector<HTMLElement>('.detail');
+        if (box) box.style.minHeight = stuck ? `${box.offsetHeight}px` : '';
+        this.stuck.set(stuck);
+      }, {
         root: this.scroller(),
         threshold: 0,
       });
       observer.observe(el);
     });
     destroyRef.onDestroy(() => observer?.disconnect());
+
+    // The compact header is shorter: the space it leaves is kept (margin below it), so the content
+    // doesn't move. Otherwise the browser moves the scroll back to keep it in place, the header grows
+    // again… and with a mouse wheel or a touchpad the file can't be scrolled down (it loops).
+    let full = 0;
+    let resizer: ResizeObserver | null = null;
+    effect(() => {
+      const el = this.stickyHead()?.nativeElement;
+      resizer?.disconnect();
+      resizer = null;
+      if (!el || typeof ResizeObserver === 'undefined') return;
+      resizer = new ResizeObserver(() => {
+        if (!this.stuck()) {
+          full = el.offsetHeight;
+          el.style.marginBottom = '';
+        } else if (full) {
+          el.style.marginBottom = `${Math.max(0, full - el.offsetHeight)}px`;
+        }
+      });
+      resizer.observe(el);
+    });
+    destroyRef.onDestroy(() => resizer?.disconnect());
+    // No scroll anchoring in the file: the header changing size must never move the scroll.
+    afterNextRender(() => {
+      const main = this.scroller();
+      if (!main) return;
+      main.style.overflowAnchor = 'none';
+      destroyRef.onDestroy(() => (main.style.overflowAnchor = ''));
+    });
   }
 
   ngOnInit(): void {

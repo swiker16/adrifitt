@@ -299,58 +299,6 @@
         }
       }
 
-      <!-- Analíticas -->
-      @case ('analiticas') {
-        @if (s.analysesLoading()) {
-          <div class="sk-rows"><div class="skeleton"></div><div class="skeleton"></div></div>
-        } @else if (s.analysesError()) {
-          <div class="empty">
-            <mat-icon>cloud_off</mat-icon><p>No se pudieron cargar las analíticas.</p>
-            <button type="button" class="sbtn" (click)="s.loadClientAnalyses()">Reintentar</button>
-          </div>
-        } @else if (s.clientAnalyses().length === 0) {
-          <div class="empty"><mat-icon>description</mat-icon><p>El cliente no ha subido analíticas todavía.</p></div>
-        } @else {
-          <div class="analyses">
-            @for (a of s.clientAnalyses(); track a.id) {
-              <div class="analysis-row">
-                <span class="tile"><mat-icon aria-hidden="true">picture_as_pdf</mat-icon></span>
-                <div class="grow">
-                  <div class="an-title">{{ a.title }}</div>
-                  <div class="an-meta">
-                    <span><mat-icon aria-hidden="true">event</mat-icon> {{ a.analysisDate | date: 'dd/MM/yyyy' }}</span>
-                    <span><mat-icon aria-hidden="true">schedule</mat-icon> Subida el {{ a.uploadedAt | date: 'dd/MM/yyyy HH:mm' }}</span>
-                  </div>
-                  @if (a.clientComment) { <div class="an-comment">"{{ a.clientComment }}"</div> }
-                  @if (a.trainerInternalNote) { <div class="an-note"><mat-icon aria-hidden="true">edit_note</mat-icon> {{ a.trainerInternalNote }}</div> }
-                </div>
-                <span class="pill" [class.success]="a.status === 'REVIEWED'" [class.brand]="a.status !== 'REVIEWED'">{{ a.status === 'REVIEWED' ? 'Revisada' : 'Pendiente' }}</span>
-                <div class="an-actions">
-                  <button type="button" class="sbtn ghost icon" title="Ver PDF" aria-label="Ver PDF" (click)="openAnalysis(a)"><mat-icon>visibility</mat-icon></button>
-                  <button type="button" class="sbtn ghost icon" title="Descargar" aria-label="Descargar" (click)="downloadAnalysis(a)"><mat-icon>download</mat-icon></button>
-                  @if (a.status !== 'REVIEWED') {
-                    <button type="button" class="sbtn" (click)="s.reviewingAnalysis.set(a)"><mat-icon aria-hidden="true">check_circle</mat-icon>Revisar</button>
-                  }
-                </div>
-              </div>
-            }
-          </div>
-          @if (s.reviewingAnalysis(); as ra) {
-            <div class="review-box">
-              <h3>Marcar como revisada: {{ ra.title }}</h3>
-              <label class="sr-only" for="an-note">Nota interna</label>
-              <textarea id="an-note" class="area" rows="3" [value]="s.reviewNote()" (input)="s.reviewNote.set($any($event.target).value)"
-                        placeholder="Nota interna opcional (el cliente no la ve)…"></textarea>
-              <div class="review-actions">
-                <button type="button" class="sbtn ghost" (click)="s.reviewingAnalysis.set(null); s.reviewNote.set('')">Cancelar</button>
-                <button type="button" class="sbtn primary" [disabled]="s.savingReview()" (click)="submitReview(ra.id)">
-                  {{ s.savingReview() ? 'Guardando...' : 'Confirmar revisión' }}
-                </button>
-              </div>
-            </div>
-          }
-        }
-      }
     }
   </div>
 </section>

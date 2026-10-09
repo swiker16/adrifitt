@@ -63,9 +63,6 @@
           <a routerLink="/trainer/reports" routerLinkActive="on" ariaCurrentWhenActive="page" (click)="closeMenu()">
             Seguimientos @if (reportsPending() > 0) { <b>· {{ reportsPending() }}</b> }
           </a>
-          <a routerLink="/trainer/analyses" routerLinkActive="on" ariaCurrentWhenActive="page" (click)="closeMenu()">
-            Analíticas @if (pendingAnalyses() > 0) { <b>· {{ pendingAnalyses() }}</b> }
-          </a>
         </div>
       }
 

@@ -35,11 +35,11 @@ import { avatarTone, fullName, initials, riskReason, Tone } from '../../dashboar
 import { Adherence, adherence, ageOn, ascending, dayOf } from './client-file.utils';
 
 /** The 5 tabs of the file (mockup 06). */
-export type DetailTab = 'resumen' | 'plan' | 'progreso' | 'pagos' | 'notas';
-export const TABS: DetailTab[] = ['resumen', 'plan', 'progreso', 'pagos', 'notas'];
+export type DetailTab = 'resumen' | 'plan' | 'progreso' | 'analiticas' | 'pagos' | 'notas';
+export const TABS: DetailTab[] = ['resumen', 'plan', 'progreso', 'analiticas', 'pagos', 'notas'];
 
 /** Views under the check-in review of "Progreso". */
-export type ProgressView = 'evolucion' | 'seguimientos' | 'fotos' | 'analiticas';
+export type ProgressView = 'evolucion' | 'seguimientos' | 'fotos';
 /** Views of "Entrenos registrados" in "Plan". */
 export type TrainingView = 'cargas' | 'progresion' | 'sesiones';
 
@@ -60,7 +60,7 @@ const LINKS: Record<string, { tab: DetailTab; section?: DetailSection; progress?
   reportes: { tab: 'progreso', section: 'progreso-mas', progress: 'seguimientos' },
   seguimientos: { tab: 'progreso', section: 'progreso-mas', progress: 'seguimientos' },
   fotos: { tab: 'progreso', section: 'progreso-mas', progress: 'fotos' },
-  analiticas: { tab: 'progreso', section: 'progreso-mas', progress: 'analiticas' },
+  analiticas: { tab: 'analiticas' },
   pagos: { tab: 'pagos', section: 'pagos' },
   suscripciones: { tab: 'pagos', section: 'suscripcion' },
   notas: { tab: 'notas' },
@@ -178,9 +178,8 @@ export class ClientDetailStore {
   readonly clientAnalyses = signal<ClientAnalysis[]>([]);
   readonly analysesLoading = signal(false);
   readonly analysesError = signal(false);
-  readonly reviewingAnalysis = signal<ClientAnalysis | null>(null);
-  readonly reviewNote = signal('');
-  readonly savingReview = signal(false);
+  /** Blood tests still to review (badge of the tab). */
+  readonly pendingAnalyses = computed(() => this.clientAnalyses().filter((a) => a.status !== 'REVIEWED').length);
 
   // ── Notes ──
   readonly notes = signal<string>('');

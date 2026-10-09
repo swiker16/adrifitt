@@ -4,15 +4,12 @@ import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { A11yModule } from '@angular/cdk/a11y';
-import { AnalysisService } from '../../../../core/services/analysis.service';
 import { PhotoService } from '../../../../core/services/photo.service';
 import { NotifyService } from '../../../../core/services/notify.service';
-import { ClientAnalysis } from '../../../../shared/models/analysis.model';
 import { PhotoPose, POSE_LABEL, ProgressPhoto } from '../../../../shared/models/photo.model';
 import { WeeklyReport } from '../../../../shared/models/report.model';
 import { LineChart } from '../../../../shared/components/line-chart';
 import { SecureImg } from '../../../../shared/components/secure-img';
-import { openBlob, saveBlob } from '../../../../shared/utils/download';
 import { savedAgo } from '../../../../shared/utils/drafts';
 import { ClientDetailStore, ProgressView } from './client-detail.store';
 import { revealOnRequest } from './reveal';
@@ -41,7 +38,6 @@ const POSE_NAME: Record<PhotoPose, string> = { FRONT: 'Frente', SIDE: 'Perfil', 
 })
 export class ProgressTab {
   readonly s = inject(ClientDetailStore);
-  private readonly analysisService = inject(AnalysisService);
   private readonly photoService = inject(PhotoService);
   private readonly notify = inject(NotifyService);
 
@@ -56,7 +52,6 @@ export class ProgressTab {
     { key: 'evolucion', label: 'Evolución', count: null },
     { key: 'seguimientos', label: 'Seguimientos', count: this.s.reports().length },
     { key: 'fotos', label: 'Fotos', count: this.s.photos().length },
-    { key: 'analiticas', label: 'Analíticas', count: this.s.clientAnalyses().length },
   ]);
 
   // ── Review of the check-in ──
@@ -277,39 +272,6 @@ export class ProgressTab {
     this.autosaveTimer = undefined;
     const pending = !r.coachFeedback?.trim();
     this.s.sendFeedback(r, pending && !!this.s.nextPending());
-  }
-
-  // ── Blood tests ───────────────────────────────────────────────────────
-
-  openAnalysis(a: ClientAnalysis): void {
-    this.analysisService.downloadContent(a.id, 'inline', 'trainer').subscribe({
-      next: (blob) => openBlob(blob),
-      error: (err) => this.notify.error(err, 'No se pudo abrir la analítica.'),
-    });
-  }
-
-  downloadAnalysis(a: ClientAnalysis): void {
-    this.analysisService.downloadContent(a.id, 'attachment', 'trainer').subscribe({
-      next: (blob) => saveBlob(blob, a.originalFileName || `analitica-${a.id}.pdf`),
-      error: (err) => this.notify.error(err, 'No se pudo descargar la analítica.'),
-    });
-  }
-
-  submitReview(analysisId: number): void {
-    this.s.savingReview.set(true);
-    this.analysisService.review(analysisId, { trainerInternalNote: this.s.reviewNote() || undefined }).subscribe({
-      next: (updated) => {
-        this.s.clientAnalyses.update(list => list.map(a => a.id === analysisId ? updated : a));
-        this.s.reviewingAnalysis.set(null);
-        this.s.reviewNote.set('');
-        this.s.savingReview.set(false);
-        this.notify.success('Analítica marcada como revisada.');
-      },
-      error: (err) => {
-        this.s.savingReview.set(false);
-        this.notify.error(err, 'No se pudo marcar como revisada.');
-      },
-    });
   }
 
   // ── Photo comments ────────────────────────────────────────────────────

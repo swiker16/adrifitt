@@ -21,7 +21,7 @@
   } @else {
     @let c = s.client()!;
     <div #sentinel class="sentinel" aria-hidden="true"></div>
-    <div class="sticky">
+    <div #stickyHead class="sticky">
       <section class="card head" aria-labelledby="client-name">
         <div class="who-row">
           @if (c.photoBase64) {
@@ -112,6 +112,9 @@
               <span class="n"><span class="n-num">{{ s.newReports() }}</span><span class="n-word"> {{ s.newReports() === 1 ? 'nuevo' : 'nuevos' }}</span></span>
               <span class="sr-only">{{ s.newReports() === 1 ? 'seguimiento' : 'seguimientos' }} sin feedback</span>
             }
+            @if (t === 'analiticas' && s.pendingAnalyses() > 0) {
+              <span class="n"><span class="n-num">{{ s.pendingAnalyses() }}</span><span class="n-word"> por revisar</span></span>
+            }
             @if (t === 'pagos' && s.overduePayments().length > 0) {
               <span class="n warn">{{ s.overduePayments().length }}<span class="sr-only"> vencido</span></span>
             }
@@ -125,6 +128,7 @@
         @case ('resumen') { <app-client-summary-tab /> }
         @case ('plan') { <app-client-plan-tab /> }
         @case ('progreso') { <app-client-progress-tab /> }
+        @case ('analiticas') { <app-client-analyses-tab /> }
         @case ('pagos') { <app-client-payments-tab /> }
         @case ('notas') { <app-client-notes-tab /> }
       }

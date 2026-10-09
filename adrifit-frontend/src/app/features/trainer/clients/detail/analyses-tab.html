@@ -1,0 +1,101 @@
+@if (s.analysesLoading()) {
+  <div class="card card-pad"><div class="skeleton sk"></div></div>
+} @else if (s.analysesError()) {
+  <section class="card card-pad">
+    <div class="empty-sm"><mat-icon>cloud_off</mat-icon><p>No se pudieron cargar las analíticas.</p>
+      <button type="button" class="sbtn" (click)="s.loadClientAnalyses()">Reintentar</button></div>
+  </section>
+} @else if (ordered().length === 0) {
+  <section class="card card-pad">
+    <div class="empty-sm"><mat-icon>biotech</mat-icon>
+      <p>{{ firstName() }} aún no ha subido ninguna analítica. Cuando lo haga, la verás aquí para revisarla.</p></div>
+  </section>
+} @else {
+  <div class="an-layout">
+    <!-- Lista -->
+    <section class="card an-list" aria-labelledby="an-list-title">
+      <div class="card-head card-pad"><h2 id="an-list-title">Analíticas</h2>
+        @if (s.pendingAnalyses()) { <span class="pill brand"><span class="dot"></span>{{ s.pendingAnalyses() }} por revisar</span> }
+      </div>
+      <ul role="listbox" aria-labelledby="an-list-title">
+        @for (a of ordered(); track a.id) {
+          <li>
+            <button type="button" class="an-item" role="option" [class.on]="a.id === selectedId()" [attr.aria-selected]="a.id === selectedId()" (click)="select(a)">
+              <span class="tile" [class.done]="a.status === 'REVIEWED'"><mat-icon aria-hidden="true">{{ a.status === 'REVIEWED' ? 'task' : 'picture_as_pdf' }}</mat-icon></span>
+              <span class="grow">
+                <span class="t">{{ a.title }}</span>
+                <span class="m">{{ a.analysisDate | date: "d MMM y" }} · subida el {{ a.uploadedAt | date: 'd/M' }}</span>
+              </span>
+              @if (a.status !== 'REVIEWED') { <span class="pill brand">Pendiente</span> }
+              @else { <span class="pill success">Revisada</span> }
+            </button>
+          </li>
+        }
+      </ul>
+    </section>
+
+    @if (selected(); as a) {
+      <div class="an-main">
+        <!-- Visor -->
+        <section class="card viewer" aria-labelledby="an-title">
+          <div class="v-head">
+            <div class="grow">
+              <h2 id="an-title">{{ a.title }}</h2>
+              <p class="card-sub">Del {{ a.analysisDate | date: "d 'de' MMMM 'de' y" }}@if (a.photoCount) { · {{ a.photoCount }} fotos unidas en un PDF }</p>
+            </div>
+            <button type="button" class="sbtn ghost" [disabled]="!pdf()" (click)="openInTab()"><mat-icon aria-hidden="true">open_in_new</mat-icon><span class="lbl">Abrir</span></button>
+            <button type="button" class="sbtn ghost" (click)="download(a)"><mat-icon aria-hidden="true">download</mat-icon><span class="lbl">Descargar</span></button>
+          </div>
+          <div class="v-body">
+            @if (pdfLoading()) {
+              <div class="v-state"><mat-icon>hourglass_top</mat-icon><p>Cargando el PDF…</p></div>
+            } @else if (pdfError()) {
+              <div class="v-state"><mat-icon>error_outline</mat-icon><p>{{ pdfError() }}</p>
+                <button type="button" class="sbtn" (click)="retryPdf()">Reintentar</button></div>
+            } @else if (!canEmbed) {
+              <div class="v-state"><mat-icon>picture_as_pdf</mat-icon><p>Este navegador no muestra PDFs dentro de la página.</p>
+                <button type="button" class="sbtn primary" (click)="openInTab()">Abrir PDF</button></div>
+            } @else {
+              @for (f of frame(); track f.key) {
+                <iframe [src]="f.src" [title]="'PDF: ' + a.title"></iframe>
+              }
+            }
+          </div>
+        </section>
+
+        <!-- Revisión -->
+        <section class="card card-pad review" aria-labelledby="an-rev-title">
+          <div class="card-head">
+            <h2 id="an-rev-title">Revisión</h2>
+            @if (a.status === 'REVIEWED') {
+              <span class="pill success"><span class="dot"></span>Revisada el {{ a.reviewedAt | date: 'd/M/y' }}</span>
+            } @else {
+              <span class="pill brand"><span class="dot"></span>Pendiente de revisar</span>
+            }
+          </div>
+          @if (a.clientComment) {
+            <div class="client-says"><mat-icon aria-hidden="true">format_quote</mat-icon>
+              <div><b>{{ firstName() }} comenta:</b> {{ a.clientComment }}</div></div>
+          }
+          <label class="lbl-f" for="an-comment">Comentario para {{ firstName() }} <span class="opt">(lo verá en su app)</span></label>
+          <textarea id="an-comment" class="area" rows="3" maxlength="2000" [value]="comment()" (input)="comment.set($any($event.target).value)"
+                    placeholder="Valores bien, el hierro algo bajo: añadimos legumbres y repetimos en 3 meses…"></textarea>
+          <label class="lbl-f" for="an-note">Nota interna <span class="opt">(solo la ves tú)</span></label>
+          <textarea id="an-note" class="area" rows="2" maxlength="2000" [value]="note()" (input)="note.set($any($event.target).value)"
+                    placeholder="Ferritina 18, vigilar en la próxima…"></textarea>
+          <div class="foot">
+            @if (a.status !== 'REVIEWED') {
+              <button type="button" class="sbtn primary" [disabled]="saving()" (click)="save()">
+                <mat-icon aria-hidden="true">check_circle</mat-icon>{{ saving() ? 'Guardando…' : 'Marcar como revisada' }}
+              </button>
+            } @else {
+              <button type="button" class="sbtn primary" [disabled]="saving() || !changed()" (click)="save()">
+                <mat-icon aria-hidden="true">save</mat-icon>{{ saving() ? 'Guardando…' : 'Guardar cambios' }}
+              </button>
+            }
+          </div>
+        </section>
+      </div>
+    }
+  </div>
+}
