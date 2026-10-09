@@ -50,18 +50,22 @@ public class PublicLeadController {
 
     @PostMapping(value = "/questionnaire/{token}", consumes = org.springframework.http.MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Void> submitQuestionnaire(@PathVariable String token, @Valid @RequestBody Questionnaire answers) {
-        leadService.submitQuestionnaire(token, answers, java.util.List.of());
+        leadService.submitQuestionnaire(token, answers, java.util.List.of(), java.util.List.of());
         return ResponseEntity.noContent().build();
     }
 
-    /** Answers (JSON part "questionnaire") plus the front / side / back photos (parts "photos"). */
+    /**
+     * Answers (JSON part "questionnaire") plus up to 6 photos (parts "photos") and the slot of each one
+     * (fields "poses", in the same order: FRONT, SIDE, BACK or OTHER; a photo without one is OTHER).
+     */
     @PostMapping(value = "/questionnaire/{token}", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<Void> submitQuestionnaireWithPhotos(
             @PathVariable String token,
             @Valid @org.springframework.web.bind.annotation.RequestPart("questionnaire") Questionnaire answers,
             @org.springframework.web.bind.annotation.RequestPart(value = "photos", required = false)
-            java.util.List<org.springframework.web.multipart.MultipartFile> photos) {
-        leadService.submitQuestionnaire(token, answers, photos);
+            java.util.List<org.springframework.web.multipart.MultipartFile> photos,
+            @org.springframework.web.bind.annotation.RequestParam(value = "poses", required = false) java.util.List<String> poses) {
+        leadService.submitQuestionnaire(token, answers, photos, poses);
         return ResponseEntity.noContent().build();
     }
 

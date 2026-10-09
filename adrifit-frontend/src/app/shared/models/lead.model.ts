@@ -1,3 +1,4 @@
+import { PhotoPose } from './photo.model';
 import { BillingPeriod } from './plan.model';
 
 export type LeadStatus = 'NEW' | 'QUESTIONNAIRE_SENT' | 'QUESTIONNAIRE_COMPLETED' | 'ACCEPTED' | 'REJECTED';
@@ -104,7 +105,8 @@ export interface QuestionnaireView {
   personal: QvItem[];
   sections: { title: string; items: QvItem[] }[];
   measurements: QvItem[];
-  photos: { id: number; url: string }[];
+  /** `pose`: slot it was sent in (Frente, Perfil, Espalda, Otra); null for photos sent before the slots. */
+  photos: { id: number; url: string; pose: PhotoPose | null }[];
   planId: number | null;
   planName: string | null;
   billingPeriod: BillingPeriod | null;

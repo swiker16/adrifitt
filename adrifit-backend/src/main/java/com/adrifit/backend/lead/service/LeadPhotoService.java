@@ -12,7 +12,9 @@ import com.adrifit.backend.photo.repository.ProgressPhotoRepository;
 import java.io.IOException;
 import java.io.InputStream;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
@@ -40,18 +42,39 @@ public class LeadPhotoService {
         this.storage = storage;
     }
 
-    /** Checks the files before anything is saved (so a bad photo does not leave half an answer). */
-    public void validate(List<MultipartFile> files) {
-        List<MultipartFile> photos = nonEmpty(files);
-        if (photos.size() > MAX_PHOTOS) {
+    /** A questionnaire photo and the slot it was sent in. */
+    public record Upload(MultipartFile file, PhotoPose pose) {
+    }
+
+    /**
+     * Pairs each file with the pose in the same position ({@code poses}: FRONT, SIDE, BACK or OTHER; a
+     * photo without one is OTHER), drops the empty parts and checks everything before anything is
+     * saved (so a bad photo does not leave half an answer).
+     */
+    public List<Upload> validate(List<MultipartFile> files, List<String> poses) {
+        List<MultipartFile> given = files == null ? List.of() : files;
+        List<String> names = poses == null ? List.of() : poses;
+        if (names.size() > given.size()) {
+            throw new BusinessException("Hay más poses que fotos: indica una pose por foto");
+        }
+        List<Upload> uploads = new ArrayList<>();
+        for (int i = 0; i < given.size(); i++) {
+            MultipartFile file = given.get(i);
+            if (file != null && !file.isEmpty()) {
+                uploads.add(new Upload(file, parsePose(i < names.size() ? names.get(i) : null)));
+            }
+        }
+        if (uploads.size() > MAX_PHOTOS) {
             throw new BusinessException("Puedes enviar como máximo " + MAX_PHOTOS + " fotos");
         }
-        photos.forEach(LeadPhotoService::imageType);
+        uploads.forEach(u -> imageType(u.file()));
+        return uploads;
     }
 
     @Transactional
-    public void store(Long leadId, List<MultipartFile> files) {
-        for (MultipartFile file : nonEmpty(files)) {
+    public void store(Long leadId, List<Upload> uploads) {
+        for (Upload upload : uploads) {
+            MultipartFile file = upload.file();
             String type = imageType(file);
             String key = "leads/" + leadId + "/" + UUID.randomUUID() + extension(type);
             try (InputStream in = file.getInputStream()) {
@@ -59,13 +82,15 @@ public class LeadPhotoService {
             } catch (IOException e) {
                 throw new BusinessException("No se pudo guardar una de las fotos");
             }
-            repository.save(LeadPhoto.builder().leadId(leadId).storageKey(key).contentType(type).fileSize(file.getSize()).build());
+            repository.save(LeadPhoto.builder().leadId(leadId).storageKey(key).contentType(type).fileSize(file.getSize())
+                    .pose(upload.pose()).build());
         }
     }
 
     public List<QuestionnaireView.Photo> list(Long leadId) {
         return repository.findByLeadIdOrderByIdAsc(leadId).stream()
-                .map(p -> new QuestionnaireView.Photo(p.getId(), "/api/leads/" + leadId + "/photos/" + p.getId() + "/content"))
+                .map(p -> new QuestionnaireView.Photo(p.getId(), "/api/leads/" + leadId + "/photos/" + p.getId() + "/content",
+                        p.getPose()))
                 .toList();
     }
 
@@ -91,7 +116,8 @@ public class LeadPhotoService {
             progressPhotos.save(ProgressPhoto.builder()
                     .clientId(clientId)
                     .takenOn(takenOn)
-                    .pose(PhotoPose.OTHER)
+                    // Its slot, so it can be compared with the check-in photos of the same pose.
+                    .pose(photo.getPose() != null ? photo.getPose() : PhotoPose.OTHER)
                     .notes("Cuestionario inicial")
                     .storageKey(key)
                     .contentType(photo.getContentType())
@@ -114,8 +140,15 @@ public class LeadPhotoService {
         });
     }
 
-    private static List<MultipartFile> nonEmpty(List<MultipartFile> files) {
-        return files == null ? List.of() : files.stream().filter(f -> f != null && !f.isEmpty()).toList();
+    private static PhotoPose parsePose(String name) {
+        if (name == null || name.isBlank()) {
+            return PhotoPose.OTHER;
+        }
+        try {
+            return PhotoPose.valueOf(name.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            throw new BusinessException("La pose «" + name.trim() + "» no es válida (FRONT, SIDE, BACK u OTHER)");
+        }
     }
 
     /** Trusts the file signature (JPEG / PNG / WEBP), not the declared type. */

@@ -26,7 +26,10 @@ public record QuestionnaireView(
     public record Section(String title, List<Item> items) {
     }
 
-    /** {@code url} is served to the trainer only. */
-    public record Photo(Long id, String url) {
+    /**
+     * {@code url} is served to the trainer only. {@code pose}: FRONT, SIDE, BACK or OTHER (the slot it
+     * was sent in); null for photos sent before the slots existed.
+     */
+    public record Photo(Long id, String url, com.adrifit.backend.photo.domain.PhotoPose pose) {
     }
 }
