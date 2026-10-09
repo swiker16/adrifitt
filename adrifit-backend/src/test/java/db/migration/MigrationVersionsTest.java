@@ -18,10 +18,11 @@ import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 class MigrationVersionsTest {
 
     /**
-     * Numbers skipped while higher ones were already written (V22, V23; V26; V30, the first of the screen
-     * lanes, which start at V30, V40, V50 and V60): never to be used.
+     * Numbers skipped while higher ones were already written: V21, V25, and the unused ones of the four
+     * screen lanes worked on in parallel (V30–V39, V40–V49, V50–V59, V60–V69). Never to be used: the next
+     * migration is V62.
      */
-    private static final Set<Integer> SKIPPED = Set.of(21, 25, 27, 28, 29);
+    private static final Set<Integer> SKIPPED = Set.of(21, 25, 27, 28, 29, 33, 34, 35, 36, 37, 38, 39, 44, 45, 46, 47, 48, 49, 52, 53, 54, 55, 56, 57, 58, 59);
 
     private static final Pattern VERSION = Pattern.compile("^V(\\d+)__");
 
