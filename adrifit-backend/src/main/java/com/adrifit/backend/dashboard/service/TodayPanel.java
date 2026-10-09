@@ -173,13 +173,7 @@ public class TodayPanel {
                 .toList();
 
         // ── Active routines: the ones that end, and how much each client trains ──
-        Map<Long, Object[]> routineByClient = new HashMap<>();
-        for (Object[] r : queries.activeRoutines()) {
-            Long clientId = (Long) r[0];
-            if (subByClient.containsKey(clientId)) {
-                routineByClient.merge(clientId, r, (a, b) -> ((Instant) a[1]).isAfter((Instant) b[1]) ? a : b);
-            }
-        }
+        Map<Long, Object[]> routineByClient = activeRoutineByClient(subByClient.keySet());
         Map<Long, Integer> routineDays = routineDays(routineByClient.values());
 
         List<EndingWorkout> ending = new ArrayList<>();
@@ -214,7 +208,8 @@ public class TodayPanel {
                 .sorted(Comparator.comparing(LeadToReview::receivedAt))
                 .toList();
 
-        List<AtRiskClient> atRisk = atRisk(today, clients, subByClient, routineByClient, routineDays, overdueClients);
+        List<AtRiskClient> atRisk = assess(today, clients, subByClient, routineByClient, routineDays, overdueClients, training(today))
+                .stream().filter(a -> a.level() != null).sorted(RISK_ORDER).toList();
         List<AgendaItem> agenda = agenda(today, monday, clients, activeSubs, schedule, pending);
 
         return new Parts(pendingThisMonth, due, sent, ending.size(), overduePayments, unread, videos,
@@ -249,23 +244,86 @@ public class TodayPanel {
         return extras;
     }
 
-    // ── internals ───────────────────────────────────────────────────────────
+    /** Red first and, within, the most days without training first. */
+    static final Comparator<AtRiskClient> RISK_ORDER = Comparator
+            .comparing((AtRiskClient a) -> "HIGH".equals(a.level()) ? 0 : 1)
+            .thenComparing(AtRiskClient::daysWithoutTraining, Comparator.nullsLast(Comparator.reverseOrder()))
+            .thenComparing(AtRiskClient::missedCheckIns, Comparator.reverseOrder())
+            .thenComparing(AtRiskClient::clientFirstName, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER))
+            .thenComparing(AtRiskClient::clientId);
 
-    private List<AtRiskClient> atRisk(LocalDate today, Map<Long, Client> clients, Map<Long, Subscription> subByClient,
-                                      Map<Long, Object[]> routineByClient, Map<Long, Integer> routineDays, Set<Long> overdueClients) {
-        ZoneId zone = clock.getZone();
+    /** Logged sessions of every client: its last day and the days trained in the last 4 weeks (up to today). */
+    public record Training(Map<Long, LocalDate> lastTrained, Map<Long, Set<LocalDate>> days) {
+
+        /** Days trained in each of the last 4 weeks (7-day blocks ending today), oldest first. */
+        public List<Integer> weekly(Long clientId, LocalDate today) {
+            Set<LocalDate> set = days.getOrDefault(clientId, Set.of());
+            List<Integer> weekly = new ArrayList<>();
+            for (int i = 0; i < 4; i++) {
+                LocalDate blockStart = today.minusDays(27 - 7L * i);
+                LocalDate blockEnd = blockStart.plusDays(6);
+                weekly.add((int) set.stream().filter(d -> !d.isBefore(blockStart) && !d.isAfter(blockEnd)).count());
+            }
+            return weekly;
+        }
+    }
+
+    /** Two aggregate queries for every client. */
+    public Training training(LocalDate today) {
         Map<Long, LocalDate> lastTrained = new HashMap<>();
         for (Object[] r : queries.lastTrainedOnByClient()) {
             lastTrained.put((Long) r[0], (LocalDate) r[1]);
         }
-        LocalDate from = today.minusDays(27);
         Map<Long, Set<LocalDate>> trainedDays = new HashMap<>();
-        for (Object[] r : queries.trainingDaysSince(from)) {
+        for (Object[] r : queries.trainingDaysSince(today.minusDays(27))) {
             LocalDate day = (LocalDate) r[1];
             if (!day.isAfter(today)) {
                 trainedDays.computeIfAbsent((Long) r[0], k -> new HashSet<>()).add(day);
             }
         }
+        return new Training(lastTrained, trainedDays);
+    }
+
+    /**
+     * The newest active routine of each of those clients:
+     * [clientId, assignedAt, workoutId, workoutName, daysPerWeek, durationWeeks].
+     */
+    public Map<Long, Object[]> activeRoutineByClient(Set<Long> clientIds) {
+        Map<Long, Object[]> routineByClient = new HashMap<>();
+        for (Object[] r : queries.activeRoutines()) {
+            Long clientId = (Long) r[0];
+            if (clientIds.contains(clientId)) {
+                routineByClient.merge(clientId, r, (a, b) -> ((Instant) a[1]).isAfter((Instant) b[1]) ? a : b);
+            }
+        }
+        return routineByClient;
+    }
+
+    /**
+     * Risk of every client with an active subscription, with the figures behind it (the same rules as the
+     * "Hoy" panel); level null for the ones that are fine. For the client list (mockup 20).
+     *
+     * @param routineByClient {@link #activeRoutineByClient}
+     */
+    public Map<Long, AtRiskClient> assessAll(LocalDate today, Map<Long, Client> clients, List<Subscription> activeSubs,
+                                             Map<Long, Object[]> routineByClient, Set<Long> overdueClients, Training training) {
+        Map<Long, Subscription> subByClient = activeSubs.stream()
+                .filter(s -> clients.containsKey(s.getClientId()))
+                .collect(Collectors.toMap(Subscription::getClientId, Function.identity(), (a, b) -> a));
+        Map<Long, Object[]> routines = new HashMap<>(routineByClient);
+        routines.keySet().retainAll(subByClient.keySet());
+        return assess(today, clients, subByClient, routines, routineDays(routines.values()), overdueClients, training).stream()
+                .collect(Collectors.toMap(AtRiskClient::clientId, Function.identity()));
+    }
+
+    // ── internals ───────────────────────────────────────────────────────────
+
+    private List<AtRiskClient> assess(LocalDate today, Map<Long, Client> clients, Map<Long, Subscription> subByClient,
+                                      Map<Long, Object[]> routineByClient, Map<Long, Integer> routineDays, Set<Long> overdueClients,
+                                      Training training) {
+        ZoneId zone = clock.getZone();
+        Map<Long, LocalDate> lastTrained = training.lastTrained();
+        Map<Long, Set<LocalDate>> trainedDays = training.days();
         Map<Long, LocalDate> lastSent = new HashMap<>();
         for (Object[] r : reports.lastSentAtByClient()) {
             lastSent.put((Long) r[0], LocalDate.ofInstant((Instant) r[1], zone));
@@ -310,24 +368,10 @@ public class TodayPanel {
             boolean red = (daysWithout != null && daysWithout >= RED_DAYS_WITHOUT_TRAINING) || missed >= RED_MISSED_CHECK_INS;
             boolean lowTraining = trained != null && trained * 14 < perWeek * window;
             boolean owes = overdueClients.contains(id);
-            if (!red && !lowTraining && !owes) {
-                continue;
-            }
-            List<Integer> weekly = new ArrayList<>();
-            for (int i = 0; i < 4; i++) {
-                LocalDate blockStart = today.minusDays(27 - 7L * i);
-                LocalDate blockEnd = blockStart.plusDays(6);
-                weekly.add((int) days.stream().filter(d -> !d.isBefore(blockStart) && !d.isAfter(blockEnd)).count());
-            }
-            result.add(new AtRiskClient(id, c.getFirstName(), c.getLastName(), red ? "HIGH" : "MEDIUM", daysWithout, last,
-                    missed, trained, window, perWeek, owes, weekly, messaging(sub)));
+            String level = red ? "HIGH" : lowTraining || owes ? "MEDIUM" : null;
+            result.add(new AtRiskClient(id, c.getFirstName(), c.getLastName(), level, daysWithout, last,
+                    missed, trained, window, perWeek, owes, training.weekly(id, today), messaging(sub)));
         }
-        result.sort(Comparator
-                .comparing((AtRiskClient a) -> "HIGH".equals(a.level()) ? 0 : 1)
-                .thenComparing(AtRiskClient::daysWithoutTraining, Comparator.nullsLast(Comparator.reverseOrder()))
-                .thenComparing(AtRiskClient::missedCheckIns, Comparator.reverseOrder())
-                .thenComparing(AtRiskClient::clientFirstName, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER))
-                .thenComparing(AtRiskClient::clientId));
         return result;
     }
 

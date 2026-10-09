@@ -86,8 +86,13 @@ export class TrainerEmails {
       error: () => this.clients.set([]),
     });
     this.load();
-    // "Email a clientes" from "Hoy" opens the new email straight away.
-    if (inject(ActivatedRoute).snapshot.queryParamMap.has('nuevo')) this.openCompose();
+    // "Email a clientes" from "Hoy" or the client list opens the new email straight away; the list sends the
+    // clients it was showing as recipients (?para=1,2,3).
+    const q = inject(ActivatedRoute).snapshot.queryParamMap;
+    if (q.has('nuevo')) {
+      const ids = (q.get('para') ?? '').split(',').map(Number).filter((n) => Number.isInteger(n) && n > 0);
+      this.openCompose(ids.length ? ids : undefined);
+    }
   }
 
   load(): void {
@@ -143,7 +148,8 @@ export class TrainerEmails {
   }
 
   // ── Compose ───────────────────────────────────────────────────────────
-  openCompose(): void {
+  /** @param recipients clients to send it to (replaces the ones of a recovered draft). */
+  openCompose(recipients?: number[]): void {
     this.subject = '';
     this.body = '';
     this.search.set('');
@@ -158,6 +164,10 @@ export class TrainerEmails {
       this.selectedIds.set(new Set(d.value.ids ?? []));
     }
     this.draftAt.set(d?.savedAt ?? null);
+    if (recipients) {
+      this.allActive.set(false);
+      this.selectedIds.set(new Set(recipients));
+    }
     this.showCompose.set(true);
   }
 

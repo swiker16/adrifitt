@@ -1,235 +1,328 @@
-<div class="topbar">
-  <div>
-    <div class="page-title">Clientes</div>
-    <div class="subtitle">Gestiona a tus clientes y crea nuevos accesos</div>
-  </div>
-  <div class="topbar-actions">
-    @if (!showForm()) {
-      <button class="btn btn-primary" (click)="toggleForm()">
-        <mat-icon>add</mat-icon>
-        Nuevo cliente
-      </button>
-    }
-  </div>
-</div>
-
-<div class="content">
-  @if (showForm()) {
-    <form class="client-form" [formGroup]="form" (ngSubmit)="save()">
-      <app-draft-notice [savedAt]="draftAt()" (discard)="discardClientDraft()" hint="Revisa los datos y crea el cliente cuando esté listo." />
-      <div class="cf-head">
-        <span class="tile orange"><mat-icon>person_add</mat-icon></span>
-        <div class="cf-head-text">
-          <h3>Nuevo cliente</h3>
-          <p>Rellena los datos básicos y asigna un plan. Se generará un usuario y una contraseña temporal.</p>
-        </div>
-        <button type="button" class="modal-close" (click)="toggleForm()" aria-label="Cerrar"><mat-icon>close</mat-icon></button>
-      </div>
-
-      @if (formError()) {
-        <div class="alert error"><mat-icon>error_outline</mat-icon> {{ formError() }}</div>
-      }
-
-      <div class="cf-section">
-        <div class="cf-section-title"><mat-icon>badge</mat-icon> Datos personales</div>
-        <div class="form-grid">
-          <label class="field">
-            <span>Nombre <i>*</i></span>
-            <input formControlName="firstName" placeholder="Juan" />
-            @if (form.controls.firstName.touched && form.controls.firstName.invalid) {
-              <small class="err">El nombre es obligatorio.</small>
-            }
-          </label>
-          <label class="field">
-            <span>Apellidos <i>*</i></span>
-            <input formControlName="lastName" placeholder="Pérez García" />
-            @if (form.controls.lastName.touched && form.controls.lastName.invalid) {
-              <small class="err">Los apellidos son obligatorios.</small>
-            }
-          </label>
-          <label class="field">
-            <span>Teléfono <i>*</i></span>
-            <input formControlName="phone" type="tel" inputmode="tel" autocomplete="off" placeholder="600 000 000" />
-            @if (form.controls.phone.touched && form.controls.phone.invalid) {
-              <small class="err">El teléfono es obligatorio.</small>
-            }
-          </label>
-          <label class="field">
-            <span>Fecha de nacimiento <i>*</i></span>
-            <input formControlName="birthDate" type="date" />
-            @if (form.controls.birthDate.touched && form.controls.birthDate.invalid) {
-              <small class="err">La fecha de nacimiento es obligatoria.</small>
-            }
-          </label>
-          <label class="field field-full">
-            <span>Objetivo principal <i>*</i></span>
-            <input formControlName="objective" placeholder="Ej. Perder grasa, ganar músculo, mejorar rendimiento..." />
-            @if (form.controls.objective.touched && form.controls.objective.invalid) {
-              <small class="err">El objetivo es obligatorio.</small>
-            }
-          </label>
-        </div>
-      </div>
-
-      <div class="cf-section">
-        <div class="cf-section-title"><mat-icon>alternate_email</mat-icon> Contacto y acceso</div>
-        <div class="form-grid">
-          <label class="field field-full">
-            <span>Email <i>*</i></span>
-            <input formControlName="email" type="email" placeholder="Ej. juan@gmail.com" autocomplete="off" />
-            @if (form.controls.email.touched && form.controls.email.invalid) {
-              <small class="err">Email no válido.</small>
-            }
-          </label>
-        </div>
-        <div class="alert info email-info"><mat-icon>info</mat-icon> Se generará un correo de bienvenida con sus credenciales (modo prueba: no se envía, queda en la bandeja de correos). Deberá cambiar la contraseña en su primer acceso.</div>
-      </div>
-
-      <div class="cf-section">
-        <div class="cf-section-title"><mat-icon>workspace_premium</mat-icon> Asignación inicial</div>
-        @if (plansError()) {
-          <div class="alert error"><mat-icon>error_outline</mat-icon> {{ plansError() }}</div>
-        } @else if (plans().length === 0) {
-          <div class="alert warn"><mat-icon>info</mat-icon> No hay planes activos. Crea uno en la sección Planes.</div>
+<div class="content page">
+  <header class="head">
+    <div class="head-t">
+      <div class="overline">Tu cartera</div>
+      <h1>Clientes</h1>
+      <p class="sub">
+        @if (summary(); as s) {
+          {{ s.active }} {{ s.active === 1 ? 'activo' : 'activos' }} ·
+          <b [class.danger]="s.risk > 0">{{ s.risk }} en riesgo</b> ·
+          {{ s.payment }} con pago pendiente
+        } @else if (!loading() && !error()) {
+          {{ clients().length }} {{ clients().length === 1 ? 'cliente' : 'clientes' }}
         }
-        <app-plan-pricing-picker
-          [plans]="plans()"
-          [showErrors]="submitted()"
-          [planId]="form.controls.planId.value"
-          (planIdChange)="form.controls.planId.setValue($event); form.controls.planId.markAsTouched()"
-          [(period)]="period"
-          [(special)]="special"
-          [(customPrice)]="customPrice"
-          [(customNote)]="customNote" />
-      </div>
+      </p>
+    </div>
+    <div class="head-actions">
+      <a class="btn btn-outline" routerLink="/trainer/emails" [queryParams]="emailQuery()"
+         [attr.aria-label]="emailQuery().para ? 'Email a los ' + filtered().length + ' clientes de la lista' : 'Email a clientes'">
+        <mat-icon aria-hidden="true">mail</mat-icon>Email a clientes
+      </a>
+      <button type="button" class="btn btn-primary" (click)="openForm()" aria-haspopup="dialog">
+        <mat-icon aria-hidden="true">person_add</mat-icon>Nuevo cliente
+      </button>
+    </div>
+  </header>
 
-      <div class="cf-section">
-        <div class="cf-section-title"><mat-icon>sticky_note_2</mat-icon> Notas <span class="title-optional">(opcional)</span></div>
-        <textarea formControlName="notes" class="notes-area" rows="3"
-          placeholder="Añade cualquier nota importante sobre el cliente.."></textarea>
-        <small class="notes-hint">Visible solo para ti.</small>
-      </div>
-
-      <div class="form-actions">
-        <button type="button" class="btn btn-light" (click)="toggleForm()">Cancelar</button>
-        <button type="submit" class="btn btn-primary" [disabled]="saving()">
-          <mat-icon>{{ saving() ? 'hourglass_empty' : 'person_add' }}</mat-icon>
-          {{ saving() ? 'Creando...' : 'Crear cliente' }}
-        </button>
-      </div>
-    </form>
-  }
-
-  @if (!(showForm() && clients().length === 0)) {
-  <div class="toolbar">
+  <div class="bar">
     <label class="search">
-      <mat-icon>search</mat-icon>
-      <input type="search" placeholder="Buscar por nombre, email, teléfono…" [value]="search()" (input)="search.set($any($event.target).value)" />
+      <mat-icon aria-hidden="true">search</mat-icon>
+      <span class="sr-only">Buscar cliente</span>
+      <input #q type="search" placeholder="Buscar nombre, email, teléfono…" autocomplete="off" [value]="search()" (input)="search.set(q.value)">
       @if (search()) {
-        <button type="button" class="search-clear" (click)="search.set('')" aria-label="Limpiar búsqueda"><mat-icon>close</mat-icon></button>
+        <button type="button" class="search-clear" (click)="search.set(''); q.focus()" aria-label="Limpiar búsqueda"><mat-icon>close</mat-icon></button>
       }
     </label>
-    <div class="segmented">
-      <button type="button" [class.active]="sort() === 'recent'" (click)="sort.set('recent')">Recientes</button>
-      <button type="button" [class.active]="sort() === 'name'" (click)="sort.set('name')">A–Z</button>
+    <div class="chips" role="group" aria-label="Filtrar por estado">
+      @for (f of filters; track f.key) {
+        <button type="button" class="chip" [class.on]="filter() === f.key" [attr.aria-pressed]="filter() === f.key" (click)="setFilter(f.key)"
+                [disabled]="f.key !== 'todos' && !summary()">
+          @if (f.dot) { <span class="dot" [class]="'dot ' + f.dot" aria-hidden="true"></span> }
+          {{ f.label }}
+          @if (summary() || f.key === 'todos') { <b>{{ counts()[f.key] }}</b> }
+        </button>
+      }
     </div>
-    @if (!loading() && !error()) {
-      <span class="count">{{ filtered().length }} cliente{{ filtered().length !== 1 ? 's' : '' }}</span>
-    }
+    <div class="seg2" role="group" aria-label="Ordenar">
+      @for (s of sorts; track s.key) {
+        <button type="button" [class.on]="sort() === s.key" [attr.aria-pressed]="sort() === s.key" (click)="sort.set(s.key)"
+                [disabled]="s.key === 'riesgo' && !summary()">{{ s.label }}</button>
+      }
+    </div>
   </div>
 
-  <div class="panel">
+  @if (overviewError() && !error()) {
+    <div class="alert warn state">
+      <mat-icon aria-hidden="true">info</mat-icon>
+      <span class="grow">No se pudo cargar el estado de los clientes (plan, actividad y revisiones).</span>
+      <button type="button" class="btn btn-sm btn-outline" (click)="loadOverview()">Reintentar</button>
+    </div>
+  }
+
+  <section class="list card" aria-label="Clientes">
     @if (loading()) {
-      <div class="sk-list">
-        @for (i of [1,2,3,4,5]; track i) {
+      <div class="sk-list" aria-hidden="true">
+        @for (i of [1, 2, 3, 4, 5]; track i) {
           <div class="sk-row"><div class="skeleton sk-av"></div><div class="sk-lines"><div class="skeleton sk-l1"></div><div class="skeleton sk-l2"></div></div></div>
         }
       </div>
+      <span class="sr-only" role="status">Cargando los clientes…</span>
     } @else if (error()) {
       <div class="empty">
         <mat-icon>cloud_off</mat-icon>
         <p>No se pudieron cargar los clientes.</p>
-        <button class="btn btn-outline" (click)="load()"><mat-icon>refresh</mat-icon> Reintentar</button>
+        <button type="button" class="btn btn-outline" (click)="load()"><mat-icon>refresh</mat-icon> Reintentar</button>
       </div>
     } @else if (clients().length === 0) {
       <div class="empty">
         <mat-icon>group_add</mat-icon>
         <p>Aún no tienes clientes.</p>
-        <button class="btn btn-primary" (click)="toggleForm()"><mat-icon>add</mat-icon> Crear el primero</button>
+        <button type="button" class="btn btn-primary" (click)="openForm()"><mat-icon>add</mat-icon> Crear el primero</button>
       </div>
     } @else if (filtered().length === 0) {
-      <div class="empty">
+      <div class="empty" role="status">
         <mat-icon>search_off</mat-icon>
-        <p>Ningún cliente coincide con «{{ search() }}».</p>
+        @if (search()) { <p>Ningún cliente coincide con «{{ search() }}».</p> } @else { <p>Ningún cliente en este estado.</p> }
+        <button type="button" class="btn btn-outline" (click)="search.set(''); setFilter('todos')">Ver todos</button>
       </div>
     } @else {
-      <!-- Tabla: desktop -->
-      <table class="table desktop-table">
+      <!-- Table (wide) -->
+      <table class="tbl">
         <thead>
           <tr>
-            <th>Cliente</th>
-            <th>Objetivo</th>
-            <th>Teléfono</th>
-            <th>Alta</th>
-            <th></th>
+            <th scope="col">Cliente</th>
+            <th scope="col">Estado</th>
+            <th scope="col">Plan</th>
+            <th scope="col">Actividad · 4 sem.</th>
+            <th scope="col">Próx. revisión</th>
+            <th scope="col">Adherencia</th>
+            <th scope="col"><span class="sr-only">Chat</span></th>
           </tr>
         </thead>
         <tbody>
-          @for (c of filtered(); track c.id) {
-            <tr [routerLink]="['/trainer/clients', c.id]">
+          @for (r of shown(); track r.client.id) {
+            <tr (click)="open(r, $event)">
               <td>
-                <div class="cell-user">
-                  @if (c.photoBase64) {
-                    <img class="avatar photo" [src]="c.photoBase64" alt="" />
+                <div class="who">
+                  @if (r.client.photoBase64) {
+                    <img class="av photo" [src]="r.client.photoBase64" alt="">
                   } @else {
-                    <span class="avatar">{{ initials(c) }}</span>
+                    <span class="av" [class]="'av ' + (r.status.key === 'inactive' ? 'muted' : tone(r.client))" aria-hidden="true">{{ initials(r.client) }}</span>
                   }
                   <div class="min0">
-                    <div class="name">{{ c.firstName }} {{ c.lastName }}</div>
-                    <div class="sub">{{ c.email || ('Cliente #' + c.id) }}</div>
+                    <a class="nm" [routerLink]="['/trainer/clients', r.client.id]" (click)="$event.stopPropagation()">{{ r.name }}</a>
+                    <small [title]="subtitle(r.client)">{{ subtitle(r.client) }}</small>
                   </div>
                 </div>
               </td>
               <td>
-                @if (c.objective) { <span class="objective">{{ c.objective }}</span> } @else { <span class="muted">—</span> }
+                @if (r.o) {
+                  <span class="pill" [class]="'pill ' + r.status.tone">
+                    @if (r.status.dot) { <span class="dot" [class]="'dot ' + r.status.tone" aria-hidden="true"></span> }{{ r.status.label }}
+                  </span>
+                  @if (r.status.reason) { <div class="why" [title]="r.status.reason">{{ r.status.reason }}</div> }
+                } @else { <span class="subtle">—</span> }
               </td>
-              <td class="muted">{{ c.phone || '—' }}</td>
-              <td class="muted">{{ c.createdAt | date: 'dd/MM/yyyy' }}</td>
-              <td class="chev"><mat-icon>chevron_right</mat-icon></td>
+              <td>
+                @if (r.o?.planName) {
+                  <div class="plan" [title]="r.o!.planName">{{ r.o!.planName }}</div><div class="subtle sm">{{ priceText(r.o!) }}</div>
+                } @else { <span class="subtle">—</span> }
+              </td>
+              <td>
+                @if (r.o && (r.o.subscriptionStatus || r.o.lastTrainedOn) && (r.o.accountActivated || r.o.lastTrainedOn)) {
+                  <span class="spark" [class]="'spark ' + sparkTone(r)" role="img" [attr.aria-label]="sparkLabel(r.o)" [title]="sparkLabel(r.o)">
+                    @for (h of spark(r.o); track $index) { <i [style.height.%]="h"></i> }
+                  </span>
+                } @else { <span class="subtle">—</span> }
+              </td>
+              <td>
+                @if (r.o && review(r.o); as rv) {
+                  <span [class.late]="rv.overdue">{{ rv.value }}</span>
+                  @if (rv.sub) { <div class="late-sub">{{ rv.sub }}</div> }
+                } @else { <span class="subtle">—</span> }
+              </td>
+              <td>
+                @if (r.o?.adherencePct != null) {
+                  <b [title]="adherenceTitle(r.o!)">{{ r.o!.adherencePct }} %</b>
+                } @else { <span class="subtle" [title]="r.o ? adherenceTitle(r.o) : ''">—</span> }
+              </td>
+              <td class="chat">
+                @if (r.o?.messagingEnabled) {
+                  <a class="ib" routerLink="/trainer/messages" [queryParams]="{ clientId: r.client.id }" (click)="$event.stopPropagation()"
+                     [attr.aria-label]="'Chat con ' + r.name" title="Abrir el chat"><mat-icon>chat_bubble_outline</mat-icon></a>
+                } @else if (r.o) {
+                  <span class="ib off" role="img" [attr.aria-label]="'Su plan no incluye chat'" title="Su plan no incluye chat"><mat-icon>speaker_notes_off</mat-icon></span>
+                }
+              </td>
             </tr>
           }
         </tbody>
       </table>
-      <!-- Cards: móvil -->
-      <div class="client-cards">
-        @for (c of filtered(); track c.id) {
-          <a class="client-card" [routerLink]="['/trainer/clients', c.id]">
-            @if (c.photoBase64) {
-              <img class="avatar photo" [src]="c.photoBase64" alt="" />
-            } @else {
-              <span class="avatar">{{ initials(c) }}</span>
-            }
-            <div class="cc-info">
-              <div class="cc-name">{{ c.firstName }} {{ c.lastName }}</div>
-              @if (c.objective) { <div class="cc-obj">{{ c.objective }}</div> }
-              <div class="cc-meta">
-                @if (c.phone) { <span><mat-icon>call</mat-icon>{{ c.phone }}</span> }
-                <span><mat-icon>event</mat-icon>{{ c.createdAt | date: 'dd/MM/yy' }}</span>
-              </div>
-            </div>
-            <mat-icon class="cc-chevron">chevron_right</mat-icon>
-          </a>
+
+      <!-- Cards (narrow) -->
+      <ul class="cards">
+        @for (r of shown(); track r.client.id) {
+          <li>
+            <a class="ccard" [routerLink]="['/trainer/clients', r.client.id]">
+              @if (r.client.photoBase64) {
+                <img class="av photo" [src]="r.client.photoBase64" alt="">
+              } @else {
+                <span class="av" [class]="'av ' + (r.status.key === 'inactive' ? 'muted' : tone(r.client))" aria-hidden="true">{{ initials(r.client) }}</span>
+              }
+              <span class="cc-t">
+                <span class="cc-name">
+                  @if (r.status.dot) { <span class="dot" [class]="'dot ' + r.status.tone" aria-hidden="true"></span> }
+                  <b>{{ r.name }}</b>
+                </span>
+                <small class="cc-sub">{{ subtitle(r.client) }}</small>
+                @if (r.o) {
+                  <span class="cc-st">
+                    <span class="st" [class]="'st ' + r.status.tone">{{ r.status.label }}</span>
+                    @if (r.status.reason) { <span class="cc-why">· {{ r.status.reason }}</span> }
+                  </span>
+                }
+              </span>
+              @if (r.o && r.o.subscriptionStatus && r.o.accountActivated) {
+                <span class="spark" [class]="'spark ' + sparkTone(r)" role="img" [attr.aria-label]="sparkLabel(r.o)">
+                  @for (h of spark(r.o); track $index) { <i [style.height.%]="h"></i> }
+                </span>
+              }
+              <mat-icon class="chev" aria-hidden="true">chevron_right</mat-icon>
+            </a>
+          </li>
+        }
+      </ul>
+
+      <div class="foot">
+        <span>Mostrando {{ shown().length }} de {{ filtered().length }} · {{ sortLabel() }}</span>
+        @if (remaining() > 0) {
+          <button type="button" class="more" (click)="showMore()">
+            {{ remaining() <= 20 ? 'Ver los ' + filtered().length : 'Ver 20 más' }}
+          </button>
         }
       </div>
     }
-  </div>
-  }
+  </section>
 </div>
+
+<!-- ═══ Side panel: new client ═══ -->
+@if (showForm()) {
+  <div class="scrim" (click)="closeForm()" aria-hidden="true"></div>
+  <aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="new-title" cdkTrapFocus [cdkTrapFocusAutoCapture]="true"
+         (keydown.escape)="closeForm()">
+    <form class="dform" [formGroup]="form" (ngSubmit)="save()" novalidate>
+      <div class="dh">
+        <span class="tico" aria-hidden="true"><mat-icon>person_add</mat-icon></span>
+        <div class="grow">
+          <h2 id="new-title">Nuevo cliente</h2>
+          <p>Se crea su usuario con contraseña temporal</p>
+        </div>
+        <button type="button" class="x" (click)="closeForm()" aria-label="Cerrar"><mat-icon>close</mat-icon></button>
+      </div>
+
+      <div class="db">
+        @if (draftAt(); as at) {
+          <div class="draft" role="status">
+            <mat-icon aria-hidden="true">history</mat-icon>
+            <span>Borrador recuperado de {{ draftAge(at) }}</span> ·
+            <button type="button" (click)="discardClientDraft()">Descartar</button>
+          </div>
+        }
+        @if (formError()) {
+          <div class="alert error" role="alert"><mat-icon>error_outline</mat-icon> {{ formError() }}</div>
+        }
+
+        <fieldset>
+          <legend class="sec"><mat-icon aria-hidden="true">badge</mat-icon> Datos personales</legend>
+          <div class="fg">
+            <div class="f">
+              <label for="nc-first">Nombre *</label>
+              <input id="nc-first" formControlName="firstName" autocomplete="off" placeholder="Juan"
+                     [attr.aria-invalid]="form.controls.firstName.touched && form.controls.firstName.invalid">
+              @if (form.controls.firstName.touched && form.controls.firstName.invalid) { <small class="err">El nombre es obligatorio.</small> }
+            </div>
+            <div class="f">
+              <label for="nc-last">Apellidos *</label>
+              <input id="nc-last" formControlName="lastName" autocomplete="off" placeholder="Pérez García"
+                     [attr.aria-invalid]="form.controls.lastName.touched && form.controls.lastName.invalid">
+              @if (form.controls.lastName.touched && form.controls.lastName.invalid) { <small class="err">Los apellidos son obligatorios.</small> }
+            </div>
+            <div class="f">
+              <label for="nc-phone">Teléfono *</label>
+              <input id="nc-phone" formControlName="phone" type="tel" inputmode="tel" autocomplete="off" placeholder="600 000 000"
+                     [attr.aria-invalid]="form.controls.phone.touched && form.controls.phone.invalid">
+              @if (form.controls.phone.touched && form.controls.phone.invalid) { <small class="err">El teléfono es obligatorio.</small> }
+            </div>
+            <div class="f">
+              <label for="nc-birth">Fecha de nacimiento *</label>
+              <input id="nc-birth" formControlName="birthDate" type="date"
+                     [attr.aria-invalid]="form.controls.birthDate.touched && form.controls.birthDate.invalid">
+              @if (form.controls.birthDate.touched && form.controls.birthDate.invalid) { <small class="err">La fecha de nacimiento es obligatoria.</small> }
+            </div>
+            <div class="f full">
+              <label for="nc-obj">Objetivo principal *</label>
+              <input id="nc-obj" formControlName="objective" autocomplete="off" placeholder="Ej. Perder grasa, ganar músculo, mejorar rendimiento…"
+                     [attr.aria-invalid]="form.controls.objective.touched && form.controls.objective.invalid">
+              @if (form.controls.objective.touched && form.controls.objective.invalid) { <small class="err">El objetivo es obligatorio.</small> }
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend class="sec"><mat-icon aria-hidden="true">alternate_email</mat-icon> Contacto y acceso</legend>
+          <div class="f">
+            <label for="nc-email">Email *</label>
+            <input id="nc-email" formControlName="email" type="email" autocomplete="off" placeholder="Ej. juan@gmail.com"
+                   [attr.aria-invalid]="form.controls.email.touched && form.controls.email.invalid">
+            @if (form.controls.email.touched && form.controls.email.invalid) { <small class="err">Email no válido.</small> }
+          </div>
+          <p class="note"><mat-icon aria-hidden="true">mark_email_read</mat-icon> Le llegará un email de bienvenida con sus credenciales. Deberá cambiar la contraseña al entrar.</p>
+        </fieldset>
+
+        <fieldset>
+          <legend class="sec"><mat-icon aria-hidden="true">workspace_premium</mat-icon> Plan inicial</legend>
+          @if (plansError()) {
+            <div class="alert error"><mat-icon>error_outline</mat-icon> {{ plansError() }}</div>
+          } @else if (plans().length === 0) {
+            <div class="alert warn"><mat-icon>info</mat-icon> No hay planes activos. Crea uno en Cobros y planes.</div>
+          }
+          <app-plan-pricing-picker
+            compact
+            [plans]="plans()"
+            [showErrors]="submitted()"
+            [planId]="form.controls.planId.value"
+            (planIdChange)="form.controls.planId.setValue($event); form.controls.planId.markAsTouched(); form.markAsDirty()"
+            [(period)]="period"
+            [(special)]="special"
+            [(customPrice)]="customPrice"
+            [(customNote)]="customNote" />
+        </fieldset>
+
+        <div class="f">
+          <label for="nc-notes">Notas <span class="opt">(solo las ves tú)</span></label>
+          <textarea id="nc-notes" formControlName="notes" rows="3" placeholder="Lesión antigua de tobillo, prefiere entrenar por la tarde…"></textarea>
+        </div>
+      </div>
+
+      <div class="df">
+        <span class="saved" aria-live="polite">
+          @if (savedAt() && form.dirty) { Guardado como borrador }
+        </span>
+        <button type="button" class="btn btn-outline" (click)="closeForm()">Cancelar</button>
+        <button type="submit" class="btn btn-primary" [disabled]="saving()">
+          <mat-icon aria-hidden="true">{{ saving() ? 'hourglass_empty' : 'person_add' }}</mat-icon>
+          {{ saving() ? 'Creando…' : 'Crear cliente' }}
+        </button>
+      </div>
+    </form>
+  </aside>
+}
 
 <!-- ═══ Modal: client created (credentials) ═══ -->
 @if (createdInfo(); as info) {
   <div class="modal-backdrop">
-    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="created-title">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="created-title" cdkTrapFocus [cdkTrapFocusAutoCapture]="true"
+         (keydown.escape)="closeCreated()">
       <div class="modal-head">
         <h2 id="created-title">Cliente creado</h2>
         <button class="modal-close" (click)="closeCreated()" aria-label="Cerrar"><mat-icon>close</mat-icon></button>

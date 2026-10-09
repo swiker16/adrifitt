@@ -1,23 +1,35 @@
-import { Component, computed, inject, signal, DestroyRef } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
-import { DatePipe } from '@angular/common';
+import { Component, DestroyRef, computed, effect, inject, linkedSignal, signal } from '@angular/core';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
+import { A11yModule } from '@angular/cdk/a11y';
 import { ClientService } from '../../../core/services/client.service';
 import { PlanService } from '../../../core/services/plan.service';
 import { NotifyService } from '../../../core/services/notify.service';
 import { apiErrorMessage } from '../../../shared/utils/download';
-import { Client, CreateClientRequest } from '../../../shared/models/client.model';
+import { Client, ClientOverview, CreateClientRequest } from '../../../shared/models/client.model';
 import { BillingPeriod, Plan } from '../../../shared/models/plan.model';
 import { PlanPricingPicker } from './plan-pricing-picker';
+import { autosaveForm, draftAge, drafts as draftStore } from '../../../shared/utils/drafts';
+import { avatarTone, fullName, initials } from '../dashboard/today-inbox';
+import {
+  ClientRow, FILTERS, FilterKey, SORTS, SortKey, adherenceTitle, matchesFilter, normalize, priceText, reviewCell,
+  rowStatus, searchText, sortRows, spark, sparkLabel, subtitle,
+} from './clients-overview.utils';
 
-import { autosaveForm, drafts as draftStore } from '../../../shared/utils/drafts';
-import { DraftNotice } from '../../../shared/components/draft-notice';
 type CopyKind = 'username' | 'password' | 'link' | 'both';
 
+/** Rows shown at first and added by "Ver más". */
+const PAGE = 20;
+
+/**
+ * Trainer's client list (mockup 20): summary, status filters with counters, order (risk by default), the
+ * table with the traffic light, plan, 4-week activity, next review and adherence (cards on narrow
+ * screens) and the new-client side panel (draft, ?new, credentials dialog).
+ */
 @Component({
   selector: 'app-clients-list',
-  imports: [RouterLink, DatePipe, ReactiveFormsModule, MatIconModule, PlanPricingPicker, DraftNotice],
+  imports: [RouterLink, ReactiveFormsModule, MatIconModule, A11yModule, PlanPricingPicker],
   templateUrl: './clients-list.html',
   styleUrl: './clients-list.scss',
 })
@@ -27,8 +39,15 @@ export class ClientsList {
   private readonly notify = inject(NotifyService);
   private readonly fb = inject(FormBuilder);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+
+  readonly today = new Date();
+  readonly filters = FILTERS;
+  readonly sorts = SORTS;
 
   readonly clients = signal<Client[]>([]);
+  readonly overview = signal<Map<number, ClientOverview> | null>(null);
+  readonly overviewError = signal(false);
   readonly plans = signal<Plan[]>([]);
   readonly plansError = signal<string | null>(null);
   readonly loading = signal(true);
@@ -48,22 +67,58 @@ export class ClientsList {
   readonly customNote = signal('');
   readonly submitted = signal(false);
 
+  // ── Filters (kept in the URL: ?estado=riesgo&orden=az) ──
   readonly search = signal('');
-  readonly sort = signal<'recent' | 'name'>('recent');
+  readonly filter = signal<FilterKey>('todos');
+  readonly sort = signal<SortKey>('riesgo');
 
-  readonly filtered = computed(() => {
-    const q = this.search().trim().toLowerCase();
-    let list = this.clients();
-    if (q) {
-      list = list.filter((c) =>
-        [c.firstName, c.lastName, c.email, c.phone, c.objective]
-          .some((v) => (v ?? '').toLowerCase().includes(q))
-        || `${c.firstName} ${c.lastName}`.toLowerCase().includes(q));
-    }
-    if (this.sort() === 'name') {
-      list = [...list].sort((a, b) => `${a.firstName} ${a.lastName}`.localeCompare(`${b.firstName} ${b.lastName}`, 'es'));
-    }
-    return list;
+  readonly rows = computed<ClientRow[]>(() => {
+    const ov = this.overview();
+    return this.clients().map((c) => {
+      const o = ov?.get(c.id) ?? null;
+      return { client: c, o, name: fullName(c.firstName, c.lastName), status: rowStatus(c, o, this.today) };
+    });
+  });
+
+  private readonly searched = computed(() => {
+    const q = normalize(this.search());
+    const rows = this.rows();
+    return q ? rows.filter((r) => searchText(r.client).includes(q)) : rows;
+  });
+
+  /** Counter of each chip (over the search). */
+  readonly counts = computed(() => {
+    const rows = this.searched();
+    const counts = {} as Record<FilterKey, number>;
+    for (const f of FILTERS) counts[f.key] = rows.filter((r) => matchesFilter(r, f.key)).length;
+    return counts;
+  });
+
+  readonly filtered = computed(() => sortRows(this.searched().filter((r) => matchesFilter(r, this.filter())), this.sort()));
+
+  /** Rows on screen: back to the first page when the filters change. */
+  readonly limit = linkedSignal({ source: () => [this.search(), this.filter(), this.sort()], computation: () => PAGE });
+  readonly shown = computed(() => this.filtered().slice(0, this.limit()));
+  readonly remaining = computed(() => this.filtered().length - this.shown().length);
+
+  /** "24 activos · 3 en riesgo · 2 con pago pendiente". */
+  readonly summary = computed(() => {
+    const rows = this.rows();
+    if (!this.overview()) return null;
+    return {
+      active: rows.filter((r) => r.o?.subscriptionStatus === 'ACTIVE').length,
+      risk: rows.filter((r) => matchesFilter(r, 'riesgo')).length,
+      payment: rows.filter((r) => matchesFilter(r, 'pago')).length,
+    };
+  });
+
+  readonly sortLabel = computed(() => ({ riesgo: 'ordenado por riesgo', recientes: 'los más recientes primero', az: 'de la A a la Z' })[this.sort()]);
+
+  /** "Email a clientes": the email screen with the clients on screen as recipients (all when nothing is filtered). */
+  readonly emailQuery = computed<{ nuevo: number; para?: string }>(() => {
+    const narrowed = this.filter() !== 'todos' || !!normalize(this.search());
+    const ids = this.filtered().map((r) => r.client.id);
+    return narrowed && ids.length ? { nuevo: 1, para: ids.join(',') } : { nuevo: 1 };
   });
 
   readonly form = this.fb.group({
@@ -79,6 +134,8 @@ export class ClientsList {
 
   /** When the new-client form was recovered from a draft. */
   readonly draftAt = signal<number | null>(null);
+  /** Last automatic save of the draft (footer of the panel). */
+  readonly savedAt = signal<number | null>(null);
 
   constructor() {
     const d = draftStore.load<Record<string, unknown>>('client-new');
@@ -86,17 +143,32 @@ export class ClientsList {
       this.form.patchValue(d.value);
       this.form.markAsDirty();
       this.draftAt.set(d.savedAt);
+      this.savedAt.set(d.savedAt);
       this.showForm.set(true);
     }
-    autosaveForm(this.form, () => 'client-new', inject(DestroyRef));
+    autosaveForm(this.form, () => 'client-new', inject(DestroyRef), (at) => this.savedAt.set(at));
     this.load();
     this.planService.findAll(true).subscribe({
       next: (p) => this.plans.set([...p].sort((a, b) => a.monthlyPrice - b.monthlyPrice)),
       error: (err) => this.plansError.set(apiErrorMessage(err, 'No se pudieron cargar los planes.')),
     });
-    if (this.route.snapshot.queryParamMap.has('new')) {
-      this.showForm.set(true);
-    }
+
+    const q = this.route.snapshot.queryParamMap;
+    if (q.has('new')) this.showForm.set(true);
+    const estado = q.get('estado') as FilterKey | null;
+    if (estado && FILTERS.some((f) => f.key === estado)) this.filter.set(estado);
+    const orden = q.get('orden') as SortKey | null;
+    if (orden && SORTS.some((s) => s.key === orden)) this.sort.set(orden);
+
+    // Filters, order and the open panel in the URL (without new history entries).
+    effect(() => {
+      const queryParams = {
+        estado: this.filter() === 'todos' ? null : this.filter(),
+        orden: this.sort() === 'riesgo' ? null : this.sort(),
+        new: this.showForm() ? '' : null,
+      };
+      this.router.navigate([], { relativeTo: this.route, queryParams, queryParamsHandling: 'merge', replaceUrl: true });
+    });
   }
 
   load(): void {
@@ -112,21 +184,83 @@ export class ClientsList {
         this.loading.set(false);
       },
     });
+    this.loadOverview();
   }
 
-  toggleForm(): void {
-    this.showForm.update((v) => !v);
+  loadOverview(): void {
+    this.overviewError.set(false);
+    this.clientService.overview().subscribe({
+      next: (list) => this.overview.set(new Map(list.map((o) => [o.clientId, o]))),
+      error: () => this.overviewError.set(true),
+    });
+  }
+
+  // ── Template helpers ──
+  readonly initials = (c: Client) => initials(c.firstName, c.lastName);
+  readonly tone = (c: Client) => avatarTone(c.id, fullName(c.firstName, c.lastName));
+  readonly subtitle = (c: Client) => subtitle(c, this.today);
+  readonly priceText = priceText;
+  readonly spark = spark;
+  readonly sparkLabel = sparkLabel;
+  readonly review = (o: ClientOverview) => reviewCell(o, this.today);
+  readonly adherenceTitle = adherenceTitle;
+
+  /** Colour of the activity bars: green when fine, the last one red/amber when at risk. */
+  sparkTone(r: ClientRow): string {
+    switch (r.status.key) {
+      case 'ok': case 'norutine': return 'good';
+      case 'risk': return r.o?.risk?.level === 'HIGH' ? 'high' : 'warn';
+      case 'payment': return 'warn';
+      default: return '';
+    }
+  }
+
+  open(r: ClientRow, event?: MouseEvent): void {
+    // Ctrl/⌘-click on the row opens the file in a new tab, as the link does.
+    if (event && (event.ctrlKey || event.metaKey)) {
+      window.open(this.router.serializeUrl(this.router.createUrlTree(['/trainer/clients', r.client.id])), '_blank');
+      return;
+    }
+    this.router.navigate(['/trainer/clients', r.client.id]);
+  }
+
+  setFilter(f: FilterKey): void {
+    this.filter.set(f);
+  }
+
+  showMore(): void {
+    this.limit.update((n) => n + PAGE);
+  }
+
+  // ── New client panel ──
+
+  openForm(): void {
     this.formError.set(null);
-    if (!this.showForm()) this.resetForm();
+    this.showForm.set(true);
+  }
+
+  closeForm(): void {
+    if (this.saving()) return;
+    this.showForm.set(false);
+    this.formError.set(null);
+    // The draft stays: opening the panel again brings it back (Descartar empties it).
+    if (this.form.dirty) {
+      this.draftAt.set(this.savedAt() ?? Date.now());
+    }
   }
 
   discardClientDraft(): void {
     this.resetForm();
   }
 
+  draftAge(at: number): string {
+    return draftAge(at);
+  }
+
   private resetForm(): void {
     draftStore.clear('client-new');
     this.draftAt.set(null);
+    this.savedAt.set(null);
     this.form.reset();
     this.period.set('MONTHLY');
     this.special.set(false);
@@ -141,14 +275,12 @@ export class ClientsList {
     return c === null || !Number.isFinite(c) || c < 0;
   }
 
-  initials(c: Client): string {
-    return (c.firstName?.[0] ?? '') + (c.lastName?.[0] ?? '');
-  }
-
   save(): void {
     this.submitted.set(true);
     if (this.form.invalid || this.specialInvalid()) {
       this.form.markAllAsTouched();
+      // Take the trainer to the first field to fix.
+      setTimeout(() => document.querySelector<HTMLElement>('.drawer .ng-invalid:not(form), .drawer .err')?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
       return;
     }
     if (this.saving()) return;
@@ -175,6 +307,7 @@ export class ClientsList {
     this.clientService.create(payload).subscribe({
       next: (res) => {
         this.clients.update((list) => [res.client, ...list]);
+        this.loadOverview();
         this.createdInfo.set({
           name: `${res.client.firstName} ${res.client.lastName}`,
           email: res.client.email ?? payload.email,
