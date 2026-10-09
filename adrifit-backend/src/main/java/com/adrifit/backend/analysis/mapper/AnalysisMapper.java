@@ -28,12 +28,14 @@ public class AnalysisMapper {
                 a.getAnalysisDate(),
                 a.getClientComment(),
                 internalNote,
+                a.getTrainerComment(),
                 a.getUploadedAt(),
                 a.getReviewedAt(),
                 a.getStatus(),
                 a.getOriginalFileName(),
                 a.getContentType(),
                 a.getFileSize(),
+                a.getPhotoCount(),
                 downloadUrl,
                 viewUrl
         );

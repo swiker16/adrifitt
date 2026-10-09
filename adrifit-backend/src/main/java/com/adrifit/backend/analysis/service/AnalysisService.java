@@ -14,10 +14,12 @@ import com.adrifit.backend.common.security.SecurityUtils;
 import com.adrifit.backend.common.space.SpaceGuard;
 import com.adrifit.backend.common.storage.FileStorageService;
 import com.adrifit.backend.user.service.UserService;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
@@ -35,6 +37,8 @@ public class AnalysisService {
     private static final Logger log = LoggerFactory.getLogger(AnalysisService.class);
     private static final long MAX_FILE_SIZE = 15L * 1024 * 1024;
     private static final byte[] PDF_MAGIC = new byte[]{0x25, 0x50, 0x44, 0x46}; // %PDF
+    private static final String TOO_BIG_PHOTOS =
+            "Las fotos suman más de 15 MB. Quita alguna o envíalas en dos analíticas.";
 
     private final ClientAnalysisRepository repository;
     private final FileStorageService storage;
@@ -42,6 +46,7 @@ public class AnalysisService {
     private final ClientService clientService;
     private final UserService userService;
     private final SpaceGuard spaceGuard;
+    private final AnalysisPhotosPdf photosPdf;
     private final Clock clock;
 
     public AnalysisService(ClientAnalysisRepository repository,
@@ -50,8 +55,10 @@ public class AnalysisService {
                            ClientService clientService,
                            UserService userService,
                            SpaceGuard spaceGuard,
+                           AnalysisPhotosPdf photosPdf,
                            Clock clock) {
         this.clock = clock;
+        this.photosPdf = photosPdf;
         this.spaceGuard = spaceGuard;
         this.repository = repository;
         this.storage = storage;
@@ -64,21 +71,30 @@ public class AnalysisService {
     public AnalysisResponse uploadForCurrentClient(UploadAnalysisRequest request, MultipartFile file) {
         Long clientId = getCurrentClientId();
         validateFile(file);
+        return store(clientId, request, sanitizeFileName(file.getOriginalFilename()), file.getSize(), null,
+                file::getInputStream);
+    }
 
-        String uuid = UUID.randomUUID().toString();
-        String ext = ".pdf";
-        String storedName = uuid + ext;
+    /** Where the bytes of the PDF come from (the uploaded file or the PDF made from the photos). */
+    private interface Content {
+        InputStream open() throws IOException;
+    }
+
+    private AnalysisResponse store(Long clientId, UploadAnalysisRequest request, String originalName, long size,
+                                   Integer photoCount, Content content) {
+        String storedName = UUID.randomUUID() + ".pdf";
 
         ClientAnalysis analysis = ClientAnalysis.builder()
                 .clientId(clientId)
                 .title(request.title())
                 .analysisDate(request.analysisDate())
                 .clientComment(request.clientComment())
-                .originalFileName(sanitizeFileName(file.getOriginalFilename()))
+                .originalFileName(originalName)
                 .storedFileName(storedName)
                 .storageKey("analyses/" + clientId + "/tmp/" + storedName)
                 .contentType("application/pdf")
-                .fileSize(file.getSize())
+                .fileSize(size)
+                .photoCount(photoCount)
                 .storageProvider(storage.providerName())
                 .uploadedAt(Instant.now(clock))
                 .status(AnalysisStatus.UPLOADED)
@@ -90,8 +106,8 @@ public class AnalysisService {
         String finalKey = "analyses/" + clientId + "/" + analysis.getId() + "/" + storedName;
         analysis.setStorageKey(finalKey);
 
-        try (InputStream stream = file.getInputStream()) {
-            storage.store(finalKey, stream, file.getSize(), "application/pdf");
+        try (InputStream stream = content.open()) {
+            storage.store(finalKey, stream, size, "application/pdf");
         } catch (IOException | RuntimeException e) {
             repository.delete(analysis);
             log.error("Failed to store analysis file for clientId={}", clientId, e);
@@ -100,6 +116,40 @@ public class AnalysisService {
 
         analysis = repository.save(analysis);
         return mapper.toClientResponse(analysis, clientContentBaseUrl(analysis.getId()));
+    }
+
+    /**
+     * Photos of a blood test on paper: checked (JPEG or PNG, at most {@link AnalysisPhotosPdf#MAX_PHOTOS},
+     * 15 MB in all, like a PDF) and joined into one PDF in the order they were sent, which is stored like
+     * an uploaded PDF. The trainer sees and downloads the same PDF.
+     */
+    @Transactional
+    public AnalysisResponse uploadPhotosForCurrentClient(UploadAnalysisRequest request, List<MultipartFile> photos) {
+        Long clientId = getCurrentClientId();
+        if (photos.size() > AnalysisPhotosPdf.MAX_PHOTOS) {
+            throw new BusinessException("Puedes enviar como máximo " + AnalysisPhotosPdf.MAX_PHOTOS + " fotos por analítica.");
+        }
+        long total = photos.stream().mapToLong(MultipartFile::getSize).sum();
+        if (total > MAX_FILE_SIZE) {
+            throw new BusinessException(TOO_BIG_PHOTOS);
+        }
+        List<byte[]> images = new ArrayList<>(photos.size());
+        for (int i = 0; i < photos.size(); i++) {
+            byte[] bytes;
+            try {
+                bytes = photos.get(i).getBytes();
+            } catch (IOException e) {
+                throw new BusinessException("No se pudo leer la foto " + (i + 1) + ".");
+            }
+            AnalysisPhotosPdf.check(bytes, i + 1);
+            images.add(bytes);
+        }
+        byte[] pdf = photosPdf.build(images);
+        if (pdf.length > MAX_FILE_SIZE) {
+            throw new BusinessException(TOO_BIG_PHOTOS);
+        }
+        String name = sanitizeFileName(request.title()).replaceAll("(?i)\\.pdf$", "") + ".pdf";
+        return store(clientId, request, name, pdf.length, images.size(), () -> new ByteArrayInputStream(pdf));
     }
 
     public List<AnalysisResponse> getMyAnalyses() {
@@ -163,6 +213,10 @@ public class AnalysisService {
         a.setReviewedByUserId(userService.getCurrentUser().getId());
         if (request.trainerInternalNote() != null) {
             a.setTrainerInternalNote(request.trainerInternalNote());
+        }
+        if (request.trainerComment() != null) {
+            String comment = request.trainerComment().strip();
+            a.setTrainerComment(comment.isEmpty() ? null : comment);
         }
         return mapper.toTrainerResponse(repository.save(a), trainerContentBaseUrl(a.getId()), null);
     }

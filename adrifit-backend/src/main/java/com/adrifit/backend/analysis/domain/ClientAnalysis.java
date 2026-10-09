@@ -51,6 +51,14 @@ public class ClientAnalysis {
     @Column(name = "trainer_internal_note", length = 2000)
     private String trainerInternalNote;
 
+    /** What the trainer tells the client on reviewing it (the client sees it, unlike the internal note). */
+    @Column(name = "trainer_comment", length = 2000)
+    private String trainerComment;
+
+    /** Sent as photos of the paper sheets (joined into one PDF): how many. Null for an uploaded PDF. */
+    @Column(name = "photo_count")
+    private Integer photoCount;
+
     @Column(name = "original_file_name", nullable = false, length = 500)
     private String originalFileName;
 

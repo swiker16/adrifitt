@@ -7,13 +7,18 @@ export interface ClientAnalysis {
   title: string;
   analysisDate: string;
   clientComment?: string;
+  /** Trainer only (never in the client's responses). */
   trainerInternalNote?: string;
+  /** What the trainer tells the client on reviewing it (both see it). */
+  trainerComment?: string | null;
   uploadedAt: string;
   reviewedAt?: string;
   status: AnalysisStatus;
   originalFileName: string;
   contentType: string;
   fileSize: number;
+  /** Sent as photos of the paper sheets (joined into one PDF on the server): how many. Null for a PDF. */
+  photoCount?: number | null;
   downloadUrl: string;
   viewUrl: string;
 }
@@ -26,4 +31,6 @@ export interface UploadAnalysisRequest {
 
 export interface ReviewAnalysisRequest {
   trainerInternalNote?: string;
+  /** Seen by the client. Left out = keep it; empty = remove it. */
+  trainerComment?: string;
 }

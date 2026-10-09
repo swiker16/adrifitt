@@ -1,133 +1,263 @@
-<div class="topbar">
-  <div>
-    <div class="page-title">Mis analíticas</div>
-    <div class="subtitle">Historial de documentos PDF subidos</div>
+<header class="topbar an-top">
+  <button type="button" class="hd-btn an-back" (click)="back()" aria-label="Volver">
+    <mat-icon aria-hidden="true">arrow_back_ios_new</mat-icon>
+  </button>
+  <div class="an-head">
+    <div class="eyebrow">Solo las veis Adri y tú</div>
+    <h1 class="page-title">Analíticas</h1>
   </div>
-  <div class="topbar-actions">
-    <button class="btn btn-primary" (click)="showUpload.set(true)">
-      <mat-icon>upload_file</mat-icon> Subir analítica
-    </button>
-  </div>
-</div>
+</header>
+
+<p class="sr-only" aria-live="polite">{{ announce() }}</p>
+
+<!-- Pickers (outside the sheet so they survive it opening and closing) -->
+@if (touch) {
+  <input #camInput type="file" accept="image/*" capture="environment" hidden (change)="onPhotos($event)" />
+} @else {
+  <input #camInput type="file" accept="image/jpeg,image/png,image/*" multiple hidden (change)="onPhotos($event)" />
+}
+<input #galInput type="file" accept="image/*" multiple hidden (change)="onPhotos($event)" />
+<input #pdfInput type="file" accept="application/pdf,.pdf" hidden (change)="onPdf($event)" />
 
 <div class="content">
-
-  <!-- Upload panel -->
-  @if (showUpload()) {
-    <div class="panel upload-panel">
-      <div class="panel-head">
-        <h2>Nueva analítica</h2>
-        <button class="modal-close" aria-label="Cerrar" (click)="showUpload.set(false); resetForm()"><mat-icon>close</mat-icon></button>
-      </div>
-      <div class="upload-body">
-        @if (uploadError()) {
-          <div class="alert error mb"><mat-icon>error_outline</mat-icon><span>{{ uploadError() }}</span></div>
-        }
-        <div class="form-grid">
-          <div class="field full">
-            <label for="an-title">Título <span class="req">*</span></label>
-            <input id="an-title" type="text" [value]="title()" (input)="title.set($any($event.target).value)"
-              placeholder="Ej: Analítica hormonal completa" />
-          </div>
-          <div class="field">
-            <label for="an-date">Fecha de la analítica <span class="req">*</span></label>
-            <input id="an-date" type="date" [value]="analysisDate()" (input)="analysisDate.set($any($event.target).value)" />
-          </div>
-          <div class="field full">
-            <label for="an-comment">Observación</label>
-            <textarea id="an-comment" rows="3" [value]="clientComment()" (input)="clientComment.set($any($event.target).value)"
-              placeholder="Observación opcional..."></textarea>
-          </div>
-          <div class="field full">
-            <label>Archivo PDF <span class="req">*</span></label>
-            <label class="file-drop" [class.has-file]="!!selectedFile()">
-              <span class="tile"><mat-icon>{{ selectedFile() ? 'picture_as_pdf' : 'attach_file' }}</mat-icon></span>
-              <span class="fd-text">
-                <strong>{{ selectedFile() ? selectedFile()!.name : 'Seleccionar PDF' }}</strong>
-                <span>{{ selectedFile() ? formatBytes(selectedFile()!.size) : 'Solo archivos .pdf' }}</span>
-              </span>
-              <input type="file" accept="application/pdf,.pdf" (change)="onFileSelected($event)" hidden />
-            </label>
-            @if (fileError()) {
-              <span class="err">{{ fileError() }}</span>
-            }
-          </div>
-        </div>
-        <div class="form-actions">
-          <button class="btn btn-outline" (click)="showUpload.set(false)">Cancelar</button>
-          <button class="btn btn-primary"
-            [disabled]="uploading() || !selectedFile() || !title().trim() || !analysisDate()"
-            (click)="upload()">
-            @if (uploading()) {
-              <mat-icon class="spin">sync</mat-icon> Subiendo...
-            } @else {
-              <mat-icon>cloud_upload</mat-icon> Subir
-            }
-          </button>
+  <div class="an">
+    <!-- ── Upload: always visible ── -->
+    <section class="up" aria-labelledby="upTitle">
+      <div class="up-h">
+        <span class="ico ico-up" aria-hidden="true"><mat-icon>biotech</mat-icon></span>
+        <div class="up-tx">
+          <h2 id="upTitle">Sube tu analítica</h2>
+          <p>El PDF del laboratorio o fotos de las hojas en papel</p>
         </div>
       </div>
-    </div>
-  }
+      @if (draftTitle(); as dt) {
+        <div class="draft" role="status">
+          <mat-icon aria-hidden="true">restore</mat-icon>
+          <span class="draft-tx">Tienes una sin enviar: <b>{{ dt }}</b></span>
+          <button type="button" class="draft-b" (click)="resumeDraft($event)">Seguir</button>
+          <button type="button" class="draft-b muted" (click)="discardDraft()">Descartar</button>
+        </div>
+      }
+      <div class="ubtns">
+        <button type="button" class="ub p" (click)="takePhotos($event)">
+          <mat-icon aria-hidden="true">photo_camera</mat-icon>{{ touch ? 'Hacer fotos' : 'Elegir fotos' }}
+        </button>
+        <button type="button" class="ub s" (click)="pickPdf($event)">
+          <mat-icon aria-hidden="true">picture_as_pdf</mat-icon>Elegir PDF
+        </button>
+      </div>
+    </section>
 
-  <!-- List -->
-  @if (loading()) {
-    <div class="sk-list" aria-busy="true" aria-label="Cargando"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
-  } @else if (error()) {
-    <div class="alert error"><mat-icon>error_outline</mat-icon><span>{{ error() }}</span></div>
-  } @else if (analyses().length === 0) {
-    <div class="panel">
-      <div class="empty">
-        <mat-icon>description</mat-icon>
-        <p>Todavía no has subido ninguna analítica.</p>
-        <button class="btn btn-primary btn-sm" (click)="showUpload.set(true)"><mat-icon>upload_file</mat-icon> Subir analítica</button>
+    <!-- ── History ── -->
+    <section class="hist" aria-labelledby="histTitle">
+      <div class="sec">
+        <h2 id="histTitle">Historial</h2>
+        @if (!loading() && !error()) { <span>{{ countLabel() }}</span> }
       </div>
-    </div>
-  } @else {
-    <div class="panel">
-      <div class="panel-head">
-        <h2>Historial</h2>
-        <span class="panel-count">{{ analyses().length }} documentos</span>
-      </div>
-      <div class="analyses-list">
-        @for (a of analyses(); track a.id) {
-          <div class="analysis-row">
-            <div class="analysis-icon">
-              <mat-icon>picture_as_pdf</mat-icon>
+
+      @if (loading()) {
+        <div class="card" aria-busy="true" aria-label="Cargando analíticas">
+          @for (i of [1, 2, 3]; track i) {
+            <div class="row sk-row">
+              <div class="skeleton sk-ico"></div>
+              <div class="sk-tx"><div class="skeleton sk-l1"></div><div class="skeleton sk-l2"></div></div>
             </div>
-            <div class="analysis-info">
-              <div class="analysis-top">
-                <div class="analysis-title">{{ a.title }}</div>
-                <span class="badge" [class.green]="a.status === 'REVIEWED'" [class.orange]="a.status !== 'REVIEWED'">
-                  {{ statusLabel(a.status) }}
-                </span>
-              </div>
-              <div class="analysis-meta">
-                <span><mat-icon>event</mat-icon> {{ a.analysisDate | date:'dd/MM/yyyy' }}</span>
-                <span><mat-icon>schedule</mat-icon> Subida: {{ a.uploadedAt | date:'dd/MM/yyyy HH:mm' }}</span>
-                <span class="file-size">{{ formatBytes(a.fileSize) }}</span>
-              </div>
-              @if (a.clientComment) {
-                <div class="analysis-comment">{{ a.clientComment }}</div>
-              }
-            </div>
-            <div class="analysis-actions">
-              <button class="icon-btn" title="Ver PDF" aria-label="Ver PDF" (click)="open(a)">
-                <mat-icon>visibility</mat-icon>
-              </button>
-              <button class="icon-btn" title="Descargar" aria-label="Descargar" (click)="download(a)">
-                <mat-icon>download</mat-icon>
-              </button>
-              @if (a.status !== 'REVIEWED') {
-                <button class="icon-btn danger" title="Eliminar" aria-label="Eliminar"
-                  [disabled]="deletingId() === a.id"
-                  (click)="delete(a)">
-                  <mat-icon>delete</mat-icon>
-                </button>
-              }
-            </div>
+          }
+        </div>
+      } @else if (error()) {
+        <div class="alert error mb"><mat-icon>error_outline</mat-icon><span>{{ error() }}</span></div>
+        <button type="button" class="btn btn-outline" (click)="load()">Reintentar</button>
+      } @else if (analyses().length === 0) {
+        <div class="card none">
+          <span class="ico ico-none" aria-hidden="true"><mat-icon>description</mat-icon></span>
+          <div>
+            <strong>Aún no has subido ninguna analítica</strong>
+            <p>Cuando la subas, verás aquí cómo va la revisión y el comentario de Adri.</p>
           </div>
-        }
-      </div>
-    </div>
-  }
+        </div>
+      } @else {
+        <ul class="card list">
+          @for (a of analyses(); track a.id) {
+            @let reviewed = a.status === 'REVIEWED';
+            @let opened = isOpen(a);
+            <li class="row" [class.closed]="!opened">
+              <div class="row-h">
+                @if (reviewed) {
+                  <button type="button" class="row-main tap" [attr.aria-expanded]="opened" (click)="toggle(a)"
+                    [attr.aria-label]="a.title + ', ' + meta(a) + ', revisada'">
+                    <span class="ico ico-ok" aria-hidden="true"><mat-icon>task</mat-icon></span>
+                    <span class="row-tx" aria-hidden="true">
+                      <strong>{{ a.title }}</strong>
+                      <span class="row-m">{{ meta(a) }}</span>
+                    </span>
+                    @if (!opened) { <span class="pill pill-ok" aria-hidden="true">Revisada</span> }
+                  </button>
+                } @else {
+                  <div class="row-main">
+                    <span class="ico ico-pend" aria-hidden="true"><mat-icon>picture_as_pdf</mat-icon></span>
+                    <span class="row-tx">
+                      <strong>{{ a.title }}</strong>
+                      <span class="row-m">{{ meta(a) }}</span>
+                    </span>
+                  </div>
+                }
+                @if (opened) {
+                  <div class="acts">
+                    <button type="button" class="act" (click)="open(a)" [attr.aria-label]="'Ver ' + a.title" title="Ver">
+                      <mat-icon aria-hidden="true">visibility</mat-icon>
+                    </button>
+                    @if (reviewed) {
+                      <button type="button" class="act" (click)="download(a)" [attr.aria-label]="'Descargar ' + a.title" title="Descargar">
+                        <mat-icon aria-hidden="true">download</mat-icon>
+                      </button>
+                    } @else {
+                      <button type="button" class="act del" (click)="delete(a)" [disabled]="deletingId() === a.id"
+                        [attr.aria-label]="'Eliminar ' + a.title" title="Eliminar">
+                        <mat-icon aria-hidden="true">delete</mat-icon>
+                      </button>
+                    }
+                  </div>
+                }
+              </div>
+
+              @if (!reviewed) {
+                <ol class="track" aria-label="Estado de la revisión">
+                  <li class="n ok"><i aria-hidden="true"><mat-icon>check</mat-icon></i>{{ uploadedLabel(a) }}</li>
+                  <li class="l ok" aria-hidden="true"></li>
+                  <li class="n now" aria-current="step"><i aria-hidden="true"></i>En revisión</li>
+                  <li class="l" aria-hidden="true"></li>
+                  <li class="n"><i aria-hidden="true"></i>Revisada</li>
+                </ol>
+              } @else if (opened) {
+                <div class="rv">
+                  <mat-icon aria-hidden="true">sports</mat-icon>
+                  <span><b>{{ reviewedLabel(a) }}</b>@if (a.trainerComment) { {{ ' ' + a.trainerComment }} }</span>
+                </div>
+              }
+              @if (opened && a.clientComment) {
+                <p class="mine"><b>Tu nota:</b> {{ a.clientComment }}</p>
+              }
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  </div>
 </div>
+
+<!-- ── Upload sheet: the document, title, date and note ── -->
+@if (showSheet()) {
+  <div class="modal-backdrop" (click)="closeSheet()">
+    <div class="modal sheet" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-labelledby="shTitle">
+      <div class="modal-head">
+        <h2 id="shTitle">Nueva analítica</h2>
+        <button type="button" #sheetClose class="modal-close" aria-label="Cerrar" (click)="closeSheet()" [disabled]="uploading()">
+          <mat-icon>close</mat-icon>
+        </button>
+      </div>
+      <div class="modal-body">
+        @if (pdf(); as f) {
+          <div class="pdf-row">
+            <span class="ico ico-pend" aria-hidden="true"><mat-icon>picture_as_pdf</mat-icon></span>
+            <span class="row-tx">
+              <strong class="pdf-n">{{ f.name }}</strong>
+              <span class="row-m">PDF · {{ size(f.size) }}</span>
+            </span>
+            <button type="button" class="btn btn-outline btn-sm" (click)="pickPdf($event)" [disabled]="uploading()">Cambiar</button>
+          </div>
+        } @else if (photos().length || preparing()) {
+          <div class="sh-head">
+            <span class="sh-l">Hojas</span>
+            <span class="sh-c">{{ photos().length }} de {{ maxPhotos }} · {{ size(photosBytes()) }}</span>
+          </div>
+          <ul class="sheets" aria-label="Hojas de la analítica, en el orden en que se envían">
+            @for (p of photos(); track p.id; let i = $index) {
+              <li>
+                <button type="button" class="sh-t" [class.sel]="selected() === p.id" [attr.data-sheet]="p.id"
+                  [attr.aria-pressed]="selected() === p.id" [attr.aria-label]="'Hoja ' + (i + 1) + ' de ' + photos().length"
+                  (click)="select(p)" [disabled]="uploading()">
+                  <img [src]="p.url" alt="" />
+                  <span class="sh-n" aria-hidden="true">{{ i + 1 }}</span>
+                </button>
+              </li>
+            }
+            @for (w of waiting(); track w) {
+              <li><div class="sh-t sh-wait" aria-label="Preparando foto"><mat-icon class="spin" aria-hidden="true">sync</mat-icon></div></li>
+            }
+            @if (photos().length + preparing() < maxPhotos) {
+              <li>
+                <button type="button" class="sh-t sh-add" (click)="takePhotos($event)" [disabled]="uploading()">
+                  <mat-icon aria-hidden="true">add_a_photo</mat-icon>
+                  <span>{{ touch ? 'Otra hoja' : 'Añadir' }}</span>
+                </button>
+              </li>
+            }
+          </ul>
+          @if (selectedIndex() >= 0) {
+            <div class="sh-bar" role="group" [attr.aria-label]="'Hoja ' + (selectedIndex() + 1)">
+              <span class="sh-bl">Hoja {{ selectedIndex() + 1 }} de {{ photos().length }}</span>
+              <button type="button" class="sh-b" (click)="move(-1)" [disabled]="selectedIndex() === 0 || uploading()" aria-label="Mover antes">
+                <mat-icon aria-hidden="true">chevron_left</mat-icon><span class="sh-bt">Antes</span>
+              </button>
+              <button type="button" class="sh-b" (click)="move(1)" [disabled]="selectedIndex() === photos().length - 1 || uploading()" aria-label="Mover después">
+                <span class="sh-bt">Después</span><mat-icon aria-hidden="true">chevron_right</mat-icon>
+              </button>
+              <button type="button" class="sh-b del" (click)="removeSelected()" [disabled]="uploading()" aria-label="Quitar esta hoja">
+                <mat-icon aria-hidden="true">delete</mat-icon><span class="sh-bt">Quitar</span>
+              </button>
+            </div>
+          }
+          <p class="sh-hint">
+            <mat-icon aria-hidden="true">info</mat-icon>
+            <span>Una foto por hoja, de frente y con buena luz. Se unen en un PDF en este orden.
+              @if (touch) { <button type="button" class="link-b" (click)="pickGallery()" [disabled]="uploading()">Elegir de la galería</button> }
+            </span>
+          </p>
+        } @else {
+          <div class="ubtns">
+            <button type="button" class="ub p" (click)="takePhotos($event)">
+              <mat-icon aria-hidden="true">photo_camera</mat-icon>{{ touch ? 'Hacer fotos' : 'Elegir fotos' }}
+            </button>
+            <button type="button" class="ub s" (click)="pickPdf($event)">
+              <mat-icon aria-hidden="true">picture_as_pdf</mat-icon>Elegir PDF
+            </button>
+          </div>
+        }
+        @if (fileError()) { <div class="err file-err" role="alert">{{ fileError() }}</div> }
+
+        <div class="form-grid mt">
+          <div class="field full">
+            <label for="an-title">Título <span class="req" aria-hidden="true">*</span></label>
+            <input id="an-title" type="text" maxlength="300" required [value]="title()" (input)="onTitle($event)"
+              placeholder="Ej.: Perfil lipídico" autocomplete="off" />
+          </div>
+          <div class="field full">
+            <label for="an-date">Fecha de la analítica <span class="req" aria-hidden="true">*</span></label>
+            <input id="an-date" type="date" required [max]="today" [value]="analysisDate()" (input)="onDate($event)" (change)="onDate($event)" />
+            @if (dateError()) { <small class="err">{{ dateError() }}</small> }
+          </div>
+          <div class="field full">
+            <label for="an-comment">Observación (opcional)</label>
+            <textarea id="an-comment" rows="2" maxlength="2000" [value]="clientComment()" (input)="onComment($event)"
+              placeholder="En ayunas, me la pidió el médico de cabecera…"></textarea>
+          </div>
+        </div>
+
+        @if (uploadError()) {
+          <div class="alert error mt" role="alert"><mat-icon>error_outline</mat-icon><span>{{ uploadError() }}</span></div>
+        }
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-outline" (click)="closeSheet()" [disabled]="uploading()">Cancelar</button>
+        <button type="button" class="btn btn-primary" (click)="upload()" [disabled]="!canSend()">
+          @if (uploading()) {
+            <mat-icon class="spin" aria-hidden="true">sync</mat-icon>
+            {{ progress() != null ? 'Enviando… ' + progress() + ' %' : 'Enviando…' }}
+          } @else {
+            <mat-icon aria-hidden="true">send</mat-icon> Enviar a Adri
+          }
+        </button>
+      </div>
+    </div>
+  </div>
+}
