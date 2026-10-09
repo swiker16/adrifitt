@@ -1,46 +1,27 @@
-<div class="topbar">
-  <div>
-    <div class="page-title">Fotos de progreso</div>
-    <div class="subtitle">Tu evolución visual. Solo tú y tu entrenador podéis verlas.</div>
+<header class="topbar ph-top">
+  <button type="button" class="hd-btn ph-back" (click)="back()" aria-label="Volver">
+    <mat-icon aria-hidden="true">arrow_back_ios_new</mat-icon>
+  </button>
+  <div class="ph-head">
+    <div class="eyebrow">{{ eyebrow() }}</div>
+    <h1 class="page-title">Fotos de progreso</h1>
   </div>
-  <div class="topbar-actions">
-    @if (photos().length >= 2) {
-      <button type="button" class="btn" [class.btn-primary]="compareMode()" [class.btn-outline]="!compareMode()" (click)="toggleCompareMode()">
-        <mat-icon>compare</mat-icon> {{ compareMode() ? 'Salir de comparar' : 'Comparar' }}
-      </button>
-    }
-    <button type="button" class="btn btn-primary" (click)="openForm()">
-      <mat-icon>add_a_photo</mat-icon> Subir foto
-    </button>
-  </div>
-</div>
+  <button type="button" class="hd-btn cam" (click)="openForm()" aria-label="Subir una foto" title="Subir una foto">
+    <mat-icon aria-hidden="true">add_a_photo</mat-icon><span class="cam-t" aria-hidden="true">Subir foto</span>
+  </button>
+</header>
+
+<p class="sr-only" aria-live="polite">{{ announce() }}</p>
 
 <div class="content">
-  @if (compareMode()) {
-    <div class="alert info compare-bar">
-      <mat-icon>touch_app</mat-icon>
-      <span class="grow">Selecciona dos fotos para compararlas ({{ compareIds().length }}/2).</span>
-      <button type="button" class="btn btn-primary btn-sm" [disabled]="compareIds().length !== 2" (click)="showCompare.set(true)">
-        Ver comparación
-      </button>
-    </div>
-  }
-
-  <div class="filters">
-    <div class="segmented">
-      <button type="button" [class.active]="poseFilter() === 'ALL'" (click)="poseFilter.set('ALL')">Todas ({{ countFor('ALL') }})</button>
-      @if (reportCount() > 0) {
-        <button type="button" [class.active]="poseFilter() === 'REPORT'" (click)="poseFilter.set('REPORT')">De seguimientos ({{ reportCount() }})</button>
-      }
-      @for (p of poses; track p) {
-        <button type="button" [class.active]="poseFilter() === p" (click)="poseFilter.set(p)">{{ poseLabel[p] }} ({{ countFor(p) }})</button>
-      }
-    </div>
-  </div>
-
   @if (loading()) {
-    <div class="gallery" aria-busy="true" aria-label="Cargando fotos">
-      @for (i of [1, 2, 3, 4]; track i) { <div class="skeleton sk-photo"></div> }
+    <div class="ph" aria-busy="true" aria-label="Cargando fotos">
+      <div class="cmp-col"><div class="skeleton sk-cmp"></div></div>
+      <div class="gal-col">
+        <div class="sk-chips">@for (i of [1, 2, 3, 4]; track i) { <div class="skeleton sk-chip"></div> }</div>
+        <div class="skeleton sk-line"></div>
+        <div class="th">@for (i of [1, 2, 3, 4]; track i) { <div class="skeleton sk-t"></div> }</div>
+      </div>
     </div>
   } @else if (loadError()) {
     <div class="alert error mb"><mat-icon>error</mat-icon><span>{{ loadError() }}</span></div>
@@ -54,56 +35,99 @@
         <button type="button" class="btn btn-primary" (click)="openForm()"><mat-icon>add_a_photo</mat-icon> Subir mi primera foto</button>
       </div>
     </div>
-  } @else if (groups().length === 0) {
-    <div class="panel"><div class="empty"><mat-icon>filter_alt_off</mat-icon><p>No hay fotos con este filtro.</p></div></div>
   } @else {
-    @for (g of groups(); track g.date) {
-      <section class="group">
-        <h3 class="group-date">{{ g.date | date: 'EEEE, d MMMM yyyy' }}</h3>
-        <div class="gallery">
-          @for (p of g.photos; track p.id) {
-            <div
-              class="photo-card"
-              [class.selected]="compareMode() && isSelected(p.id)"
-              role="button"
-              tabindex="0"
-              (click)="onPhotoClick(p)"
-              (keydown.enter)="onPhotoClick(p)"
-            >
-              <div class="thumb">
-                <app-secure-img [src]="p.contentUrl" [alt]="labelOf(p)" imgClass="thumb-img" />
-                <span class="badge pose" [class.gray]="p.reportId == null" [class.orange]="p.reportId != null">{{ labelOf(p) }}</span>
-                @if (compareMode()) {
-                  <span class="select-dot" [class.on]="isSelected(p.id)"><mat-icon>check</mat-icon></span>
-                } @else {
-                  <button type="button" class="del-btn" title="Eliminar" aria-label="Eliminar foto" [disabled]="deletingId() === p.id" (click)="remove(p, $event)">
-                    <mat-icon>delete</mat-icon>
-                  </button>
-                }
-              </div>
-              @if (p.notes || p.trainerComment) {
-                <div class="photo-meta">
-                  @if (p.notes) { <p class="notes">{{ p.notes }}</p> }
-                  @if (p.trainerComment) {
-                    <div class="trainer-comment"><mat-icon>chat</mat-icon><span>{{ p.trainerComment }}</span></div>
-                  }
-                </div>
-              }
+    <div class="ph">
+      <!-- ── Before / after ── -->
+      <section class="cmp-col" aria-label="Antes y después">
+        @if (compare(); as c) {
+          <div class="cmp" #cmpBox
+            (pointerdown)="onPointerDown($event)" (pointermove)="onPointerMove($event)"
+            (pointerup)="onPointerUp($event)" (pointercancel)="onPointerCancel()" (lostpointercapture)="onLostCapture($event)">
+            <div class="half a" [style.width.%]="split()">
+              <app-secure-img [src]="c.before.contentUrl" [alt]="'Antes: ' + describe(c.before)" imgClass="cmp-img" />
+              <span class="tag" [class.hide]="split() < 30" aria-hidden="true">Antes · {{ short(c.before.takenOn) }}</span>
             </div>
+            <div class="half b" [style.width.%]="100 - split()">
+              <app-secure-img [src]="c.after.contentUrl" [alt]="'Después: ' + describe(c.after)" imgClass="cmp-img" />
+              <span class="tag" [class.hide]="split() > 70" aria-hidden="true">{{ afterTag(c.after) }}</span>
+            </div>
+            <div class="handle" [style.left.%]="split()" aria-hidden="true"></div>
+            <div class="knob" [style.left.%]="split()" role="slider" tabindex="0"
+              aria-label="Divisoria entre antes y después" [attr.aria-valuemin]="splitMin" [attr.aria-valuemax]="splitMax"
+              [attr.aria-valuenow]="split()" [attr.aria-valuetext]="'Antes ' + split() + ' %, después ' + (100 - split()) + ' %'"
+              (keydown)="onKnobKey($event)">
+              <mat-icon aria-hidden="true">code</mat-icon>
+            </div>
+            @if (delta(); as d) {
+              <div [class]="'delta ' + d.dir"><mat-icon aria-hidden="true">{{ d.icon }}</mat-icon>{{ d.text }}</div>
+            }
+          </div>
+          <p class="cmp-hint">Toca una foto de la galería para cambiar el antes o el después.</p>
+        } @else {
+          <div class="one">
+            <span class="one-ic" aria-hidden="true"><mat-icon>compare</mat-icon></span>
+            <div class="one-tx">
+              <strong>Sube otra foto para ver el antes y el después</strong>
+              <p class="tip">Consejo: hazte las fotos siempre con la misma luz, a la misma hora y en las mismas poses.</p>
+              <button type="button" class="btn btn-primary btn-sm" (click)="openForm()"><mat-icon>add_a_photo</mat-icon> Subir otra foto</button>
+            </div>
+          </div>
+        }
+      </section>
+
+      <div class="gal-col">
+        <!-- ── Filters ── -->
+        <div class="chips" role="group" aria-label="Filtrar fotos">
+          @for (f of filters(); track f.id) {
+            <button type="button" class="chip" [class.on]="activeFilter() === f.id" [attr.aria-pressed]="activeFilter() === f.id"
+              [attr.aria-label]="f.label + ', ' + f.count + (f.count === 1 ? ' foto' : ' fotos')" (click)="setFilter(f.id)">{{ f.label }}</button>
           }
         </div>
-      </section>
-    }
+
+        <!-- ── Gallery by day ── -->
+        @if (groups().length === 0) {
+          <div class="panel none"><div class="empty"><mat-icon>filter_alt_off</mat-icon><p>No hay fotos con este filtro.</p></div></div>
+        } @else {
+          @for (g of groups(); track g.date) {
+            <section class="grp" [attr.aria-labelledby]="'grp-' + g.date">
+              <div class="gh">
+                <h2 [id]="'grp-' + g.date">{{ g.label }}</h2>
+                @if (g.report) { <span>{{ g.report }}</span> }
+              </div>
+              <div class="th">
+                @for (p of g.shown; track p.id) {
+                  <button type="button" class="t" [class.sel]="roleOf(p) !== null" [attr.data-photo]="p.id"
+                    [attr.aria-label]="thumbLabel(p)" (click)="openViewer(p)">
+                    <app-secure-img [src]="p.contentUrl" alt="" imgClass="t-img" />
+                    @if (roleOf(p)) { <span class="ck" aria-hidden="true"><mat-icon>check</mat-icon></span> }
+                    <span class="p" aria-hidden="true">{{ labelOf(p) }}</span>
+                  </button>
+                }
+                @if (g.more) {
+                  <button type="button" class="t more" [attr.aria-label]="'Ver ' + g.more + ' fotos más del ' + g.label" (click)="expand(g)">+{{ g.more }}</button>
+                }
+              </div>
+              @for (cm of g.comments; track cm.id) {
+                <div class="cmt">
+                  <mat-icon aria-hidden="true">sports</mat-icon>
+                  <span><b>Tu entrenador{{ cm.who ? ' · ' + cm.who : '' }}:</b> {{ cm.text }}</span>
+                </div>
+              }
+            </section>
+          }
+        }
+      </div>
+    </div>
   }
 </div>
 
-<!-- Upload modal -->
+<!-- Upload (bottom sheet on phones) -->
 @if (showForm()) {
   <div class="modal-backdrop" (click)="closeForm()">
     <div class="modal" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-labelledby="upTitle">
       <div class="modal-head">
         <h2 id="upTitle">Subir foto de progreso</h2>
-        <button type="button" class="modal-close" aria-label="Cerrar" (click)="closeForm()"><mat-icon>close</mat-icon></button>
+        <button type="button" class="modal-close" aria-label="Cerrar" (click)="closeForm()" [disabled]="uploading()"><mat-icon>close</mat-icon></button>
       </div>
       <div class="modal-body">
         <label class="file-drop" [class.has-file]="!!previewUrl()">
@@ -138,6 +162,7 @@
             <textarea id="pnotes" rows="2" maxlength="500" placeholder="En ayunas, después de entrenar..." [value]="notes()" (input)="onNotes($event)"></textarea>
           </div>
         </div>
+        <p class="privacy"><mat-icon aria-hidden="true">lock</mat-icon> Solo tú y tu entrenador podéis verlas. Usa siempre la misma pose para poder compararlas.</p>
 
         @if (uploadError()) {
           <div class="alert error mt"><mat-icon>error</mat-icon><span>{{ uploadError() }}</span></div>
@@ -156,47 +181,36 @@
 
 <!-- Large view -->
 @if (viewing(); as v) {
-  <div class="modal-backdrop" (click)="viewing.set(null)">
-    <div class="modal wide viewer" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
+  <div class="modal-backdrop" (click)="closeViewer()">
+    <div class="modal wide viewer" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-labelledby="vwTitle">
       <div class="modal-head">
-        <h2>{{ labelOf(v) }} · {{ v.takenOn | date: 'dd/MM/yyyy' }}</h2>
-        <button type="button" class="modal-close" aria-label="Cerrar" (click)="viewing.set(null)"><mat-icon>close</mat-icon></button>
+        <div class="vw-head">
+          <h2 id="vwTitle">{{ labelOf(v) }} · {{ short(v.takenOn) }}</h2>
+          @if (reportOf(v); as r) { <span class="vw-sub">{{ r }}</span> }
+        </div>
+        <button type="button" class="modal-close" #viewerClose aria-label="Cerrar" (click)="closeViewer()"><mat-icon>close</mat-icon></button>
       </div>
       <div class="modal-body">
-        <app-secure-img [src]="v.contentUrl" [alt]="labelOf(v)" imgClass="large-img" />
+        <app-secure-img [src]="v.contentUrl" [alt]="describe(v)" imgClass="large-img" />
+        @if (compare()) {
+          <div class="pick" role="group" aria-label="Usar en la comparación">
+            <span class="pick-l">Comparar como</span>
+            <button type="button" class="pick-b" [class.on]="roleOf(v) === 'before'" [attr.aria-pressed]="roleOf(v) === 'before'" (click)="setRole(v, 'before')">
+              <mat-icon aria-hidden="true">{{ roleOf(v) === 'before' ? 'check' : 'west' }}</mat-icon> Antes
+            </button>
+            <button type="button" class="pick-b" [class.on]="roleOf(v) === 'after'" [attr.aria-pressed]="roleOf(v) === 'after'" (click)="setRole(v, 'after')">
+              Después <mat-icon aria-hidden="true">{{ roleOf(v) === 'after' ? 'check' : 'east' }}</mat-icon>
+            </button>
+          </div>
+        }
         @if (v.notes) { <p class="notes mt">{{ v.notes }}</p> }
         @if (v.trainerComment) {
-          <div class="trainer-comment mt"><mat-icon>chat</mat-icon><span><strong>Tu entrenador:</strong> {{ v.trainerComment }}</span></div>
+          <div class="cmt mt"><mat-icon aria-hidden="true">sports</mat-icon><span><b>Tu entrenador:</b> {{ v.trainerComment }}</span></div>
         }
       </div>
       <div class="modal-foot">
         <button type="button" class="btn btn-danger" (click)="remove(v)" [disabled]="deletingId() === v.id"><mat-icon>delete</mat-icon> Eliminar</button>
-        <button type="button" class="btn btn-outline" (click)="viewing.set(null)">Cerrar</button>
-      </div>
-    </div>
-  </div>
-}
-
-<!-- Compare -->
-@if (showCompare() && comparePhotos().length === 2) {
-  <div class="modal-backdrop" (click)="showCompare.set(false)">
-    <div class="modal wide" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
-      <div class="modal-head">
-        <h2>Comparación</h2>
-        <button type="button" class="modal-close" aria-label="Cerrar" (click)="showCompare.set(false)"><mat-icon>close</mat-icon></button>
-      </div>
-      <div class="modal-body">
-        <div class="compare-grid">
-          @for (p of comparePhotos(); track p.id; let i = $index) {
-            <figure>
-              <app-secure-img [src]="p.contentUrl" [alt]="labelOf(p)" imgClass="compare-img" />
-              <figcaption>
-                <span class="badge" [class.gray]="i === 0" [class.orange]="i === 1">{{ i === 0 ? 'Antes' : 'Después' }}</span>
-                {{ p.takenOn | date: 'dd/MM/yyyy' }} · {{ labelOf(p) }}
-              </figcaption>
-            </figure>
-          }
-        </div>
+        <button type="button" class="btn btn-outline" (click)="closeViewer()">Cerrar</button>
       </div>
     </div>
   </div>
