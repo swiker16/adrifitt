@@ -173,4 +173,10 @@ export interface ActivationInfo {
   firstName: string;
   username: string;
   email: string;
+  /** Plan of the active subscription ("Tu entrenador · plan Premium"). */
+  planName: string | null;
+  /** For "¡Bienvenida!" / "¡Bienvenido!" (null or OTRO: "¡Bienvenido/a!"). */
+  sex: Sex | null;
+  /** What the trainer wrote when accepting the request (null: a fixed text). */
+  welcomeMessage: string | null;
 }

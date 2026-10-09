@@ -5,12 +5,17 @@ import com.adrifit.backend.client.repository.ClientRepository;
 import com.adrifit.backend.common.exception.BusinessException;
 import com.adrifit.backend.common.exception.ResourceNotFoundException;
 import com.adrifit.backend.common.security.SecureTokens;
+import com.adrifit.backend.client.domain.Client;
+import com.adrifit.backend.lead.domain.Lead;
 import com.adrifit.backend.lead.dto.LeadDtos.ActivationInfo;
+import com.adrifit.backend.lead.repository.LeadRepository;
+import com.adrifit.backend.subscription.repository.SubscriptionRepository;
 import com.adrifit.backend.user.domain.User;
 import com.adrifit.backend.user.repository.UserRepository;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Optional;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,16 +31,21 @@ public class AccountActivationService {
 
     private final UserRepository userRepository;
     private final ClientRepository clientRepository;
+    private final SubscriptionRepository subscriptionRepository;
+    private final LeadRepository leadRepository;
     private final PasswordEncoder passwordEncoder;
     private final AuthService authService;
     private final Clock clock;
 
     public AccountActivationService(UserRepository userRepository, ClientRepository clientRepository,
+                                    SubscriptionRepository subscriptionRepository, LeadRepository leadRepository,
                                     PasswordEncoder passwordEncoder, AuthService authService,
                                     Clock clock) {
         this.clock = clock;
         this.userRepository = userRepository;
         this.clientRepository = clientRepository;
+        this.subscriptionRepository = subscriptionRepository;
+        this.leadRepository = leadRepository;
         this.passwordEncoder = passwordEncoder;
         this.authService = authService;
     }
@@ -54,11 +64,22 @@ public class AccountActivationService {
         return userRepository.findById(userId).map(u -> u.getActivationTokenHash() != null).orElse(false);
     }
 
+    /**
+     * Who the link is for, for the welcome on the page: name, plan, sex (for "¡Bienvenida!") and the
+     * message the trainer wrote when accepting the request. Everything hangs off the link's own user
+     * (its client, that client's subscription and request), so it never mixes spaces.
+     */
     @Transactional(readOnly = true)
     public ActivationInfo info(String token) {
         User user = valid(token);
-        String firstName = clientRepository.findByUserId(user.getId()).map(c -> c.getFirstName()).orElse(user.getUsername());
-        return new ActivationInfo(firstName, user.getUsername(), user.getEmail());
+        Optional<Client> client = clientRepository.findByUserId(user.getId());
+        String firstName = client.map(Client::getFirstName).orElse(user.getUsername());
+        String planName = client.flatMap(c -> subscriptionRepository.findByClientIdAndActiveTrue(c.getId()))
+                .map(s -> s.getPlan().getName()).orElse(null);
+        String sex = client.map(Client::getSex).orElse(null);
+        String message = client.flatMap(c -> leadRepository.findFirstByClientIdOrderByCreatedAtDesc(c.getId()))
+                .map(Lead::getDecisionMessage).filter(m -> !m.isBlank()).orElse(null);
+        return new ActivationInfo(firstName, user.getUsername(), user.getEmail(), planName, sex, message);
     }
 
     @Transactional

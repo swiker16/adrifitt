@@ -9,6 +9,22 @@ import { InstallService } from '../../core/services/install.service';
 
 type Step = 'passkey' | 'push' | 'install' | null;
 
+function promptKey(userId: number | string, step: Exclude<Step, null>): string {
+  return `adrifit_prompt_${step}_${userId}`;
+}
+
+/**
+ * "Ahora no" given somewhere else: e.g. Activar cuenta with "Entrar con Face ID" switched off doesn't
+ * want this prompt asking the same thing as soon as the panel opens.
+ */
+export function snoozeSetupStep(userId: number, step: Exclude<Step, null>, days: number): void {
+  try {
+    localStorage.setItem(promptKey(userId, step), String(Date.now() + days * 86_400_000));
+  } catch {
+    /* storage unavailable: the prompt just asks */
+  }
+}
+
 /**
  * Shown once the user is inside the app: offers (1) a passkey so next time they can sign in
  * with Face ID / fingerprint, then (2) push notifications. "Ahora no" snoozes for 7 days,
@@ -253,11 +269,11 @@ export class DeviceSetupPrompt implements OnInit {
     this.passwordError.set(null);
   }
 
-  private key(step: string): string {
-    return `adrifit_prompt_${step}_${this.auth.user()?.userId ?? 'anon'}`;
+  private key(step: Exclude<Step, null>): string {
+    return promptKey(this.auth.user()?.userId ?? 'anon', step);
   }
 
-  private snoozed(step: string): boolean {
+  private snoozed(step: Exclude<Step, null>): boolean {
     try {
       const until = Number(localStorage.getItem(this.key(step)) ?? 0);
       return until > Date.now();
@@ -266,7 +282,7 @@ export class DeviceSetupPrompt implements OnInit {
     }
   }
 
-  private snooze(step: string, days: number): void {
+  private snooze(step: Exclude<Step, null>, days: number): void {
     try {
       localStorage.setItem(this.key(step), String(Date.now() + days * 86_400_000));
     } catch {

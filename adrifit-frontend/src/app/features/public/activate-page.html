@@ -1,0 +1,148 @@
+<app-auth-shell>
+  @if (loading()) {
+    <!-- ─── Loading ──────────────────────────────────────────────────────── -->
+    <div class="sk" aria-busy="true" aria-label="Cargando tu invitación">
+      <div class="skeleton sk-title"></div>
+      <div class="skeleton sk-line"></div>
+      <div class="skeleton sk-line short"></div>
+      <div class="skeleton sk-card"></div>
+      <div class="skeleton sk-user"></div>
+      <div class="skeleton sk-label"></div>
+      <div class="skeleton sk-field"></div>
+      <div class="skeleton sk-label"></div>
+      <div class="skeleton sk-field"></div>
+    </div>
+  } @else if (loadFailed()) {
+    <!-- ─── No connection: try again (the link may still be fine) ─────────── -->
+    <div class="heroic muted" aria-hidden="true"><mat-icon>wifi_off</mat-icon></div>
+    <h1 #stateTitle tabindex="-1">No hemos podido <span class="accent">comprobarlo</span></h1>
+    <p class="lead">{{ loadFailed() }}</p>
+    <button type="button" class="btn btn-primary big state-btn" (click)="load()">
+      Reintentar <mat-icon aria-hidden="true">refresh</mat-icon>
+    </button>
+  } @else if (invalid()) {
+    <!-- ─── Used, unknown or expired link ─────────────────────────────────── -->
+    <div class="heroic muted" aria-hidden="true"><mat-icon>link_off</mat-icon></div>
+    <h1 #stateTitle tabindex="-1">Enlace no <span class="accent">disponible</span></h1>
+    <p class="lead">{{ invalid() }}</p>
+    <a routerLink="/login" class="btn btn-primary big state-btn">
+      Ir a iniciar sesión <mat-icon aria-hidden="true">arrow_forward</mat-icon>
+    </a>
+    <p class="note ask">
+      <mat-icon aria-hidden="true">mail</mat-icon>
+      <span>¿Aún no la has activado? <a [href]="contactHref" class="ask-link">Pídele a Adri un enlace nuevo</a></span>
+    </p>
+  } @else if (info(); as i) {
+    <!-- ─── Welcome + password ───────────────────────────────────────────── -->
+    <h1 class="first">{{ greeting() }}, <span class="accent">{{ i.firstName }}</span>!</h1>
+    <p class="lead">Ya formas parte de AdriFitt. Elige tu contraseña para activar tu cuenta.</p>
+
+    <section class="welcome" aria-label="Mensaje de Adri, tu entrenador">
+      <div class="r1">
+        <span class="coach" aria-hidden="true">A</span>
+        <div class="who-coach">
+          <b>Adri</b>
+          <span>Tu entrenador{{ i.planName ? ' · plan ' + i.planName : '' }}</span>
+        </div>
+      </div>
+      <p class="msg">«{{ message() }}»</p>
+      <ol class="flow" aria-label="Tu alta en AdriFitt">
+        <li class="d"><i aria-hidden="true"></i><span>Solicitud<span class="sr">: hecho</span></span></li>
+        <li class="d"><i aria-hidden="true"></i><span>Cuestionario<span class="sr">: hecho</span></span></li>
+        <li class="c" aria-current="step"><i aria-hidden="true"></i><span>Activar cuenta<span class="sr">: ahora</span></span></li>
+      </ol>
+    </section>
+
+    <form [formGroup]="form" (ngSubmit)="activate()" novalidate>
+      <div class="userbox">
+        <span class="ic" aria-hidden="true"><mat-icon>person</mat-icon></span>
+        <div class="who"><small>Tu usuario para entrar</small><b>{{ i.username }}</b></div>
+      </div>
+      <!-- Lets password managers save the username with the new password -->
+      <input type="text" name="username" [value]="i.username" autocomplete="username" hidden />
+
+      <div class="fld first-fld">
+        <label for="ac-pass">Crea tu contraseña</label>
+        <div class="box" [class.bad]="showPasswordError()">
+          <mat-icon aria-hidden="true">lock</mat-icon>
+          <input #passInput id="ac-pass" [type]="show() ? 'text' : 'password'" formControlName="password"
+                 autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false"
+                 enterkeyhint="next" maxlength="100" placeholder="Mínimo 8 caracteres"
+                 [attr.aria-invalid]="showPasswordError()"
+                 [attr.aria-describedby]="(showPasswordError() ? 'ac-pass-err ' : '') + 'ac-level ac-reqs'"
+                 (keydown.enter)="nextField($event)" />
+          <button type="button" class="eye" (click)="show.set(!show())" [attr.aria-pressed]="show()"
+                  [attr.aria-label]="show() ? 'Ocultar contraseña' : 'Mostrar contraseña'">
+            <mat-icon aria-hidden="true">{{ show() ? 'visibility_off' : 'visibility' }}</mat-icon>
+          </button>
+        </div>
+        @if (showPasswordError()) {
+          <p class="err" id="ac-pass-err"><mat-icon aria-hidden="true">error_outline</mat-icon><span>La contraseña debe tener al menos 8 caracteres.</span></p>
+        }
+        <div class="meter" [attr.data-level]="level()" aria-hidden="true"><i></i><i></i><i></i></div>
+        <span class="sr" id="ac-level">{{ levelText() }}</span>
+        <ul class="reqs" id="ac-reqs" aria-label="Requisitos">
+          <li [class.y]="checks().length">
+            <mat-icon aria-hidden="true">check_circle</mat-icon><span>8+ caracteres</span>
+            <span class="sr">{{ checks().length ? ', cumplido' : ', pendiente' }}</span>
+          </li>
+          <li [class.y]="checks().mix">
+            <mat-icon aria-hidden="true">check_circle</mat-icon><span>Letras y números</span>
+            <span class="sr">{{ checks().mix ? ', cumplido' : ', pendiente' }}</span>
+          </li>
+          <li class="wide" [class.y]="checks().strong">
+            <mat-icon aria-hidden="true">check_circle</mat-icon><span>Un símbolo o 12+ caracteres</span>
+            <span class="sr">{{ checks().strong ? ', cumplido' : ', pendiente' }}</span>
+          </li>
+        </ul>
+      </div>
+
+      <div class="fld">
+        <label for="ac-repeat">Repítela</label>
+        <div class="box" [class.ok]="match() === 'ok'" [class.bad]="match() === 'bad' || match() === 'empty'">
+          <mat-icon aria-hidden="true">lock</mat-icon>
+          <input #repeatInput id="ac-repeat" [type]="show() ? 'text' : 'password'" formControlName="repeat"
+                 autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false"
+                 enterkeyhint="done" maxlength="100" placeholder="Repite la contraseña"
+                 [attr.aria-invalid]="match() === 'bad' || match() === 'empty'" aria-describedby="ac-match" />
+        </div>
+        <p class="match" id="ac-match" aria-live="polite" [attr.data-state]="match()">
+          @switch (match()) {
+            @case ('ok') { <mat-icon aria-hidden="true">check_circle</mat-icon><span>Las contraseñas coinciden</span> }
+            @case ('bad') { <mat-icon aria-hidden="true">error_outline</mat-icon><span>Las contraseñas no coinciden</span> }
+            @case ('empty') { <mat-icon aria-hidden="true">error_outline</mat-icon><span>Repite la contraseña para confirmarla.</span> }
+          }
+        </p>
+      </div>
+
+      @if (canUseBiometric()) {
+        <label class="fid">
+          <span class="ic" aria-hidden="true"><mat-icon>fingerprint</mat-icon></span>
+          <span class="fid-txt">
+            <b id="ac-fid-title">Entrar con {{ biometric }}</b>
+            <small id="ac-fid-help">{{ useBiometric() ? 'Te lo pedimos justo después de activar' : 'Podrás activarlo cuando quieras en Ajustes' }}</small>
+          </span>
+          <input type="checkbox" role="switch" class="sw-input" [checked]="useBiometric()" (change)="toggleBiometric($event)"
+                 [disabled]="!!phase()" aria-labelledby="ac-fid-title" aria-describedby="ac-fid-help" />
+          <span class="tog" aria-hidden="true"></span>
+        </label>
+      }
+
+      <!-- Always in reach: stuck to the bottom of the screen while the page scrolls -->
+      <div class="foot">
+        @if (error(); as e) {
+          <div class="note-box error" role="alert">
+            <mat-icon aria-hidden="true">error_outline</mat-icon><span>{{ e }}</span>
+          </div>
+        }
+        <button type="submit" class="btn btn-primary big" [disabled]="!!phase()" [attr.aria-busy]="!!phase()">
+          @switch (phase()) {
+            @case ('activating') { <span class="spinner" aria-hidden="true"></span> Activando… }
+            @case ('passkey') { <span class="spinner" aria-hidden="true"></span> Configurando {{ biometric }}… }
+            @default { Activar mi cuenta y entrar <mat-icon aria-hidden="true">arrow_forward</mat-icon> }
+          }
+        </button>
+      </div>
+    </form>
+  }
+</app-auth-shell>

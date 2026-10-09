@@ -37,6 +37,8 @@ h1:focus, h1:focus-visible { outline: none; box-shadow: none; }
   font: inherit; font-size: 15px; color: var(--text);
 }
 .box input::placeholder { color: var(--text-subtle); }
+/* 16 px on touch screens: below that iOS zooms into the field when it gets the focus */
+@media (pointer: coarse) { .box input { font-size: 16px; } }
 .box input:focus-visible { box-shadow: none; }
 .box input:-webkit-autofill { -webkit-box-shadow: 0 0 0 40px var(--surface) inset; -webkit-text-fill-color: var(--text); caret-color: var(--text); }
 .fld .err { display: flex; align-items: flex-start; gap: 5px; margin: 6px 0 0; font-size: 12.5px; line-height: 1.4; }
@@ -87,3 +89,58 @@ h1:focus, h1:focus-visible { outline: none; box-shadow: none; }
 }
 .ghost .spinner { border-color: var(--ink-150); border-top-color: var(--brand); }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* ─── Choosing a password from an e-mail link (restablecer 56, activar 57) ─── */
+
+/* Username box (56 adds a copy button) */
+.userbox {
+  display: flex; align-items: center; gap: 12px; margin-top: 16px; padding: 12px 14px;
+  border-radius: 16px; background: var(--ink-100);
+}
+.userbox .ic {
+  flex: none; width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center;
+  background: var(--surface); color: var(--brand);
+}
+.userbox .ic mat-icon { font-size: 22px; width: 22px; height: 22px; }
+.who { flex: 1; min-width: 0; }
+.who small { display: block; font-size: 11.5px; line-height: 1.3; font-weight: 600; color: var(--text-subtle); }
+.who b { display: block; font-size: 15px; line-height: 1.35; color: var(--text); overflow-wrap: anywhere; }
+
+/* Bigger dots in the password fields, as in the mockup */
+.box input[type='password']:not(:placeholder-shown) { letter-spacing: 2px; }
+.box.ok { border-color: color-mix(in srgb, var(--success) 45%, var(--border)); }
+.box.ok:focus-within { border-color: var(--success); box-shadow: 0 0 0 4px color-mix(in srgb, var(--success) 14%, transparent); }
+.box.ok > mat-icon, .box.ok:focus-within > mat-icon { color: var(--text-subtle); }
+.eye {
+  flex: none; width: 44px; height: 44px; margin-right: -10px; border: 0; border-radius: 12px; cursor: pointer;
+  display: grid; place-items: center; background: transparent; color: var(--text-subtle); transition: color .2s, background .2s;
+}
+.eye:hover { color: var(--text-muted); background: var(--ink-100); }
+.eye:focus-visible { box-shadow: var(--ring); outline: none; }
+.eye mat-icon { font-size: 22px; width: 22px; height: 22px; }
+
+/* Strength: 3 bars (shared/utils/password-strength) */
+.meter { display: flex; gap: 5px; margin-top: 8px; }
+.meter i { flex: 1; height: 5px; border-radius: 5px; background: var(--ink-150); transition: background .2s; }
+.meter[data-level='1'] i:nth-child(1) { background: var(--danger); }
+.meter[data-level='2'] i:nth-child(-n + 2) { background: var(--warning); }
+.meter[data-level='3'] i { background: var(--success); }
+
+/* Rules, ticked while typing */
+.reqs { list-style: none; display: grid; gap: 6px; margin: 10px 0 0; padding: 0; }
+.reqs li { display: flex; align-items: center; gap: 7px; font-size: 12.5px; line-height: 1.35; color: var(--text-muted); }
+.reqs mat-icon { flex: none; font-size: 16px; width: 16px; height: 16px; color: var(--ink-300); transition: color .2s; }
+.reqs .y mat-icon { color: var(--success); }
+
+/* "Las contraseñas coinciden" */
+.match { display: flex; align-items: center; gap: 5px; min-height: 16px; margin: 7px 0 0; font-size: 12.5px; line-height: 1.35; font-weight: 600; }
+.match:empty { margin: 0; min-height: 0; }
+.match[data-state='ok'] { color: var(--success-fg); }
+.match[data-state='bad'], .match[data-state='empty'] { color: var(--danger-fg); }
+.match mat-icon { flex: none; font-size: 16px; width: 16px; height: 16px; }
+
+/* Link that can't be used, or no connection */
+.heroic.muted { background: var(--ink-100); color: var(--text-subtle); box-shadow: none; }
+.state-btn { margin-top: 24px; }
+.back { margin-top: 10px; text-align: center; }
+.linkc:focus-visible { box-shadow: var(--ring); outline: none; }
