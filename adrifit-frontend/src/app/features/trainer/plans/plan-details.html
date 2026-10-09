@@ -1,100 +1,251 @@
-<div class="topbar">
-  <div>
-    <a routerLink="/trainer/plans" class="back-link"><mat-icon>arrow_back</mat-icon> Planes</a>
-    <div class="page-title">Detalle del plan</div>
-    <div class="subtitle">Información y funcionalidades incluidas</div>
-  </div>
-  @if (plan()) {
-    <div class="topbar-actions">
-      <a [routerLink]="['/trainer/plans', plan()!.id, 'edit']" class="btn btn-primary">
-        <mat-icon>edit</mat-icon> Editar
-      </a>
+<header class="topbar ph">
+  <nav class="crumb" aria-label="Ruta">
+    <a routerLink="/trainer/plans">Planes</a>
+    <mat-icon aria-hidden="true">chevron_right</mat-icon>
+    <span class="here" aria-current="page">{{ plan()?.name ?? (loading() ? '…' : 'Plan') }}</span>
+  </nav>
+
+  @if (plan(); as p) {
+    <div class="hero">
+      <span class="hi" [class.off]="!p.active" aria-hidden="true"><mat-icon>{{ icon() }}</mat-icon></span>
+      <div class="hm">
+        <div class="ht">
+          <h1 class="page-title">{{ p.name }}</h1>
+          @if (p.active) { <span class="pill t-success">Activo</span> } @else { <span class="pill t-neutral">Inactivo</span> }
+          <span class="pill t-neutral">
+            <mat-icon aria-hidden="true">event_repeat</mat-icon>Revisión cada {{ p.reviewFrequencyDays }} {{ p.reviewFrequencyDays === 1 ? 'día' : 'días' }}
+          </span>
+        </div>
+        <p class="hd-desc">{{ p.description || 'Sin descripción.' }}</p>
+      </div>
+      <div class="acts">
+        <button type="button" class="btn btn-outline tb-btn" [disabled]="busy() !== null || isTest()" (click)="toggleActive()"
+                [attr.aria-busy]="busy() === 'toggle'"
+                [title]="isTest() ? 'No disponible en la cuenta de pruebas' : p.active ? 'Deja de ofrecerse a clientes nuevos' : 'Vuelve a ofrecerse a los clientes'">
+          <mat-icon aria-hidden="true">{{ p.active ? 'toggle_off' : 'toggle_on' }}</mat-icon>{{ p.active ? 'Desactivar' : 'Activar' }}
+        </button>
+        <button type="button" class="btn btn-outline tb-btn" [disabled]="busy() !== null || isTest()" (click)="duplicate()"
+                [attr.aria-busy]="busy() === 'duplicate'"
+                [title]="isTest() ? 'No disponible en la cuenta de pruebas' : 'Crea una copia inactiva para editarla'">
+          <mat-icon aria-hidden="true">content_copy</mat-icon>Duplicar
+        </button>
+        <a class="btn btn-primary tb-btn" [routerLink]="['/trainer/plans', p.id, 'edit']">
+          <mat-icon aria-hidden="true">edit</mat-icon>Editar
+        </a>
+      </div>
+    </div>
+  } @else if (loading()) {
+    <div class="hero" aria-hidden="true">
+      <span class="skeleton sk-icon"></span>
+      <div class="hm"><div class="skeleton sk-title"></div><div class="skeleton sk-line"></div></div>
     </div>
   }
-</div>
+</header>
 
 <div class="content">
   @if (loading()) {
-    <div class="skeleton" style="height: 170px; margin-bottom: 20px"></div>
-    <div class="skeleton" style="height: 300px"></div>
+    <div class="sk-wrap" aria-busy="true" aria-label="Cargando el plan">
+      <div class="k4">
+        @for (i of [1, 2, 3, 4]; track i) { <div class="skeleton sk-k"></div> }
+      </div>
+      <div class="skeleton sk-block"></div>
+    </div>
   } @else if (error() || !plan()) {
-    <div class="panel">
+    <div class="card">
       <div class="empty">
-        <mat-icon>error_outline</mat-icon>
-        <p>No se encontró el plan.</p>
+        <mat-icon aria-hidden="true">error_outline</mat-icon>
+        <p>No se encontró el plan (puede que se haya eliminado).</p>
         <a routerLink="/trainer/plans" class="btn btn-outline empty-cta">Volver a planes</a>
       </div>
     </div>
   } @else {
-    <div class="plan-hero">
-      <div class="ph-main">
-        <span class="lib-tile violet"><mat-icon>workspace_premium</mat-icon></span>
-        <div class="min0">
-          <div class="title-row">
-            <h2>{{ plan()!.name }}</h2>
-            @if (plan()!.active) { <span class="badge green">Activo</span> }
-            @else { <span class="badge gray">Inactivo</span> }
-          </div>
-          <p class="hero-desc">{{ plan()!.description || 'Sin descripción.' }}</p>
-          <div class="chips">
-            <span class="chip"><mat-icon>event_repeat</mat-icon>Revisión cada {{ plan()!.reviewFrequencyDays }} días</span>
-          </div>
+    @let p = plan()!;
+    @let k = kpi();
+    <div class="body">
+      @if (isTest()) {
+        <div class="alert info">
+          <mat-icon aria-hidden="true">science</mat-icon>
+          <span>Estás en la cuenta de pruebas: ves los clientes de tu espacio, pero el plan es del entrenador real y no se puede cambiar desde aquí.</span>
         </div>
-      </div>
-      <div class="ph-price">
-        <span class="overline">Precio mensual</span>
-        <div><strong>{{ plan()!.monthlyPrice | number: '1.0-2' }}€</strong><span>/mes</span></div>
+      }
+
+      <!-- KPIs of the plan -->
+      <ul class="k4" aria-label="Negocio del plan">
+        <li class="card k">
+          <span class="ki t-violet" aria-hidden="true"><mat-icon>group</mat-icon></span>
+          <div class="kt">
+            <b class="kv">{{ k.active }}</b>
+            <span class="kl">{{ k.active === 1 ? 'Cliente activo' : 'Clientes activos' }}@if (k.paused) { · {{ k.paused }} {{ k.paused === 1 ? 'pausado' : 'pausados' }}}</span>
+          </div>
+        </li>
+        <li class="card k">
+          <span class="ki t-brand" aria-hidden="true"><mat-icon>autorenew</mat-icon></span>
+          <div class="kt">
+            <b class="kv">{{ money(k.mrr) }}</b>
+            <span class="kl"><abbr title="Ingreso mensual recurrente">MRR</abbr>@if (k.share !== null) { · {{ k.share }} % del total}</span>
+          </div>
+        </li>
+        <li class="card k">
+          <span class="ki t-success" aria-hidden="true"><mat-icon>euro</mat-icon></span>
+          <div class="kt">
+            <b class="kv">{{ k.average !== null ? money2(k.average) : '—' }}</b>
+            <span class="kl">Pagan de media al mes</span>
+          </div>
+        </li>
+        <li class="card k">
+          <span class="ki t-info" aria-hidden="true"><mat-icon>sell</mat-icon></span>
+          <div class="kt">
+            <b class="kv">{{ k.special ?? '—' }}</b>
+            <span class="kl">Con precio especial</span>
+          </div>
+        </li>
+      </ul>
+
+      <div class="lay">
+        <div class="col">
+          <!-- Prices per period -->
+          <section class="card sec" aria-labelledby="pd-prices">
+            <div class="sh">
+              <h2 id="pd-prices">Precios por periodo</h2>
+              <span class="sn">Ahorro frente a pagar mes a mes</span>
+            </div>
+            <div class="pcs">
+              @for (c of periodCards(); track c.period) {
+                <div class="pcd" [class.na]="!c.price" [class.best]="bestPeriod() === c.period">
+                  <span class="o">{{ c.label }}</span>
+                  @if (c.price; as pp) {
+                    <div class="p">{{ money(pp.price) }} <small>{{ c.suffix }}</small></div>
+                    <div class="m">
+                      @if (pp.months > 1) {
+                        <span class="nw">{{ money(pp.monthlyEquivalent) }}/mes</span>
+                        @if (pp.savingPercent > 0) {
+                          <span class="sv"><span aria-hidden="true">−{{ pp.savingPercent }} %</span><span class="sr-only">ahorra un {{ pp.savingPercent }} %</span></span>
+                        }
+                      } @else {
+                        Pago mes a mes
+                      }
+                    </div>
+                  } @else {
+                    <div class="p none">—</div>
+                    <div class="m">No se ofrece</div>
+                  }
+                  <div class="c">
+                    <mat-icon aria-hidden="true">group</mat-icon>
+                    @if (subs() === null) { <span class="sk-txt skeleton"></span> }
+                    @else {
+                      <span>{{ clients(c.active) }}@if (c.paused) { · {{ c.paused }} en pausa}</span>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+          </section>
+
+          <!-- What it includes -->
+          <section class="card sec" aria-labelledby="pd-includes">
+            <div class="sh">
+              <h2 id="pd-includes">Qué incluye</h2>
+              @if (featureItems().length) {
+                <span class="sn">{{ featureItems().length }} {{ featureItems().length === 1 ? 'punto' : 'puntos' }} · así aparecen en la app del cliente</span>
+              }
+            </div>
+            @if (featureItems().length) {
+              <ul class="fl">
+                @for (f of featureItems(); track $index) {
+                  <li>
+                    <span class="t" aria-hidden="true"><mat-icon>check</mat-icon></span>
+                    <span class="ft"><b>{{ f.title }}</b>@if (f.detail) { <span class="d">{{ f.detail }}</span> }</span>
+                  </li>
+                }
+              </ul>
+            } @else {
+              <p class="none-text">Este plan aún no tiene puntos descritos. <a [routerLink]="['/trainer/plans', p.id, 'edit']">Añádelos en el editor</a>.</p>
+            }
+          </section>
+
+          <!-- Functions in the app -->
+          <section class="card sec" aria-labelledby="pd-functions">
+            <div class="sh"><h2 id="pd-functions">Funciones de la app</h2></div>
+            <ul class="fx">
+              @for (f of functions; track f.key) {
+                <li [class.off]="!p[f.key]">
+                  <mat-icon aria-hidden="true">{{ f.icon }}</mat-icon>{{ f.label }}<span class="sr-only">: {{ p[f.key] ? 'incluida' : 'no incluida' }}</span>
+                </li>
+              }
+            </ul>
+          </section>
+        </div>
+
+        <!-- Clients with this plan -->
+        <section class="card cls" aria-labelledby="pd-clients">
+          <div class="clh">
+            <h2 id="pd-clients">Clientes con este plan</h2>
+            @if (subs()?.length) {
+              <div class="seg" role="tablist" aria-label="Estado de la suscripción" (keydown)="tabKey($event)">
+                <button type="button" role="tab" data-tab="ACTIVE" id="pd-tab-a" aria-controls="pd-list"
+                        [attr.aria-selected]="tab() === 'ACTIVE'" [attr.tabindex]="tab() === 'ACTIVE' ? 0 : -1"
+                        [class.on]="tab() === 'ACTIVE'" (click)="setTab('ACTIVE')">Activos {{ activeSubs().length }}</button>
+                <button type="button" role="tab" data-tab="PAUSED" id="pd-tab-p" aria-controls="pd-list"
+                        [attr.aria-selected]="tab() === 'PAUSED'" [attr.tabindex]="tab() === 'PAUSED' ? 0 : -1"
+                        [class.on]="tab() === 'PAUSED'" (click)="setTab('PAUSED')">Pausados {{ pausedSubs().length }}</button>
+              </div>
+            }
+          </div>
+
+          @if (subs() === null) {
+            <div class="cl-sk" aria-busy="true" aria-label="Cargando clientes">
+              @for (i of [1, 2, 3, 4]; track i) { <div class="skeleton sk-row"></div> }
+            </div>
+          } @else if (subsError()) {
+            <div class="alert error cl-err" role="alert">
+              <mat-icon aria-hidden="true">cloud_off</mat-icon>
+              <span class="grow">No se pudieron cargar los clientes del plan.</span>
+              <button type="button" class="btn btn-sm btn-outline" (click)="loadSubscribers()">Reintentar</button>
+            </div>
+          } @else if (!subs()!.length) {
+            <div class="empty cl-empty">
+              <mat-icon aria-hidden="true">group_add</mat-icon>
+              @if (p.active) {
+                <p>Nadie tiene este plan todavía.</p>
+                <a routerLink="/trainer/clients" class="btn btn-outline tb-btn empty-cta">
+                  <mat-icon aria-hidden="true">person_add</mat-icon>Asignar a un cliente
+                </a>
+              } @else {
+                <p>Nadie tiene este plan. Está inactivo: actívalo para poder asignarlo.</p>
+              }
+            </div>
+          } @else {
+            <div id="pd-list" role="tabpanel" [attr.aria-labelledby]="tab() === 'ACTIVE' ? 'pd-tab-a' : 'pd-tab-p'">
+              @if (rows().length) {
+                <ul class="cl-list">
+                  @for (r of visibleRows(); track r.sub.clientId) {
+                    <li>
+                      <a class="cl" [routerLink]="['/trainer/clients', r.sub.clientId]">
+                        <span [class]="'avatar t-' + r.tone" aria-hidden="true">{{ r.initials }}</span>
+                        <span class="cm">
+                          <b>{{ r.name }}</b>
+                          <small [class.t-danger-text]="r.lineTone === 'danger'">{{ r.line }}</small>
+                        </span>
+                        <span class="r">
+                          <span class="amt">{{ money(r.sub.effectivePrice) }}@if (r.sub.customPrice != null) {<span class="sp">especial</span>}</span>
+                          <small [class.t-warning-text]="r.whenTone === 'warning'">{{ r.when }}</small>
+                        </span>
+                      </a>
+                    </li>
+                  }
+                </ul>
+                @if (rows().length > limit) {
+                  <button type="button" class="more" [attr.aria-expanded]="expanded()" aria-controls="pd-list" (click)="expanded.set(!expanded())">
+                    @if (expanded()) { Ver menos } @else { Ver los {{ rows().length }} clientes <span aria-hidden="true">→</span> }
+                  </button>
+                }
+              } @else {
+                <p class="tab-empty">{{ tab() === 'ACTIVE' ? 'Ningún cliente activo: todos están en pausa.' : 'Ningún cliente en pausa.' }}</p>
+              }
+            </div>
+          }
+        </section>
       </div>
     </div>
-
-    <section class="panel">
-      <div class="panel-head"><h2>Precios por periodo</h2></div>
-      <div class="price-cards">
-        @for (pp of plan()!.prices; track pp.period) {
-          <div class="pcard">
-            <span class="overline">{{ periodLabel[pp.period] }}</span>
-            <div class="pc-price"><strong>{{ pp.price | number: '1.0-2' }}€</strong><span>{{ periodSuffix[pp.period] }}</span></div>
-            <div class="pc-meta">
-              @if (pp.months > 1) { <span>equivale a {{ pp.monthlyEquivalent | number: '1.0-2' }} €/mes</span> }
-              @else { <span>Pago mes a mes</span> }
-              @if (pp.savingPercent > 0) { <span class="save-pill">Ahorra {{ pp.savingPercent | number: '1.0-1' }} %</span> }
-            </div>
-          </div>
-        }
-      </div>
-    </section>
-
-    <section class="panel">
-      <div class="panel-head"><h2>Qué incluye</h2></div>
-      @if (featureItems().length) {
-        <ul class="feat-list">
-          @for (f of featureItems(); track $index) {
-            <li>
-              <span class="lib-tile green"><mat-icon>check</mat-icon></span>
-              <div class="min0">
-                <div class="f-title">{{ f.title }}</div>
-                @if (f.detail) { <div class="f-detail">{{ f.detail }}</div> }
-              </div>
-            </li>
-          }
-        </ul>
-      } @else {
-        <div class="empty"><mat-icon>checklist</mat-icon><p>Este plan aún no tiene puntos descritos.</p></div>
-      }
-    </section>
-
-    <section class="panel">
-      <div class="panel-head"><h2>Ajustes del plan</h2></div>
-      <div class="feature-grid">
-        @for (f of features(); track f.label) {
-          <div class="feature" [class.on]="f.enabled">
-            <span class="lib-tile" [class.green]="f.enabled" [class.gray]="!f.enabled"><mat-icon>{{ f.icon }}</mat-icon></span>
-            <span class="f-label">{{ f.label }}</span>
-            @if (f.enabled) { <span class="badge green">Activado</span> }
-            @else { <span class="badge gray">Desactivado</span> }
-          </div>
-        }
-      </div>
-    </section>
   }
 </div>

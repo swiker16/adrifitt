@@ -4,6 +4,9 @@ import com.adrifit.backend.testimonial.dto.TestimonialDtos.CreateTestimonialRequ
 import com.adrifit.backend.testimonial.dto.TestimonialDtos.PublicTestimonial;
 import com.adrifit.backend.testimonial.dto.TestimonialDtos.TestimonialResponse;
 import com.adrifit.backend.testimonial.dto.TestimonialDtos.VisibilityRequest;
+import com.adrifit.backend.testimonial.dto.TestimonialDtos.OrderRequest;
+import com.adrifit.backend.testimonial.dto.TestimonialDtos.PinRequest;
+import com.adrifit.backend.testimonial.dto.TestimonialDtos.TestimonialSettings;
 import com.adrifit.backend.testimonial.service.TestimonialService;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -14,6 +17,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -55,5 +59,32 @@ public class TestimonialController {
     public ResponseEntity<TestimonialResponse> setVisibility(@PathVariable Long id,
                                                              @Valid @RequestBody VisibilityRequest request) {
         return ResponseEntity.ok(service.setVisibility(id, request.visible()));
+    }
+
+    /** Features one review at the top of the landing (only one at a time). Returns the whole list. */
+    @PatchMapping("/api/testimonials/{id}/pinned")
+    @PreAuthorize("hasRole('TRAINER')")
+    public ResponseEntity<List<TestimonialResponse>> setPinned(@PathVariable Long id,
+                                                               @Valid @RequestBody PinRequest request) {
+        return ResponseEntity.ok(service.setPinned(id, request.pinned()));
+    }
+
+    /** Order on the landing ({ ids: [first, second, ...] }). Returns the whole list. */
+    @PatchMapping("/api/testimonials/order")
+    @PreAuthorize("hasRole('TRAINER')")
+    public ResponseEntity<List<TestimonialResponse>> reorder(@Valid @RequestBody OrderRequest request) {
+        return ResponseEntity.ok(service.reorder(request.ids()));
+    }
+
+    @GetMapping("/api/testimonials/settings")
+    @PreAuthorize("hasRole('TRAINER')")
+    public ResponseEntity<TestimonialSettings> getSettings() {
+        return ResponseEntity.ok(service.getSettings());
+    }
+
+    @PutMapping("/api/testimonials/settings")
+    @PreAuthorize("hasRole('TRAINER')")
+    public ResponseEntity<TestimonialSettings> updateSettings(@Valid @RequestBody TestimonialSettings request) {
+        return ResponseEntity.ok(service.updateSettings(request));
     }
 }

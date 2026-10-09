@@ -8,8 +8,9 @@ import java.time.LocalDate;
  * Domain events that produce a push notification. Published by their owner modules inside the
  * business transaction; notifications are sent only after it commits.
  *
- * <p>Clients are only emailed about their account (activation, welcome, new password); everything
- * else reaches them as a push notification.
+ * <p>Clients are only emailed about their account (activation, welcome, new password) and when the
+ * trainer reminds them of a charge by hand ("Recordar" in Cobros); everything else reaches them as a
+ * push notification.
  */
 public final class NotificationEvents {
 
@@ -60,8 +61,11 @@ public final class NotificationEvents {
     public record LeadReceived(Long leadId, String name, String objectivePreview) {
     }
 
-    /** A client wrote its review: hidden from the landing until the trainer approves it. */
-    public record TestimonialSubmitted(Long clientId, int rating) {
+    /**
+     * A client wrote its review: hidden from the landing until the trainer approves it, or already
+     * published when the trainer turned off "Revisar antes de publicar".
+     */
+    public record TestimonialSubmitted(Long clientId, int rating, boolean published) {
     }
 
     /** A prospect answered the questionnaire. */

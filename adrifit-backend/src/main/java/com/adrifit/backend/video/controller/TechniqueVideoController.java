@@ -2,6 +2,7 @@ package com.adrifit.backend.video.controller;
 
 import com.adrifit.backend.video.domain.TechniqueVideo;
 import com.adrifit.backend.video.dto.VideoDtos.FeedbackRequest;
+import com.adrifit.backend.video.dto.VideoDtos.ShareRequest;
 import com.adrifit.backend.video.dto.VideoDtos.StreamLink;
 import com.adrifit.backend.video.dto.VideoDtos.VideoCounts;
 import com.adrifit.backend.video.dto.VideoDtos.VideoResponse;
@@ -99,6 +100,16 @@ public class TechniqueVideoController {
     @PreAuthorize("hasRole('TRAINER')")
     public ResponseEntity<VideoResponse> review(@PathVariable Long id, @Valid @RequestBody FeedbackRequest request) {
         return ResponseEntity.ok(service.review(id, request.feedback()));
+    }
+
+    /**
+     * Sends one of the trainer's demonstration videos to more clients without uploading it again (the
+     * copies point to the same file). Clients that already have it are skipped; returns the new copies.
+     */
+    @PostMapping("/api/videos/{id}/share")
+    @PreAuthorize("hasRole('TRAINER')")
+    public ResponseEntity<List<VideoResponse>> share(@PathVariable Long id, @Valid @RequestBody ShareRequest request) {
+        return ResponseEntity.ok(service.share(id, request.clientIds()));
     }
 
     // ── Shared ──────────────────────────────────────────────────────────────

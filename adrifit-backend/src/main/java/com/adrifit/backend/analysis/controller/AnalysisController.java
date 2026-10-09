@@ -1,5 +1,6 @@
 package com.adrifit.backend.analysis.controller;
 
+import com.adrifit.backend.analysis.dto.AnalysisNoteRequest;
 import com.adrifit.backend.analysis.dto.AnalysisResponse;
 import com.adrifit.backend.analysis.dto.ReviewAnalysisRequest;
 import com.adrifit.backend.analysis.dto.UploadAnalysisRequest;
@@ -140,6 +141,15 @@ public class AnalysisController {
             @Valid @RequestBody(required = false) ReviewAnalysisRequest request) {
         ReviewAnalysisRequest req = request != null ? request : new ReviewAnalysisRequest(null, null);
         return ResponseEntity.ok(service.review(id, req));
+    }
+
+    /** Saves the internal note without marking the analysis as reviewed (empty = no note). */
+    @PatchMapping("/api/analyses/{id}/note")
+    @PreAuthorize("hasRole('TRAINER')")
+    public ResponseEntity<AnalysisResponse> saveNote(
+            @PathVariable Long id,
+            @Valid @RequestBody AnalysisNoteRequest request) {
+        return ResponseEntity.ok(service.saveNote(id, request));
     }
 
     @GetMapping("/api/analyses")

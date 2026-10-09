@@ -8,6 +8,7 @@ public record BusinessOverviewResponse(
         long totalClients,
         long activeSubscriptions,
         long pausedSubscriptions,
+        /* Cancelled subscriptions that ended in the last 30 days (a plan change is not a cancellation). */
         long cancellationsLast30Days,
         /* Monthly recurring revenue: sum of the monthly price of ACTIVE subscriptions. */
         BigDecimal monthlyRecurringRevenue,
@@ -23,7 +24,16 @@ public record BusinessOverviewResponse(
         List<MonthAmount> revenueByMonth,
         List<MethodAmount> revenueByMethod,
         List<PlanBreakdown> plans,
-        List<MonthCount> newClientsByMonth
+        List<MonthCount> newClientsByMonth,
+        /* Cancellations per month (end date), the same 12 months as newClientsByMonth. */
+        List<MonthCount> cancellationsByMonth,
+        long newClientsLast30Days,
+        /* Active subscriptions with a special price (the MRR counts what they really pay). */
+        long customPriceClients,
+        /* Clients with something pending / overdue, and who it is when only one client is overdue. */
+        long pendingClients,
+        long overdueClients,
+        String overdueClientName
 ) {
 
     public record MonthAmount(String month, BigDecimal amount, long payments) {}

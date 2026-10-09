@@ -1,125 +1,250 @@
 <div class="topbar">
-  <div>
-    <div class="page-title">Reseñas</div>
-    <div class="subtitle">Opiniones de tus clientes que aparecen en la web pública</div>
+  <div class="head-t">
+    <nav class="lib-tabs" aria-label="Emails y testimonios">
+      @for (t of tabs; track t.link) {
+        <a [routerLink]="t.link" routerLinkActive="on" ariaCurrentWhenActive="page">{{ t.label }}</a>
+      }
+    </nav>
+    <h1 class="page-title">Testimonios</h1>
+    <div class="subtitle">Los escriben tus clientes desde su app. Tú decides cuáles salen en la web.</div>
+  </div>
+  <div class="topbar-actions head-actions">
+    <a class="btn btn-outline head-btn" href="/#opiniones" target="_blank" rel="noopener">
+      <mat-icon>open_in_new</mat-icon> Ver en la web
+    </a>
+    <button type="button" class="btn btn-primary head-btn" (click)="requestOpen.set(true)">
+      <mat-icon>rate_review</mat-icon> Pedir testimonio a un cliente
+    </button>
   </div>
 </div>
 
 <div class="content">
-  <div class="alert info intro">
-    <mat-icon>info</mat-icon>
-    <div>
-      Las reseñas las escriben <strong>solo tus clientes</strong> (una por cliente) desde su área privada. Llegan
-      <strong>ocultas</strong> y solo salen en la landing pública cuando tú las publicas. No puedes editarlas: solo decidir
-      si se <strong>muestran u ocultan</strong>.
-    </div>
-  </div>
-
   @if (loading()) {
     <div class="skeleton sk-summary"></div>
-    <div class="cards">
-      @for (i of [1, 2, 3]; track i) { <div class="skeleton sk-card"></div> }
+    <div class="lay">
+      <div class="rg">
+        @for (i of [1, 2, 3, 4]; track i) { <div class="skeleton sk-card"></div> }
+      </div>
+      <div class="skeleton sk-prev"></div>
     </div>
   } @else if (error()) {
     <div class="alert error">
       <mat-icon>cloud_off</mat-icon>
-      <span class="grow">No se pudieron cargar las reseñas.</span>
+      <span class="grow">No se pudieron cargar los testimonios.</span>
       <button class="btn btn-outline btn-sm" type="button" (click)="load()">Reintentar</button>
     </div>
-  } @else if (testimonials().length === 0) {
-    <div class="panel">
-      <div class="empty">
-        <mat-icon>reviews</mat-icon>
-        <p>Todavía no tienes reseñas. Tus clientes pueden dejar la suya desde su panel.</p>
-      </div>
-    </div>
   } @else {
-    <div class="summary">
+    <!-- ── Summary ────────────────────────────────────────────────────── -->
+    <section class="card sum" aria-label="Resumen">
       <div class="avg">
-        <span class="avg-value">{{ average() | number: '1.1-1' }}</span>
-        <div>
-          <div class="stars lg" [attr.aria-label]="'Media ' + (average() | number: '1.1-1') + ' de 5'">
-            @for (s of stars; track s) {
-              <span [class.on]="s <= average() + 0.25">★</span>
-            }
+        <span class="n">{{ testimonials().length ? (average() | number: '1.1-1') : '–' }}</span>
+        <div class="min0">
+          <div class="st lg" role="img" [attr.aria-label]="testimonials().length ? 'Media ' + (average() | number: '1.1-1') + ' de 5' : 'Sin valoraciones'">
+            @for (s of stars; track s) {<span [class.off]="!testimonials().length || s > average() + 0.25">★</span>}
           </div>
           <div class="avg-sub">
-            {{ testimonials().length }} {{ testimonials().length === 1 ? 'reseña' : 'reseñas' }} ·
-            {{ visibleCount() }} {{ visibleCount() === 1 ? 'visible' : 'visibles' }} en la web
+            {{ testimonials().length }} {{ testimonials().length === 1 ? 'testimonio' : 'testimonios' }} ·
+            <b>{{ visibleCount() }} {{ visibleCount() === 1 ? 'visible' : 'visibles' }}</b> en la web
           </div>
         </div>
       </div>
-      <div class="dist" aria-hidden="true">
-        @for (row of distribution(); track row.star) {
-          <div class="dist-row">
-            <span class="dist-star">{{ row.star }}★</span>
-            <div class="dist-bar"><span [style.width.%]="row.pct"></span></div>
-            <span class="dist-n">{{ row.count }}</span>
-          </div>
-        }
-      </div>
-      <div class="segmented">
-        <button type="button" [class.active]="filter() === 'all'" (click)="filter.set('all')">Todas</button>
-        @if (pendingCount() > 0) {
-          <button type="button" [class.active]="filter() === 'pending'" (click)="filter.set('pending')">Pendientes ({{ pendingCount() }})</button>
-        }
-        <button type="button" [class.active]="filter() === 'visible'" (click)="filter.set('visible')">Visibles</button>
-        <button type="button" [class.active]="filter() === 'hidden'" (click)="filter.set('hidden')">Ocultas</button>
-      </div>
-    </div>
 
-    @if (filtered().length === 0) {
-      <div class="panel"><div class="empty"><mat-icon>filter_alt_off</mat-icon><p>No hay reseñas en esta categoría.</p></div></div>
-    } @else {
-      <div class="cards">
-        @for (t of filtered(); track t.id) {
-          <article class="review" [class.hidden-review]="!t.visible && !t.pending" [class.pending-review]="t.pending">
-            <div class="review-top">
-              <div class="stars" [attr.aria-label]="t.rating + ' de 5 estrellas'">
-                @for (s of stars; track s) {
-                  <span [class.on]="s <= t.rating">★</span>
-                }
-              </div>
-              @if (t.pending) {
-                <span class="badge orange">Pendiente de aprobar</span>
-              } @else if (t.visible) {
-                <span class="badge green">Visible en la web</span>
-              } @else {
-                <span class="badge gray">Oculta</span>
-              }
+      <ul class="dist" aria-label="Reparto por estrellas">
+        @for (row of distribution(); track row.star) {
+          <li class="dr" [attr.aria-label]="row.star + ' estrellas: ' + row.count">
+            <span aria-hidden="true">{{ row.star }} ★</span>
+            <i aria-hidden="true"><b [style.width.%]="row.pct"></b></i>
+            <span aria-hidden="true">{{ row.count }}</span>
+          </li>
+        }
+      </ul>
+
+      <label class="mod" [class.disabled]="requireApproval() === null">
+        <mat-icon aria-hidden="true">fact_check</mat-icon>
+        <span class="mod-t">
+          <b>Revisar antes de publicar</b>
+          <small>
+            @if (requireApproval() === null) { No se pudo cargar el ajuste }
+            @else if (requireApproval()) { Los nuevos esperan a que los publiques }
+            @else { Ahora se publican solos al llegar }
+          </small>
+        </span>
+        <input type="checkbox" class="switch" role="switch"
+               [checked]="requireApproval() === true" [attr.aria-checked]="requireApproval() === true"
+               [disabled]="requireApproval() === null || savingSetting()"
+               (change)="setRequireApproval($any($event.target).checked)" />
+      </label>
+    </section>
+
+    <div class="lay">
+      <!-- ── Testimonials ─────────────────────────────────────────────── -->
+      <section class="list" aria-label="Testimonios">
+        @if (testimonials().length === 0) {
+          <div class="card">
+            <div class="empty">
+              <mat-icon>reviews</mat-icon>
+              <p>Todavía no tienes testimonios. Tus clientes pueden escribir el suyo desde su app.</p>
+              <button type="button" class="btn btn-primary empty-btn" (click)="requestOpen.set(true)">
+                <mat-icon>rate_review</mat-icon> Pedir testimonio a un cliente
+              </button>
             </div>
-            <p class="review-text">{{ t.content }}</p>
-            <footer class="review-foot">
-              <div class="cell-user">
-                <span class="avatar">{{ initials(t.authorName) }}</span>
-                <div class="min0">
-                  <div class="name">{{ t.authorName }}</div>
-                  <div class="sub">
-                    @if (t.planName) { Plan {{ t.planName }} · }{{ t.createdAt | date: 'd MMM yyyy' }}
-                  </div>
-                </div>
-              </div>
-              @if (t.pending) {
-                <div class="pending-actions">
-                  <button class="btn btn-sm btn-outline" type="button" [disabled]="busyId() === t.id" (click)="setVisible(t, false)">
-                    <mat-icon>visibility_off</mat-icon> Rechazar
-                  </button>
-                  <button class="btn btn-sm btn-primary" type="button" [disabled]="busyId() === t.id" (click)="setVisible(t, true)">
-                    <mat-icon>check</mat-icon> Publicar
-                  </button>
-                </div>
-              } @else {
-                <button class="btn btn-sm" type="button"
-                        [class.btn-outline]="t.visible" [class.btn-primary]="!t.visible"
-                        [disabled]="busyId() === t.id" (click)="toggle(t)">
-                  <mat-icon>{{ t.visible ? 'visibility_off' : 'visibility' }}</mat-icon>
-                  {{ t.visible ? 'Ocultar' : 'Mostrar en la web' }}
+          </div>
+        } @else {
+          <div class="fbar">
+            <div class="chips" role="group" aria-label="Qué testimonios ver">
+              <button type="button" class="chip" [class.on]="filter() === 'all'" [attr.aria-pressed]="filter() === 'all'" (click)="setFilter('all')">
+                Todos <b>{{ testimonials().length }}</b>
+              </button>
+              @if (pendingCount() > 0) {
+                <button type="button" class="chip accent" [class.on]="filter() === 'pending'" [attr.aria-pressed]="filter() === 'pending'" (click)="setFilter('pending')">
+                  Por publicar <b>{{ pendingCount() }}</b>
                 </button>
               }
-            </footer>
-          </article>
+              <button type="button" class="chip" [class.accent]="newCount() > 0" [class.on]="filter() === 'new'" [attr.aria-pressed]="filter() === 'new'"
+                      title="Desde tu última visita" (click)="setFilter('new')">
+                Nuevos <b>{{ newCount() }}</b>
+              </button>
+              <button type="button" class="chip" [class.on]="filter() === 'visible'" [attr.aria-pressed]="filter() === 'visible'" (click)="setFilter('visible')">
+                Visibles <b>{{ visibleCount() }}</b>
+              </button>
+              <button type="button" class="chip" [class.on]="filter() === 'hidden'" [attr.aria-pressed]="filter() === 'hidden'" (click)="setFilter('hidden')">
+                Ocultos <b>{{ hiddenCount() }}</b>
+              </button>
+            </div>
+            <label class="sort">
+              <mat-icon aria-hidden="true">sort</mat-icon>
+              <span class="sr-only">Ordenar</span>
+              <select [value]="sort()" (change)="setSort($any($event.target).value)">
+                <option value="recent">Más recientes primero</option>
+                <option value="best">Mejor valorados</option>
+                <option value="worst">Peor valorados</option>
+              </select>
+            </label>
+          </div>
+
+          @if (filtered().length === 0) {
+            <div class="card">
+              <div class="empty">
+                <mat-icon>filter_alt_off</mat-icon>
+                <p>@if (filter() === 'new') { No ha llegado ninguno desde tu última visita. } @else { No hay testimonios en esta categoría. }</p>
+              </div>
+            </div>
+          } @else {
+            <div class="rg">
+              @for (t of filtered(); track t.id) {
+                @let open = expanded().has(t.id);
+                @let fresh = isNew(t);
+                <article class="card rc" [class.hid]="!t.visible && !t.pending" [class.nw]="t.pending || fresh">
+                  <div class="tp">
+                    <span class="st" role="img" [attr.aria-label]="t.rating + ' de 5 estrellas'">
+                      @for (s of stars; track s) {<span [class.off]="s > t.rating">★</span>}
+                    </span>
+                    @if (t.pending) {
+                      <span class="pill hot">Por publicar</span>
+                    } @else if (fresh) {
+                      <span class="pill hot">Nuevo · {{ ago(t.createdAt) }}</span>
+                    } @else if (!t.visible) {
+                      <span class="tp-r"><span class="when">{{ ago(t.createdAt) }}</span><span class="pill off">Oculto</span></span>
+                    } @else {
+                      <span class="when">{{ ago(t.createdAt) }}</span>
+                    }
+                  </div>
+                  <button type="button" class="tx" [class.open]="open" [attr.aria-expanded]="open"
+                          [attr.aria-label]="(open ? 'Recoger' : 'Leer completo') + ': testimonio de ' + t.authorName"
+                          (click)="toggleExpanded(t.id)">“{{ t.content }}”</button>
+                  <footer class="ft" [class.pend]="t.pending">
+                    <span class="av t-{{ tone(t) }}" aria-hidden="true">{{ initials(t.authorName) }}</span>
+                    <div class="who">
+                      <b>{{ t.authorName }}</b>
+                      <small>@if (t.planName) {<span>{{ t.planName }} · </span>}{{ t.createdAt | date: 'd MMM' }}</small>
+                    </div>
+                    @if (t.pending) {
+                      <div class="acts">
+                        <button class="btn btn-outline sm" type="button" [disabled]="busyId() === t.id" (click)="setVisible(t, false)"
+                                [attr.aria-label]="'Rechazar el testimonio de ' + t.authorName">
+                          <mat-icon>visibility_off</mat-icon> Rechazar
+                        </button>
+                        <button class="btn btn-primary sm" type="button" [disabled]="busyId() === t.id" (click)="setVisible(t, true)"
+                                [attr.aria-label]="'Publicar el testimonio de ' + t.authorName">
+                          <mat-icon>check</mat-icon> Publicar
+                        </button>
+                      </div>
+                    } @else {
+                      <div class="acts">
+                        <button class="btn sm" type="button" [class.btn-outline]="t.visible" [class.btn-primary]="!t.visible"
+                                [disabled]="busyId() === t.id" (click)="toggle(t)"
+                                [attr.aria-label]="(t.visible ? 'Ocultar' : 'Mostrar') + ' el testimonio de ' + t.authorName">
+                          <mat-icon>{{ t.visible ? 'visibility_off' : 'visibility' }}</mat-icon>
+                          {{ t.visible ? 'Ocultar' : 'Mostrar' }}
+                        </button>
+                      </div>
+                    }
+                  </footer>
+                </article>
+              }
+            </div>
+          }
         }
-      </div>
-    }
+      </section>
+
+      <!-- ── Web preview ──────────────────────────────────────────────── -->
+      <aside class="card prev" aria-labelledby="prev-title">
+        <div>
+          <h2 id="prev-title" class="prev-h"><mat-icon aria-hidden="true">language</mat-icon> Así se ve en tu web</h2>
+          <div class="prev-sub">Sección «Opiniones» de la landing</div>
+        </div>
+
+        <div class="site" aria-hidden="true">
+          <div class="k">OPINIONES REALES</div>
+          <div class="site-h">Lo que dicen nuestros clientes</div>
+          @if (webOrder().length) {
+            <div class="site-r"><span class="st sm">★★★★★</span> {{ webAverage() | number: '1.1-1' }} · {{ webOrder().length }}
+              {{ webOrder().length === 1 ? 'opinión verificada' : 'opiniones verificadas' }}</div>
+            @for (t of webOrder().slice(0, 2); track t.id) {
+              <div class="q">
+                <p>“{{ excerpt(t.content) }}”</p>
+                <div class="q-f">
+                  <span class="st sm">@for (s of stars; track s) {<span [class.off]="s > t.rating">★</span>}</span>
+                  <span class="q-a">{{ t.authorName }}@if (t.planName) {<span> · {{ t.planName }}</span>}</span>
+                  @if (t.pinned) { <mat-icon class="q-pin">push_pin</mat-icon> }
+                </div>
+              </div>
+            }
+          } @else {
+            <p class="site-empty">Sin testimonios visibles, la sección no aparece en la web.</p>
+          }
+        </div>
+
+        @if (webOrder().length) {
+          <div class="ord-h" id="ord-title">Orden en la web</div>
+          <p class="ord-tip">Arrastra para ordenar (o usa las flechas con el asa). La chincheta fija uno arriba.</p>
+          <ol class="ord" cdkDropList cdkDropListLockAxis="y" [cdkDropListData]="webOrder()" [cdkDropListSortPredicate]="canDropAt"
+              [cdkDropListDisabled]="ordering()" (cdkDropListDropped)="drop($event)" aria-labelledby="ord-title">
+            @for (t of webOrder(); track t.id; let i = $index) {
+              <li class="ord-i" cdkDrag [cdkDragDisabled]="t.pinned" [class.pinned]="t.pinned">
+                @if (t.pinned) {
+                  <span class="h off" aria-hidden="true"><mat-icon>drag_indicator</mat-icon></span>
+                } @else {
+                  <button type="button" class="h" cdkDragHandle [id]="'ord-h-' + i"
+                          [attr.aria-label]="'Mover ' + t.authorName + ', posición ' + (i + 1) + ' de ' + webOrder().length + '. Usa las flechas arriba y abajo.'"
+                          (keydown)="onHandleKey($event, i)"><mat-icon>drag_indicator</mat-icon></button>
+                }
+                <button type="button" class="pin" [class.on]="t.pinned" [disabled]="busyId() === t.id" (click)="togglePinned(t)"
+                        [attr.aria-pressed]="t.pinned" [attr.aria-label]="t.pinned ? 'Quitar destacado a ' + t.authorName : 'Destacar a ' + t.authorName + ' (sale el primero)'"
+                        [title]="t.pinned ? 'Quitar destacado' : 'Destacar: sale el primero'">
+                  <mat-icon>push_pin</mat-icon>
+                </button>
+                <b>{{ t.authorName }}</b>
+                <span class="ord-r">{{ t.pinned ? 'destacada' : t.rating + ' ★' }}</span>
+              </li>
+            }
+          </ol>
+        }
+      </aside>
+    </div>
   }
 </div>
+
+@if (requestOpen()) {
+  <app-testimonial-request-dialog [excludeClientIds]="clientIdsWithTestimonial()" (closed)="requestOpen.set(false)" (sent)="onRequestSent($event)" />
+}

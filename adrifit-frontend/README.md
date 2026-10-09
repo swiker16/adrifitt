@@ -46,7 +46,7 @@ npm run start:pwa   # build + http://localhost:4300 con proxy de /api a :8080 (A
 ### Content-Security-Policy
 
 `src/index.html` lleva una política para todo (scripts y conexiones solo del propio dominio, Google Fonts,
-imágenes `blob:`/`data:`/https, vídeos `blob:`, service worker, sin `<object>`), y la build de producción añade otra
+imágenes `blob:`/`data:`/https, vídeos `blob:`, marcos solo propios o `blob:` para ver los PDF dentro de la página, service worker, sin `<object>`), y la build de producción añade otra
 solo para scripts (`security.autoCsp` en `angular.json`): los scripts en línea de `index.html` se permiten por su
 hash. Ese script tiene que ir **en una sola línea** (en una copia de Windows los saltos de línea pasan a CRLF y el
 hash que calcula Angular deja de coincidir con el que comprueba el navegador). Si algún día se añade un dominio

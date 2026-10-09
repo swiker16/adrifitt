@@ -1,177 +1,342 @@
 <div class="topbar">
   <div>
-    <div class="page-title">Cuestionarios</div>
-    <div class="subtitle">Las preguntas que reciben los nuevos clientes. Los cambios se aplican a los próximos envíos; los ya contestados no cambian.</div>
+    <div class="eyebrow">Biblioteca</div>
+    <h1 class="page-title">Cuestionarios</h1>
+    <div class="subtitle">Lo que rellenan las personas que piden entrenar contigo. Los cambios solo afectan a los próximos envíos.</div>
   </div>
+  <nav class="lib-tabs" aria-label="Biblioteca">
+    @for (t of library; track t.link) {
+      <a [routerLink]="t.link" routerLinkActive="on" ariaCurrentWhenActive="page">{{ t.label }}</a>
+    }
+  </nav>
 </div>
 
 <div class="content">
   @if (loading()) {
-    <div class="panel empty"><p>Cargando…</p></div>
+    <div class="tpls" aria-hidden="true">
+      @for (i of [1, 2, 3]; track i) { <div class="skeleton sk-tp"></div> }
+    </div>
+    <div class="skeleton sk-ed" role="status" aria-label="Cargando cuestionarios"></div>
+  } @else if (loadError()) {
+    <div class="card load-err" role="alert">
+      <mat-icon>wifi_off</mat-icon>
+      <p>{{ loadError() }}</p>
+      <button type="button" class="btn btn-outline bt" (click)="fetch()"><mat-icon>refresh</mat-icon> Reintentar</button>
+    </div>
   } @else {
-    <div class="segmented tpl-tabs" role="tablist" aria-label="Cuestionario">
+    <!-- The three templates -->
+    <div class="tpls" role="group" aria-label="Cuestionario que editas">
       @for (a of all(); track a.template.id) {
-        <button type="button" role="tab" [class.active]="selectedId() === a.template.id" [attr.aria-selected]="selectedId() === a.template.id"
-                (click)="select(a.template.id)">
-          {{ labels[a.template.id] }}
-          @if (a.customized) { <span class="dot" title="Editado por ti"></span> }
+        @let c = cards[a.template.id];
+        <button type="button" class="tp" [class.on]="selectedId() === a.template.id" [attr.aria-pressed]="selectedId() === a.template.id"
+                [title]="c.usage" (click)="select(a.template.id)">
+          <span [class]="'tico t-' + c.tone" aria-hidden="true"><mat-icon>{{ c.icon }}</mat-icon></span>
+          <span class="tp-t">
+            <b>{{ labels[a.template.id] }}</b>
+            <span class="s">{{ c.who }} · <span class="nw">{{ countOf(a) }} preguntas</span></span>
+            <span class="sr-only">. {{ c.usage }}</span>
+          </span>
+          <span class="pill" [class.t-brand]="a.customized" [class.t-neutral]="!a.customized">{{ a.customized ? 'Editado' : 'Original' }}</span>
         </button>
       }
     </div>
 
+    <app-draft-notice [savedAt]="draftAt()" (discard)="discardRecovered()" hint="Revísalo y pulsa «Guardar cuestionario» para aplicarlo." />
+
     @if (draft; as d) {
-      <div class="usage">
-        <mat-icon>info</mat-icon>
-        <p>
-          @switch (selectedId()) {
-            @case ('BASICO') { Se envía a quien pide un plan <strong>sin medidas corporales</strong>. }
-            @case ('PREMIUM_MUJER') { Se envía a las <strong>mujeres</strong> que piden un plan <strong>con medidas corporales</strong> (Premium). }
-            @case ('PREMIUM_HOMBRE') { Se envía a los <strong>hombres</strong> que piden un plan <strong>con medidas corporales</strong> (Premium). }
+      <div class="ed3" [class.v-block]="mobileView() === 'block'">
+        <!-- Structure -->
+        <nav class="card ol" #outline aria-label="Estructura del cuestionario" cdkScrollable>
+          <div class="ol-h" aria-hidden="true">Estructura</div>
+          <button type="button" class="oi" [class.on]="block().kind === 'intro'" [attr.aria-current]="block().kind === 'intro' ? 'true' : null"
+                  (click)="show({ kind: 'intro' })">
+            <mat-icon aria-hidden="true">edit_note</mat-icon><span class="oi-t">Presentación</span>
+          </button>
+          <div class="ol-secs" cdkDropList cdkDropListLockAxis="y" [cdkDropListData]="d.sections" (cdkDropListDropped)="dropSection($event)">
+            @for (s of d.sections; track s; let si = $index) {
+              <button type="button" class="oi" cdkDrag [cdkDragStartDelay]="sectionDragDelay" [class.on]="isSec(s)"
+                      [attr.aria-current]="isSec(s) ? 'true' : null" (click)="show({ kind: 'section', s })" [title]="s.title">
+                <span class="n" aria-hidden="true">{{ si + 1 }}</span>
+                <span class="oi-t"><span class="sr-only">Sección {{ si + 1 }}: </span>{{ s.title.trim() || 'Sin título' }}</span>
+                <small>{{ s.questions.length }}<span class="sr-only"> preguntas</span></small>
+              </button>
+            }
+          </div>
+          <button type="button" class="oi add" (click)="addSection()">
+            <mat-icon aria-hidden="true">playlist_add</mat-icon><span class="oi-t">Añadir sección</span>
+          </button>
+          <div class="ol-sep" aria-hidden="true"></div>
+          @if (available.length) {
+            <button type="button" class="oi" [class.on]="block().kind === 'measures'" [attr.aria-current]="block().kind === 'measures' ? 'true' : null"
+                    (click)="show({ kind: 'measures' })">
+              <mat-icon aria-hidden="true">straighten</mat-icon><span class="oi-t">Medidas corporales</span>
+              <small>{{ d.measurements.length }}<span class="sr-only"> medidas</span></small>
+            </button>
           }
-          <span class="counts">{{ d.sections.length }} secciones · {{ questionCount }} preguntas</span>
-        </p>
-        <div class="state">
-          @if (customized) {
-            <span class="badge orange">Editado por ti</span>
-            @if (!dirty) {
-              <button type="button" class="btn btn-outline btn-sm" (click)="reset()" [disabled]="saving()"><mat-icon>restore</mat-icon> Volver al original</button>
-            }
-          } @else { <span class="badge gray">Original</span> }
-        </div>
-      </div>
+          <button type="button" class="oi" [class.on]="block().kind === 'photos'" [attr.aria-current]="block().kind === 'photos' ? 'true' : null"
+                  (click)="show({ kind: 'photos' })">
+            <mat-icon aria-hidden="true">photo_camera</mat-icon><span class="oi-t">Fotos y cierre</span>
+          </button>
+          <p class="ol-note">Siempre se piden: fecha de nacimiento, peso, altura, plan y consentimiento de salud.</p>
+        </nav>
 
-      <app-draft-notice [savedAt]="draftAt()" (discard)="discardRecovered()" hint="Revísalo y pulsa «Guardar cuestionario» para aplicarlo." />
-
-      <section class="panel block">
-        <div class="panel-head"><h2><mat-icon>edit_note</mat-icon> Presentación</h2></div>
-        <div class="grid">
-          <div class="field">
-            <label for="qt-title">Título</label>
-            <input id="qt-title" name="title" [(ngModel)]="d.title" maxlength="120" />
-          </div>
-          <div class="field">
-            <label for="qt-subtitle">Subtítulo</label>
-            <input id="qt-subtitle" name="subtitle" [(ngModel)]="d.subtitle" maxlength="300" />
-          </div>
-          <p class="hint full">Además de estas preguntas, todos los cuestionarios piden fecha de nacimiento, peso, altura, el plan que quiere y el consentimiento de datos de salud.</p>
-        </div>
-      </section>
-
-      @for (s of d.sections; track $index; let si = $index; let firstS = $first; let lastS = $last) {
-        <section class="panel block section">
-          <div class="panel-head sec-head">
-            <span class="sec-num">{{ si + 1 }}</span>
-            <input class="sec-title" [(ngModel)]="s.title" maxlength="120" [attr.aria-label]="'Título de la sección ' + (si + 1)" placeholder="Título de la sección" />
-            <div class="tools">
-              <button type="button" class="icon-btn" (click)="moveSection(si, -1)" [disabled]="firstS" aria-label="Subir sección"><mat-icon>arrow_upward</mat-icon></button>
-              <button type="button" class="icon-btn" (click)="moveSection(si, 1)" [disabled]="lastS" aria-label="Bajar sección"><mat-icon>arrow_downward</mat-icon></button>
-              <button type="button" class="icon-btn danger" (click)="removeSection(si)" aria-label="Borrar sección"><mat-icon>delete</mat-icon></button>
-            </div>
-          </div>
-          <div class="sec-body">
-            <div class="field">
-              <label [for]="'qs-hint-' + si">Aclaración de la sección (opcional)</label>
-              <input [id]="'qs-hint-' + si" [(ngModel)]="s.hint" maxlength="500" placeholder="Texto de ayuda que se muestra bajo el título" />
-            </div>
-
-            @for (q of s.questions; track $index; let qi = $index; let firstQ = $first; let lastQ = $last) {
-              <div class="question" [class.is-goal]="q.goal">
-                <div class="q-main">
-                  <div class="field">
-                    <label [for]="'q-' + si + '-' + qi">Pregunta {{ qi + 1 }}</label>
-                    <textarea [id]="'q-' + si + '-' + qi" class="q-label" rows="2" [(ngModel)]="q.label" maxlength="300" placeholder="Escribe la pregunta"></textarea>
-                  </div>
-                  <div class="q-row">
-                    <div class="field">
-                      <label [for]="'qt-' + si + '-' + qi">Tipo de respuesta</label>
-                      <select [id]="'qt-' + si + '-' + qi" [(ngModel)]="q.type">
-                        @for (t of types; track t[0]) { <option [value]="t[0]">{{ t[1] }}</option> }
-                      </select>
-                    </div>
-                    <div class="field">
-                      <label [for]="'qh-' + si + '-' + qi">Aclaración (opcional)</label>
-                      <input [id]="'qh-' + si + '-' + qi" [(ngModel)]="q.hint" maxlength="500" placeholder="Ej. especifica, no respondas «lo que me mandes»" />
-                    </div>
-                  </div>
-                  <div class="q-flags">
-                    <label class="flag">
-                      <input type="checkbox" class="switch" [(ngModel)]="q.health" />
-                      <span><strong>Pregunta de salud</strong> — si responde algo, la solicitud se marca con aviso</span>
-                    </label>
-                    <label class="flag">
-                      <input type="radio" name="goal" [checked]="q.goal" (change)="setGoal(q)" />
-                      <span><strong>Objetivo del cliente</strong> — obligatoria; se guarda como su objetivo</span>
-                    </label>
-                  </div>
-                </div>
-                <div class="tools q-tools">
-                  <button type="button" class="icon-btn" (click)="moveQuestion(s, qi, -1)" [disabled]="firstQ" aria-label="Subir pregunta"><mat-icon>arrow_upward</mat-icon></button>
-                  <button type="button" class="icon-btn" (click)="moveQuestion(s, qi, 1)" [disabled]="lastQ" aria-label="Bajar pregunta"><mat-icon>arrow_downward</mat-icon></button>
-                  <button type="button" class="icon-btn danger" (click)="removeQuestion(s, qi)" aria-label="Borrar pregunta"><mat-icon>delete</mat-icon></button>
-                </div>
-              </div>
-            }
-            <button type="button" class="btn btn-outline btn-sm add" (click)="addQuestion(s)"><mat-icon>add</mat-icon> Añadir pregunta</button>
-          </div>
-        </section>
-      }
-      <button type="button" class="btn btn-light add-section" (click)="addSection()"><mat-icon>playlist_add</mat-icon> Añadir sección</button>
-
-      @if (available.length) {
-        <section class="panel block">
-          <div class="panel-head"><h2><mat-icon>straighten</mat-icon> Medidas corporales</h2></div>
-          <div class="grid">
-            <p class="hint full">Las que marques serán obligatorias en el cuestionario. (En los seguimientos semanales se piden siempre todas las del plan.)</p>
-            <div class="measures full">
-              @for (m of available; track m.key) {
-                <label class="measure-opt" [class.on]="d.measurements.includes(m.key)">
-                  <input type="checkbox" [checked]="d.measurements.includes(m.key)" (change)="toggleMeasure(m.key, $any($event.target).checked)" />
-                  {{ m.label }}
-                </label>
-              }
-            </div>
-            <div class="field full">
-              <label for="qt-mhint">Instrucciones para medirse</label>
-              <textarea id="qt-mhint" rows="2" [(ngModel)]="d.measurementsHint" maxlength="500"></textarea>
-            </div>
-          </div>
-        </section>
-      }
-
-      <section class="panel block">
-        <div class="panel-head"><h2><mat-icon>photo_camera</mat-icon> Fotos y cierre</h2></div>
-        <div class="grid">
-          <label class="flag full">
-            <input type="checkbox" class="switch" [(ngModel)]="d.photos" />
-            <span><strong>Pedir fotos</strong> — pasan a la galería del cliente cuando lo aceptas</span>
-          </label>
-          @if (d.photos) {
-            <div class="field full">
-              <label for="qt-phint">Qué fotos pides</label>
-              <input id="qt-phint" [(ngModel)]="d.photosHint" maxlength="500" />
-            </div>
-          }
-          <div class="field full">
-            <label for="qt-closing">Mensaje final (antes de enviar)</label>
-            <textarea id="qt-closing" rows="3" [(ngModel)]="d.closing" maxlength="1000"></textarea>
-          </div>
-        </div>
-      </section>
-
-      @if (dirty || error()) {
-        <div class="save-bar">
-          @if (error()) { <div class="alert error"><mat-icon>error</mat-icon><span>{{ error() }}</span></div> }
-          <div class="actions">
-            @if (dirty) {
-              <span class="unsaved">Cambios sin guardar</span>
-              <button type="button" class="btn btn-outline" (click)="discard()" [disabled]="saving()">Descartar</button>
-            }
-            <button type="button" class="btn btn-primary" (click)="save()" [disabled]="!dirty || saving()">
-              <mat-icon>check</mat-icon> {{ saving() ? 'Guardando…' : 'Guardar cuestionario' }}
+        <!-- Selected block -->
+        <section class="card bk-col" #blockCol aria-label="Bloque seleccionado">
+          <div class="ed-bar">
+            <button type="button" class="btn bt bt-ghost back" (click)="backToOutline()"><mat-icon>arrow_back</mat-icon> Estructura</button>
+            <button type="button" class="btn bt btn-outline pv-btn" (click)="openPreview($event)" aria-haspopup="dialog">
+              <mat-icon>smartphone</mat-icon> Vista previa
             </button>
           </div>
-        </div>
-      }
+
+          <div class="bk-body" cdkScrollable>
+            @if (sec(); as s) {
+              @let si = d.sections.indexOf(s);
+              <div class="bh">
+                <span class="n" aria-hidden="true">{{ si + 1 }}</span>
+                <input class="bh-title" [id]="'st-' + uid(s)" [(ngModel)]="s.title" maxlength="120" placeholder="Título de la sección"
+                       [attr.aria-label]="'Título de la sección ' + (si + 1)" />
+                <div class="tools">
+                  <button type="button" class="ib" (click)="moveSection(si, -1)" [disabled]="si === 0" aria-label="Subir sección" title="Subir sección"><mat-icon>arrow_upward</mat-icon></button>
+                  <button type="button" class="ib" (click)="moveSection(si, 1)" [disabled]="si === d.sections.length - 1" aria-label="Bajar sección" title="Bajar sección"><mat-icon>arrow_downward</mat-icon></button>
+                  <button type="button" class="ib danger" (click)="removeSection(si)" aria-label="Borrar sección" title="Borrar sección"><mat-icon>delete_outline</mat-icon></button>
+                </div>
+              </div>
+              <input class="inp muted" [(ngModel)]="s.hint" maxlength="500" placeholder="Aclaración de la sección (opcional)" aria-label="Aclaración de la sección" />
+
+              <div class="qs" cdkDropList cdkDropListLockAxis="y" [cdkDropListData]="s.questions" (cdkDropListDropped)="dropQuestion(s, $event)"
+                   role="list" [attr.aria-label]="'Preguntas de ' + (s.title.trim() || 'la sección')">
+                @for (q of s.questions; track q; let qi = $index; let firstQ = $first; let lastQ = $last) {
+                  @let id = uid(q);
+                  <div class="q" cdkDrag [class.open]="openQ() === q" role="listitem">
+                    @if (openQ() === q) {
+                      <div class="q-h">
+                        <span class="h" cdkDragHandle aria-hidden="true" title="Arrastra para ordenar"><mat-icon>drag_indicator</mat-icon></span>
+                        <button type="button" class="q-n" (click)="toggleQ(q)" aria-expanded="true" [attr.aria-controls]="'qb-' + id">
+                          Pregunta {{ qi + 1 }}<mat-icon aria-hidden="true">expand_less</mat-icon>
+                        </button>
+                        <span class="q-tools">
+                          <button type="button" class="ib" (click)="moveQuestion(s, qi, -1)" [disabled]="firstQ" aria-label="Subir pregunta" title="Subir"><mat-icon>arrow_upward</mat-icon></button>
+                          <button type="button" class="ib" (click)="moveQuestion(s, qi, 1)" [disabled]="lastQ" aria-label="Bajar pregunta" title="Bajar"><mat-icon>arrow_downward</mat-icon></button>
+                          <button type="button" class="ib" (click)="duplicateQuestion(s, qi)" aria-label="Duplicar pregunta" title="Duplicar"><mat-icon>content_copy</mat-icon></button>
+                          <button type="button" class="ib danger" (click)="removeQuestion(s, qi)" aria-label="Borrar pregunta" title="Borrar"><mat-icon>delete_outline</mat-icon></button>
+                        </span>
+                      </div>
+                      <div class="q-b" [id]="'qb-' + id">
+                        <div>
+                          <label class="lbl" [for]="'ql-' + id">Pregunta</label>
+                          <input class="inp" [id]="'ql-' + id" [(ngModel)]="q.label" maxlength="300" placeholder="Escribe la pregunta" />
+                        </div>
+                        <div class="q-row">
+                          <div>
+                            <span class="lbl" [id]="'qt-' + id">Tipo de respuesta</span>
+                            <div class="tseg" role="radiogroup" [attr.aria-labelledby]="'qt-' + id">
+                              @for (t of types; track t.id) {
+                                <button type="button" role="radio" [class.on]="q.type === t.id" [attr.aria-checked]="q.type === t.id"
+                                        [attr.aria-label]="t.long" (click)="q.type = t.id">{{ t.short }}</button>
+                              }
+                            </div>
+                          </div>
+                          <div>
+                            <label class="lbl" [for]="'qh-' + id">Aclaración</label>
+                            <input class="inp muted" [id]="'qh-' + id" [(ngModel)]="q.hint" maxlength="500" placeholder="Opcional" />
+                          </div>
+                        </div>
+                        <div class="q-flags">
+                          <label class="flag">
+                            <input type="checkbox" role="switch" class="sw" [(ngModel)]="q.health" />
+                            <span><b>Pregunta de salud</b><span class="subtle"> · marca la solicitud con aviso</span></span>
+                          </label>
+                          <label class="flag">
+                            <input type="checkbox" role="switch" class="sw" [ngModel]="q.goal" (ngModelChange)="toggleGoal(q, $event)" />
+                            <span><b>Es su objetivo</b><span class="subtle"> · solo una</span></span>
+                          </label>
+                        </div>
+                      </div>
+                    } @else {
+                      <span class="h" cdkDragHandle aria-hidden="true" title="Arrastra para ordenar"><mat-icon>drag_indicator</mat-icon></span>
+                      <button type="button" class="q-sum" (click)="toggleQ(q)" aria-expanded="false">
+                        <span class="sr-only">Pregunta {{ qi + 1 }}: </span>
+                        <span class="q-l" [class.empty]="!q.label.trim()">{{ q.label.trim() || 'Pregunta sin texto' }}</span>
+                        @if (q.goal) { <span class="pill t-brand"><mat-icon aria-hidden="true">flag</mat-icon>Objetivo</span> }
+                        @if (q.health) { <span class="pill t-danger"><mat-icon aria-hidden="true">warning</mat-icon>Salud</span> }
+                        <span class="ty">{{ typeShort(q.type) }}</span>
+                      </button>
+                    }
+                  </div>
+                }
+              </div>
+              <button type="button" class="drop" (click)="addQuestion(s)"><mat-icon aria-hidden="true">add</mat-icon> Añadir pregunta</button>
+            } @else {
+              @switch (block().kind) {
+                @case ('intro') {
+                  <div class="bh"><span class="bh-ic" aria-hidden="true"><mat-icon>edit_note</mat-icon></span><h2>Presentación</h2></div>
+                  <p class="tip">Lo primero que lee: el nombre del cuestionario y una frase de qué va a rellenar.</p>
+                  <div>
+                    <label class="lbl" for="qt-title">Título</label>
+                    <input class="inp" id="qt-title" [(ngModel)]="d.title" maxlength="120" />
+                  </div>
+                  <div>
+                    <label class="lbl" for="qt-subtitle">Subtítulo</label>
+                    <textarea class="inp" id="qt-subtitle" rows="2" [(ngModel)]="d.subtitle" maxlength="300"></textarea>
+                  </div>
+                }
+                @case ('measures') {
+                  <div class="bh"><span class="bh-ic" aria-hidden="true"><mat-icon>straighten</mat-icon></span><h2>Medidas corporales</h2></div>
+                  <p class="tip">Las que marques serán obligatorias en el cuestionario. En los seguimientos semanales se piden siempre todas las del plan.</p>
+                  <div class="measures" role="group" aria-label="Medidas que se piden">
+                    @for (m of available; track m.key) {
+                      <label class="mopt" [class.on]="d.measurements.includes(m.key)">
+                        <input type="checkbox" [checked]="d.measurements.includes(m.key)" (change)="toggleMeasure(m.key, $any($event.target).checked)" />
+                        {{ m.label }}
+                      </label>
+                    }
+                  </div>
+                  <div>
+                    <label class="lbl" for="qt-mhint">Instrucciones para medirse</label>
+                    <textarea class="inp" id="qt-mhint" rows="3" [(ngModel)]="d.measurementsHint" maxlength="500"></textarea>
+                  </div>
+                }
+                @case ('photos') {
+                  <div class="bh"><span class="bh-ic" aria-hidden="true"><mat-icon>photo_camera</mat-icon></span><h2>Fotos y cierre</h2></div>
+                  <label class="flag big">
+                    <input type="checkbox" role="switch" class="sw" [(ngModel)]="d.photos" />
+                    <span><b>Pedir fotos</b><span class="subtle"> · pasan a la galería del cliente cuando lo aceptas</span></span>
+                  </label>
+                  @if (d.photos) {
+                    <div>
+                      <label class="lbl" for="qt-phint">Qué fotos pides</label>
+                      <input class="inp" id="qt-phint" [(ngModel)]="d.photosHint" maxlength="500" />
+                    </div>
+                  }
+                  <div>
+                    <label class="lbl" for="qt-closing">Mensaje final (antes de enviar)</label>
+                    <textarea class="inp" id="qt-closing" rows="4" [(ngModel)]="d.closing" maxlength="1000"></textarea>
+                  </div>
+                }
+              }
+            }
+          </div>
+
+          <ng-container [ngTemplateOutlet]="saveBar" />
+        </section>
+
+        <!-- Phone preview (a column on wide screens, over the page on narrow ones) -->
+        <aside class="pv-col" [class.open]="previewOpen()" (click)="onPreviewBackdrop($event)"
+               [attr.role]="previewOpen() ? 'dialog' : null" [attr.aria-modal]="previewOpen() ? 'true' : null"
+               aria-label="Vista previa en móvil">
+          <div class="pv-wrap" [cdkTrapFocus]="previewOpen()">
+            <div class="pv-head">
+              <b>Así lo verá</b><span class="subtle">Vista previa en móvil</span>
+              <button type="button" class="ib pv-close" #pvClose (click)="closePreview()" aria-label="Cerrar vista previa"><mat-icon>close</mat-icon></button>
+            </div>
+            <div class="pv">
+              <div class="pvs" #pvs>
+                @let step = stepOf();
+                @if (block().kind === 'measures' && !d.measurements.length) {
+                  <p class="pv-off"><mat-icon aria-hidden="true">visibility_off</mat-icon> Sin medidas marcadas: el cliente no verá este paso.</p>
+                } @else {
+                  <div>
+                    <div class="pv-step">Paso {{ step }} de {{ stepTotal }}</div>
+                    <div class="pv-bar" aria-hidden="true"><span [style.width.%]="(step / stepTotal) * 100"></span></div>
+                  </div>
+                }
+
+                @if (sec(); as s) {
+                  <div class="pv-t">
+                    <h3>{{ s.title.trim() || 'Sin título' }}</h3>
+                    @if (s.hint?.trim()) { <p>{{ s.hint }}</p> }
+                  </div>
+                  @for (q of s.questions; track q) {
+                    <div class="pq" [class.hl]="openQ() === q">
+                      <b>{{ q.label.trim() || 'Pregunta sin texto' }}@if (q.goal) { <span class="req" aria-label="obligatoria">*</span> }</b>
+                      @if (q.hint?.trim()) { <div class="ph">{{ q.hint }}</div> }
+                      @if (q.type === 'SCALE') {
+                        <div class="scale" aria-hidden="true">@for (n of scale; track n) { <i>{{ n }}</i> }</div>
+                      } @else {
+                        <div class="pin" [class.tall]="q.type === 'TEXTAREA'" aria-hidden="true"></div>
+                      }
+                    </div>
+                  }
+                } @else {
+                  @switch (block().kind) {
+                    @case ('intro') {
+                      <div class="pv-t pv-hello">
+                        <h3>Hola, <span class="accent">nombre</span></h3>
+                        <b>{{ d.title.trim() || 'Título del cuestionario' }}</b>
+                        @if (d.subtitle?.trim()) { <p>{{ d.subtitle }}</p> }
+                      </div>
+                      <div class="pv-cap">1. Datos personales</div>
+                      <div class="pq"><b>Fecha de nacimiento</b><div class="pin" aria-hidden="true"></div></div>
+                      <div class="pq two">
+                        <div><b>Peso actual (kg)</b><div class="pin" aria-hidden="true"></div></div>
+                        <div><b>Altura (cm)</b><div class="pin" aria-hidden="true"></div></div>
+                      </div>
+                      @if (!sex) {
+                        <div class="pq"><b>Sexo</b><div class="pv-opts" aria-hidden="true"><i>Mujer</i><i>Hombre</i><i>Otro</i></div></div>
+                      }
+                    }
+                    @case ('measures') {
+                      <div class="pv-t">
+                        <h3>Medidas iniciales (cm)</h3>
+                        @if (d.measurementsHint?.trim()) { <p>{{ d.measurementsHint }}</p> }
+                      </div>
+                      @for (k of d.measurements; track k) {
+                        @let m = measure(k);
+                        <div class="pq cm">
+                          <div class="cm-t"><b>{{ m?.label ?? k }}</b>@if (m?.howTo) { <div class="ph">{{ m?.howTo }}</div> }</div>
+                          <div class="pin cm-in" aria-hidden="true">cm</div>
+                        </div>
+                      }
+                    }
+                    @case ('photos') {
+                      <div class="pv-t"><h3>{{ d.photos ? 'Fotos y plan' : 'Tu plan' }}</h3></div>
+                      @if (d.photos) {
+                        <div class="pq">
+                          <b>Material fotográfico<span class="opt"> (recomendado)</span></b>
+                          @if (d.photosHint?.trim()) { <div class="ph">{{ d.photosHint }}</div> }
+                          <div class="pv-add" aria-hidden="true"><mat-icon>add_a_photo</mat-icon> Añadir fotos</div>
+                        </div>
+                      }
+                      <div class="pq"><b>¿Qué plan te interesa?</b><div class="pv-opts col" aria-hidden="true"><i></i><i></i></div></div>
+                      <div class="pq pv-consent"><span class="box" aria-hidden="true"></span>Doy mi consentimiento expreso para que AdriFitt trate mis datos de salud…</div>
+                      @if (d.closing?.trim()) { <p class="pv-closing">{{ d.closing }}</p> }
+                    }
+                  }
+                }
+                <div class="pv-next" aria-hidden="true">{{ step >= stepTotal ? 'Enviar cuestionario' : 'Siguiente' }}</div>
+              </div>
+            </div>
+          </div>
+        </aside>
+
+        @if (mobileView() === 'outline' && (dirty || error())) {
+          <div class="sb-out"><ng-container [ngTemplateOutlet]="saveBar" /></div>
+        }
+      </div>
     }
   }
 </div>
+
+<ng-template #saveBar>
+  <div class="sb" [class.is-dirty]="dirty" [class.idle]="!dirty && !error() && !customized">
+    @if (error()) { <p class="sb-err" role="alert"><mat-icon aria-hidden="true">error</mat-icon><span>{{ error() }}</span></p> }
+    <div class="sb-row">
+      @if (dirty) {
+        <span class="sb-st warn"><span class="dot" aria-hidden="true"></span>Cambios sin guardar</span>
+      } @else {
+        <span class="sb-st"><mat-icon aria-hidden="true">check_circle</mat-icon>{{ customized ? 'Guardado' : 'Sin cambios' }}</span>
+      }
+      <span class="sb-gap"></span>
+      @if (customized) {
+        <button type="button" class="btn bt bt-ghost" (click)="reset()" [disabled]="saving()" title="Volver al cuestionario original">
+          <mat-icon>restore</mat-icon> Original
+        </button>
+      }
+      <button type="button" class="btn bt btn-outline" (click)="discard()" [disabled]="!dirty || saving()">Descartar</button>
+      <button type="button" class="btn bt btn-primary" (click)="save()" [disabled]="!dirty || saving()">
+        <mat-icon>check</mat-icon> @if (saving()) { Guardando… } @else { <span>Guardar<span class="long"> cuestionario</span></span> }
+      </button>
+    </div>
+  </div>
+</ng-template>

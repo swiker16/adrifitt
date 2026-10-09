@@ -12,6 +12,7 @@ import com.adrifit.backend.email.service.EmailService;
 import com.adrifit.backend.email.service.EmailTemplates;
 import com.adrifit.backend.payment.domain.Payment;
 import com.adrifit.backend.payment.domain.PaymentMethod;
+import com.adrifit.backend.payment.domain.PaymentReminder;
 import com.adrifit.backend.payment.domain.PaymentStatus;
 import com.adrifit.backend.payment.dto.PaymentDtos.BizumPaymentRequest;
 import com.adrifit.backend.payment.dto.PaymentDtos.CardPaymentRequest;
@@ -19,23 +20,36 @@ import com.adrifit.backend.payment.dto.PaymentDtos.CreatePaymentRequest;
 import com.adrifit.backend.payment.dto.PaymentDtos.PaymentMethodsResponse;
 import com.adrifit.backend.payment.dto.PaymentDtos.PaymentResponse;
 import com.adrifit.backend.payment.dto.PaymentDtos.PaymentSummaryResponse;
+import com.adrifit.backend.payment.dto.PaymentDtos.ReminderResponse;
+import com.adrifit.backend.payment.dto.PaymentDtos.RemindResponse;
+import com.adrifit.backend.payment.dto.PaymentDtos.SkippedReminder;
 import com.adrifit.backend.payment.gateway.PaymentGateway;
 import com.adrifit.backend.payment.gateway.PaymentGateway.CardDetails;
 import com.adrifit.backend.payment.gateway.PaymentGateway.GatewayResult;
 import com.adrifit.backend.payment.gateway.TestPaymentGateway;
+import com.adrifit.backend.payment.repository.PaymentReminderRepository;
 import com.adrifit.backend.payment.repository.PaymentRepository;
+import com.adrifit.backend.payment.repository.PaymentRepository.SubscriptionPlan;
 import com.adrifit.backend.subscription.event.SubscriptionChargeEvent;
 import com.adrifit.backend.subscription.event.SubscriptionClosedEvent;
 import com.adrifit.backend.subscription.event.SubscriptionPriceChangedEvent;
+import com.adrifit.backend.user.domain.User;
+import com.adrifit.backend.user.repository.UserRepository;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
@@ -51,8 +65,11 @@ public class PaymentService {
 
     private static final Logger log = LoggerFactory.getLogger(PaymentService.class);
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    private static final DateTimeFormatter SHORT_DATE = DateTimeFormatter.ofPattern("dd/MM");
 
     private final PaymentRepository paymentRepository;
+    private final PaymentReminderRepository reminderRepository;
+    private final UserRepository userRepository;
     private final PaymentGateway gateway;
     private final ClientService clientService;
     private final ClientRepository clientRepository;
@@ -64,6 +81,8 @@ public class PaymentService {
     private final Clock clock;
 
     public PaymentService(PaymentRepository paymentRepository,
+                          PaymentReminderRepository reminderRepository,
+                          UserRepository userRepository,
                           PaymentGateway gateway,
                           ClientService clientService,
                           ClientRepository clientRepository,
@@ -77,6 +96,8 @@ public class PaymentService {
         this.spaceGuard = spaceGuard;
         this.events = events;
         this.paymentRepository = paymentRepository;
+        this.reminderRepository = reminderRepository;
+        this.userRepository = userRepository;
         this.gateway = gateway;
         this.clientService = clientService;
         this.clientRepository = clientRepository;
@@ -230,11 +251,16 @@ public class PaymentService {
         // timestamp rounded a microsecond past this call's now() and would be left out.
         Instant nextMonthStart = today.withDayOfMonth(1).plusMonths(1).atStartOfDay(clock.getZone()).toInstant();
         List<Payment> paidThisMonth = paymentRepository.findByStatusAndPaidAtBetween(PaymentStatus.PAID, monthStart, nextMonthStart);
+        List<Payment> transferNotified = pending.stream().filter(p -> p.getTransferNotifiedAt() != null).toList();
+        long oldestOverdueDays = overdue.stream().map(Payment::getDueDate).min(LocalDate::compareTo)
+                .map(due -> ChronoUnit.DAYS.between(due, today)).orElse(0L);
         return new PaymentSummaryResponse(
                 pending.size(), sum(pending),
                 overdue.size(), sum(overdue),
                 paidThisMonth.size(), sum(paidThisMonth),
-                gateway.mode());
+                gateway.mode(),
+                transferNotified.size(), sum(transferNotified),
+                oldestOverdueDays);
     }
 
     /** How clients can pay from the app: bank transfer always; card and Bizum only with a gateway that charges them. */
@@ -253,14 +279,12 @@ public class PaymentService {
 
     public List<PaymentResponse> findMine() {
         Client client = clientService.getCurrentClient();
-        return paymentRepository.findByClientIdOrderByDueDateDescIdDesc(client.getId()).stream()
-                .map(p -> toResponse(p, client)).toList();
+        return toResponses(paymentRepository.findByClientIdOrderByDueDateDescIdDesc(client.getId()), Map.of(client.getId(), client));
     }
 
     public List<PaymentResponse> findForClient(Long clientId) {
         Client client = clientService.assertCanAccess(clientId);
-        return paymentRepository.findByClientIdOrderByDueDateDescIdDesc(clientId).stream()
-                .map(p -> toResponse(p, client)).toList();
+        return toResponses(paymentRepository.findByClientIdOrderByDueDateDescIdDesc(clientId), Map.of(client.getId(), client));
     }
 
     /** The client says it has made the bank transfer: the trainer is notified to confirm it. */
@@ -336,32 +360,152 @@ public class PaymentService {
 
     /**
      * Daily payment reminders (push): 2 days before the due date, on the day, and 1, 3, 7 and 14 days
-     * after it while unpaid. Not sent once the client said it has made the transfer.
+     * after it while unpaid. Not sent once the client said it has made the transfer, nor to a charge that
+     * already got a reminder that day (a second run of the job, or the trainer reminded it first).
+     * Each one is kept in payment_reminders (history of the charge).
      *
      * @return reminders sent
      */
-    @Transactional(readOnly = true)
+    @Transactional
     public int remindOverdue(LocalDate today) {
-        int sent = 0;
+        Set<Long> remindedToday = new HashSet<>(reminderRepository.findPaymentIdsRemindedOn(today));
+        Instant now = Instant.now(clock);
+        List<PaymentReminder> sent = new ArrayList<>();
         for (Payment p : paymentRepository.findByStatus(PaymentStatus.PENDING)) {
-            if (p.getTransferNotifiedAt() != null) {
+            if (p.getTransferNotifiedAt() != null || remindedToday.contains(p.getId())) {
                 continue;
             }
-            long days = java.time.temporal.ChronoUnit.DAYS.between(p.getDueDate(), today);
+            long days = ChronoUnit.DAYS.between(p.getDueDate(), today);
+            String title;
             if (days == -2 || days == 0) {
-                String when = days == 0 ? "Hoy" : "En 2 días";
+                title = (days == 0 ? "Hoy" : "En 2 días") + " vence tu pago";
                 events.publishEvent(new com.adrifit.backend.notification.event.NotificationEvents.ClientNotice(p.getClientId(),
-                        "💳 " + when + " vence tu pago",
+                        "💳 " + title,
                         EmailTemplates.money(p.getAmount()) + " · " + p.getConcept() + ". Puedes pagar por transferencia desde la app.",
                         "/client/subscription", "payment"));
-                sent++;
             } else if (days == 1 || days == 3 || days == 7 || days == 14) {
+                title = "Tienes un pago vencido";
                 events.publishEvent(new com.adrifit.backend.notification.event.NotificationEvents.PaymentOverdue(
                         p.getClientId(), p.getAmount(), days));
-                sent++;
+            } else {
+                continue;
             }
+            sent.add(PaymentReminder.builder().paymentId(p.getId()).sentAt(now).remindDay(today).automatic(true)
+                    .channel(PaymentReminder.Channel.PUSH).title(title).build());
         }
-        return sent;
+        reminderRepository.saveAll(sent);
+        return sent.size();
+    }
+
+    // ── Reminders sent by the trainer ───────────────────────────────────────
+
+    /**
+     * "Recordar": push notification and, when the client has an e-mail, the PAYMENT_DUE e-mail, right now.
+     * One per charge and day (date in Spain), only for pending charges whose transfer wasn't announced.
+     */
+    @Transactional
+    public PaymentResponse remind(Long id) {
+        Payment payment = getOrThrow(id);
+        LocalDate today = LocalDate.now(clock);
+        String refused = reasonNotToRemind(payment, !reminderRepository.findManuallyRemindedOn(List.of(id), today).isEmpty());
+        if (refused != null) {
+            throw new BusinessException(refused);
+        }
+        Client client = clientRepository.findById(payment.getClientId()).orElse(null);
+        User user = client != null && client.getUserId() != null ? userRepository.findById(client.getUserId()).orElse(null) : null;
+        sendReminder(payment, client, user, today);
+        return toResponse(payment, client);
+    }
+
+    /** "Recordar a los N": the charges that can't be reminded now are left out, each with the reason. */
+    @Transactional
+    public RemindResponse remindMany(List<Long> ids) {
+        Set<Long> wanted = new LinkedHashSet<>(ids);
+        // A query (not by id): the trainer's space filter leaves out the charges of the other space.
+        Map<Long, Payment> payments = paymentRepository.findByIdIn(wanted).stream()
+                .collect(Collectors.toMap(Payment::getId, Function.identity()));
+        LocalDate today = LocalDate.now(clock);
+        Set<Long> remindedToday = payments.isEmpty() ? Set.of()
+                : new HashSet<>(reminderRepository.findManuallyRemindedOn(payments.keySet(), today));
+        Set<Long> clientIds = payments.values().stream().map(Payment::getClientId).collect(Collectors.toSet());
+        Map<Long, Client> clients = clientIds.isEmpty() ? Map.of() : clientRepository.findAllById(clientIds).stream()
+                .collect(Collectors.toMap(Client::getId, Function.identity()));
+        Set<Long> userIds = clients.values().stream().map(Client::getUserId).filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<Long, User> users = userIds.isEmpty() ? Map.of() : userRepository.findAllById(userIds).stream()
+                .collect(Collectors.toMap(User::getId, Function.identity()));
+
+        List<Payment> reminded = new ArrayList<>();
+        List<SkippedReminder> skipped = new ArrayList<>();
+        for (Long id : wanted) {
+            Payment payment = payments.get(id);
+            String refused = payment == null ? "No se ha encontrado el cobro (puede que se haya eliminado)"
+                    : reasonNotToRemind(payment, remindedToday.contains(id));
+            if (refused != null) {
+                skipped.add(new SkippedReminder(id, refused));
+                continue;
+            }
+            Client client = clients.get(payment.getClientId());
+            sendReminder(payment, client, client != null ? users.get(client.getUserId()) : null, today);
+            reminded.add(payment);
+        }
+        return new RemindResponse(toResponses(reminded, clients), skipped);
+    }
+
+    /** History of the reminders of a charge, newest first. */
+    public List<ReminderResponse> reminders(Long id) {
+        Payment payment = getOrThrow(id);
+        return reminderRepository.findByPaymentIdOrderBySentAtDescIdDesc(payment.getId()).stream()
+                .map(r -> new ReminderResponse(r.getId(), r.getSentAt(), r.isAutomatic(), r.getChannel(), r.getTitle()))
+                .toList();
+    }
+
+    private static String reasonNotToRemind(Payment payment, boolean remindedToday) {
+        if (payment.getStatus() != PaymentStatus.PENDING) {
+            return "Solo se pueden recordar cobros pendientes";
+        }
+        if (payment.getTransferNotifiedAt() != null) {
+            return "El cliente ya ha avisado de la transferencia: confírmala cuando llegue a tu cuenta";
+        }
+        if (remindedToday) {
+            return "Ya se lo has recordado hoy. Podrás volver a hacerlo mañana";
+        }
+        return null;
+    }
+
+    private void sendReminder(Payment payment, Client client, User user, LocalDate today) {
+        long days = ChronoUnit.DAYS.between(today, payment.getDueDate());
+        String due = payment.getDueDate().format(SHORT_DATE);
+        String title;
+        String detail;
+        if (days < 0) {
+            title = "Tienes un pago vencido";
+            detail = "Venció el " + due + ".";
+        } else if (days == 0) {
+            title = "Hoy vence tu pago";
+            detail = "Vence hoy.";
+        } else if (days == 1) {
+            title = "Mañana vence tu pago";
+            detail = "Vence mañana.";
+        } else {
+            title = "Recordatorio de pago";
+            detail = "Vence el " + due + ".";
+        }
+        boolean email = client != null && user != null && user.getEmail() != null && !user.getEmail().isBlank();
+        // Saved first: a second "Recordar" at the same moment hits the unique index and sends nothing.
+        reminderRepository.saveAndFlush(PaymentReminder.builder()
+                .paymentId(payment.getId()).sentAt(Instant.now(clock)).remindDay(today).automatic(false)
+                .channel(email ? PaymentReminder.Channel.PUSH_EMAIL : PaymentReminder.Channel.PUSH).title(title).build());
+        events.publishEvent(new com.adrifit.backend.notification.event.NotificationEvents.ClientNotice(payment.getClientId(),
+                (days < 0 ? "⏰ " : "💳 ") + title,
+                EmailTemplates.money(payment.getAmount()) + " · " + payment.getConcept() + ". " + detail
+                        + " Puedes pagarlo desde la app.",
+                "/client/subscription", "payment"));
+        if (email) {
+            emailService.queue(client.getId(), user.getEmail(), client.getFirstName() + " " + client.getLastName(),
+                    EmailType.PAYMENT_DUE, days < 0 ? "Tienes un pago vencido" : "Recordatorio de pago",
+                    emailTemplates.paymentReminder(client.getFirstName(), payment.getConcept(), payment.getAmount(),
+                            payment.getDueDate(), days < 0));
+        }
     }
 
     private void notifyDue(Payment payment) {
@@ -409,10 +553,42 @@ public class PaymentService {
     }
 
     private List<PaymentResponse> toResponses(List<Payment> payments) {
-        Map<Long, Client> clients = clientRepository.findAllById(
-                        payments.stream().map(Payment::getClientId).collect(Collectors.toSet()))
-                .stream().collect(Collectors.toMap(Client::getId, Function.identity()));
-        return payments.stream().map(p -> toResponse(p, clients.get(p.getClientId()))).toList();
+        Set<Long> clientIds = payments.stream().map(Payment::getClientId).collect(Collectors.toSet());
+        Map<Long, Client> clients = clientIds.isEmpty() ? Map.of() : clientRepository.findAllById(clientIds).stream()
+                .collect(Collectors.toMap(Client::getId, Function.identity()));
+        return toResponses(payments, clients);
+    }
+
+    /**
+     * Responses with the plan of each renewal charge and the latest reminder of each pending one: two
+     * queries for the whole list (none when there is nothing to look up), whatever its size.
+     */
+    private List<PaymentResponse> toResponses(List<Payment> payments, Map<Long, Client> clients) {
+        if (payments.isEmpty()) {
+            return List.of();
+        }
+        Set<Long> subscriptionIds = payments.stream().map(Payment::getSubscriptionId).filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        Map<Long, SubscriptionPlan> plans = subscriptionIds.isEmpty() ? Map.of()
+                : paymentRepository.findPlansOfSubscriptions(subscriptionIds).stream()
+                        .collect(Collectors.toMap(SubscriptionPlan::getSubscriptionId, Function.identity(), (a, b) -> a));
+        Set<Long> pendingIds = payments.stream().filter(p -> p.getStatus() == PaymentStatus.PENDING).map(Payment::getId)
+                .collect(Collectors.toSet());
+        Map<Long, PaymentReminder> latest = new HashMap<>();
+        Set<Long> remindedToday = new HashSet<>();
+        if (!pendingIds.isEmpty()) {
+            LocalDate today = LocalDate.now(clock);
+            for (PaymentReminder r : reminderRepository.findLatestOf(pendingIds)) {
+                // Ties (an automatic and a manual one at the same instant): the manual one is shown.
+                latest.merge(r.getPaymentId(), r, (a, b) -> a.isAutomatic() ? b : a);
+            }
+            remindedToday.addAll(reminderRepository.findManuallyRemindedOn(pendingIds, today));
+        }
+        return payments.stream()
+                .map(p -> toResponse(p, clients.get(p.getClientId()),
+                        p.getSubscriptionId() != null ? plans.get(p.getSubscriptionId()) : null,
+                        latest.get(p.getId()), remindedToday.contains(p.getId())))
+                .toList();
     }
 
     private PaymentResponse toResponse(Payment p) {
@@ -420,6 +596,11 @@ public class PaymentService {
     }
 
     private PaymentResponse toResponse(Payment p, Client client) {
+        return toResponses(List.of(p), client != null ? Map.of(client.getId(), client) : Map.of()).get(0);
+    }
+
+    private PaymentResponse toResponse(Payment p, Client client, SubscriptionPlan plan, PaymentReminder lastReminder,
+                                       boolean remindedToday) {
         boolean overdue = p.getStatus() == PaymentStatus.PENDING && p.getDueDate().isBefore(LocalDate.now(clock));
         return new PaymentResponse(
                 p.getId(), p.getClientId(),
@@ -428,6 +609,10 @@ public class PaymentService {
                 p.getDueDate(), p.getPeriodStart(), p.getPeriodEnd(), p.getPaidAt(), p.getRefundedAt(),
                 p.getProviderReference(), p.getCardBrand(), p.getCardLast4(), p.getBizumPhone(),
                 p.getFailedAttempts(), p.getLastFailureReason(), p.getTrainerNotes(), overdue, p.getCreatedAt(),
-                p.getTransferNotifiedAt());
+                p.getTransferNotifiedAt(), p.getLastAttemptAt(),
+                plan != null ? plan.getPlanName() : null, plan != null ? plan.getBillingPeriod() : null,
+                lastReminder != null ? lastReminder.getSentAt() : null,
+                lastReminder != null ? lastReminder.isAutomatic() : null,
+                remindedToday);
     }
 }

@@ -211,6 +211,52 @@ class LeadIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void listShowsWhenEachQuestionnaireLinkExpires() {
+        contact("Nora", "nora@mail.com", "Quiero mejorar mi resistencia");
+        Long fresh = leadId("nora@mail.com");
+        contact("Óscar", "oscar@mail.com", "Quiero perder grasa abdominal");
+        Long stale = leadId("oscar@mail.com");
+        contact("Sara", "sara@mail.com", "Quiero ganar fuerza en las piernas");
+        Long untouched = leadId("sara@mail.com");
+        Map<String, Object> noPlan = contactBody("Pablo", "pablo@mail.com", "Todavía no sé qué plan quiero");
+        noPlan.remove("planId");
+        postWithIp("/api/public/leads", noPlan);
+        Long planless = leadId("pablo@mail.com");
+        post("/api/leads/" + fresh + "/questionnaire", Map.of(), trainer);
+        post("/api/leads/" + stale + "/questionnaire", Map.of(), trainer);
+        jdbc.update("UPDATE leads SET questionnaire_expires_at = ? WHERE id = ?",
+                java.sql.Timestamp.from(java.time.Instant.now().minusSeconds(60)), stale);
+
+        // The list says until when each link works and which ones need a new one (the screen offers "Reenviar").
+        List<Map<String, Object>> list = getList("/api/leads", trainer).getBody();
+        Map<String, Object> f = byId(list, fresh);
+        assertThat(f).containsEntry("status", "QUESTIONNAIRE_SENT").containsEntry("questionnaireExpired", false);
+        java.time.Instant expires = java.time.Instant.parse((String) f.get("questionnaireExpiresAt"));
+        assertThat(expires).isBetween(java.time.Instant.now().plus(java.time.Duration.ofDays(13)),
+                java.time.Instant.now().plus(java.time.Duration.ofDays(15)));
+        assertThat(byId(list, stale)).containsEntry("status", "QUESTIONNAIRE_SENT").containsEntry("questionnaireExpired", true)
+                .extractingByKey("questionnaireExpiresAt").isNotNull();
+        assertThat(byId(list, untouched)).containsEntry("status", "NEW").containsEntry("questionnaireExpired", false)
+                .containsEntry("questionnaireExpiresAt", null);
+        // The plan each one is interested in comes with the list (looked up once for all of them), also with no plan.
+        assertThat(list).filteredOn(l -> !planless.equals(((Number) l.get("id")).longValue()))
+                .hasSize(3).allSatisfy(l -> assertThat(l).containsEntry("preferredPlanName", "Premium"));
+        assertThat(byId(list, planless)).containsEntry("preferredPlanId", null).containsEntry("preferredPlanName", null);
+        // A list where no request has a plan still works (no plan lookup at all).
+        post("/api/leads/" + planless + "/reject", Map.of(), trainer);
+        assertThat(getList("/api/leads?status=REJECTED", trainer).getBody()).singleElement()
+                .satisfies(l -> assertThat(l).containsEntry("firstName", "Pablo").containsEntry("preferredPlanName", null));
+        // Same in the filtered list and in the detail.
+        assertThat(getList("/api/leads?status=QUESTIONNAIRE_SENT", trainer).getBody())
+                .extracting(l -> l.get("questionnaireExpired")).containsExactlyInAnyOrder(false, true);
+        assertThat(get("/api/leads/" + stale, trainer).getBody()).containsEntry("questionnaireExpired", true);
+
+        // Resending gives a new link: no longer expired.
+        post("/api/leads/" + stale + "/questionnaire", Map.of(), trainer);
+        assertThat(byId(getList("/api/leads", trainer).getBody(), stale)).containsEntry("questionnaireExpired", false);
+    }
+
+    @Test
     void basicPlanGetsTheBasicQuestionnaire_photosGoToTheClientGallery() throws Exception {
         Map<String, Object> body = contactBody("Mario", "mario@mail.com", "Quiero ganar fuerza y masa muscular");
         body.put("planId", planId("Básica"));
@@ -415,6 +461,11 @@ class LeadIT extends AbstractIntegrationTest {
 
     private Long leadId() {
         return count("SELECT MAX(id) FROM leads");
+    }
+
+    private static Map<String, Object> byId(List<Map<String, Object>> list, Long id) {
+        return list.stream().filter(l -> id.equals(((Number) l.get("id")).longValue())).findFirst()
+                .orElseThrow(() -> new AssertionError("lead " + id + " not in the list"));
     }
 
     private Long leadId(String email) {

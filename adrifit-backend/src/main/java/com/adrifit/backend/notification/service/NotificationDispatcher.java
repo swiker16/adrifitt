@@ -153,7 +153,9 @@ public class NotificationDispatcher {
     @TransactionalEventListener(fallbackExecution = true)
     public void onTestimonialSubmitted(TestimonialSubmitted e) {
         safely(() -> push.sendToTrainersOf(e.clientId(), new PushMessage("⭐ Nueva reseña de " + name(e.clientId()),
-                e.rating() + " de 5 estrellas. No sale en la web hasta que la publiques.",
+                e.rating() + " de 5 estrellas. " + (e.published()
+                        ? "Ya sale en tu web: puedes ocultarla cuando quieras."
+                        : "No sale en la web hasta que la publiques."),
                 "/trainer/testimonials", "testimonial-" + e.clientId())));
     }
 

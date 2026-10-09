@@ -52,6 +52,17 @@ public class EmailTemplates {
                         + button("Pagar ahora", publicUrl + "/client/subscription"));
     }
 
+    /** The trainer pressed "Recordar" in Cobros (PAYMENT_DUE e-mail, next to the push notification). */
+    public String paymentReminder(String firstName, String concept, BigDecimal amount, LocalDate dueDate, boolean overdue) {
+        return layout(overdue ? "Tienes un pago vencido" : "Recordatorio de pago",
+                p("Hola " + esc(firstName) + ",")
+                        + p(overdue ? "Te recordamos que este pago ya ha vencido:" : "Te recordamos que tienes este pago pendiente:")
+                        + box(esc(concept) + "<br>Importe: <strong>" + money(amount) + "</strong><br>Vencimiento: " + date(dueDate))
+                        + p("Puedes pagarlo desde tu área privada. Si ya has hecho la transferencia, avísalo desde la app "
+                        + "y se confirmará en cuanto llegue. Si ya está pagado, ignora este mensaje.")
+                        + button("Ver mis pagos", publicUrl + "/client/subscription"));
+    }
+
     public String paymentReceipt(String firstName, String concept, BigDecimal amount, String methodLabel, String reference) {
         return layout("Pago recibido. ¡Gracias!",
                 p("Hola " + esc(firstName) + ",")

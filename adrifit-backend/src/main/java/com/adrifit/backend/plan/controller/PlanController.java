@@ -1,7 +1,9 @@
 package com.adrifit.backend.plan.controller;
 
 import com.adrifit.backend.plan.dto.CreatePlanRequest;
+import com.adrifit.backend.plan.dto.PlanImpactResponse;
 import com.adrifit.backend.plan.dto.PlanResponse;
+import com.adrifit.backend.plan.dto.PlanSubscriberResponse;
 import com.adrifit.backend.plan.dto.UpdatePlanRequest;
 import com.adrifit.backend.plan.service.PlanService;
 import jakarta.validation.Valid;
@@ -54,10 +56,38 @@ public class PlanController {
         return ResponseEntity.ok(planService.update(id, request));
     }
 
+    /**
+     * Who a price change reaches at the next renewal, per billing period (screen 33): current
+     * subscriptions of the trainer's space, those with a special price and those that won't renew.
+     */
+    @GetMapping("/{id}/impact")
+    @PreAuthorize("hasRole('TRAINER')")
+    public ResponseEntity<List<PlanImpactResponse>> impact(@PathVariable Long id) {
+        return ResponseEntity.ok(planService.impact(id));
+    }
+
+    /**
+     * Clients with a current subscription (active or paused) to the plan, in the trainer's space
+     * (screen 34, "Clientes con este plan").
+     */
+    @GetMapping("/{id}/subscribers")
+    @PreAuthorize("hasRole('TRAINER')")
+    public ResponseEntity<List<PlanSubscriberResponse>> subscribers(@PathVariable Long id) {
+        return ResponseEntity.ok(planService.subscribers(id));
+    }
+
     @PutMapping("/{id}/deactivate")
     @PreAuthorize("hasRole('TRAINER')")
     public ResponseEntity<PlanResponse> deactivate(@PathVariable Long id) {
         return ResponseEntity.ok(planService.setActive(id, false));
+    }
+
+    /** Inactive copy named "Premium (copia)" (screen 32, "Duplicar"). */
+    @PostMapping("/{id}/duplicate")
+    @PreAuthorize("hasRole('TRAINER')")
+    public ResponseEntity<PlanResponse> duplicate(@PathVariable Long id) {
+        PlanResponse copy = planService.duplicate(id);
+        return ResponseEntity.created(URI.create("/api/plans/" + copy.id())).body(copy);
     }
 
     @DeleteMapping("/{id}")

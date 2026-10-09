@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { API_BASE_URL } from '../config/api.config';
-import { Plan, PlanRequest } from '../../shared/models/plan.model';
+import { Plan, PlanImpact, PlanRequest, PlanSubscriber } from '../../shared/models/plan.model';
 
 @Injectable({ providedIn: 'root' })
 export class PlanService {
@@ -26,8 +26,23 @@ export class PlanService {
     return this.http.put<Plan>(`${this.baseUrl}/${id}`, payload);
   }
 
+  /** Who a price change reaches at the next renewal, per billing period (trainer only). */
+  impact(id: number): Observable<PlanImpact[]> {
+    return this.http.get<PlanImpact[]>(`${this.baseUrl}/${id}/impact`);
+  }
+
+  /** Clients with a current subscription (active or paused) to the plan, in the trainer's space. */
+  subscribers(id: number): Observable<PlanSubscriber[]> {
+    return this.http.get<PlanSubscriber[]>(`${this.baseUrl}/${id}/subscribers`);
+  }
+
   deactivate(id: number): Observable<Plan> {
     return this.http.put<Plan>(`${this.baseUrl}/${id}/deactivate`, {});
+  }
+
+  /** Inactive copy named "Premium (copia)". */
+  duplicate(id: number): Observable<Plan> {
+    return this.http.post<Plan>(`${this.baseUrl}/${id}/duplicate`, {});
   }
 
   deletePermanently(id: number): Observable<void> {

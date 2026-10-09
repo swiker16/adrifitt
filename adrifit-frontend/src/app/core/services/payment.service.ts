@@ -9,7 +9,10 @@ import {
   PaymentStatus,
   PaymentSummary,
   BankDetails,
+  DailyJobLastRun,
   PaymentMethods,
+  PaymentReminder,
+  RemindResult,
 } from '../../shared/models/payment.model';
 import { API_BASE_URL } from '../config/api.config';
 
@@ -64,6 +67,26 @@ export class PaymentService {
 
   refund(id: number): Observable<Payment> {
     return this.http.post<Payment>(`${this.base}/payments/${id}/refund`, {});
+  }
+
+  /** Reminds the client now (push and e-mail); once per charge and day. */
+  remind(id: number): Observable<Payment> {
+    return this.http.post<Payment>(`${this.base}/payments/${id}/remind`, {});
+  }
+
+  /** "Recordar a los N": the ones that can't be reminded now come back in `skipped`. */
+  remindMany(ids: number[]): Observable<RemindResult> {
+    return this.http.post<RemindResult>(`${this.base}/payments/remind`, { ids });
+  }
+
+  /** Reminders the client got about a charge (automatic and manual), newest first. */
+  reminders(id: number): Observable<PaymentReminder[]> {
+    return this.http.get<PaymentReminder[]>(`${this.base}/payments/${id}/reminders`);
+  }
+
+  /** When the daily job (renewals) last ran and at what time it runs every day. */
+  lastDailyRun(): Observable<DailyJobLastRun> {
+    return this.http.get<DailyJobLastRun>(`${this.base}/jobs/daily/last`);
   }
 
   findForClient(clientId: number): Observable<Payment[]> {

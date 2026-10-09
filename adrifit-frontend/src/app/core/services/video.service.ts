@@ -48,6 +48,11 @@ export class VideoService {
     return this.http.patch<TechniqueVideo>(`${this.base}/videos/${id}/feedback`, { feedback });
   }
 
+  /** Sends one of the trainer's demonstration videos to more clients (same file, no new upload). Returns the new copies. */
+  share(id: number, clientIds: number[]): Observable<TechniqueVideo[]> {
+    return this.http.post<TechniqueVideo[]>(`${this.base}/videos/${id}/share`, { clientIds });
+  }
+
   // ── Shared ──────────────────────────────────────────────────────────────
 
   delete(id: number): Observable<void> {

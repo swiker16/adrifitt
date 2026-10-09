@@ -1,113 +1,304 @@
 <div class="topbar">
   <div>
-    <div class="page-title">Analíticas</div>
-    <div class="subtitle">Analíticas médicas (PDF) que han subido tus clientes</div>
-  </div>
-  <div class="topbar-actions">
-    <div class="segmented">
-      <button [class.active]="filter() === 'UPLOADED'" (click)="setFilter('UPLOADED')">Pendientes</button>
-      <button [class.active]="filter() === 'REVIEWED'" (click)="setFilter('REVIEWED')">Revisadas</button>
-      <button [class.active]="filter() === 'ALL'" (click)="setFilter('ALL')">Todas</button>
-    </div>
-  </div>
-</div>
-
-<div class="content">
-  <div class="panel">
-    <div class="panel-head">
-      <h2>{{ filter() === 'UPLOADED' ? 'Pendientes de revisar' : filter() === 'REVIEWED' ? 'Revisadas' : 'Todas las analíticas' }}</h2>
-      @if (!loading() && !error()) { <span class="count">{{ count() }} documento{{ count() === 1 ? '' : 's' }}</span> }
-    </div>
-    <div class="panel-body">
-      @if (loading()) {
-        <div class="sk-rows">
-          @for (i of [1,2,3]; track i) {
-            <div class="sk-row"><div class="skeleton sk-sq"></div><div class="sk-lines"><div class="skeleton"></div><div class="skeleton short"></div></div></div>
-          }
-        </div>
-      } @else if (error()) {
-        <div class="empty">
-          <mat-icon>cloud_off</mat-icon><p>No se pudieron cargar las analíticas.</p>
-          <button class="btn btn-outline btn-sm" (click)="load()">Reintentar</button>
-        </div>
-      } @else if (analyses().length === 0) {
-        <div class="empty">
-          <mat-icon>biotech</mat-icon>
-          <p>{{ filter() === 'UPLOADED' ? 'No hay analíticas pendientes de revisar.' : 'No hay analíticas en esta categoría.' }}</p>
-        </div>
-      } @else {
-        <div class="analysis-list">
-          @for (a of analyses(); track a.id) {
-            <div class="analysis">
-              <span class="an-icon"><mat-icon>picture_as_pdf</mat-icon></span>
-              <div class="an-main">
-                <div class="an-top">
-                  <span class="an-title">{{ a.title }}</span>
-                  @if (a.status === 'REVIEWED') {
-                    <span class="badge green">Revisada</span>
-                  } @else {
-                    <span class="badge orange">Pendiente de revisar</span>
-                  }
-                </div>
-                <div class="an-meta">
-                  <a [routerLink]="['/trainer/clients', a.clientId]" class="an-client">
-                    <mat-icon>person</mat-icon>{{ a.clientName || ('Cliente #' + a.clientId) }}
-                  </a>
-                  <span><mat-icon>event</mat-icon>Fecha analítica: {{ a.analysisDate | date: 'dd/MM/yyyy' }}</span>
-                  <span><mat-icon>upload</mat-icon>Subida: {{ a.uploadedAt | date: 'dd/MM/yyyy HH:mm' }}</span>
-                  @if (a.fileSize) { <span class="muted">{{ fileSize(a.fileSize) }}</span> }
-                  @if (a.reviewedAt) { <span><mat-icon>check</mat-icon>Revisada: {{ a.reviewedAt | date: 'dd/MM/yyyy' }}</span> }
-                </div>
-                @if (a.clientComment) {
-                  <div class="an-comment"><mat-icon>chat_bubble_outline</mat-icon><span>“{{ a.clientComment }}”</span></div>
-                }
-                @if (a.trainerInternalNote) {
-                  <div class="an-note"><mat-icon>edit_note</mat-icon><span><strong>Nota interna:</strong> {{ a.trainerInternalNote }}</span></div>
-                }
-              </div>
-              <div class="an-actions">
-                <button class="btn btn-outline btn-sm" [disabled]="busyId() === a.id" (click)="view(a)">
-                  <mat-icon>visibility</mat-icon> Ver
-                </button>
-                <button class="btn btn-outline btn-sm" [disabled]="busyId() === a.id" (click)="download(a)">
-                  <mat-icon>download</mat-icon> Descargar
-                </button>
-                @if (a.status !== 'REVIEWED') {
-                  <button class="btn btn-primary btn-sm" (click)="openReview(a)">
-                    <mat-icon>check_circle</mat-icon> Marcar revisada
-                  </button>
-                }
-              </div>
-            </div>
-          }
-        </div>
+    <h1 class="page-title">Analíticas</h1>
+    <div class="subtitle">
+      Análisis de sangre y otros informes en PDF que suben tus clientes
+      @if (!loading() && !loadError()) {
+        · <b class="sub-count">{{ pendingCount() ? pendingCount() + ' sin revisar' : 'todo revisado' }}</b>
       }
     </div>
   </div>
+  <div class="topbar-actions">
+    <div class="seg2" role="group" aria-label="Qué analíticas ver">
+      <button type="button" [class.on]="filter() === 'UPLOADED'" [attr.aria-pressed]="filter() === 'UPLOADED'" (click)="setFilter('UPLOADED')">
+        Pendientes @if (pendingCount()) { <span class="n">{{ pendingCount() }}</span> }
+      </button>
+      <button type="button" [class.on]="filter() === 'REVIEWED'" [attr.aria-pressed]="filter() === 'REVIEWED'" (click)="setFilter('REVIEWED')">Revisadas</button>
+      <button type="button" [class.on]="filter() === 'ALL'" [attr.aria-pressed]="filter() === 'ALL'" (click)="setFilter('ALL')">Todas</button>
+    </div>
+  </div>
 </div>
 
-@if (reviewing(); as ra) {
-  <div class="modal-backdrop" (click)="closeReview()">
-    <div class="modal" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
-      <div class="modal-head">
-        <h2>Marcar como revisada</h2>
-        <button class="modal-close" (click)="closeReview()" aria-label="Cerrar"><mat-icon>close</mat-icon></button>
-      </div>
-      <div class="modal-body">
-        <p class="modal-intro"><strong>{{ ra.title }}</strong> · {{ ra.clientName }} · {{ ra.analysisDate | date: 'dd/MM/yyyy' }}</p>
-        <div class="field">
-          <label for="review-note">Nota interna (opcional)</label>
-          <textarea id="review-note" rows="4" maxlength="2000" placeholder="Solo visible para ti..."
-                    [ngModel]="reviewNote()" (ngModelChange)="reviewNote.set($event)"></textarea>
-          <span class="hint">El cliente no ve esta nota.</span>
+<div class="content" [class.has-detail]="selectedId() !== null">
+  <div class="lay">
+    <!-- List -->
+    <section class="list" aria-label="Lista de analíticas">
+      <div class="lcard">
+        <div class="lsearch">
+          <label class="search">
+            <mat-icon aria-hidden="true">search</mat-icon>
+            <input #searchInput type="search" placeholder="Buscar cliente o título…" aria-label="Buscar por cliente o título"
+                   autocomplete="off" [value]="query()" (input)="query.set($any($event.target).value)" />
+            @if (query()) {
+              <button type="button" class="clear" (click)="clearSearch()" aria-label="Borrar la búsqueda"><mat-icon>close</mat-icon></button>
+            }
+          </label>
+        </div>
+
+        <div class="lscroll">
+          @if (loading()) {
+            @for (i of [1, 2, 3, 4]; track i) {
+              <div class="sk-row"><span class="skeleton sk-ic"></span><span class="sk-tx"><span class="skeleton"></span><span class="skeleton short"></span></span></div>
+            }
+          } @else if (loadError()) {
+            <div class="lpad">
+              <div class="alert error"><mat-icon>error</mat-icon><span>{{ loadError() }}</span></div>
+              <button type="button" class="btn btn-outline btn-sm" (click)="load()"><mat-icon>refresh</mat-icon> Reintentar</button>
+            </div>
+          } @else if (analyses().length === 0) {
+            <div class="empty">
+              <mat-icon>biotech</mat-icon>
+              <p><strong>Aún no hay analíticas</strong></p>
+              <p class="tip">Cuando un cliente suba un PDF desde «Analíticas» en su app, te llegará aquí para revisarlo.</p>
+            </div>
+          } @else if (shownCount() === 0 && query()) {
+            <div class="empty">
+              <mat-icon>search_off</mat-icon>
+              <p>Ninguna analítica coincide con «{{ query() }}».</p>
+              <button type="button" class="btn btn-outline btn-sm" (click)="clearSearch()">Borrar la búsqueda</button>
+            </div>
+          } @else if (shownCount() === 0) {
+            <div class="empty">
+              <mat-icon>inventory_2</mat-icon>
+              <p>{{ filter() === 'REVIEWED' ? 'Todavía no has revisado ninguna analítica.' : 'No hay analíticas en este apartado.' }}</p>
+            </div>
+          } @else {
+            @for (g of groups(); track g.id) {
+              @if (g.id === 'pending' && filter() === 'UPLOADED' && !g.items.length && !query()) {
+                <div class="allclear">
+                  <mat-icon aria-hidden="true">task_alt</mat-icon>
+                  <div><b>No tienes analíticas pendientes</b><span>Cuando un cliente suba una, aparecerá aquí.</span></div>
+                </div>
+              }
+              @if (g.items.length) {
+                @if (g.title) {
+                  <h2 class="grp" [id]="'grp-' + g.id">{{ g.title }}</h2>
+                }
+                <ul class="rows" [attr.aria-labelledby]="g.title ? 'grp-' + g.id : null" [attr.aria-label]="g.title ? null : (g.reviewed ? 'Revisadas' : 'Pendientes de revisar')">
+                  @for (a of g.items; track a.id) {
+                    <li class="an" [class.on]="selectedId() === a.id" [class.done]="a.status === 'REVIEWED'">
+                      <span class="pdf" aria-hidden="true"><mat-icon>picture_as_pdf</mat-icon></span>
+                      <div class="t">
+                        <button type="button" class="an-open" [id]="'an-' + a.id" (click)="select(a.id)"
+                                [attr.aria-current]="selectedId() === a.id ? 'true' : null">{{ a.title }}</button>
+                        <div class="m">
+                          {{ a.clientName || ('Cliente #' + a.clientId) }} · {{ day(a.analysisDate) }}@if (a.status !== 'REVIEWED' && a.fileSize) { · {{ fileSize(a.fileSize) }} }
+                        </div>
+                        @if (a.status === 'REVIEWED') {
+                          <div class="c note">{{ a.trainerInternalNote ? 'Nota: ' + a.trainerInternalNote : 'Sin nota' }}</div>
+                        } @else {
+                          <div class="c">{{ a.clientComment ? '"' + a.clientComment + '"' : 'Sin comentario' }}</div>
+                        }
+                      </div>
+                      @if (a.status === 'REVIEWED') {
+                        <mat-icon class="ok" aria-hidden="false" aria-label="Revisada">check_circle</mat-icon>
+                      } @else {
+                        <span class="pill new">Nueva</span>
+                      }
+                    </li>
+                  }
+                </ul>
+              }
+            }
+            @if (filter() === 'UPLOADED' && !query() && reviewed().length > groups()[1].items.length) {
+              <button type="button" class="more-link" (click)="setFilter('REVIEWED')">
+                Ver todas las revisadas ({{ reviewed().length }}) <mat-icon aria-hidden="true">chevron_right</mat-icon>
+              </button>
+            }
+          }
         </div>
       </div>
-      <div class="modal-foot">
-        <button class="btn btn-outline" (click)="closeReview()">Cancelar</button>
-        <button class="btn btn-primary" [disabled]="savingReview()" (click)="submitReview()">
-          {{ savingReview() ? 'Guardando...' : 'Confirmar revisión' }}
-        </button>
+    </section>
+
+    <!-- Analysis: PDF + review panel -->
+    <div class="detail">
+      <div class="dgrid">
+        @if (selected(); as s) {
+          <header class="dtop">
+            <button type="button" class="icon-btn back" (click)="close()" aria-label="Volver a la lista"><mat-icon>arrow_back</mat-icon></button>
+            <div class="dtop-t">
+              <h2 id="an-detail-title" tabindex="-1">{{ s.title }}</h2>
+              <span>
+                {{ s.clientName || ('Cliente #' + s.clientId) }} ·
+                @if (s.status === 'REVIEWED') { <b class="st ok-t">Revisada</b> } @else { <b class="st new-t">Pendiente</b> }
+              </span>
+            </div>
+          </header>
+
+          <!-- PDF inside the page -->
+          <section class="viewer" aria-label="Documento PDF">
+            <div class="vbar">
+              <mat-icon aria-hidden="true">picture_as_pdf</mat-icon>
+              <b class="fname" [title]="s.originalFileName || s.title">{{ s.originalFileName || s.title }}</b>
+              @if (pdf()?.pages; as n) { <span class="pages">{{ n }} {{ n === 1 ? 'pág.' : 'págs.' }}</span> }
+              <span class="vtools">
+                @if (canEmbed) {
+                  <button type="button" class="vbtn" (click)="zoomOut()" [disabled]="!pdf() || zoom() === 50" aria-label="Alejar"><mat-icon>zoom_out</mat-icon></button>
+                  <button type="button" class="vzoom" (click)="toggleFit()" [disabled]="!pdf()"
+                          [attr.aria-label]="zoom() ? 'Zoom ' + zoom() + ' %. Ajustar al ancho' : 'Ajustado al ancho. Ver al 100 %'">
+                    {{ zoom() ? zoom() + ' %' : 'Ajustado' }}
+                  </button>
+                  <button type="button" class="vbtn" (click)="zoomIn()" [disabled]="!pdf() || zoom() === maxZoom" aria-label="Acercar"><mat-icon>zoom_in</mat-icon></button>
+                }
+                <button type="button" class="vbtn" (click)="openInTab()" [disabled]="!pdf()" aria-label="Abrir en otra pestaña"><mat-icon>open_in_new</mat-icon></button>
+                <button type="button" class="vbtn" (click)="download(s)" [disabled]="busyId() === s.id" aria-label="Descargar el PDF"><mat-icon>download</mat-icon></button>
+              </span>
+            </div>
+            <div class="vbody" #viewerBody>
+              @if (pdfLoading()) {
+                <div class="vmsg" role="status"><span class="spin" aria-hidden="true"></span>Cargando el PDF…</div>
+              } @else if (pdfError()) {
+                <div class="vmsg" role="alert">
+                  <mat-icon aria-hidden="true">error_outline</mat-icon>
+                  <p>{{ pdfError() }}</p>
+                  <button type="button" class="btn btn-sm vmsg-btn" (click)="retryPdf()"><mat-icon>refresh</mat-icon> Reintentar</button>
+                </div>
+              } @else if (!canEmbed) {
+                <div class="vmsg">
+                  <mat-icon aria-hidden="true">picture_as_pdf</mat-icon>
+                  <p>Este navegador no enseña PDF dentro de la página.</p>
+                  <button type="button" class="btn btn-sm vmsg-btn" (click)="openInTab()" [disabled]="!pdf()"><mat-icon>visibility</mat-icon> Ver PDF</button>
+                </div>
+              } @else {
+                @for (f of frame(); track f.key) {
+                  <iframe class="vframe" [src]="f.src" [title]="'PDF: ' + s.title"></iframe>
+                }
+              }
+            </div>
+          </section>
+
+          <!-- Review panel -->
+          <section class="review" aria-labelledby="an-detail-title">
+            <div class="rbody">
+              <div class="who">
+                <span class="avatar" aria-hidden="true">{{ initials(s.clientName) }}</span>
+                <div class="who-t">
+                  <b>{{ s.clientName || ('Cliente #' + s.clientId) }}</b>
+                  <span>{{ s.clientPlanName || 'Sin plan activo' }}</span>
+                </div>
+                <a class="icon-link" [routerLink]="['/trainer/clients', s.clientId]"
+                   [attr.aria-label]="'Abrir la ficha de ' + (s.clientName || 'este cliente')" title="Abrir su ficha"><mat-icon>open_in_new</mat-icon></a>
+              </div>
+
+              <!-- Phones: the PDF opens in its own tab -->
+              <div class="doc-mini">
+                <span class="pdf" aria-hidden="true"><mat-icon>picture_as_pdf</mat-icon></span>
+                <div class="dm-t">
+                  <b>{{ s.originalFileName || s.title }}</b>
+                  <span>{{ fileSize(s.fileSize) }}@if (pdf()?.pages; as n) { · {{ n }} {{ n === 1 ? 'página' : 'páginas' }} }</span>
+                </div>
+                <div class="dm-actions">
+                  @if (pdfError()) {
+                    <button type="button" class="btn btn-outline" (click)="retryPdf()"><mat-icon>refresh</mat-icon> Reintentar</button>
+                  } @else {
+                    <button type="button" class="btn btn-outline" (click)="openInTab()" [disabled]="!pdf()">
+                      <mat-icon>visibility</mat-icon> {{ pdfLoading() ? 'Cargando…' : 'Ver PDF' }}
+                    </button>
+                  }
+                  <button type="button" class="btn btn-outline" (click)="download(s)" [disabled]="busyId() === s.id"><mat-icon>download</mat-icon> Descargar</button>
+                </div>
+              </div>
+
+              <dl class="facts">
+                <div class="mrow"><dt>Fecha analítica</dt><dd>{{ fullDay(s.analysisDate) }}</dd></div>
+                <div class="mrow"><dt>Subida</dt><dd>{{ stamp(s.uploadedAt) }}</dd></div>
+                @if (s.status === 'REVIEWED' && s.reviewedAt) {
+                  <div class="mrow"><dt>Revisada</dt><dd class="done-d"><mat-icon aria-hidden="true">check_circle</mat-icon>{{ stamp(s.reviewedAt) }}</dd></div>
+                }
+                <div class="mrow">
+                  <dt>Anteriores</dt>
+                  <dd>
+                    @if (previous().length) {
+                      <button type="button" class="prev-btn" (click)="showPrevious.set(!showPrevious())"
+                              [attr.aria-expanded]="showPrevious()" aria-controls="an-prev"
+                              [attr.aria-label]="previous().length + (previous().length === 1 ? ' analítica anterior' : ' analíticas anteriores') + ', la última del ' + fullDay(previous()[0].analysisDate)">
+                        {{ previous().length }} · {{ day(previous()[0].analysisDate) }}
+                        <mat-icon aria-hidden="true">{{ showPrevious() ? 'expand_less' : 'expand_more' }}</mat-icon>
+                      </button>
+                    } @else {
+                      <span class="none">Ninguna</span>
+                    }
+                  </dd>
+                </div>
+              </dl>
+              @if (showPrevious() && previous().length) {
+                <ul class="prev" id="an-prev" aria-label="Analíticas anteriores">
+                  @for (p of previous(); track p.id) {
+                    <li>
+                      <button type="button" (click)="select(p.id)">
+                        <mat-icon aria-hidden="true">picture_as_pdf</mat-icon>
+                        <span class="pv-t">
+                          <b>{{ p.title }}</b>
+                          <small>{{ fullDay(p.analysisDate) }} · {{ p.trainerInternalNote ? 'Nota: ' + p.trainerInternalNote : (p.status === 'REVIEWED' ? 'Sin nota' : 'Sin revisar') }}</small>
+                        </span>
+                      </button>
+                    </li>
+                  }
+                </ul>
+              }
+
+              @if (s.clientComment) {
+                <div class="comment"><b>Comentario de {{ firstName() }}</b><p>"{{ s.clientComment }}"</p></div>
+              } @else {
+                <p class="no-comment">{{ firstName() }} no ha dejado ningún comentario.</p>
+              }
+
+              <div class="note">
+                <label for="an-note">Nota interna <span>({{ firstName() }} no la ve)</span></label>
+                <textarea id="an-note" maxlength="2000" [value]="noteText()" (input)="onNoteInput($any($event.target).value)" (blur)="flushNote()"
+                          placeholder="Qué ves y qué le vas a recomendar…" aria-describedby="an-note-state"></textarea>
+                <div class="note-state" id="an-note-state" [class.err]="noteState() === 'error'">
+                  <span aria-live="polite">
+                    @switch (noteState()) {
+                      @case ('saving') { Guardando… }
+                      @case ('saved') { <mat-icon aria-hidden="true">check</mat-icon> Nota guardada }
+                      @case ('dirty') { Sin guardar todavía }
+                      @case ('error') { {{ noteError() }} }
+                      @default { Se guarda sola mientras escribes }
+                    }
+                  </span>
+                  @if (noteState() === 'error') {
+                    <button type="button" class="link-btn" (click)="flushNote()">Reintentar</button>
+                  } @else if (noteText().length > 1800) {
+                    <span class="count">{{ noteText().length }} / 2000</span>
+                  }
+                </div>
+              </div>
+            </div>
+
+            <div class="actions">
+              <a class="btn btn-outline" routerLink="/trainer/messages" [queryParams]="{ clientId: s.clientId }"
+                 [attr.aria-label]="'Responder a ' + firstName() + ' por chat'">
+                <mat-icon>chat_bubble</mat-icon><span class="long">Responder por chat</span><span class="short">Chat</span>
+              </a>
+              @if (s.status !== 'REVIEWED') {
+                <button type="button" class="btn btn-primary" [disabled]="reviewing()" (click)="reviewAndNext()"
+                        [attr.aria-label]="pendingCount() > 1 ? 'Marcar revisada y pasar a la siguiente' : 'Marcar revisada'">
+                  <mat-icon>check_circle</mat-icon>
+                  @if (reviewing()) {
+                    Guardando…
+                  } @else if (pendingCount() > 1) {
+                    <span class="long">Marcar revisada y siguiente</span><span class="short">Revisada y siguiente</span>
+                  } @else {
+                    Marcar revisada
+                  }
+                </button>
+              } @else if (nextPending(); as next) {
+                <button type="button" class="btn btn-primary" (click)="goToNextPending()" [attr.aria-label]="'Siguiente pendiente: ' + next.title">
+                  <mat-icon>arrow_forward</mat-icon><span class="long">Siguiente pendiente</span><span class="short">Siguiente</span>
+                </button>
+              }
+            </div>
+          </section>
+        } @else if (!loading() && analyses().length) {
+          <div class="placeholder">
+            <mat-icon aria-hidden="true">picture_as_pdf</mat-icon>
+            <p>Elige una analítica de la lista para verla aquí.</p>
+          </div>
+        } @else if (loading()) {
+          <div class="placeholder"><span class="skeleton ph-sk"></span></div>
+        }
       </div>
     </div>
   </div>
-}
+</div>

@@ -64,12 +64,21 @@ export const drafts = {
 
 /**
  * Saves a reactive form as a draft on every change the user makes (not while it is being filled from
- * the server: only once the form is dirty). `name()` null = don't save right now.
+ * the server: only once the form is dirty). `name()` null = don't save right now. `onSaved` gets the
+ * time of each save (e.g. "Borrador guardado hace 5 s").
  */
-export function autosaveForm(form: AbstractControl, name: () => string | null, destroyRef: DestroyRef): void {
+export function autosaveForm(
+  form: AbstractControl,
+  name: () => string | null,
+  destroyRef: DestroyRef,
+  onSaved?: (at: number) => void,
+): void {
   const save = () => {
     const n = name();
-    if (n && form.dirty) drafts.save(n, form.getRawValue());
+    if (n && form.dirty) {
+      drafts.save(n, form.getRawValue());
+      onSaved?.(Date.now());
+    }
   };
   const sub = form.valueChanges.pipe(debounceTime(300)).subscribe(save);
   // Leaving the app (home button, switching apps): save right away, the debounce might not run.

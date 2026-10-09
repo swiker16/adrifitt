@@ -64,6 +64,19 @@ public class Testimonial {
     @Column(name = "reviewed_at")
     private Instant reviewedAt;
 
+    /**
+     * Order on the landing chosen by the trainer (1, 2, 3…). 0 = never ordered: those go first, newest
+     * first, until the trainer places them.
+     */
+    @Column(name = "display_order", nullable = false)
+    @Builder.Default
+    private int displayOrder = 0;
+
+    /** Featured: the first one on the landing. Only one per space, and only while it is visible. */
+    @Column(nullable = false)
+    @Builder.Default
+    private boolean pinned = false;
+
     @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;

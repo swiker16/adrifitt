@@ -40,6 +40,9 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -217,7 +220,18 @@ public class LeadService {
     public List<LeadSummary> findAll(LeadStatus status) {
         List<Lead> leads = status == null ? repository.findAllByOrderByCreatedAtDesc()
                 : repository.findByStatusOrderByCreatedAtDesc(status);
-        return leads.stream().map(this::toSummary).toList();
+        Map<Long, String> names = planNames(leads);
+        // Many requests come without a plan: no lookup with a null key (Map.of() does not allow it).
+        return leads.stream().map(l -> toSummary(l, l.getPreferredPlanId() == null ? null : names.get(l.getPreferredPlanId()))).toList();
+    }
+
+    /** Names of the plans the leads are interested in, in one query (not one per lead). */
+    private Map<Long, String> planNames(List<Lead> leads) {
+        List<Long> ids = leads.stream().map(Lead::getPreferredPlanId).filter(Objects::nonNull).distinct().toList();
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        return planRepository.findAllById(ids).stream().collect(Collectors.toMap(Plan::getId, Plan::getName));
     }
 
     public LeadDetail findById(Long id) {
@@ -423,10 +437,19 @@ public class LeadService {
     }
 
     private LeadSummary toSummary(Lead l) {
+        return toSummary(l, planName(l.getPreferredPlanId()));
+    }
+
+    private LeadSummary toSummary(Lead l, String planName) {
         Questionnaire q = questionnaires.read(l.getQuestionnaireJson());
         return new LeadSummary(l.getId(), l.getFirstName(), l.getLastName(), l.getEmail(), l.getPhone(), l.getObjective(),
-                l.getPreferredPlanId(), planName(l.getPreferredPlanId()), l.getStatus(), l.getCreatedAt(),
-                l.getQuestionnaireSentAt(), l.getQuestionnaireCompletedAt(), l.getDecidedAt(), l.getClientId(), questionnaires.healthFlag(q));
+                l.getPreferredPlanId(), planName, l.getStatus(), l.getCreatedAt(),
+                l.getQuestionnaireSentAt(), l.getQuestionnaireCompletedAt(), l.getDecidedAt(), l.getClientId(), questionnaires.healthFlag(q),
+                l.getQuestionnaireExpiresAt(), questionnaireExpired(l));
+    }
+
+    private boolean questionnaireExpired(Lead l) {
+        return l.getStatus() == LeadStatus.QUESTIONNAIRE_SENT && isExpired(l);
     }
 
     private LeadDetail toDetail(Lead l) {
@@ -435,7 +458,7 @@ public class LeadService {
             pending = clientRepository.findById(l.getClientId()).map(c -> activation.isPending(c.getUserId())).orElse(false);
         }
         return new LeadDetail(toSummary(l), viewOf(l), l.getSex(), l.getQuestionnaireTemplate(), suggestedTemplate(l),
-                l.getStatus() == LeadStatus.QUESTIONNAIRE_SENT && isExpired(l), l.getQuestionnaireExpiresAt(),
+                questionnaireExpired(l), l.getQuestionnaireExpiresAt(),
                 l.getTrainerNote(), l.getDecisionMessage(), pending);
     }
 

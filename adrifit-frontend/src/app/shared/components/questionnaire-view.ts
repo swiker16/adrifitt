@@ -18,8 +18,8 @@ import { BILLING_PERIOD_LABEL } from '../models/plan.model';
         @if (q.planName) { <span class="badge orange">Plan {{ q.planName }}@if (q.billingPeriod) { · {{ periodLabel[q.billingPeriod].toLowerCase() }} }</span> }
       </div>
 
-      @if (healthItems().length) {
-        <div class="alert warn health">
+      @if (showHealth() && healthItems().length) {
+        <div class="alert error health">
           <mat-icon>warning</mat-icon>
           <div>
             <strong>Atención a la salud</strong>
@@ -51,7 +51,7 @@ import { BILLING_PERIOD_LABEL } from '../models/plan.model';
         }
       </div>
 
-      @if (q.photos.length) {
+      @if (showPhotos() && q.photos.length) {
         <section class="photos-sec">
           <h4><mat-icon>photo_camera</mat-icon> Fotos del cuestionario</h4>
           <div class="photos">
@@ -78,13 +78,17 @@ import { BILLING_PERIOD_LABEL } from '../models/plan.model';
     dl.qa dt:first-child { margin-top: 0; }
     dt { color: var(--text-subtle); }
     dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line; color: var(--text); }
-    dd.flag { color: var(--warning-fg); font-weight: 600; }
+    dd.flag { color: var(--danger-fg); font-weight: 600; }
     .photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; }
     :host ::ng-deep .qv-photo { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 10px; display: block; }
   `,
 })
 export class QuestionnaireView {
   readonly q = input<QView | null>(null);
+  /** The health warning on top (off when the page already shows it). */
+  readonly showHealth = input(true);
+  /** The questionnaire photos at the end (off when the page already shows them). */
+  readonly showPhotos = input(true);
   readonly periodLabel = BILLING_PERIOD_LABEL;
 
   /** Answers to health questions that are not "no / nada". */

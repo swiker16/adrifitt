@@ -1,127 +1,314 @@
 <div class="topbar">
-  <div>
-    <div class="page-title">Vídeos de técnica</div>
-    <div class="subtitle">Corrige la ejecución de tus clientes y envíales vídeos de ejemplo.</div>
+  <div class="head-t">
+    <nav class="lib-tabs" aria-label="Vídeos y cuestionarios">
+      @for (t of tabs; track t.link) {
+        <a [routerLink]="t.link" routerLinkActive="on" ariaCurrentWhenActive="page">{{ t.label }}</a>
+      }
+    </nav>
+    <h1 class="page-title">Vídeos de técnica</h1>
+    <div class="subtitle">
+      @if (loading()) { Cargando tus vídeos… } @else if (!loadError()) { {{ summary() }} }
+    </div>
   </div>
   <div class="topbar-actions">
-    <button type="button" class="btn btn-primary" (click)="showUpload.set(true)">
+    <button type="button" class="btn btn-primary send-btn" (click)="upload.set({ clientId: clientFilter(), exercise: null })">
       <mat-icon>video_call</mat-icon> Enviar vídeo a un cliente
     </button>
   </div>
 </div>
 
-<div class="content">
-  <div class="filters">
-    <div class="segmented" role="tablist" aria-label="Filtrar vídeos">
-      <button type="button" role="tab" [attr.aria-selected]="filter() === 'PENDING'" [class.active]="filter() === 'PENDING'" (click)="filter.set('PENDING')">
-        Por corregir ({{ pendingCount() }})
-      </button>
-      <button type="button" role="tab" [attr.aria-selected]="filter() === 'ALL'" [class.active]="filter() === 'ALL'" (click)="filter.set('ALL')">Todos</button>
-    </div>
-    <div class="field client-filter">
-      <label for="tv-client" class="sr-only">Cliente</label>
-      <select id="tv-client" [ngModel]="clientFilter()" (ngModelChange)="setClientFilter($event)">
-        <option [ngValue]="null">Todos los clientes</option>
-        @for (c of clients(); track c.id) { <option [ngValue]="c.id">{{ c.name }}</option> }
-      </select>
-    </div>
-  </div>
+<div class="content" [class.has-detail]="detailOpen()">
+  <div class="lay">
+    <!-- ── Queue ─────────────────────────────────────────────────────────── -->
+    <section class="queue" aria-label="Bandeja de vídeos">
+      <div class="card q">
+        <div class="chips" role="group" aria-label="Qué vídeos ver">
+          <button type="button" class="chip" [class.on]="filter() === 'PENDING'" [attr.aria-pressed]="filter() === 'PENDING'" (click)="setFilter('PENDING')">
+            Por corregir <b>{{ pending().length }}</b>
+          </button>
+          <button type="button" class="chip" [class.on]="filter() === 'DONE'" [attr.aria-pressed]="filter() === 'DONE'" (click)="setFilter('DONE')">
+            Corregidos <b>{{ done().length }}</b>
+          </button>
+          <button type="button" class="chip" [class.on]="filter() === 'MINE'" [attr.aria-pressed]="filter() === 'MINE'" (click)="setFilter('MINE')">
+            Tuyos <b>{{ mine().length }}</b>
+          </button>
+        </div>
+        <div class="who-filter">
+          <label class="sel">
+            <mat-icon aria-hidden="true">person_search</mat-icon>
+            <span class="sr-only">Cliente</span>
+            <select [ngModel]="clientFilter()" (ngModelChange)="setClientFilter($event)">
+              <option [ngValue]="null">Todos los clientes</option>
+              @for (c of clients(); track c.id) { <option [ngValue]="c.id">{{ c.name }}</option> }
+            </select>
+            <mat-icon class="chev" aria-hidden="true">expand_more</mat-icon>
+          </label>
+        </div>
 
-  @if (loading()) {
-    <div class="video-grid" aria-busy="true" aria-label="Cargando vídeos">
-      @for (i of [1, 2, 3]; track i) { <div class="skeleton sk-video"></div> }
-    </div>
-  } @else if (loadError()) {
-    <div class="alert error"><mat-icon>error</mat-icon><span>{{ loadError() }}</span></div>
-    <button type="button" class="btn btn-outline" (click)="load()">Reintentar</button>
-  } @else if (visible().length === 0) {
-    <div class="panel">
-      <div class="empty">
-        <mat-icon>{{ filter() === 'PENDING' ? 'task_alt' : 'videocam' }}</mat-icon>
-        @if (filter() === 'PENDING') {
-          <p><strong>¡Todo corregido!</strong></p>
-          <p class="tip">Cuando un cliente te envíe un vídeo de su técnica aparecerá aquí y te llegará una notificación.</p>
+        @if (loading()) {
+          <div aria-busy="true" aria-label="Cargando vídeos">
+            @for (i of [1, 2, 3]; track i) {
+              <div class="sk-row"><span class="skeleton sk-th"></span><span class="sk-tx"><span class="skeleton"></span><span class="skeleton short"></span></span></div>
+            }
+          </div>
+        } @else if (loadError()) {
+          <div class="lpad">
+            <div class="alert error"><mat-icon>error</mat-icon><span>{{ loadError() }}</span></div>
+            <button type="button" class="btn btn-outline btn-sm" (click)="load()"><mat-icon>refresh</mat-icon> Reintentar</button>
+          </div>
         } @else {
-          <p>Todavía no hay vídeos{{ clientFilter() ? ' de este cliente' : '' }}.</p>
-          <p class="tip">Envía un vídeo de ejemplo para que tus clientes vean cómo se hace cada ejercicio.</p>
-          <button type="button" class="btn btn-primary" (click)="showUpload.set(true)"><mat-icon>video_call</mat-icon> Enviar vídeo</button>
+          @for (g of groups(); track g.id) {
+            @if (g.id === 'pending' && !g.items.length) {
+              <div class="allclear" role="status">
+                <mat-icon aria-hidden="true">task_alt</mat-icon>
+                <div>
+                  <b>¡Todo corregido!</b>
+                  <span>Cuando {{ clientFilter() ? 'este cliente' : 'un cliente' }} te envíe un vídeo de su técnica aparecerá aquí y te llegará una notificación.</span>
+                </div>
+              </div>
+            } @else if (g.items.length) {
+              <h2 class="gh" [id]="'vg-' + g.id">{{ g.title }}</h2>
+              <ul class="rows" [attr.aria-labelledby]="'vg-' + g.id">
+                @for (v of g.items; track v.id) {
+                  <li class="qi" [class.on]="selectedId() === v.id && (wide() || open())" [class.dim]="g.dim">
+                    <span class="th" aria-hidden="true">
+                      <mat-icon>{{ v.reviewedAt ? 'check' : 'play_arrow' }}</mat-icon>
+                      @if (v.durationSeconds) { <i>{{ duration(v.durationSeconds) }}</i> }
+                    </span>
+                    <span class="qt">
+                      <button type="button" class="q-open" (click)="select(v)" [attr.aria-current]="selectedId() === v.id && (wide() || open()) ? 'true' : null">{{ v.exerciseName }}</button>
+                      <small>{{ sub(v) }}</small>
+                      @if (isPending(v)) {
+                        @let w = wait(v);
+                        <span [class]="'w t-' + w.tone">{{ w.text }}</span>
+                      } @else if (v.source === 'CLIENT') {
+                        <span class="w" [class.t-success]="!v.unseen" [class.t-subtle]="v.unseen">{{ v.unseen ? 'Sin ver todavía' : 'Visto por ' + firstName(v.clientName) }}</span>
+                      } @else {
+                        <span class="w" [class.t-success]="!v.unseen" [class.t-subtle]="v.unseen">{{ v.unseen ? 'Sin ver todavía' : 'Visto' }}</span>
+                      }
+                    </span>
+                    @if (hasDraft(v) && isPending(v)) { <mat-icon class="dr" aria-label="Con borrador">edit_note</mat-icon> }
+                  </li>
+                }
+              </ul>
+            } @else if (g.id !== 'recent') {
+              <div class="empty">
+                <mat-icon>{{ filter() === 'MINE' ? 'video_library' : 'videocam' }}</mat-icon>
+                @if (filter() === 'MINE') {
+                  <p>Aún no has enviado vídeos de ejemplo{{ clientFilter() ? ' a este cliente' : '' }}.</p>
+                  <button type="button" class="btn btn-primary btn-sm" (click)="upload.set({ clientId: clientFilter(), exercise: null })"><mat-icon>video_call</mat-icon> Enviar vídeo</button>
+                } @else {
+                  <p>Todavía no has corregido ningún vídeo{{ clientFilter() ? ' de este cliente' : '' }}.</p>
+                }
+              </div>
+            }
+          }
         }
       </div>
-    </div>
-  } @else {
-    <div class="video-grid">
-      @for (v of visible(); track v.id) {
-        <article class="video-card" [class.new]="isPending(v)">
-          <div class="head">
-            <div class="titles">
-              <h3>{{ v.exerciseName }}</h3>
-              <div class="meta">
-                <a [routerLink]="['/trainer/clients', v.clientId]" class="client-link">{{ v.clientName }}</a>
-                · {{ v.createdAt | date: "d MMM, HH:mm" }}
+    </section>
+
+    <!-- ── One video at a time ──────────────────────────────────────────── -->
+    <section class="side" aria-label="Vídeo abierto">
+      @if (shown(); as v) {
+        @if (!wide()) {
+          <button type="button" class="btn btn-light back" (click)="back()"><mat-icon>arrow_back</mat-icon> Volver a la bandeja</button>
+        }
+        <article class="card rv" [attr.aria-labelledby]="'rv-title-' + v.id">
+          @for (id of [v.id]; track id) {
+            <app-review-player class="player" [videoId]="v.id" [label]="v.exerciseName" [duration]="v.durationSeconds" [position]="position()" />
+          }
+
+          <div class="info">
+            <div class="rhead">
+              <span [class]="'avatar a-' + tone(v)" aria-hidden="true">{{ initials(v.clientName) }}</span>
+              <div class="rh-t">
+                <h2 [id]="'rv-title-' + v.id">{{ v.exerciseName }}</h2>
+                <div class="rh-s">
+                  <a [routerLink]="['/trainer/clients', v.clientId]" class="client-link">{{ v.clientName }}</a>
+                  · {{ v.source === 'TRAINER' ? 'enviado por ti' : 'enviado' }} {{ relDateTime(v.createdAt, now()) }}
+                </div>
               </div>
-            </div>
-            <div class="badges">
               @if (v.source === 'TRAINER') {
-                <span class="badge blue">Enviado por ti</span>
+                <span class="pill p-info">Enviado por ti</span>
               } @else if (v.reviewedAt) {
-                <span class="badge green">Corregido</span>
+                <span class="pill p-success">Corregido</span>
               } @else {
-                <span class="badge orange">Por corregir</span>
+                <span class="pill p-warning">Por corregir</span>
               }
             </div>
-          </div>
 
-          <app-video-player [videoId]="v.id" [label]="v.exerciseName" [duration]="v.durationSeconds" />
-
-          @if (v.note) {
-            <p class="note"><strong>{{ v.source === 'TRAINER' ? 'Tu nota:' : 'Nota del cliente:' }}</strong> {{ v.note }}</p>
-          }
-
-          @if (v.source === 'CLIENT') {
-            @if (v.reviewedAt && editing() !== v.id) {
-              <div class="feedback">
-                <mat-icon>sports</mat-icon>
-                <div><strong>Tu corrección</strong><p>{{ v.feedback }}</p></div>
-              </div>
-            } @else {
-              <div class="field">
-                <label [for]="'fb-' + v.id">Corrección</label>
-                <textarea [id]="'fb-' + v.id" rows="3" maxlength="2000" [ngModel]="draft(v)" (ngModelChange)="setDraft(v, $event)"
-                          placeholder="p. ej. Buena profundidad. Mantén el pecho arriba y empuja con el talón."></textarea>
+            @if (v.note) {
+              <div class="note">
+                <span class="nl">{{ v.source === 'TRAINER' ? 'Tu nota' : 'Nota de ' + firstName(v.clientName) }}</span>
+                «{{ v.note }}»
               </div>
             }
-          }
 
-          <div class="actions">
-            <button type="button" class="btn btn-light btn-sm" (click)="remove(v)" [attr.aria-label]="'Eliminar vídeo de ' + v.exerciseName">
-              <mat-icon>delete</mat-icon>
-            </button>
+            @if (context(); as c) {
+              <dl class="ctx" aria-label="Contexto del ejercicio">
+                <div>
+                  <dt>Última sesión</dt>
+                  <dd>
+                    @if (c.state === 'loading') { <span class="skeleton sk-v"></span> }
+                    @else if (c.state === 'error') { <span class="na">No disponible</span> }
+                    @else if (c.last; as l) {
+                      <b class="nw" [title]="'Serie más pesada del ' + l.date">{{ kg(l.weightKg) }}{{ l.reps != null ? ' × ' + l.reps : '' }}</b>
+                      @if (l.rir != null) { <span class="rir">RIR {{ l.rir }}</span> }
+                    } @else { <span class="na">Sin registros</span> }
+                  </dd>
+                </div>
+                <div>
+                  <dt>1RM estimado</dt>
+                  <dd>
+                    @if (c.state === 'loading') { <span class="skeleton sk-v"></span> }
+                    @else if (c.state === 'ready' && c.oneRepMaxKg != null) { <b>{{ kg(Math.round(c.oneRepMaxKg)) }}</b> }
+                    @else { <span class="na">—</span> }
+                  </dd>
+                </div>
+                <div>
+                  <dt>Vídeos anteriores</dt>
+                  <dd>
+                    @if (c.previous) { <b>{{ c.previous }} de {{ v.exerciseName.toLowerCase() }}</b> } @else { <span class="na">Ninguno</span> }
+                  </dd>
+                </div>
+              </dl>
+            }
+
             @if (v.source === 'CLIENT') {
               @if (v.reviewedAt && editing() !== v.id) {
-                <button type="button" class="btn btn-outline btn-sm" (click)="startEdit(v)"><mat-icon>edit</mat-icon> Editar corrección</button>
+                <div class="fb">
+                  <div class="fb-h">
+                    <span><mat-icon aria-hidden="true">sports</mat-icon> Tu corrección · {{ relDay(v.reviewedAt, now()) }}</span>
+                    <span [class.t-success]="!v.unseen" class="seen">{{ v.unseen ? 'Sin ver todavía' : 'Vista por ' + firstName(v.clientName) }}</span>
+                  </div>
+                  <p>{{ v.feedback }}</p>
+                </div>
               } @else {
-                @if (editing() === v.id) {
-                  <button type="button" class="btn btn-outline btn-sm" (click)="editing.set(null)">Cancelar</button>
-                }
-                <button type="button" class="btn btn-primary btn-sm" (click)="saveFeedback(v)" [disabled]="!draft(v).trim() || savingId() === v.id">
-                  <mat-icon>send</mat-icon> {{ savingId() === v.id ? 'Enviando…' : 'Enviar corrección' }}
-                </button>
+                <div class="corr">
+                  <div class="corr-h">
+                    <label [for]="'fb-' + v.id">Tu corrección</label>
+                    @if (hasDraft(v)) { <span class="saved"><mat-icon aria-hidden="true">cloud_done</mat-icon> Borrador guardado</span> }
+                  </div>
+                  <textarea #area [id]="'fb-' + v.id" rows="4" maxlength="2000" [ngModel]="draft(v)" (ngModelChange)="setDraft(v, $event)"
+                            (keydown)="onKeydown($event, v)" [attr.aria-describedby]="'fb-hint-' + v.id"
+                            placeholder="p. ej. Buena profundidad. Empuja las rodillas hacia fuera y apoya bien el talón."></textarea>
+                  <span class="sr-only" [id]="'fb-hint-' + v.id">Ctrl + Intro para enviar. Las frases rápidas de debajo se añaden donde está el cursor.</span>
+
+                  <div class="tpl" role="group" aria-label="Frases rápidas">
+                    @for (p of phrases(); track p; let i = $index) {
+                      @if (editPhrases()) {
+                        <span class="ph edit">{{ p }}<button type="button" (click)="removePhrase(i)" [attr.aria-label]="'Quitar la frase «' + p + '»'"><mat-icon>close</mat-icon></button></span>
+                      } @else {
+                        <button type="button" class="ph" (click)="insertPhrase(v, p, area)" [attr.aria-label]="'Añadir «' + p + '»'">+ {{ p }}</button>
+                      }
+                    }
+                    <button type="button" class="ph-tune" (click)="editPhrases.set(!editPhrases())" [attr.aria-pressed]="editPhrases()"
+                            [attr.aria-label]="editPhrases() ? 'Terminar de editar las frases' : 'Editar las frases rápidas'" [title]="editPhrases() ? 'Listo' : 'Editar frases'">
+                      <mat-icon>{{ editPhrases() ? 'check' : 'tune' }}</mat-icon>
+                    </button>
+                  </div>
+                  @if (editPhrases()) {
+                    <form class="ph-add" (submit)="$event.preventDefault(); addPhrase(newPhrase)">
+                      <label class="sr-only" for="tv-new-phrase">Nueva frase rápida</label>
+                      <input #newPhrase id="tv-new-phrase" type="text" maxlength="120" placeholder="Nueva frase, p. ej. Codos pegados" autocomplete="off" />
+                      <button type="submit" class="btn btn-outline btn-sm">Añadir</button>
+                      <button type="button" class="link-btn" (click)="resetPhrases()">Restaurar</button>
+                    </form>
+                    <p class="ph-note">Se guardan en este dispositivo.</p>
+                  }
+                </div>
               }
             }
+
+            <div class="ft">
+              <button type="button" class="btn del" (click)="remove(v)" [attr.aria-label]="'Eliminar el vídeo de ' + v.exerciseName" title="Eliminar vídeo">
+                <mat-icon>delete</mat-icon>
+              </button>
+              @if (v.source === 'CLIENT') {
+                @if (v.reviewedAt && editing() !== v.id) {
+                  <button type="button" class="btn btn-outline" (click)="attach(v)" aria-label="Adjuntar vídeo de ejemplo"><mat-icon>video_library</mat-icon> <span class="long">Adjuntar vídeo de ejemplo</span><span class="short">Ejemplo</span></button>
+                  <span class="grow"></span>
+                  <button type="button" class="btn btn-outline" (click)="startEdit(v)" aria-label="Editar corrección"><mat-icon>edit</mat-icon> <span class="long">Editar corrección</span><span class="short">Editar</span></button>
+                } @else {
+                  <button type="button" class="btn btn-outline" (click)="attach(v)" aria-label="Adjuntar vídeo de ejemplo"><mat-icon>video_library</mat-icon> <span class="long">Adjuntar vídeo de ejemplo</span><span class="short">Ejemplo</span></button>
+                  <span class="grow"></span>
+                  @if (editing() === v.id) {
+                    <button type="button" class="btn btn-outline" (click)="cancelEdit(v)">Cancelar</button>
+                  }
+                  <button type="button" class="btn btn-primary send" (click)="saveFeedback(v)" [disabled]="!draft(v).trim() || savingId() === v.id"
+                          [title]="'Ctrl + Intro'">
+                    <mat-icon>send</mat-icon>
+                    @if (savingId() === v.id) { Enviando… }
+                    @else if (editing() === v.id) { Guardar }
+                    @else if (pending().length > 1) { <span class="long">Enviar y siguiente</span><span class="short">Enviar y sig.</span> }
+                    @else { Enviar }
+                  </button>
+                }
+              } @else {
+                <span class="grow"></span>
+                <button type="button" class="btn btn-outline" (click)="shareVideo(v)" aria-label="Enviar a otros clientes"><mat-icon>forward_to_inbox</mat-icon> <span class="long">Enviar a otros clientes</span><span class="short">Enviar a otros</span></button>
+              }
+            </div>
           </div>
         </article>
+      } @else if (wide() && !loading() && !loadError()) {
+        <div class="placeholder">
+          <mat-icon>{{ filter() === 'PENDING' ? 'task_alt' : 'videocam' }}</mat-icon>
+          <p><b>{{ filter() === 'PENDING' ? '¡Todo corregido!' : 'Nada que ver aquí' }}</b></p>
+          <p class="tip">{{ filter() === 'PENDING' ? 'No tienes vídeos esperando tu corrección.' : 'Elige otra pestaña o envía un vídeo de ejemplo.' }}</p>
+        </div>
       }
-    </div>
-  }
+
+      <!-- ── Your examples ─────────────────────────────────────────────── -->
+      @if (!loading() && !loadError() && (wide() || !detailOpen())) {
+        <section class="card lib" aria-labelledby="tv-lib">
+          <div class="lib-h">
+            <h3 id="tv-lib">Tus vídeos de ejemplo</h3>
+            @if (trainerCount() > 0) {
+              <button type="button" class="more" (click)="showAllMine()">Ver {{ trainerCount() === 1 ? 'el tuyo' : 'los ' + trainerCount() }} <mat-icon>arrow_forward</mat-icon></button>
+            }
+          </div>
+          @if (examples().length) {
+            <ul class="libg">
+              @for (g of examples().slice(0, 4); track g.key) {
+                <li>
+                  <button type="button" class="lv" (click)="shareGroup(g)" [attr.aria-label]="g.exerciseName + ', enviado a ' + g.clientIds.size + '. Enviar a más clientes'">
+                    <span class="th sm" aria-hidden="true"><mat-icon>play_arrow</mat-icon></span>
+                    <span class="lt"><b>{{ g.exerciseName }}</b><small>Enviado a {{ g.clientIds.size }}</small></span>
+                  </button>
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="lib-empty">Aún no has enviado ninguno. Graba cómo se hace un ejercicio y envíaselo a un cliente: luego podrás reenviarlo a otros sin volver a subirlo.</p>
+          }
+        </section>
+      }
+    </section>
+  </div>
 </div>
 
-@if (showUpload()) {
+@if (upload(); as u) {
   <app-video-upload-dialog
     mode="trainer"
     [clients]="clients()"
     [exercises]="exercises()"
-    [initialClientId]="clientFilter()"
-    (closed)="showUpload.set(false)"
+    [initialClientId]="u.clientId"
+    [initialExercise]="u.exercise"
+    (closed)="upload.set(null)"
     (uploaded)="onUploaded($event)"
+  />
+}
+
+@if (share(); as s) {
+  <app-video-share-dialog
+    [groups]="examples()"
+    [clients]="clients()"
+    [client]="s.kind === 'attach' ? s.client : null"
+    [exercise]="s.kind === 'attach' ? s.exercise : null"
+    [group]="s.kind === 'group' ? s.group : null"
+    (closed)="share.set(null)"
+    (uploadNew)="uploadInstead()"
+    (shared)="onShared($event)"
   />
 }
