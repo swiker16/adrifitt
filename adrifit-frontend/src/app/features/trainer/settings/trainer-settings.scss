@@ -1,5 +1,126 @@
 @use '../../settings';
 
+/* ═══ Trainer settings (screen 37): account card + 3 columns ═══════════════ */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.min0 { min-width: 0; }
+.grow { flex: 1; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-sm); min-width: 0; }
+
+/* Header */
+.head-t { min-width: 0; }
+.eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--text-subtle); }
+.topbar .page-title { font-size: 1.75rem; margin: 2px 0 0; }
+.topbar .subtitle { font-size: .875rem; margin-top: 2px; }
+.head-btn { min-height: 38px; padding: 0 15px; border-radius: 12px; font-size: 14px; gap: 7px; }
+.head-btn mat-icon { font-size: 18px; width: 18px; height: 18px; }
+
+/* First start: only the password */
+.first { max-width: 520px; display: grid; gap: 12px; }
+
+/* Section titles */
+.st { margin: 0; padding: 0 4px; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--text-subtle); }
+
+/* ── Account ─────────────────────────────────────────────────────────── */
+.acc { display: flex; align-items: center; gap: 14px; padding: 14px 18px; }
+.who { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.av {
+  width: 48px; height: 48px; border-radius: 16px; display: grid; place-items: center; flex-shrink: 0;
+  background: var(--brand-gradient); color: #fff; font-weight: 700; font-size: 16px;
+}
+.nm { font-weight: 700; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.em { font-size: 13px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sk-line { width: 160px; height: 14px; border-radius: 6px; margin-top: 3px; }
+.kv { display: flex; gap: 18px; margin: 0 0 0 auto; min-width: 0; }
+.kv > div { border-left: 1px solid var(--border); padding-left: 18px; min-width: 0; }
+.kv dt { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-subtle); }
+.kv dd { margin: 0; font-size: 13.5px; font-weight: 600; }
+.space { display: flex; gap: 5px; align-items: center; }
+.space .soft { font-weight: 500; color: var(--text-muted); }
+.dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+.dot.real { background: var(--success); }
+.dot.test { background: var(--warning); }
+
+/* ── Columns: 3 → 2 → 1, same order ──────────────────────────────────── */
+.content { container-type: inline-size; }
+.cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin-top: 14px; align-items: start; }
+.col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+@container (min-width: 620px) {
+  .cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* 2 columns: "App y dispositivo" goes below, full width, with its cards side by side */
+  .col.app { grid-column: 1 / -1; }
+  .col.app app-device-settings { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}
+@container (min-width: 960px) {
+  .cols { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .col.app { grid-column: auto; }
+  .col.app app-device-settings { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ── Bank card ───────────────────────────────────────────────────────── */
+.bk { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.bh { display: flex; gap: 10px; align-items: flex-start; }
+.bh h3 { margin: 0; font-size: 14.5px; }
+.bh p { margin: 1px 0 0; font-size: 12px; color: var(--text-muted); line-height: 1.35; }
+.ic { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; flex-shrink: 0; background: var(--brand-50); color: var(--brand); }
+.ic mat-icon { font-size: 19px; width: 19px; height: 19px; }
+.ic.soft { background: var(--ink-100); color: var(--text-muted); }
+.bk .alert { margin: 0; padding: 9px 12px; font-size: 12.5px; border-radius: 12px; }
+.bk .alert mat-icon { font-size: 18px; width: 18px; height: 18px; }
+.bk .field { gap: 4px; }
+.bk .field label { font-size: 11.5px; color: var(--text-muted); }
+.bk .field input { min-height: 40px; padding: 8px 11px; border-radius: 11px; font-size: 13px; box-shadow: none; border-color: var(--border); }
+.bk .field input[readonly] { background: var(--surface-2); color: var(--text-muted); }
+.bk .field .hint, .bk .field .err { font-size: 11.5px; }
+.iban { position: relative; }
+.iban input { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; letter-spacing: .01em; padding-right: 36px; }
+.iban.ok input { border-color: var(--success-border); }
+.chk { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: var(--success); font-size: 18px; width: 18px; height: 18px; pointer-events: none; }
+.client-view { border-radius: 14px; background: var(--ink-50); border: 1px dashed var(--border-strong); padding: 10px 12px; font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+.cv-t { font-size: 11px; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; color: var(--text-subtle); margin-bottom: 4px; }
+.mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; letter-spacing: .02em; display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
+.foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.state { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; min-width: 0; line-height: 1.35; }
+.state mat-icon { flex-shrink: 0; }
+.state mat-icon { font-size: 16px; width: 16px; height: 16px; }
+.state.ok { color: var(--success-fg); }
+.state.ok mat-icon { color: var(--success); }
+.state.pending { color: var(--warning-fg); }
+.save { min-height: 34px; padding: 0 12px; border-radius: 10px; font-size: 12.5px; gap: 6px; margin-left: auto; flex-shrink: 0; }
+.save mat-icon { font-size: 16px; width: 16px; height: 16px; }
+.sk-fields { display: grid; gap: 12px; }
+.sk-fields .skeleton { height: 56px; border-radius: 11px; }
+
+/* Food data link */
+.link-row { display: flex; align-items: center; gap: 10px; padding: 12px 16px; color: inherit; text-decoration: none; transition: border-color .2s, box-shadow .2s; }
+.link-row:hover { border-color: var(--border-strong); box-shadow: var(--shadow-md); }
+.lr-t { display: block; font-family: 'Sora', sans-serif; font-weight: 700; font-size: 13.5px; letter-spacing: -.02em; }
+.lr-s { display: block; font-size: 12px; color: var(--text-muted); }
+.link-row .chev { color: var(--text-subtle); flex-shrink: 0; }
+
+/* ── Narrower screens ─────────────────────────────────────────────────── */
+@media (max-width: 1100px) {
+  .acc { flex-wrap: wrap; }
+  .kv {
+    margin-left: 0; width: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px;
+    padding-top: 12px; border-top: 1px solid var(--border);
+  }
+  .kv > div { border-left: 0; padding-left: 0; }
+}
+@media (max-width: 640px) {
+  /* Only the icon next to the title: the subtitle keeps the width */
+  .topbar { flex-direction: row; align-items: flex-start; }
+  .topbar-actions { width: auto; }
+  .topbar-actions .head-btn { flex: 0 0 auto; width: 44px; min-height: 44px; padding: 0; }
+  .head-btn .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .acc { padding: 14px; }
+  .kv { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 10px; }
+  .bk .field input { min-height: 44px; font-size: 16px; }
+  .iban input { font-size: 14px; letter-spacing: 0; padding-right: 34px; }
+  .save { min-height: 44px; padding: 0 16px; }
+  .link-row { min-height: 60px; }
+}
+
+/* ═══ Kept for the client settings (client-settings.ts still uses this stylesheet on this branch) ═══ */
 .bank-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 @media (min-width: 900px) {
   .bank-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }

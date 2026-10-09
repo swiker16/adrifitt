@@ -49,6 +49,8 @@ interface Option {
     .seg button:hover { color: var(--text); }
     .seg button.active { background: var(--surface); color: var(--text); box-shadow: var(--shadow-xs); }
     .seg button.active mat-icon { color: var(--brand); }
+    :host-context(html[data-theme='dark']) .seg button.active { background: var(--ink-150); }
+    @media (max-width: 640px) { .seg:not(.sidebar) button { min-height: 44px; } }
 
     /* Sidebar: always on a dark background */
     .seg.sidebar { background: rgba(255, 255, 255, .05); border-color: rgba(255, 255, 255, .08); }

@@ -1,92 +1,25 @@
-import { Component, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { AuthService } from '../../../core/auth/auth.service';
+import { DashboardService } from '../../../core/services/dashboard.service';
 import { NotifyService } from '../../../core/services/notify.service';
 import { PaymentService } from '../../../core/services/payment.service';
 import { DeviceSettings } from '../../../shared/components/device-settings';
 import { PasswordCard } from '../../../shared/components/password-card';
+import { MeResponse } from '../../../shared/models/auth.model';
+import { BankDetails } from '../../../shared/models/payment.model';
 import { apiErrorMessage } from '../../../shared/utils/download';
+import { formatIban, ibanState, normalizeIban } from './iban';
 
+/**
+ * Trainer settings: the account card on top and three columns (Cobros, Seguridad, App y dispositivo).
+ * Each card saves on its own and shows its own error.
+ */
 @Component({
   selector: 'app-trainer-settings',
-  imports: [DeviceSettings, FormsModule, MatIconModule, PasswordCard, RouterLink],
-  template: `
-    <div class="topbar">
-      <div>
-        <div class="page-title">Ajustes</div>
-        <div class="subtitle">Tu cuenta para cobrar, tu contraseña y este dispositivo</div>
-      </div>
-    </div>
-    <div class="content">
-      <div class="settings">
-        @if (mustChange()) {
-          <div class="alert warn" role="alert">
-            <mat-icon>key</mat-icon>
-            <div>
-              <strong>Estás usando la contraseña inicial de la cuenta. Cámbiala para continuar.</strong>
-              <div>Hasta que la cambies no podrás entrar al resto de la app.</div>
-            </div>
-          </div>
-
-          <h2 class="settings-section">Seguridad</h2>
-          <app-password-card [temporary]="true" (changed)="onPasswordChanged()" />
-        } @else {
-          <h2 class="settings-section">Cobros</h2>
-          <form class="block" (ngSubmit)="saveBank()" novalidate>
-            <header class="block-head">
-              <div class="ico"><mat-icon>account_balance</mat-icon></div>
-              <div>
-                <h3>Cuenta para transferencias</h3>
-                <p>Tus clientes ven estos datos en su suscripción para pagarte.</p>
-              </div>
-            </header>
-            @if (bankExample()) {
-              <div class="alert info"><mat-icon>info</mat-icon><span>Ahora mismo tus clientes ven una cuenta de ejemplo. Pon la tuya y guarda.</span></div>
-            }
-            <div class="bank-fields">
-              <div class="field">
-                <label for="bank-holder">Titular</label>
-                <input id="bank-holder" name="holder" [(ngModel)]="bankHolder" maxlength="120" autocomplete="name" />
-              </div>
-              <div class="field">
-                <label for="bank-name">Banco (opcional)</label>
-                <input id="bank-name" name="bankName" [(ngModel)]="bankName" maxlength="80" />
-              </div>
-              <div class="field full">
-                <label for="bank-iban">IBAN</label>
-                <input id="bank-iban" name="iban" [(ngModel)]="bankIban" maxlength="42" placeholder="ES00 0000 0000 0000 0000 0000"
-                       autocapitalize="characters" inputmode="text" />
-              </div>
-            </div>
-            @if (bankError()) { <div class="alert error"><mat-icon>error</mat-icon><span>{{ bankError() }}</span></div> }
-            <button type="submit" class="btn btn-primary" [disabled]="bankSaving()">
-              <mat-icon>save</mat-icon> {{ bankSaving() ? 'Guardando…' : 'Guardar cuenta' }}
-            </button>
-          </form>
-
-          <h2 class="settings-section">Seguridad</h2>
-          <app-password-card />
-
-          <h2 class="settings-section">App y dispositivo</h2>
-          <app-device-settings class="device-settings" [shareLink]="true" />
-
-          <h2 class="settings-section">Información</h2>
-          <a routerLink="/datos-alimentos" class="block link-block">
-            <header class="block-head">
-              <div class="ico"><mat-icon>restaurant</mat-icon></div>
-              <div>
-                <h3>Acerca de los datos de alimentos</h3>
-                <p>Open Food Facts (ODbL): de dónde salen los alimentos y sus macros, y cómo descargarlos.</p>
-              </div>
-              <mat-icon class="chev" aria-hidden="true">chevron_right</mat-icon>
-            </header>
-          </a>
-        }
-      </div>
-    </div>
-  `,
+  imports: [DeviceSettings, MatIconModule, PasswordCard, RouterLink],
+  templateUrl: './trainer-settings.html',
   styleUrl: './trainer-settings.scss',
 })
 export class TrainerSettings {
@@ -94,21 +27,74 @@ export class TrainerSettings {
   private readonly router = inject(Router);
   private readonly notify = inject(NotifyService);
   private readonly payments = inject(PaymentService);
+  private readonly dashboard = inject(DashboardService);
 
   /** The account created on the first start has an initial password: nothing else until it is changed. */
   readonly mustChange = this.auth.mustChangePassword;
   private readonly wasTemporary = this.auth.mustChangePassword();
+  /** Test space: sees only test clients and can't change the bank account (the server refuses it). */
+  readonly isTest = this.auth.isTestAccount;
 
-  // Bank account for transfers
-  bankHolder = '';
-  bankIban = '';
-  bankName = '';
+  // ── Account card ───────────────────────────────────────────────────────
+  readonly me = signal<MeResponse | null>(null);
+  readonly passkeyCount = signal<number | null>(null);
+  readonly activeClients = signal<number | null>(null);
+  readonly username = computed(() => this.me()?.username ?? this.auth.user()?.username ?? '');
+  readonly displayName = computed(() => {
+    const first = this.me()?.firstName?.trim();
+    if (first) return first;
+    const u = this.username();
+    return u ? u.charAt(0).toUpperCase() + u.slice(1) : 'Entrenador';
+  });
+  readonly initials = computed(() => {
+    const parts = this.displayName().split(/\s+/).filter(Boolean);
+    const s = parts.length > 1 ? parts[0][0] + parts[1][0] : this.displayName().slice(0, 2);
+    return s.toUpperCase();
+  });
+  readonly accessLabel = computed(() => {
+    const n = this.passkeyCount() ?? this.me()?.passkeys ?? 0;
+    return n === 0 ? 'Solo contraseña' : `Contraseña + ${n} passkey${n === 1 ? '' : 's'}`;
+  });
+
+  // ── Bank account for transfers ─────────────────────────────────────────
+  readonly bankHolder = signal('');
+  readonly bankIban = signal('');
+  readonly bankName = signal('');
+  readonly bankLoading = signal(true);
   readonly bankExample = signal(false);
   readonly bankSaving = signal(false);
   readonly bankError = signal<string | null>(null);
+  /** The IBAN field lost the focus once (or the form was sent): show its error. */
+  readonly ibanTouched = signal(false);
+  /** What the server has: compared with the fields to know if there are unsaved changes. */
+  private readonly saved = signal<{ holder: string; iban: string; bankName: string } | null>(null);
+  /** The example account clients see until the trainer saves one. */
+  private readonly example = signal<BankDetails | null>(null);
+
+  readonly ibanStatus = computed(() => ibanState(this.bankIban()));
+  readonly dirty = computed(() => {
+    const s = this.saved();
+    const now = { holder: this.bankHolder().trim(), iban: normalizeIban(this.bankIban()), bankName: this.bankName().trim() };
+    if (!s) return !!(now.holder || now.iban || now.bankName);
+    return s.holder !== now.holder || s.iban !== now.iban || s.bankName !== now.bankName;
+  });
+  /** "Así lo ve tu cliente": what clients will see (the fields; the example while they are empty). */
+  readonly preview = computed(() => {
+    const iban = normalizeIban(this.bankIban());
+    const holder = this.bankHolder().trim();
+    if (!iban && !holder && this.example()) {
+      const e = this.example()!;
+      return { iban: e.iban, holder: e.holder, bankName: e.bankName };
+    }
+    return { iban: iban ? formatIban(iban) : 'ES·· ···· ···· ···· ···· ····', holder: holder || '—', bankName: this.bankName().trim() || null };
+  });
 
   constructor() {
     if (this.wasTemporary) return;
+    this.auth.me().subscribe({ next: (m) => this.me.set(m), error: () => undefined });
+    if (!this.isTest()) {
+      this.dashboard.getTrainerDashboard().subscribe({ next: (d) => this.activeClients.set(d.activeClients ?? null), error: () => undefined });
+    }
     this.loadBank();
   }
 
@@ -116,38 +102,82 @@ export class TrainerSettings {
     if (this.wasTemporary) this.router.navigateByUrl('/trainer/dashboard');
   }
 
+  logout(): void {
+    this.auth.logout();
+  }
+
   private loadBank(): void {
+    this.bankLoading.set(true);
     this.payments.bankDetails().subscribe({
       next: (b) => {
-        this.bankExample.set(b.example);
-        if (!b.example) {
-          this.bankHolder = b.holder;
-          this.bankIban = b.iban;
-          this.bankName = b.bankName ?? '';
-        }
+        this.bankLoading.set(false);
+        this.applyBank(b);
       },
-      error: (err) => this.bankError.set(apiErrorMessage(err, 'No se pudo cargar la cuenta para transferencias.')),
+      error: (err) => {
+        this.bankLoading.set(false);
+        this.bankError.set(apiErrorMessage(err, 'No se pudo cargar la cuenta para transferencias.'));
+      },
     });
   }
 
-  saveBank(): void {
+  private applyBank(b: BankDetails): void {
+    this.bankExample.set(b.example);
+    if (b.example) {
+      this.example.set(b);
+      this.saved.set(null);
+      return;
+    }
+    this.example.set(null);
+    this.bankHolder.set(b.holder);
+    this.bankIban.set(formatIban(b.iban));
+    this.bankName.set(b.bankName ?? '');
+    this.saved.set({ holder: b.holder.trim(), iban: normalizeIban(b.iban), bankName: (b.bankName ?? '').trim() });
+  }
+
+  onIbanInput(el: HTMLInputElement): void {
+    const atEnd = el.selectionStart === el.value.length;
+    const upper = el.value.toUpperCase();
+    // Groups of four while typing at the end; in the middle only upper case (keeps the cursor in place).
+    const value = atEnd ? formatIban(upper) : upper;
+    if (value !== el.value) {
+      const pos = el.selectionStart;
+      el.value = value;
+      if (!atEnd && pos !== null) el.setSelectionRange(pos, pos);
+    }
+    this.bankIban.set(value);
     this.bankError.set(null);
-    if (!this.bankHolder.trim() || !this.bankIban.trim()) {
+  }
+
+  onIbanBlur(): void {
+    this.ibanTouched.set(true);
+    if (this.bankIban()) this.bankIban.set(formatIban(this.bankIban()));
+  }
+
+  saveBank(): void {
+    if (this.isTest() || this.bankSaving()) return;
+    this.bankError.set(null);
+    this.ibanTouched.set(true);
+    if (!this.bankHolder().trim() || !normalizeIban(this.bankIban())) {
       this.bankError.set('Indica el titular y el IBAN.');
       return;
     }
+    if (this.ibanStatus() !== 'valid') {
+      document.getElementById('bank-iban')?.focus();
+      return;
+    }
     this.bankSaving.set(true);
-    this.payments.updateBankDetails({ holder: this.bankHolder.trim(), iban: this.bankIban, bankName: this.bankName.trim() || null }).subscribe({
-      next: (b) => {
-        this.bankSaving.set(false);
-        this.bankExample.set(b.example);
-        this.bankIban = b.iban;
-        this.notify.success('Cuenta guardada');
-      },
-      error: (err) => {
-        this.bankSaving.set(false);
-        this.bankError.set(apiErrorMessage(err, 'No se pudo guardar la cuenta.'));
-      },
-    });
+    this.payments
+      .updateBankDetails({ holder: this.bankHolder().trim(), iban: normalizeIban(this.bankIban()), bankName: this.bankName().trim() || null })
+      .subscribe({
+        next: (b) => {
+          this.bankSaving.set(false);
+          this.applyBank(b);
+          this.notify.success('Cuenta guardada');
+        },
+        error: (err) => {
+          this.bankSaving.set(false);
+          this.bankError.set(apiErrorMessage(err, 'No se pudo guardar la cuenta.'));
+        },
+      });
   }
 }
