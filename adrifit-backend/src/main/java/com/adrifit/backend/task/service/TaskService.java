@@ -173,9 +173,28 @@ public class TaskService {
      * subscription is not ACTIVE: the same item {@link #reviewSchedule()} gives for him.
      */
     public Optional<ReviewScheduleItem> reviewScheduleOf(Client client) {
-        return subscriptionRepository.findByClientIdAndActiveTrue(client.getId())
-                .filter(s -> s.getStatus() == SubscriptionStatus.ACTIVE)
-                .map(s -> scheduleOf(s, client, LocalDate.now(clock)));
+        Optional<Subscription> active = subscriptionRepository.findByClientIdAndActiveTrue(client.getId())
+                .filter(s -> s.getStatus() == SubscriptionStatus.ACTIVE);
+        if (active.isEmpty()) {
+            return Optional.empty();
+        }
+        // Same aggregate queries as the whole schedule, picking this client's rows.
+        Long id = client.getId();
+        Instant lastReviewed = null;
+        for (Object[] row : reportAggregates.lastReviewedAtByClient()) {
+            if (id.equals(row[0])) {
+                lastReviewed = (Instant) row[1];
+                break;
+            }
+        }
+        Object[] pending = null;
+        for (Object[] row : reportAggregates.byStatusNewestFirst(ReportStatus.PENDING)) {
+            if (id.equals(row[1])) {
+                pending = row;
+                break;
+            }
+        }
+        return Optional.of(scheduleOf(active.get(), client, LocalDate.now(clock), lastReviewed, pending));
     }
 
     /**
