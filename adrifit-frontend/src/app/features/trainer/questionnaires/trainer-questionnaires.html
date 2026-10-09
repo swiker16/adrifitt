@@ -344,7 +344,18 @@
                     }
                   }
                 }
-                <div class="pv-next" aria-hidden="true">{{ step >= stepTotal ? 'Enviar cuestionario' : 'Siguiente' }}</div>
+                <div class="pv-nav">
+                  @if (step > 1) {
+                    <button type="button" class="pv-back" (click)="previewGo(-1)" aria-label="Paso anterior de la vista previa">
+                      <mat-icon aria-hidden="true">arrow_back</mat-icon>
+                    </button>
+                  }
+                  @if (step < stepTotal) {
+                    <button type="button" class="pv-next" (click)="previewGo(1)" aria-label="Siguiente paso de la vista previa">Siguiente</button>
+                  } @else {
+                    <div class="pv-next end" aria-hidden="true">Enviar cuestionario</div>
+                  }
+                </div>
               </div>
             </div>
           </div>

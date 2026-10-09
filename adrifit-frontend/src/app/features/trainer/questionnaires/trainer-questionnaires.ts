@@ -538,6 +538,33 @@ export class TrainerQuestionnaires implements DoCheck {
     return d ? 2 + (d.measurements.length ? 1 : 0) + d.sections.length : 0;
   }
 
+  /** The steps of the public form in order, as editor blocks (measurements only when some are asked). */
+  private previewSteps(): Block[] {
+    const d = this.draft;
+    if (!d) return [];
+    return [
+      { kind: 'intro' },
+      ...(d.measurements.length ? [{ kind: 'measures' } as Block] : []),
+      ...d.sections.map((s) => ({ kind: 'section', s }) as Block),
+      { kind: 'photos' },
+    ];
+  }
+
+  /** "Siguiente" / "Atrás" of the phone preview: moves through the form like the client (the editor follows). */
+  previewGo(dir: 1 | -1): void {
+    const steps = this.previewSteps();
+    const b = this.block();
+    const i = steps.findIndex((x) => x.kind === b.kind && (x.kind !== 'section' || (b.kind === 'section' && x.s === b.s)));
+    const next = steps[Math.min(steps.length - 1, Math.max(0, (i < 0 ? 0 : i) + dir))];
+    if (!next || next === steps[i]) return;
+    this.block.set(next);
+    this.openQ.set(null);
+    setTimeout(() => {
+      const box = this.pvs()?.nativeElement;
+      if (box) box.scrollTop = 0;
+    });
+  }
+
   /** Step of the public form the selected block is. */
   stepOf(): number {
     const d = this.draft!;
