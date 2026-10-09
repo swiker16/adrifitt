@@ -1,101 +1,222 @@
-<div class="topbar">
-  <div>
-    <div class="page-title">Técnica</div>
-    <div class="subtitle">Envía un vídeo de tus ejercicios y tu entrenador te corregirá la técnica.</div>
+<header class="topbar vd-top">
+  <button type="button" class="hd-btn vd-back" (click)="back()" aria-label="Volver">
+    <mat-icon aria-hidden="true">arrow_back_ios_new</mat-icon>
+  </button>
+  <div class="vd-head">
+    <div class="eyebrow">{{ loading() ? 'Vídeos de técnica' : eyebrow() }}</div>
+    <h1 class="page-title">Técnica</h1>
   </div>
-  <div class="topbar-actions">
-    <button type="button" class="btn btn-primary" (click)="openUpload()">
-      <mat-icon>videocam</mat-icon> Enviar vídeo
-    </button>
-  </div>
-</div>
+</header>
+
+<p class="sr-only" aria-live="polite">{{ announce() }}</p>
+<!-- Pickers of the videos still uploading (see QueuedVideoUpload) -->
+<div #pickerHold hidden></div>
 
 <div class="content">
-  @if (loading()) {
-    <div class="video-grid" aria-busy="true" aria-label="Cargando vídeos">
-      @for (i of [1, 2, 3]; track i) { <div class="skeleton sk-video"></div> }
-    </div>
-  } @else if (loadError()) {
-    <div class="alert error"><mat-icon>error</mat-icon><span>{{ loadError() }}</span></div>
-    <button type="button" class="btn btn-outline" (click)="load()">Reintentar</button>
-  } @else if (videos().length === 0) {
-    <div class="panel">
-      <div class="empty">
-        <mat-icon>videocam</mat-icon>
-        <p><strong>¿Dudas con la técnica de algún ejercicio?</strong></p>
-        <p class="tip">Grábate haciendo una serie y envíasela a tu entrenador: te dirá qué corregir. Aquí también verás los vídeos de ejemplo que te envíe.</p>
-        <button type="button" class="btn btn-primary" (click)="openUpload()"><mat-icon>videocam</mat-icon> Enviar mi primer vídeo</button>
-      </div>
-    </div>
-  } @else {
-    <div class="filters">
-      <div class="segmented" role="tablist" aria-label="Filtrar vídeos">
-        <button type="button" role="tab" [attr.aria-selected]="filter() === 'ALL'" [class.active]="filter() === 'ALL'" (click)="filter.set('ALL')">Todos ({{ videos().length }})</button>
-        <button type="button" role="tab" [attr.aria-selected]="filter() === 'MINE'" [class.active]="filter() === 'MINE'" (click)="filter.set('MINE')">Enviados por mí ({{ mineCount() }})</button>
-        <button type="button" role="tab" [attr.aria-selected]="filter() === 'TRAINER'" [class.active]="filter() === 'TRAINER'" (click)="filter.set('TRAINER')">De mi entrenador ({{ trainerCount() }})</button>
-      </div>
-      @if (pendingCount() > 0) {
-        <span class="badge orange">{{ pendingCount() }} pendiente{{ pendingCount() === 1 ? '' : 's' }} de corregir</span>
+  <div class="vd" [class.has-feat]="!loading() && !loadError() && !!featured()">
+    <div class="vd-side">
+      <!-- ── Main action: record a set ── -->
+      <button type="button" class="send" (click)="openUpload()">
+        <span class="rec" aria-hidden="true"><mat-icon>videocam</mat-icon></span>
+        <span class="send-tx">
+          <strong>Grábate una serie</strong>
+          <span>Elige el ejercicio de tu rutina y Adri te corrige la técnica</span>
+        </span>
+        <mat-icon class="chev" aria-hidden="true">chevron_right</mat-icon>
+      </button>
+
+      @if (loading()) {
+        <div class="skeleton sk-seg"></div>
+        <div class="skeleton sk-feat"></div>
+      } @else if (!loadError() && totalCount() > 0) {
+        <div class="seg" role="group" aria-label="Filtrar vídeos">
+          <button type="button" [class.on]="filter() === 'ALL'" [attr.aria-pressed]="filter() === 'ALL'" (click)="setFilter('ALL')">
+            Todos {{ totalCount() }}
+          </button>
+          <button type="button" [class.on]="filter() === 'MINE'" [attr.aria-pressed]="filter() === 'MINE'" (click)="setFilter('MINE')">
+            Míos {{ mineCount() }}
+          </button>
+          <button type="button" [class.on]="filter() === 'TRAINER'" [attr.aria-pressed]="filter() === 'TRAINER'" (click)="setFilter('TRAINER')">
+            De Adri {{ trainerCount() }}
+          </button>
+        </div>
+
+        <!-- ── What is new, big ── -->
+        @if (featured(); as f) {
+          <article class="card feat" [attr.data-row]="f.id" aria-label="Lo nuevo">
+            @if (featuredPlaying()) {
+              <app-video-player class="feat-player" [videoId]="f.id" [label]="f.exerciseName" [duration]="f.durationSeconds" />
+            } @else {
+              <button type="button" class="poster" (click)="playFeatured(f)" [attr.aria-label]="'Reproducir vídeo: ' + f.exerciseName">
+                <span class="tags" aria-hidden="true">
+                  <span class="t-new">Nuevo</span>
+                  @switch (status(f)) {
+                    @case ('TRAINER') { <span class="t-on t-info">De Adri</span> }
+                    @case ('REVIEWED') { <span class="t-on t-ok">Corregido</span> }
+                    @default { <span class="t-on t-pend">Pendiente</span> }
+                  }
+                </span>
+                <span class="play" aria-hidden="true"><mat-icon>play_arrow</mat-icon></span>
+                @if (duration(f.durationSeconds); as d) { <span class="dur" aria-hidden="true">{{ d }}</span> }
+              </button>
+            }
+            <div class="vbody"
+              [attr.tabindex]="f.source === 'CLIENT' ? 0 : null"
+              [attr.aria-keyshortcuts]="f.source === 'CLIENT' ? 'Delete' : null"
+              [attr.aria-label]="f.source === 'CLIENT' ? f.exerciseName + '. Suprimir para eliminar' : null"
+              (pointerdown)="onPointerDown($event, f)" (pointermove)="onPointerMove($event)"
+              (pointerup)="onPointerUp()" (pointercancel)="onPointerCancel()"
+              (contextmenu)="onContextMenu($event, f)" (keydown)="onRowKey($event, f)">
+              <div class="vt">
+                <h2>{{ f.exerciseName }}</h2>
+                <span class="when">{{ whenLabel(f.createdAt) }}</span>
+              </div>
+              @if (f.feedback) {
+                <div class="fb"><mat-icon aria-hidden="true">sports</mat-icon><p><b>Adri:</b> {{ f.feedback }}</p></div>
+              }
+              @if (f.note) {
+                <p class="note"><b>{{ f.source === 'TRAINER' ? 'Adri:' : 'Tu nota:' }}</b> {{ f.note }}</p>
+              }
+              @if (menuId() === f.id) {
+                <div class="del-bar">
+                  <button type="button" class="btn btn-light btn-sm" (click)="menuId.set(null)">Cancelar</button>
+                  <button type="button" class="btn btn-sm del-btn" [attr.data-del]="f.id" (click)="remove(f)" [disabled]="deletingId() === f.id">
+                    <mat-icon aria-hidden="true">delete</mat-icon> Eliminar vídeo
+                  </button>
+                </div>
+              }
+            </div>
+          </article>
+        }
       }
     </div>
 
-    @if (visible().length === 0) {
-      <div class="panel"><div class="empty"><mat-icon>filter_alt_off</mat-icon><p>No hay vídeos con este filtro.</p></div></div>
-    }
-
-    <div class="video-grid">
-      @for (v of visible(); track v.id) {
-        <article class="video-card" [class.new]="v.unseen">
-          <div class="head">
-            <div class="titles">
-              <h3>{{ v.exerciseName }}</h3>
-              <div class="meta">{{ v.createdAt | date: "d MMM y, HH:mm" }}</div>
-            </div>
-            <div class="badges">
-              @if (v.unseen) { <span class="badge violet">Nuevo</span> }
-              @if (v.source === 'TRAINER') {
-                <span class="badge blue">De tu entrenador</span>
-              } @else if (v.reviewedAt) {
-                <span class="badge green">Corregido</span>
-              } @else {
-                <span class="badge orange">Pendiente</span>
-              }
-            </div>
-          </div>
-
-          <app-video-player [videoId]="v.id" [label]="v.exerciseName" [duration]="v.durationSeconds" />
-
-          @if (v.note) {
-            <p class="note"><strong>{{ v.source === 'TRAINER' ? 'Tu entrenador:' : 'Tu nota:' }}</strong> {{ v.note }}</p>
+    <div class="vd-main">
+      @if (loading()) {
+        <div class="card list" aria-busy="true" aria-label="Cargando vídeos">
+          @for (i of [1, 2, 3]; track i) {
+            <div class="mini sk-row"><div class="skeleton sk-th"></div><div class="sk-tx"><div class="skeleton sk-l1"></div><div class="skeleton sk-l2"></div></div></div>
           }
-          @if (v.feedback) {
-            <div class="feedback">
-              <mat-icon>sports</mat-icon>
+        </div>
+      } @else if (loadError()) {
+        <div class="alert error mb"><mat-icon>error</mat-icon><span>{{ loadError() }}</span></div>
+        <button type="button" class="btn btn-outline" (click)="load()">Reintentar</button>
+      } @else if (totalCount() === 0) {
+        <div class="card first">
+          <span class="first-ic" aria-hidden="true"><mat-icon>tips_and_updates</mat-icon></span>
+          <div>
+            <strong>¿Dudas con la técnica de algún ejercicio?</strong>
+            <p>Grábate haciendo una serie y envíasela a Adri: te dirá qué corregir. Aquí también verás los vídeos de ejemplo que te envíe.</p>
+          </div>
+        </div>
+      } @else {
+        @if (rest().length === 0 && visibleUploads().length === 0) {
+          @if (!featured()) {
+            <div class="card first">
+              <span class="first-ic" aria-hidden="true"><mat-icon>filter_alt_off</mat-icon></span>
               <div>
-                <strong>Corrección de tu entrenador</strong>
-                <p>{{ v.feedback }}</p>
+                <strong>{{ filter() === 'TRAINER' ? 'Adri aún no te ha enviado vídeos' : 'Aún no has enviado vídeos' }}</strong>
+                <p>{{ filter() === 'TRAINER' ? 'Cuando te envíe un ejemplo de algún ejercicio, saldrá aquí.' : 'Graba una serie y Adri te dirá qué corregir.' }}</p>
               </div>
             </div>
           }
-          @if (v.source === 'CLIENT') {
-            <div class="actions">
-              <button type="button" class="btn btn-light btn-sm" (click)="remove(v)" [disabled]="deletingId() === v.id" [attr.aria-label]="'Eliminar vídeo de ' + v.exerciseName">
-                <mat-icon>delete</mat-icon> Eliminar
-              </button>
-            </div>
-          }
-        </article>
+        } @else {
+          <ul class="card list" aria-label="Vídeos">
+            @for (u of visibleUploads(); track u.key) {
+              <li class="mini up" [class.failed]="!!u.error">
+                <span class="th th-up" aria-hidden="true"><mat-icon>{{ u.error ? 'cloud_off' : 'cloud_upload' }}</mat-icon></span>
+                <div class="tx">
+                  <b>{{ u.upload.exerciseName }}</b>
+                  @if (u.error) {
+                    <span class="meta err">{{ u.error }}</span>
+                  } @else {
+                    <span class="meta">{{ uploadLabel(u) }}</span>
+                    <span class="bar" role="progressbar" [attr.aria-label]="'Subida de ' + u.upload.exerciseName"
+                      aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="uploadPercent(u)">
+                      <i [style.width.%]="uploadPercent(u)"></i>
+                    </span>
+                  }
+                </div>
+                @if (u.error) {
+                  <button type="button" class="x" (click)="retry(u)" [attr.aria-label]="'Reintentar la subida de ' + u.upload.exerciseName" title="Reintentar">
+                    <mat-icon aria-hidden="true">refresh</mat-icon>
+                  </button>
+                }
+                <button type="button" class="x" (click)="cancelUpload(u)"
+                  [attr.aria-label]="(u.error ? 'Descartar el vídeo de ' : 'Cancelar la subida de ') + u.upload.exerciseName"
+                  [title]="u.error ? 'Descartar' : 'Cancelar la subida'">
+                  <mat-icon aria-hidden="true">close</mat-icon>
+                </button>
+              </li>
+            }
+            @for (v of rest(); track v.id) {
+              <li class="item" [class.open]="openId() === v.id" [attr.data-row]="v.id">
+                <div class="swipe" [class.armed]="menuId() === v.id || drag()?.id === v.id">
+                  @if (v.source === 'CLIENT') {
+                    <button type="button" class="del" [attr.data-del]="v.id" (click)="remove(v)"
+                      [disabled]="deletingId() === v.id" [attr.tabindex]="menuId() === v.id ? 0 : -1"
+                      [attr.aria-hidden]="menuId() === v.id ? null : 'true'" [attr.aria-label]="'Eliminar el vídeo de ' + v.exerciseName">
+                      <mat-icon aria-hidden="true">delete</mat-icon><span>Eliminar</span>
+                    </button>
+                  }
+                  <button type="button" class="mini row" [class.dragging]="drag()?.id === v.id"
+                    [style.transform]="offset(v) ? 'translateX(' + offset(v) + 'px)' : null"
+                    [attr.aria-expanded]="openId() === v.id" [attr.aria-controls]="'vd-' + v.id"
+                    [attr.aria-keyshortcuts]="v.source === 'CLIENT' ? 'Delete' : null"
+                    (click)="toggle(v)" (keydown)="onRowKey($event, v)"
+                    (pointerdown)="onPointerDown($event, v)" (pointermove)="onPointerMove($event)"
+                    (pointerup)="onPointerUp()" (pointercancel)="onPointerCancel()" (contextmenu)="onContextMenu($event, v)">
+                    <span class="th" aria-hidden="true">
+                      <mat-icon>{{ openId() === v.id ? 'expand_less' : 'play_arrow' }}</mat-icon>
+                      @if (v.unseen) { <i class="dot"></i> }
+                    </span>
+                    <span class="tx">
+                      <b>{{ v.exerciseName }}</b>
+                      <span class="meta">{{ rowMeta(v) }}@if (v.unseen) { · <em>nuevo</em> }</span>
+                    </span>
+                    @switch (status(v)) {
+                      @case ('TRAINER') { <span class="pill p-info">De Adri</span> }
+                      @case ('REVIEWED') { <span class="pill p-ok">Corregido</span> }
+                      @default { <span class="pill p-pend">Pendiente</span> }
+                    }
+                  </button>
+                </div>
+                @if (openId() === v.id) {
+                  <div class="detail" [id]="'vd-' + v.id">
+                    <app-video-player [videoId]="v.id" [label]="v.exerciseName" [duration]="v.durationSeconds" />
+                    <p class="when-l">{{ v.source === 'TRAINER' ? 'Enviado por Adri' : 'Enviado' }} · {{ whenLabel(v.createdAt) }}</p>
+                    @if (v.note) {
+                      <p class="note"><b>{{ v.source === 'TRAINER' ? 'Adri:' : 'Tu nota:' }}</b> {{ v.note }}</p>
+                    }
+                    @if (v.feedback) {
+                      <div class="fb"><mat-icon aria-hidden="true">sports</mat-icon><p><b>Adri:</b> {{ v.feedback }}</p></div>
+                    } @else if (v.source === 'CLIENT') {
+                      <p class="wait"><mat-icon aria-hidden="true">schedule</mat-icon> Adri aún no lo ha corregido. Te avisaremos cuando lo haga.</p>
+                    }
+                  </div>
+                }
+              </li>
+            }
+          </ul>
+        }
+        @if (hasOwn()) {
+          <p class="hint">
+            <mat-icon aria-hidden="true">info</mat-icon>
+            {{ touch ? 'Desliza a la izquierda o mantén pulsado un vídeo tuyo para eliminarlo.' : 'Haz clic derecho en un vídeo tuyo (o pulsa Suprimir) para eliminarlo.' }}
+          </p>
+        }
       }
     </div>
-  }
+  </div>
 </div>
 
 @if (showUpload()) {
   <app-video-upload-dialog
     mode="client"
+    [background]="true"
     [exercises]="exercises()"
     [initialExercise]="initialExercise()"
     (closed)="showUpload.set(false)"
-    (uploaded)="onUploaded($event)"
+    (queued)="onQueued($event)"
   />
 }

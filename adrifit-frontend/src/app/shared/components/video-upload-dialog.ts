@@ -4,10 +4,20 @@ import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { Subscription } from 'rxjs';
 import { VideoService } from '../../core/services/video.service';
-import { TechniqueVideo } from '../models/video.model';
+import { TechniqueVideo, VideoUpload } from '../models/video.model';
 import { apiErrorMessage } from '../utils/download';
 
 export const MAX_VIDEO_MB = 200;
+
+/** A video handed over to the page to upload in the background (`background` mode). */
+export interface QueuedVideoUpload {
+  upload: VideoUpload;
+  /**
+   * The file input the video was picked with. It must stay in the document (and is cleared only)
+   * until the upload ends: on iPhone, clearing it deletes the copy of the video the upload reads.
+   */
+  picker: HTMLInputElement | null;
+}
 
 export interface VideoClientOption {
   id: number;
@@ -101,6 +111,9 @@ export interface VideoClientOption {
             </div>
           </div>
 
+          @if (background() && file()) {
+            <p class="hint bg-hint"><mat-icon>cloud_upload</mat-icon> Se subirá mientras sigues en la página; verás el progreso en la lista.</p>
+          }
           @if (uploading()) {
             <div class="upload-progress" role="status" aria-live="polite">
               <div class="progress"><span [style.width.%]="progress()"></span></div>
@@ -138,6 +151,8 @@ export interface VideoClientOption {
     .picker input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
     .hint { color: var(--text-subtle); font-size: .8rem; margin: -6px 0 0; }
     .center { text-align: center; }
+    .bg-hint { display: flex; align-items: flex-start; gap: 6px; margin: -4px 0 0; line-height: 1.4; }
+    .bg-hint mat-icon { font-size: 16px; width: 16px; height: 16px; flex-shrink: 0; margin-top: 1px; }
     .preview { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
     .preview video { width: 100%; max-width: 100%; min-width: 0; max-height: 46vh; border-radius: 14px; background: #000; }
     .file-meta { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; font-size: .84rem; color: var(--text-muted); }
@@ -159,9 +174,15 @@ export class VideoUploadDialog implements OnInit, OnDestroy {
   readonly clients = input<VideoClientOption[]>([]);
   readonly initialExercise = input<string | null>(null);
   readonly initialClientId = input<number | null>(null);
+  /**
+   * Background mode: "Enviar" hands the video to the page (`queued`) instead of uploading it here,
+   * so the page shows the progress in its list and stays usable while it uploads.
+   */
+  readonly background = input(false);
 
   readonly closed = output<void>();
   readonly uploaded = output<TechniqueVideo>();
+  readonly queued = output<QueuedVideoUpload>();
 
   readonly maxMb = MAX_VIDEO_MB;
   /** Phones/tablets: offer "record now" (camera) besides the gallery. */
@@ -264,6 +285,13 @@ export class VideoUploadDialog implements OnInit, OnDestroy {
       return;
     }
     const payload = { file, exerciseName: this.exercise.trim(), note: this.note.trim() || null, durationSeconds: this.duration() };
+    if (this.background()) {
+      // The page takes over the picker (and clears it when the upload ends), so closing doesn't clear it.
+      const picker = this.picker;
+      this.picker = null;
+      this.queued.emit({ upload: payload, picker });
+      return;
+    }
     const request = this.mode() === 'client'
       ? this.videos.uploadMine(payload)
       : this.videos.uploadForClient(this.clientId!, payload);

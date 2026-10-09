@@ -1,49 +1,110 @@
-import { DatePipe } from '@angular/common';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { HttpEventType } from '@angular/common/http';
+import { Location } from '@angular/common';
+import {
+  Component, ElementRef, HostListener, Injector, OnDestroy, OnInit, afterNextRender, computed, inject, signal, viewChild,
+  viewChildren,
+} from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
+import { Subscription } from 'rxjs';
 import { DashboardService } from '../../../core/services/dashboard.service';
 import { NotifyService } from '../../../core/services/notify.service';
 import { VideoService } from '../../../core/services/video.service';
 import { WorkoutService } from '../../../core/services/workout.service';
 import { VideoPlayer } from '../../../shared/components/video-player';
-import { VideoUploadDialog } from '../../../shared/components/video-upload-dialog';
-import { TechniqueVideo } from '../../../shared/models/video.model';
+import { MAX_VIDEO_MB, QueuedVideoUpload, VideoUploadDialog } from '../../../shared/components/video-upload-dialog';
+import { TechniqueVideo, VideoUpload } from '../../../shared/models/video.model';
 import { apiErrorMessage } from '../../../shared/utils/download';
+import { VideoFilter, duration, matchesFilter, rowMeta, summary, uploadedLabel, videoStatus, whenLabel } from './video-utils';
 
-type Filter = 'ALL' | 'MINE' | 'TRAINER';
+/** A video being sent in the background: shown in the list with its progress. */
+interface PendingUpload {
+  key: number;
+  upload: VideoUpload;
+  /** Kept in the page (hidden) until the upload ends: see QueuedVideoUpload. */
+  picker: HTMLInputElement | null;
+  loaded: number;
+  /** All sent, waiting for the server's answer. */
+  processing: boolean;
+  error: string | null;
+}
+
+/** Width of the "Eliminar" button that a swipe uncovers behind a row. */
+const REVEAL_PX = 92;
+const LONG_PRESS_MS = 500;
 
 /** Technique videos: send your execution for correction and watch the trainer's demonstrations. */
 @Component({
   selector: 'app-client-videos',
-  imports: [DatePipe, MatIconModule, VideoPlayer, VideoUploadDialog],
+  imports: [MatIconModule, VideoPlayer, VideoUploadDialog],
   templateUrl: './client-videos.html',
   styleUrl: './client-videos.scss',
 })
-export class ClientVideos implements OnInit {
+export class ClientVideos implements OnInit, OnDestroy {
   private readonly videoService = inject(VideoService);
   private readonly workoutService = inject(WorkoutService);
   private readonly notify = inject(NotifyService);
   private readonly dashboard = inject(DashboardService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly location = inject(Location);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  /** Opened from another screen of the app: "back" returns there (otherwise to Perfil). */
+  private readonly canGoBack = !!(this.router.currentNavigation() ?? this.router.lastSuccessfulNavigation)?.previousNavigation;
 
   readonly videos = signal<TechniqueVideo[]>([]);
   readonly loading = signal(true);
   readonly loadError = signal<string | null>(null);
-  readonly filter = signal<Filter>('ALL');
+  readonly filter = signal<VideoFilter>('ALL');
   readonly exercises = signal<string[]>([]);
   readonly showUpload = signal(false);
   readonly initialExercise = signal<string | null>(null);
   readonly deletingId = signal<number | null>(null);
+  readonly uploads = signal<PendingUpload[]>([]);
+  /** Row opened (player + note / correction). */
+  readonly openId = signal<number | null>(null);
+  /** The highlighted video is playing (its poster is replaced by the player). */
+  readonly featuredPlaying = signal(false);
+  /** Own video whose "Eliminar" is uncovered (swipe, long press, right click or the Delete key). */
+  readonly menuId = signal<number | null>(null);
+  /** Row being dragged sideways and how far (px, ≤ 0). */
+  readonly drag = signal<{ id: number; dx: number } | null>(null);
+  readonly announce = signal('');
+  /** Phones: the delete hint talks about holding / swiping instead of the right click. */
+  readonly touch = typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches;
 
-  readonly mineCount = computed(() => this.videos().filter((v) => v.source === 'CLIENT').length);
+  private readonly players = viewChildren(VideoPlayer);
+  private readonly holder = viewChild<ElementRef<HTMLElement>>('pickerHold');
+  private readonly subs = new Map<number, Subscription>();
+  private nextKey = 1;
+
+  readonly mineCount = computed(() => this.videos().filter((v) => v.source === 'CLIENT').length + this.uploads().length);
   readonly trainerCount = computed(() => this.videos().filter((v) => v.source === 'TRAINER').length);
-  readonly pendingCount = computed(() => this.videos().filter((v) => v.source === 'CLIENT' && !v.reviewedAt).length);
-  readonly visible = computed(() => {
-    const f = this.filter();
-    return this.videos().filter((v) => f === 'ALL' || (f === 'MINE' ? v.source === 'CLIENT' : v.source === 'TRAINER'));
+  readonly totalCount = computed(() => this.videos().length + this.uploads().length);
+  readonly eyebrow = computed(() => summary(this.videos()));
+  readonly hasOwn = computed(() => this.videos().some((v) => v.source === 'CLIENT'));
+  readonly activeUploads = computed(() => this.uploads().filter((u) => !u.error).length);
+
+  readonly visible = computed(() => this.videos().filter((v) => matchesFilter(v, this.filter())));
+  /** What is new, big at the top: the first unseen video of the filter. */
+  readonly featured = computed(() => this.visible().find((v) => v.unseen) ?? null);
+  readonly rest = computed(() => {
+    const f = this.featured();
+    return this.visible().filter((v) => v !== f);
   });
+  readonly visibleUploads = computed(() => (this.filter() === 'TRAINER' ? [] : this.uploads()));
+
+  readonly status = videoStatus;
+  readonly duration = duration;
+  readonly rowMeta = rowMeta;
+  readonly whenLabel = whenLabel;
+
+  // ── Gestures on the rows ─────────────────────────────────────────────────
+  private press: { id: number; x: number; y: number; base: number; timer: ReturnType<typeof setTimeout> | null; moved: boolean } | null = null;
+  /** A long press or a swipe ends with a click that must not open the row. */
+  private swallowClick = false;
 
   ngOnInit(): void {
     this.load();
@@ -55,8 +116,17 @@ export class ClientVideos implements OnInit {
     const exercise = this.route.snapshot.queryParamMap.get('exercise');
     if (exercise) {
       this.openUpload(exercise);
-      this.router.navigate([], { queryParams: {}, replaceUrl: true });
+      void this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
     }
+  }
+
+  ngOnDestroy(): void {
+    // Leaving the page (after confirming) cancels what is still uploading.
+    for (const s of this.subs.values()) s.unsubscribe();
+    this.subs.clear();
+    for (const u of this.uploads()) this.releasePicker(u);
+    this.cancelPress();
+    this.resize?.disconnect();
   }
 
   load(): void {
@@ -66,7 +136,7 @@ export class ClientVideos implements OnInit {
       next: (list) => {
         this.videos.set(list);
         this.loading.set(false);
-        // Highlight stays for this visit; next time they are no longer "new".
+        // The highlight stays for this visit; next time they are no longer "new".
         if (list.some((v) => v.unseen)) {
           this.videoService.markSeen().subscribe({ next: () => this.dashboard.notifyChanged(), error: () => undefined });
         }
@@ -78,16 +148,297 @@ export class ClientVideos implements OnInit {
     });
   }
 
+  back(): void {
+    if (this.canGoBack) this.location.back();
+    else void this.router.navigateByUrl('/client/profile');
+  }
+
+  setFilter(f: VideoFilter): void {
+    this.filter.set(f);
+    this.featuredPlaying.set(false);
+    this.menuId.set(null);
+  }
+
+  // ── Leaving while uploading ─────────────────────────────────────────────
+
+  /** Route guard: leaving the page cancels the uploads, so ask first. */
+  canLeave(): boolean {
+    const n = this.activeUploads();
+    if (n === 0) return true;
+    return confirm(n === 1
+      ? 'Todavía se está subiendo un vídeo. Si sales de la página, se cancelará la subida. ¿Salir igualmente?'
+      : `Todavía se están subiendo ${n} vídeos. Si sales de la página, se cancelarán las subidas. ¿Salir igualmente?`);
+  }
+
+  @HostListener('window:beforeunload', ['$event'])
+  onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (this.activeUploads() > 0) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
+  }
+
+  // ── Upload in the background ────────────────────────────────────────────
+
   openUpload(exercise: string | null = null): void {
     this.initialExercise.set(exercise);
     this.showUpload.set(true);
   }
 
-  onUploaded(video: TechniqueVideo): void {
+  onQueued({ upload, picker }: QueuedVideoUpload): void {
+    // The picker leaves the dialog for the page's hidden holder before the dialog goes away.
+    if (picker) this.holder()?.nativeElement.appendChild(picker);
     this.showUpload.set(false);
+    if (this.filter() === 'TRAINER') this.filter.set('ALL');
+    const item: PendingUpload = { key: this.nextKey++, upload, picker, loaded: 0, processing: false, error: null };
+    this.uploads.update((list) => [item, ...list]);
+    this.say(`Subiendo el vídeo de ${upload.exerciseName}. Puedes seguir usando la página.`);
+    this.start(item.key);
+  }
+
+  private start(key: number): void {
+    const item = this.uploads().find((u) => u.key === key);
+    if (!item) return;
+    this.patch(key, { loaded: 0, processing: false, error: null });
+    const sub = this.videoService.uploadMine(item.upload).subscribe({
+      next: (event) => {
+        if (event.type === HttpEventType.UploadProgress) {
+          const total = event.total ?? item.upload.file.size;
+          const done = event.loaded >= total;
+          this.patch(key, { loaded: Math.min(event.loaded, item.upload.file.size), processing: done });
+        } else if (event.type === HttpEventType.Response && event.body) {
+          this.finish(key, event.body);
+        }
+      },
+      error: (err) => {
+        this.subs.delete(key);
+        const message = err?.status === 413
+          ? `El vídeo supera el máximo de ${MAX_VIDEO_MB} MB.`
+          : apiErrorMessage(err, 'No se pudo enviar. Revisa tu conexión.');
+        this.patch(key, { processing: false, error: message });
+        this.say(`No se pudo subir el vídeo de ${item.upload.exerciseName}.`);
+      },
+    });
+    this.subs.set(key, sub);
+  }
+
+  private finish(key: number, video: TechniqueVideo): void {
+    this.subs.delete(key);
+    const item = this.uploads().find((u) => u.key === key);
+    if (item) this.releasePicker(item);
+    this.uploads.update((list) => list.filter((u) => u.key !== key));
     this.videos.update((list) => [video, ...list]);
-    this.filter.set('ALL');
-    this.notify.success('Vídeo enviado. Tu entrenador te dirá cómo mejorar la técnica.');
+    this.notify.success('Vídeo enviado. Adri te dirá cómo mejorar la técnica.');
+  }
+
+  retry(item: PendingUpload): void {
+    this.start(item.key);
+    this.say(`Reintentando el vídeo de ${item.upload.exerciseName}.`);
+  }
+
+  /** ✕ of an upload: cancels it (asking first while it is still uploading) or drops a failed one. */
+  cancelUpload(item: PendingUpload): void {
+    if (!item.error && !confirm(`¿Cancelar la subida de «${item.upload.exerciseName}»?`)) return;
+    this.subs.get(item.key)?.unsubscribe();
+    this.subs.delete(item.key);
+    this.releasePicker(item);
+    this.uploads.update((list) => list.filter((u) => u.key !== item.key));
+    this.say(item.error ? 'Vídeo descartado.' : 'Subida cancelada.');
+  }
+
+  uploadLabel(item: PendingUpload): string {
+    if (item.processing) return 'Procesando…';
+    return `Subiendo · ${uploadedLabel(item.loaded, item.upload.file.size)}`;
+  }
+
+  uploadPercent(item: PendingUpload): number {
+    const size = item.upload.file.size || 1;
+    return Math.min(100, Math.round((item.loaded / size) * 100));
+  }
+
+  private patch(key: number, changes: Partial<PendingUpload>): void {
+    this.uploads.update((list) => list.map((u) => (u.key === key ? { ...u, ...changes } : u)));
+  }
+
+  private releasePicker(item: PendingUpload): void {
+    if (!item.picker) return;
+    item.picker.value = '';
+    item.picker.remove();
+    item.picker = null;
+  }
+
+  // ── Watching ────────────────────────────────────────────────────────────
+
+  playFeatured(v: TechniqueVideo): void {
+    this.featuredPlaying.set(true);
+    this.startPlayer(v.id);
+  }
+
+  toggle(v: TechniqueVideo): void {
+    if (this.swallowClick) {
+      this.swallowClick = false;
+      return;
+    }
+    if (this.menuId() != null) {
+      this.menuId.set(null);
+      return;
+    }
+    if (this.openId() === v.id) {
+      this.openId.set(null);
+      return;
+    }
+    this.openId.set(v.id);
+    this.startPlayer(v.id);
+    afterNextRender(() => this.follow(this.host.nativeElement.querySelector<HTMLElement>(`#vd-${v.id}`)), { injector: this.injector });
+  }
+
+  private resize?: ResizeObserver;
+
+  /** Keeps the opened row in view for a moment: the player grows when the video turns out to be vertical. */
+  private follow(el: HTMLElement | null): void {
+    this.resize?.disconnect();
+    if (!el) return;
+    this.bringIntoView(el);
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => this.bringIntoView(el));
+    ro.observe(el);
+    this.resize = ro;
+    setTimeout(() => ro.disconnect(), 4000);
+  }
+
+  /**
+   * The opened player may fall under the bottom menu: scroll the page's own scroller just enough
+   * (scrollIntoView would also move the app layer on iPhone).
+   */
+  private bringIntoView(el: HTMLElement | null): void {
+    if (!el) return;
+    let scroller = el.parentElement;
+    while (scroller && !(/(auto|scroll)/.test(getComputedStyle(scroller).overflowY) && scroller.scrollHeight > scroller.clientHeight)) {
+      scroller = scroller.parentElement;
+    }
+    const target = scroller ?? document.scrollingElement;
+    if (!target) return;
+    const r = el.getBoundingClientRect();
+    const nav = document.querySelector('.bottom-nav')?.getBoundingClientRect();
+    const bottom = (nav && nav.height > 0 ? nav.top : innerHeight) - 12;
+    const row = (el.previousElementSibling as HTMLElement | null)?.getBoundingClientRect() ?? r;
+    const by = Math.min(r.bottom - bottom, row.top - 120);
+    if (by > 0) target.scrollBy({ top: by, behavior: 'smooth' });
+  }
+
+  /** The tap that opened the video also starts it (its streaming link is asked for now). */
+  private startPlayer(id: number): void {
+    afterNextRender(() => {
+      const player = this.players().find((p) => p.videoId() === id);
+      if (player && !player.src() && !player.loading()) void player.play();
+    }, { injector: this.injector });
+  }
+
+  // ── Deleting an own video: swipe left, hold, right click or Delete ─────
+
+  onPointerDown(event: PointerEvent, v: TechniqueVideo): void {
+    if (v.source !== 'CLIENT' || event.button !== 0) return;
+    const base = this.menuId() === v.id ? -REVEAL_PX : 0;
+    this.cancelPress();
+    this.press = {
+      id: v.id, x: event.clientX, y: event.clientY, base, moved: false,
+      timer: event.pointerType === 'mouse' ? null : setTimeout(() => this.longPress(v), LONG_PRESS_MS),
+    };
+  }
+
+  onPointerMove(event: PointerEvent): void {
+    const p = this.press;
+    if (!p) return;
+    const dx = event.clientX - p.x;
+    const dy = event.clientY - p.y;
+    if (!p.moved) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      this.clearTimer();
+      // A vertical move is the page scrolling: let it be.
+      if (Math.abs(dy) >= Math.abs(dx) || event.pointerType === 'mouse') {
+        this.press = null;
+        return;
+      }
+      p.moved = true;
+      (event.currentTarget as HTMLElement | null)?.setPointerCapture?.(event.pointerId);
+    }
+    this.drag.set({ id: p.id, dx: Math.max(-REVEAL_PX - 24, Math.min(0, p.base + dx)) });
+  }
+
+  onPointerUp(): void {
+    const p = this.press;
+    this.clearTimer();
+    this.press = null;
+    const d = this.drag();
+    if (!p?.moved || !d) return;
+    this.swallowClick = true;
+    setTimeout(() => (this.swallowClick = false), 400);
+    this.drag.set(null);
+    this.menuId.set(d.dx < -REVEAL_PX / 2 ? d.id : null);
+  }
+
+  onPointerCancel(): void {
+    this.cancelPress();
+    this.drag.set(null);
+  }
+
+  /** Right click, the context-menu key or (Android) a long press. */
+  onContextMenu(event: Event, v: TechniqueVideo): void {
+    if (v.source !== 'CLIENT') return;
+    event.preventDefault();
+    this.cancelPress();
+    this.reveal(v, !(event instanceof PointerEvent) || (event as PointerEvent).pointerType !== 'touch');
+  }
+
+  onRowKey(event: KeyboardEvent, v: TechniqueVideo): void {
+    if (event.key === 'Escape' && this.menuId() === v.id) {
+      this.menuId.set(null);
+    } else if ((event.key === 'Delete' || event.key === 'Backspace') && v.source === 'CLIENT') {
+      event.preventDefault();
+      this.reveal(v, true);
+    }
+  }
+
+  private longPress(v: TechniqueVideo): void {
+    if (!this.press || this.press.moved) return;
+    this.press = null;
+    this.swallowClick = true;
+    setTimeout(() => (this.swallowClick = false), 700);
+    navigator.vibrate?.(10);
+    this.reveal(v, false);
+  }
+
+  private reveal(v: TechniqueVideo, focus: boolean): void {
+    this.menuId.set(v.id);
+    this.say(`Eliminar el vídeo de ${v.exerciseName}: botón disponible.`);
+    if (focus) {
+      afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(`[data-del="${v.id}"]`)?.focus(), { injector: this.injector });
+    }
+  }
+
+  /** A tap anywhere else hides the uncovered "Eliminar". */
+  @HostListener('document:pointerdown', ['$event'])
+  onDocumentPointerDown(event: PointerEvent): void {
+    const id = this.menuId();
+    if (id == null) return;
+    const target = event.target as Element | null;
+    if (!target?.closest(`[data-row="${id}"]`)) this.menuId.set(null);
+  }
+
+  offset(v: TechniqueVideo): number {
+    const d = this.drag();
+    if (d?.id === v.id) return d.dx;
+    return this.menuId() === v.id ? -REVEAL_PX : 0;
+  }
+
+  private clearTimer(): void {
+    if (this.press?.timer) clearTimeout(this.press.timer);
+    if (this.press) this.press.timer = null;
+  }
+
+  private cancelPress(): void {
+    this.clearTimer();
+    this.press = null;
   }
 
   remove(video: TechniqueVideo): void {
@@ -96,6 +447,9 @@ export class ClientVideos implements OnInit {
     this.videoService.delete(video.id).subscribe({
       next: () => {
         this.deletingId.set(null);
+        this.menuId.set(null);
+        if (this.openId() === video.id) this.openId.set(null);
+        if (this.featured() === video) this.featuredPlaying.set(false);
         this.videos.update((list) => list.filter((v) => v.id !== video.id));
         this.notify.success('Vídeo eliminado');
       },
@@ -104,5 +458,10 @@ export class ClientVideos implements OnInit {
         this.notify.error(err, 'No se pudo eliminar el vídeo.');
       },
     });
+  }
+
+  private say(text: string): void {
+    this.announce.set('');
+    setTimeout(() => this.announce.set(text), 30);
   }
 }
