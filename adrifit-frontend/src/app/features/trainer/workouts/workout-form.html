@@ -19,15 +19,27 @@
     </div>
   </header>
 
-  <div class="name-field">
-    <label for="w-name">Nombre de la rutina</label>
-    <input id="w-name" class="name-in" formControlName="name" maxlength="120" autocomplete="off" enterkeyhint="done"
-           placeholder="Ej. Torso / Pierna 4 días" [class.invalid]="shown(form.get('name'))" [attr.aria-invalid]="shown(form.get('name'))"
-           [attr.aria-describedby]="shown(form.get('name')) ? 'w-name-err' : null">
-    @if (shown(form.get('name'))) {
-      <span class="err" id="w-name-err">{{ form.get('name')?.hasError('maxlength') ? 'Máximo 120 caracteres.' : 'Ponle un nombre a la rutina.' }}</span>
-    }
-  </div>
+  <section class="basics" aria-label="Datos de la rutina">
+    <div class="bf-f b-name">
+      <label for="w-name">Nombre de la rutina</label>
+      <input id="w-name" formControlName="name" maxlength="120" autocomplete="off" enterkeyhint="done" placeholder="Ej. Torso / Pierna 4 días"
+             [class.invalid]="shown(form.get('name'))" [attr.aria-invalid]="shown(form.get('name'))"
+             [attr.aria-describedby]="shown(form.get('name')) ? 'w-name-err' : null">
+      @if (shown(form.get('name'))) {
+        <span class="err" id="w-name-err">{{ form.get('name')?.hasError('maxlength') ? 'Máximo 120 caracteres.' : 'Ponle un nombre a la rutina.' }}</span>
+      }
+    </div>
+    <div class="bf-f b-obj">
+      <label for="w-obj">Objetivo <span class="opt">(opcional)</span></label>
+      <input id="w-obj" formControlName="objective" maxlength="500" autocomplete="off" placeholder="Ej. Hipertrofia, fuerza, recomposición…"
+             [class.invalid]="shown(form.get('objective'))">
+    </div>
+    <div class="bf-f b-desc">
+      <label for="w-desc">Descripción <span class="opt">(opcional)</span></label>
+      <textarea id="w-desc" formControlName="description" rows="1" maxlength="2000" placeholder="Para quién es, cómo progresar, técnicas…"
+                [class.invalid]="shown(form.get('description'))"></textarea>
+    </div>
+  </section>
 
   <app-draft-notice [savedAt]="draftAt()" (discard)="discardDraft()" />
   @if (serverError()) {

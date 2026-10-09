@@ -1183,16 +1183,17 @@ export class WorkoutForm {
 
   // ── Save ────────────────────────────────────────────────────────────────
 
-  /** Shows the first error: the name, or the day and the exercise where it is. */
+  /** Shows the first error: name, objective or description, or the day and the exercise where it is. */
   private revealFirstError(): void {
     const di = this.days.controls.findIndex((d) => d.invalid);
-    if (di >= 0 && this.form.get('name')!.valid) {
+    const basicsBad = ['name', 'objective', 'description'].some((k) => this.form.get(k)?.invalid);
+    if (di >= 0 && !basicsBad) {
       this.selectDay(di);
       const bad = this.dayExercises(di).controls.find((e) => e.invalid);
       if (bad && this.days.at(di).get('dayName')!.valid) this.openEx.set(bad);
     }
     this.afterRender(() => {
-      const el = this.host.nativeElement.querySelector<HTMLElement>('.name-field .invalid, .ed2 .invalid, .ed2 .err');
+      const el = this.host.nativeElement.querySelector<HTMLElement>('.basics .invalid, .ed2 .invalid, .ed2 .err');
       this.reveal(el, 'center');
     });
   }

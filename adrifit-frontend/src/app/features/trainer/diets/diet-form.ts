@@ -132,7 +132,6 @@ export class DietForm {
   readonly attempted = signal(false);
   readonly activeDayIndex = signal(0);
   /** Objective and description (panel opened from the pencil). */
-  readonly infoOpen = signal(false);
   /** Target of the day (inputs in the "Total del día" panel). */
   readonly targetsOpen = signal(false);
   readonly wide = signal(false);
@@ -345,12 +344,6 @@ export class DietForm {
   }
 
   // ── Header ──────────────────────────────────────────────────────────────
-
-  toggleInfo(): void {
-    this.infoOpen.update((v) => !v);
-    const target = this.infoOpen() ? '#d-obj' : '.ed-ic';
-    this.afterRender(() => this.host.nativeElement.querySelector<HTMLElement>(target)?.focus());
-  }
 
   saveLabel(): string {
     return this.filling() && this.saving() ? 'Calculando macros…' : this.saving() ? 'Guardando…' : 'Guardar dieta';
@@ -1047,12 +1040,11 @@ export class DietForm {
     }
   }
 
-  /** Shows the first error: opens the panel, the day, the meal and the alternatives where it is. */
+  /** Shows the first error: name, objective or description, or the day, the meal and the alternatives where it is. */
   private revealFirstError(): void {
-    const infoBad = ['objective', 'description'].some((k) => this.form.get(k)?.invalid);
-    if (infoBad) this.infoOpen.set(true);
+    const basicsBad = ['name', 'objective', 'description'].some((k) => this.form.get(k)?.invalid);
     const di = this.days.controls.findIndex((d) => d.invalid);
-    if (di >= 0 && this.form.get('name')!.valid && !infoBad) {
+    if (di >= 0 && !basicsBad) {
       this.selectDay(di);
       const day = this.days.at(di);
       if (['targetKcal', 'targetProteinG', 'targetCarbsG', 'targetFatG'].some((k) => day.get(k)?.invalid)) this.targetsOpen.set(true);
@@ -1067,7 +1059,7 @@ export class DietForm {
       }
     }
     this.afterRender(() => {
-      const el = this.host.nativeElement.querySelector<HTMLElement>('.hdr .invalid, .info .invalid, .ed2 .invalid');
+      const el = this.host.nativeElement.querySelector<HTMLElement>('.basics .invalid, .ed2 .invalid');
       this.reveal(el, 'center');
     });
   }

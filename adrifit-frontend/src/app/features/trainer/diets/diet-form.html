@@ -1,33 +1,11 @@
 <form class="ed-page" [formGroup]="form" (submit)="$event.preventDefault()" novalidate>
-  <!-- Cabecera: migas, nombre en línea, objetivo, borrador y acciones -->
+  <!-- Cabecera: migas, borrador y acciones -->
   <header class="hdr">
     <nav class="crumb" aria-label="Ruta">
       <a routerLink="/trainer/biblioteca/dietas" class="crumb-back"><mat-icon class="crumb-arrow" aria-hidden="true">arrow_back</mat-icon>Dietas</a>
       <mat-icon class="crumb-sep" aria-hidden="true">chevron_right</mat-icon>
-      <span class="sr-only" aria-current="page">{{ editId() ? 'Editar dieta' : 'Nueva dieta' }}</span>
+      <span class="crumb-cur" aria-current="page">{{ editId() ? 'Editar dieta' : 'Nueva dieta' }}</span>
     </nav>
-    <div class="ttl">
-      <div class="tin-wrap">
-        <!-- Same text, hidden: gives the input the width of the name -->
-        <span class="tin tin-sizer" aria-hidden="true">{{ form.value.name || (editId() ? 'Nombre de la dieta' : 'Nueva dieta: ponle nombre') }}</span>
-        <input id="d-name" class="tin in" formControlName="name" maxlength="200" size="1" autocomplete="off" enterkeyhint="done"
-               [placeholder]="editId() ? 'Nombre de la dieta' : 'Nueva dieta: ponle nombre'" aria-label="Nombre de la dieta"
-               [class.invalid]="rowInvalid(form.get('name'))" [attr.aria-invalid]="rowInvalid(form.get('name'))"
-               [attr.aria-describedby]="rowInvalid(form.get('name')) ? 'd-name-err' : null">
-        @if (rowInvalid(form.get('name'))) {
-          <span class="err tin-err" id="d-name-err">{{ form.get('name')?.hasError('maxlength') ? 'Máximo 200 caracteres.' : 'Ponle un nombre a la dieta.' }}</span>
-        }
-      </div>
-      <button type="button" class="ib ed-ic" (click)="toggleInfo()" [attr.aria-expanded]="infoOpen()" aria-controls="d-info"
-              title="Objetivo y descripción" aria-label="Editar el objetivo y la descripción">
-        <mat-icon>{{ infoOpen() ? 'expand_less' : 'edit' }}</mat-icon>
-      </button>
-      <button type="button" class="pill obj" [class.empty]="!form.value.objective" (click)="toggleInfo()" [attr.aria-expanded]="infoOpen()"
-              aria-controls="d-info" [title]="form.value.objective ? 'Objetivo: ' + form.value.objective : 'Añadir objetivo'">
-        <mat-icon aria-hidden="true">flag</mat-icon><span class="obj-t">{{ form.value.objective || 'Objetivo' }}</span>
-        <span class="sr-only"> · Editar</span>
-      </button>
-    </div>
     @let ds = draftStatus();
     <span class="draft" [class.ok]="ds.tone === 'ok'" [class.warn]="ds.tone === 'warn'" [title]="ds.title ?? ''">
       <mat-icon aria-hidden="true">{{ ds.icon }}</mat-icon>
@@ -44,23 +22,27 @@
     </div>
   </header>
 
-  @if (infoOpen()) {
-    <section id="d-info" class="info" aria-label="Objetivo y descripción">
-      <div class="info-grid">
-        <div class="field">
-          <label for="d-obj">Objetivo</label>
-          <input id="d-obj" formControlName="objective" maxlength="200" autocomplete="off" placeholder="Ej. Pérdida de grasa"
-                 [class.invalid]="rowInvalid(form.get('objective'))">
-        </div>
-        <div class="field">
-          <label for="d-desc">Descripción</label>
-          <textarea id="d-desc" formControlName="description" rows="2" maxlength="2000" placeholder="Para quién es, cómo repartir las comidas…"
-                    [class.invalid]="rowInvalid(form.get('description'))"></textarea>
-        </div>
-      </div>
-      <button type="button" class="btn btn-light btn-sm info-done" (click)="toggleInfo()">Hecho</button>
-    </section>
-  }
+  <section class="basics" aria-label="Datos de la dieta">
+    <div class="bf-f b-name">
+      <label for="d-name">Nombre de la dieta</label>
+      <input id="d-name" formControlName="name" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="Ej. Definición 1.800 kcal"
+             [class.invalid]="rowInvalid(form.get('name'))" [attr.aria-invalid]="rowInvalid(form.get('name'))"
+             [attr.aria-describedby]="rowInvalid(form.get('name')) ? 'd-name-err' : null">
+      @if (rowInvalid(form.get('name'))) {
+        <span class="err" id="d-name-err">{{ form.get('name')?.hasError('maxlength') ? 'Máximo 200 caracteres.' : 'Ponle un nombre a la dieta.' }}</span>
+      }
+    </div>
+    <div class="bf-f b-obj">
+      <label for="d-obj">Objetivo <span class="opt">(opcional)</span></label>
+      <input id="d-obj" formControlName="objective" maxlength="200" autocomplete="off" placeholder="Ej. Pérdida de grasa"
+             [class.invalid]="rowInvalid(form.get('objective'))">
+    </div>
+    <div class="bf-f b-desc">
+      <label for="d-desc">Descripción <span class="opt">(opcional)</span></label>
+      <textarea id="d-desc" formControlName="description" rows="1" maxlength="2000" placeholder="Para quién es, cómo repartir las comidas…"
+                [class.invalid]="rowInvalid(form.get('description'))"></textarea>
+    </div>
+  </section>
 
   <app-draft-notice [savedAt]="draftAt()" (discard)="discardDraft()" />
   @if (error()) {
