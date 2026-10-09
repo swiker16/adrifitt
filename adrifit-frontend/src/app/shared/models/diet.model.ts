@@ -164,6 +164,32 @@ export interface AssignDietRequest {
   trainerNotes?: string;
 }
 
+/** The client's own log of a date: meals marked as done and foods swapped (by ids of the active diet). */
+export interface DietLog {
+  date: string;
+  meals: { mealId: number; doneAt: string }[];
+  swaps: { foodId: number; alternativeId: number }[];
+}
+
+/** Either a meal (mealId + done) or a food (foodId + alternativeId; null = the original back). */
+export interface UpdateDietLogRequest {
+  date: string;
+  mealId?: number;
+  done?: boolean;
+  foodId?: number;
+  alternativeId?: number | null;
+}
+
+/** For the trainer: a date with something logged. The ids are null once the diet was edited. */
+export interface DietLogDay {
+  date: string;
+  mealsDone: number;
+  /** Meals of that day of the diet (null when unknown). */
+  dayMealCount: number | null;
+  meals: { mealId: number | null; mealName: string; dayName?: string; doneAt: string }[];
+  swaps: { foodId: number | null; foodName: string; alternativeId: number | null; alternativeName: string }[];
+}
+
 /** Result of filling a diet's macros (foods and alternatives) from the food catalog. */
 export interface DietMacrosResult {
   diet: Diet;

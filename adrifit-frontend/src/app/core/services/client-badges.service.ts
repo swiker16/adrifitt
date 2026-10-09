@@ -16,6 +16,8 @@ export interface ClientBadges {
   lastReportAt: string | null;
   /** Plan of the active subscription; null without one. */
   planName: string | null;
+  /** The plan includes the PDF export of the routine and the diet. */
+  pdfExportEnabled: boolean;
   firstName: string | null;
   lastName: string | null;
 }
@@ -69,6 +71,7 @@ function toBadges(d: ClientDashboard): ClientBadges {
     totalPhotos: d.totalPhotos ?? 0,
     lastReportAt: d.latestReport?.createdAt ?? null,
     planName: d.subscription?.planName ?? null,
+    pdfExportEnabled: !!d.pdfExportEnabled,
     firstName: d.profile?.firstName ?? null,
     lastName: d.profile?.lastName ?? null,
   };
