@@ -110,12 +110,28 @@ export class ClientPhotos implements OnDestroy {
       next: (list) => {
         this.photos.set(list);
         this.loading.set(false);
+        this.openRequestedComparison();
       },
       error: (err) => {
         this.loadError.set(apiErrorMessage(err, 'No se pudieron cargar tus fotos.'));
         this.loading.set(false);
       },
     });
+  }
+
+  /**
+   * "Antes y después" of Mi progreso links here with `?comparar=<id>,<id>`: the comparison of those two
+   * photos opens straight away (the parameter is dropped so going back or reloading doesn't open it again).
+   */
+  private openRequestedComparison(): void {
+    const param = this.route.snapshot.queryParamMap.get('comparar');
+    if (param === null) return;
+    void this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
+    const ids = param.split(',').map(Number);
+    if (ids.length === 2 && ids[0] !== ids[1] && ids.every((id) => this.photos().some((p) => p.id === id))) {
+      this.compareIds.set(ids);
+      this.showCompare.set(true);
+    }
   }
 
   readonly reportCount = computed(() => this.photos().filter((p) => p.reportId != null).length);
