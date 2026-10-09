@@ -58,3 +58,19 @@ export const EMAIL_STATUS_LABEL: Record<EmailStatus, string> = {
   SENT: 'Enviado',
   FAILED: 'Error',
 };
+
+/** POST /api/emails/preview: the custom e-mail as one client would get it (variables replaced, AdriFitt template). */
+export interface EmailPreview {
+  clientId: number;
+  toAddress: string | null;
+  toName: string | null;
+  subject: string;
+  htmlBody: string;
+}
+
+/** Variables a custom e-mail can use; the server replaces them for each client. */
+export const EMAIL_VARIABLES = [
+  { token: '{nombre}', label: '{nombre}', hint: 'Nombre del cliente' },
+  { token: '{plan}', label: '{plan}', hint: 'Su plan actual' },
+  { token: '{enlace}', label: 'enlace a la app', hint: 'Enlace para entrar en AdriFitt' },
+] as const;

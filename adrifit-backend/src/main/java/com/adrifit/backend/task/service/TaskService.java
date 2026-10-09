@@ -22,6 +22,7 @@ import com.adrifit.backend.task.dto.TaskDtos.ReviewScheduleItem;
 import com.adrifit.backend.task.dto.TaskDtos.ReviewState;
 import com.adrifit.backend.task.dto.TaskDtos.SaveTaskRequest;
 import com.adrifit.backend.task.dto.TaskDtos.TaskResponse;
+import com.adrifit.backend.task.repository.ReviewReminderRepository;
 import com.adrifit.backend.task.repository.TrainerTaskRepository;
 import java.time.Clock;
 import java.time.Instant;
@@ -59,6 +60,7 @@ public class TaskService {
     private final EmailTemplates emailTemplates;
     private final org.springframework.context.ApplicationEventPublisher events;
     private final com.adrifit.backend.common.space.SpaceGuard spaceGuard;
+    private final ReviewReminderRepository reminders;
     private final Clock clock;
 
     public TaskService(TrainerTaskRepository repository,
@@ -70,8 +72,10 @@ public class TaskService {
                        EmailTemplates emailTemplates,
                        org.springframework.context.ApplicationEventPublisher events,
                        com.adrifit.backend.common.space.SpaceGuard spaceGuard,
+                       ReviewReminderRepository reminders,
                        Clock clock) {
         this.clock = clock;
+        this.reminders = reminders;
         this.spaceGuard = spaceGuard;
         this.events = events;
         this.repository = repository;
@@ -160,10 +164,16 @@ public class TaskService {
         for (Object[] row : reportAggregates.byStatusNewestFirst(ReportStatus.PENDING)) {
             pendingReport.putIfAbsent((Long) row[1], row);
         }
+        // Reminders sent by the trainer ("Recordar"), one more query for everyone.
+        Map<Long, Instant> lastReminder = new java.util.HashMap<>();
+        for (Object[] row : reminders.lastSentAtByClient()) {
+            lastReminder.put((Long) row[0], (Instant) row[1]);
+        }
         return active.stream()
                 .filter(s -> clients.containsKey(s.getClientId()))
                 .map(s -> scheduleOf(s, clients.get(s.getClientId()), today,
-                        lastReviewed.get(s.getClientId()), pendingReport.get(s.getClientId())))
+                        lastReviewed.get(s.getClientId()), pendingReport.get(s.getClientId()),
+                        lastReminder.get(s.getClientId())))
                 .sorted(Comparator.comparing(ReviewScheduleItem::nextReviewDate))
                 .toList();
     }
@@ -283,8 +293,10 @@ public class TaskService {
     /**
      * @param lastReviewedAt the client's last reviewed check-in (any), or null
      * @param pending        [reportId, clientId, createdAt] of its newest check-in waiting for feedback, or null
+     * @param lastReminderAt last reminder to send the check-in sent by the trainer, or null
      */
-    private ReviewScheduleItem scheduleOf(Subscription s, Client client, LocalDate today, Instant lastReviewedAt, Object[] pending) {
+    private ReviewScheduleItem scheduleOf(Subscription s, Client client, LocalDate today, Instant lastReviewedAt, Object[] pending,
+                                          Instant lastReminderAt) {
         int frequency = s.getPlan().getReviewFrequencyDays();
         LocalDate lastReview = Optional.ofNullable(lastReviewedAt)
                 .map(at -> LocalDate.ofInstant(at, clock.getZone()))
@@ -297,7 +309,9 @@ public class TaskService {
         return new ReviewScheduleItem(client.getId(), client.getFirstName() + " " + client.getLastName(),
                 s.getPlan().getName(), frequency, lastReview, next, daysUntil, state,
                 pending != null ? (Long) pending[0] : null,
-                pending != null ? (Instant) pending[2] : null);
+                pending != null ? (Instant) pending[2] : null,
+                lastReminderAt,
+                lastReminderAt != null && LocalDate.ofInstant(lastReminderAt, clock.getZone()).equals(today));
     }
 
     private void apply(TrainerTask task, SaveTaskRequest request) {

@@ -3,6 +3,9 @@ import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
   DailyJobResult,
+  LastDailyRun,
+  RemindedClient,
+  RemindReviewsResult,
   ReviewScheduleItem,
   SaveTaskRequest,
   TaskStatus,
@@ -44,6 +47,21 @@ export class TaskService {
 
   reviewSchedule(): Observable<ReviewScheduleItem[]> {
     return this.http.get<ReviewScheduleItem[]>(`${this.base}/reviews/schedule`);
+  }
+
+  /** Reminds the client to send the check-in now (push and e-mail); once per client and day (409 otherwise). */
+  remindReview(clientId: number): Observable<RemindedClient> {
+    return this.http.post<RemindedClient>(`${this.base}/reviews/${clientId}/remind`, {});
+  }
+
+  /** Reminds every client whose review date has passed without a check-in (the ones reminded today are skipped). */
+  remindOverdueReviews(): Observable<RemindReviewsResult> {
+    return this.http.post<RemindReviewsResult>(`${this.base}/reviews/remind`, {});
+  }
+
+  /** When the daily job last ran (scheduled, or launched from the trainer's space). */
+  lastDailyRun(): Observable<LastDailyRun> {
+    return this.http.get<LastDailyRun>(`${this.base}/jobs/daily/last`);
   }
 
   /** Runs renewals + review reminders now (normally a daily cron). */

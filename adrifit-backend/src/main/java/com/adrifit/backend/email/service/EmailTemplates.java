@@ -95,6 +95,18 @@ public class EmailTemplates {
                         + button("Enviar seguimiento", publicUrl + "/client/report"));
     }
 
+    /** "Recordar" from Seguimientos: the review date has passed (or is near) and the check-in hasn't arrived. */
+    public String reviewNudge(String firstName, LocalDate reviewDate, boolean overdue) {
+        String when = overdue
+                ? "Tu revisión tocaba el <strong>" + date(reviewDate) + "</strong> y todavía no nos ha llegado tu seguimiento."
+                : "Tu próxima revisión es el <strong>" + date(reviewDate) + "</strong>.";
+        return layout("Tu entrenador espera tu seguimiento",
+                p("Hola " + esc(firstName) + ",")
+                        + p(when + " Envía tu peso, medidas, sensaciones y fotos: solo te llevará un par de minutos "
+                        + "y así tu entrenador podrá ajustar tu plan.")
+                        + button("Enviar seguimiento", publicUrl + "/client/report"));
+    }
+
     // ── New client intake ───────────────────────────────────────────────────
 
     /** To the person who filled in the contact form. */
@@ -200,14 +212,52 @@ public class EmailTemplates {
     }
 
     public String custom(String firstName, String body) {
+        return custom(firstName, null, body);
+    }
+
+    public static final String VAR_NAME = "{nombre}";
+    public static final String VAR_PLAN = "{plan}";
+    public static final String VAR_LINK = "{enlace}";
+
+    /**
+     * An e-mail the trainer writes. The variables {nombre}, {plan} and {enlace} are replaced for each client
+     * (after escaping the text, so they can't inject html). When the trainer greets with {nombre} himself
+     * there is no automatic "Hola X," on top.
+     */
+    public String custom(String firstName, String planName, String body) {
+        String text = body == null ? "" : body;
+        String html = esc(text).replace("\n", "<br>")
+                .replace(VAR_NAME, esc(firstName))
+                .replace(VAR_PLAN, esc(planOrDefault(planName)))
+                .replace(VAR_LINK, "<a href=\"" + esc(publicUrl + "/login") + "\" style=\"color:#FF7A1A;font-weight:bold\">"
+                        + esc(publicUrl.replaceFirst("^https?://", "")) + "</a>");
+        boolean greets = text.contains(VAR_NAME);
         return layout(null,
-                p("Hola " + esc(firstName) + ",")
-                        + p(esc(body).replace("\n", "<br>")));
+                (greets ? "" : p("Hola " + esc(firstName) + ","))
+                        + p(html)
+                        + button("Abrir AdriFitt", publicUrl + "/login"),
+                "Recibes este email porque entrenas con Adri en AdriFitt.");
+    }
+
+    /** The subject of a custom e-mail with its variables replaced (plain text, not html). */
+    public String customSubject(String firstName, String planName, String subject) {
+        return (subject == null ? "" : subject)
+                .replace(VAR_NAME, firstName == null ? "" : firstName)
+                .replace(VAR_PLAN, planOrDefault(planName))
+                .replace(VAR_LINK, publicUrl + "/login");
+    }
+
+    private static String planOrDefault(String planName) {
+        return planName == null || planName.isBlank() ? "tu plan" : planName;
     }
 
     // ── building blocks ─────────────────────────────────────────────────────
 
     private String layout(String title, String content) {
+        return layout(title, content, "Este es un mensaje automático de AdriFitt.");
+    }
+
+    private String layout(String title, String content, String footer) {
         return "<!doctype html><html><body style=\"margin:0;background:#f5f7fa;font-family:Arial,Helvetica,sans-serif;color:#111827\">"
                 + "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"padding:24px 12px\"><tr><td align=\"center\">"
                 + "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden\">"
@@ -218,7 +268,7 @@ public class EmailTemplates {
                 + (title != null ? "<h1 style=\"font-size:20px;margin:0 0 16px\">" + esc(title) + "</h1>" : "")
                 + content
                 + "</td></tr>"
-                + "<tr><td style=\"padding:16px 28px;background:#f9fafb;color:#6B7280;font-size:12px\">Este es un mensaje automático de AdriFitt.</td></tr>"
+                + "<tr><td style=\"padding:16px 28px;background:#f9fafb;color:#6B7280;font-size:12px\">" + esc(footer) + "</td></tr>"
                 + "</table></td></tr></table></body></html>";
     }
 

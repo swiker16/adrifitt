@@ -8,6 +8,8 @@ import com.adrifit.backend.common.exception.ResourceNotFoundException;
 import com.adrifit.backend.email.domain.EmailMessage;
 import com.adrifit.backend.email.domain.EmailStatus;
 import com.adrifit.backend.email.domain.EmailType;
+import com.adrifit.backend.email.dto.EmailPreviewRequest;
+import com.adrifit.backend.email.dto.EmailPreviewResponse;
 import com.adrifit.backend.email.dto.EmailResponse;
 import com.adrifit.backend.email.dto.SendEmailRequest;
 import com.adrifit.backend.email.repository.EmailMessageRepository;
@@ -130,7 +132,12 @@ public class EmailService {
                 .mode(sender.mode())
                 .build());
 
-        Long id = message.getId();
+        scheduleDispatch(message.getId(), htmlBody);
+        return message;
+    }
+
+    /** Delivers after the surrounding transaction commits (straight away without one). */
+    private void scheduleDispatch(Long id, String htmlBody) {
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
@@ -141,7 +148,6 @@ public class EmailService {
         } else {
             dispatch(id, htmlBody);
         }
-        return message;
     }
 
     /** Delivers the complete body (with its links), not the stored copy. */
@@ -166,6 +172,11 @@ public class EmailService {
     }
 
     // ── Trainer API ─────────────────────────────────────────────────────────
+
+    /** "test" or "smtp" (see EmailSender). */
+    public String mode() {
+        return sender.mode();
+    }
 
     public List<EmailResponse> findAll(Long clientId) {
         List<EmailMessage> messages = clientId != null
@@ -197,21 +208,89 @@ public class EmailService {
 
         Map<Long, Client> clients = clientRepository.findAllById(targetIds).stream()
                 .collect(Collectors.toMap(Client::getId, Function.identity()));
-        List<EmailResponse> result = new ArrayList<>();
         for (Long clientId : targetIds) {
             Client client = clients.get(clientId);
             if (client == null) {
                 throw new ResourceNotFoundException("No se ha encontrado el cliente (puede que se haya eliminado)");
             }
-            User user = userRepository.findById(client.getUserId()).orElse(null);
-            if (user == null) {
+            spaceGuard.requireSameSpace(client.isSandbox(), "No se ha encontrado el cliente (puede que se haya eliminado)");
+        }
+        // Two queries for every recipient (users and plans), not two per recipient.
+        Map<Long, User> users = userRepository.findAllById(clients.values().stream().map(Client::getUserId).toList()).stream()
+                .collect(Collectors.toMap(User::getId, Function.identity()));
+        Map<Long, String> plans = planNames(targetIds);
+        List<EmailResponse> result = new ArrayList<>();
+        for (Long clientId : targetIds) {
+            Client client = clients.get(clientId);
+            User user = users.get(client.getUserId());
+            if (user == null || user.getEmail() == null) {
                 continue;
             }
+            String plan = plans.get(clientId);
             EmailMessage message = queue(clientId, user.getEmail(), client.getFirstName() + " " + client.getLastName(),
-                    EmailType.CUSTOM, request.subject(), templates.custom(client.getFirstName(), request.body()));
+                    EmailType.CUSTOM, subjectOf(client, plan, request.subject()),
+                    templates.custom(client.getFirstName(), plan, request.body()));
             result.add(toResponse(message));
         }
         return result;
+    }
+
+    /** A custom e-mail as this client would get it (variables replaced, AdriFitt template); nothing is stored. */
+    public EmailPreviewResponse preview(EmailPreviewRequest request) {
+        String notFound = "No se ha encontrado el cliente (puede que se haya eliminado)";
+        Client client = clientRepository.findById(request.clientId()).orElseThrow(() -> new ResourceNotFoundException(notFound));
+        spaceGuard.requireSameSpace(client.isSandbox(), notFound);
+        User user = userRepository.findById(client.getUserId()).orElse(null);
+        String plan = planNames(List.of(client.getId())).get(client.getId());
+        return new EmailPreviewResponse(client.getId(), user == null ? null : user.getEmail(),
+                client.getFirstName() + " " + client.getLastName(), subjectOf(client, plan, request.subject()),
+                templates.custom(client.getFirstName(), plan, request.body()));
+    }
+
+    /**
+     * Sends a failed e-mail again with its stored copy. The ones that carried a personal link or a temporary
+     * password can't (the copy hides them): they are generated again from where they came from.
+     */
+    @Transactional
+    public EmailResponse retry(Long id) {
+        EmailMessage message = repository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("No se ha encontrado el email"));
+        spaceGuard.requireSpace(message.getClientId(), message.isSandbox(), "No se ha encontrado el email");
+        if (message.getStatus() != EmailStatus.FAILED) {
+            throw new BusinessException("Solo se pueden reintentar los emails con error");
+        }
+        String body = message.getHtmlBody();
+        if (body.contains(EmailSecrets.HIDDEN_LINK) || body.contains(EmailSecrets.HIDDEN_PASSWORD)) {
+            throw new BusinessException("Este email llevaba un enlace personal o una contraseña que no se guardan: "
+                    + "vuelve a generarlo desde donde salió (solicitud, cliente o contraseña)");
+        }
+        message.setStatus(EmailStatus.QUEUED);
+        message.setErrorMessage(null);
+        message.setSentAt(null);
+        message.setMode(sender.mode());
+        repository.save(message);
+        scheduleDispatch(message.getId(), body);
+        return toResponse(message);
+    }
+
+    private String subjectOf(Client client, String plan, String subject) {
+        String s = templates.customSubject(client.getFirstName(), plan, subject);
+        return s.length() > 300 ? s.substring(0, 300) : s;
+    }
+
+    /** Plan of each client's current subscription, in one query. */
+    private Map<Long, String> planNames(java.util.Collection<Long> clientIds) {
+        Map<Long, String> plans = new java.util.HashMap<>();
+        if (clientIds.isEmpty()) {
+            return plans;
+        }
+        String in = String.join(",", java.util.Collections.nCopies(clientIds.size(), "?"));
+        jdbc.query("SELECT s.client_id, p.name FROM subscriptions s JOIN plans p ON p.id = s.plan_id "
+                        + "WHERE s.active = TRUE AND s.client_id IN (" + in + ")",
+                rs -> {
+                    plans.put(rs.getLong(1), rs.getString(2));
+                }, clientIds.toArray());
+        return plans;
     }
 
     /** The e-mails stay (without client) in the space the client was in. */

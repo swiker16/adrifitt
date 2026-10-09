@@ -39,6 +39,23 @@ export interface ReviewScheduleItem {
   state: ReviewState;
   pendingReportId: number | null;
   pendingReportAt: string | null;
+  /** Last reminder to send the check-in that the trainer sent ("Recordar"). */
+  lastReminderAt: string | null;
+  /** Already reminded today: the server refuses another one until tomorrow. */
+  remindedToday: boolean;
+}
+
+/** A client reminded now; `emailed` false = push only (no e-mail). */
+export interface RemindedClient {
+  clientId: number;
+  clientName: string;
+  sentAt: string;
+  emailed: boolean;
+}
+
+export interface RemindReviewsResult {
+  reminded: RemindedClient[];
+  skipped: { clientId: number; clientName: string; reason: string }[];
 }
 
 export interface DailyJobResult {
@@ -48,6 +65,15 @@ export interface DailyJobResult {
   reviewRemindersSent: number;
   /** Renewals or steps that failed (the rest still ran); they are retried on the next run. */
   errors: number;
+}
+
+/** Last run of the daily job that the trainer sees (`GET /api/jobs/daily/last`). */
+export interface LastDailyRun {
+  startedAt: string | null;
+  finishedAt: string | null;
+  manual: boolean | null;
+  /** "6:00" when the job runs every day at a fixed time. */
+  scheduledTime: string | null;
 }
 
 /** Warning for a daily run where something failed, or null when everything went fine. */
