@@ -1,155 +1,273 @@
 @use '../../page';
 
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
+  clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+
+/* ── Header: routine name and objective, "Mi rutina" and the PDF button ── */
+.wk-top { align-items: flex-end; }
+.wk-title { min-width: 0; }
+.overline {
+  font-size: 0.72rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; line-height: 1.35;
+  color: var(--text-subtle); overflow-wrap: anywhere; margin-bottom: 2px;
+}
+.wk-top .page-title { margin: 0; }
+
+.pdf-btn {
+  position: relative; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: 42px; padding: 0 16px; border-radius: 14px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm);
+  font: inherit; font-size: 0.9rem; font-weight: 600; cursor: pointer;
+  transition: border-color 0.2s, background 0.2s, color 0.2s;
+}
+.pdf-btn:hover { border-color: var(--brand-100); background: var(--brand-50); }
+.pdf-btn.locked { color: var(--text-muted); }
+.pdf-btn.locked:hover { border-color: var(--border-strong); background: var(--surface-2); }
+.pdf-btn[aria-busy='true'] { cursor: progress; }
+/* Touch area of at least 44 px around the 40 px button */
+.pdf-btn::after { content: ''; position: absolute; inset: -3px; }
+.pdf-ico { position: relative; display: grid; place-items: center; }
+.pdf-ico mat-icon { font-size: 22px; width: 22px; height: 22px; }
+.pdf-ico .pdf-lock {
+  position: absolute; right: -6px; bottom: -5px; font-size: 13px; width: 16px; height: 16px; line-height: 16px;
+  text-align: center; border-radius: 50%; background: var(--surface); color: var(--text-muted);
+}
+
+.pdf-hint {
+  display: flex; align-items: center; gap: 6px; margin: 0 0 10px; padding: 8px 12px; border-radius: 12px;
+  background: var(--ink-100); color: var(--text-muted); font-size: 0.82rem; line-height: 1.4;
+  mat-icon { font-size: 16px; width: 16px; height: 16px; flex-shrink: 0; }
+}
+
+/* ── Layout: one column on phones; days and the day card beside the exercises on wide screens ── */
+.wk {
+  display: grid; grid-template-columns: minmax(0, 1fr); row-gap: 10px; max-width: 760px;
+  grid-template-areas: 'days' 'dh' 'ex' 'about';
+}
+/* On phones the aside is not a box: its parts sit in the grid (the about box goes after the exercises). */
+.wk-aside { display: contents; }
+.days, .sk-days { grid-area: days; }
+.dh, .sk-hero { grid-area: dh; }
+.ex-list, .sk-ex { grid-area: ex; }
+.about { grid-area: about; }
+
 /* ── Skeleton ── */
-.sk-list { display: flex; flex-direction: column; gap: 14px; }
-.sk-list .skeleton { height: 220px; border-radius: var(--radius); }
-.sk-list .sk-hero { height: 170px; border-radius: var(--radius-xl); }
+.sk-days { display: flex; gap: 7px; }
+.sk-days .skeleton { flex: 1; height: 47px; border-radius: 14px; }
+.sk .sk-hero { height: 96px; border-radius: 22px; }
+.sk-ex { display: flex; flex-direction: column; gap: 10px; }
+.sk-ex .skeleton { height: 220px; border-radius: 22px; }
 
-/* ── Highlight card ── */
-.hero-card {
-  position: relative; overflow: hidden;
-  display: flex; align-items: center; gap: 20px; margin-bottom: 24px;
-  padding: 26px; border-radius: var(--radius-xl); color: #fff;
-  background: radial-gradient(460px 260px at 100% 0%, rgba(255, 107, 26, 0.4), transparent 70%), var(--ink-900);
-  box-shadow: var(--shadow-md);
-}
-.hero-main { flex: 1; min-width: 0; }
-.hero-label {
-  display: inline-flex; align-items: center; gap: 6px; font-size: 0.72rem; font-weight: 600;
-  text-transform: uppercase; letter-spacing: 0.08em; color: var(--on-dark-3);
-  mat-icon { font-size: 17px; width: 17px; height: 17px; color: var(--brand-400); }
-}
-.hero-card h1 { font-size: 1.6rem; font-weight: 700; letter-spacing: -0.03em; margin: 8px 0 12px; }
-.hero-meta { display: flex; gap: 8px; flex-wrap: wrap; }
-.hchip {
-  display: inline-flex; align-items: center; padding: 5px 11px; border-radius: 999px;
-  font-size: 0.78rem; font-weight: 600; color: var(--on-dark-2);
-  background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.1);
-  &.strong { background: rgba(255, 107, 26, 0.18); border-color: rgba(255, 107, 26, 0.3); color: #ffd3b8; }
-}
-.description { color: var(--on-dark-3); font-size: 0.92rem; margin: 14px 0 0; max-width: 640px; }
-.hero-cta { flex-shrink: 0; }
+.retry { margin-top: 14px; }
 
-.pdf-wrap { display: inline-flex; }
-.pdf-note {
-  display: flex; align-items: center; gap: 6px; color: var(--text-subtle); font-size: 0.82rem; margin-bottom: 12px;
-  mat-icon { font-size: 16px; width: 16px; height: 16px; }
+/* ── Day chips (tabs) ── */
+.days {
+  display: flex; gap: 7px; min-width: 0; overflow-x: auto; scrollbar-width: none;
+  /* room for the focus ring inside the scroll box */
+  padding: 4px; margin: -4px;
 }
+.days::-webkit-scrollbar { display: none; }
+.dchip {
+  flex: 1 1 0; min-width: 64px; min-height: 46px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 7px 6px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface);
+  font: inherit; font-size: 0.72rem; font-weight: 600; line-height: 1.35; color: var(--text-muted); cursor: pointer;
+  transition: background 0.2s, border-color 0.2s, color 0.2s, transform 0.15s var(--ease);
+}
+.dchip:hover:not(.on) { border-color: var(--border-strong); }
+.dchip:active { transform: scale(0.97); }
+.dc-num { white-space: nowrap; }
+.dc-val {
+  display: block; max-width: 100%; margin-top: 1px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  font-family: 'Sora', sans-serif; font-size: 0.8125rem; font-weight: 700; line-height: 1.3; letter-spacing: -0.01em; color: var(--text);
+}
+.dc-val mat-icon { display: block; font-size: 17px; width: 17px; height: 17px; }
+.dchip.done { background: var(--success-bg); border-color: transparent; color: var(--success-fg); }
+.dchip.done .dc-val { color: var(--success-fg); }
+.dchip.on { background: var(--inverse); border-color: var(--inverse); color: var(--on-dark-3); }
+.dchip.on .dc-val { color: var(--on-dark-1); }
+.dchip.on.done .dc-val mat-icon { color: var(--success); }
 
-/* ── Day panels ── */
-.day-panel { margin-bottom: 16px; }
-.day-head { flex-wrap: wrap; row-gap: 12px; }
-.day-title { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.day-title h2 { overflow-wrap: anywhere; }
-.day-badge {
-  background: var(--brand-50); color: var(--brand-600); border-radius: 999px; padding: 4px 11px;
-  font-size: 0.74rem; font-weight: 700; white-space: nowrap;
+/* ── Day card (always dark) ── */
+.dh {
+  position: relative; overflow: hidden; isolation: isolate; min-width: 0;
+  padding: 13px 14px; border-radius: 22px; color: var(--on-dark-1);
+  background: linear-gradient(145deg, var(--ink-800), var(--ink-900));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--on-dark-1) 7%, transparent), var(--shadow-sm);
 }
-.day-head .btn { min-height: 40px; }
+.dh::before {
+  content: ''; position: absolute; z-index: -1; right: -50px; top: -70px; width: 200px; height: 200px; border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--brand) 45%, transparent), transparent 65%); pointer-events: none;
+}
+.dh-top { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.dh-text { flex: 1 1 140px; min-width: 0; }
+.dh-meta {
+  font-size: 0.69rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; line-height: 1.4; color: var(--on-dark-3);
+}
+.dh-meta span { white-space: nowrap; }
+.dh-name {
+  margin: 0; font-size: 1.25rem; font-weight: 700; line-height: 1.25; letter-spacing: -0.02em; color: var(--on-dark-1);
+  overflow-wrap: anywhere;
+}
+.rbtn {
+  position: relative; flex: none; display: inline-flex; align-items: center; gap: 5px; height: 36px; padding: 0 12px;
+  border-radius: 12px; background: var(--brand-gradient); color: var(--on-dark-1); box-shadow: var(--brand-glow);
+  font-size: 0.8125rem; font-weight: 700; white-space: nowrap; transition: transform 0.15s var(--ease), filter 0.2s;
+}
+.rbtn:hover { filter: brightness(1.06); }
+.rbtn:active { transform: scale(0.97); }
+.rbtn::after { content: ''; position: absolute; inset: -4px -2px; }
+.rbtn mat-icon { font-size: 18px; width: 18px; height: 18px; }
 
-/* Progress of today's session: "3/6 completados" */
-.day-progress { flex: 1 1 100%; display: flex; align-items: center; gap: 12px; }
-.day-progress .bar { flex: 1; height: 6px; border-radius: 999px; background: var(--ink-150); overflow: hidden; }
-.day-progress .bar span {
-  display: block; height: 100%; border-radius: inherit; background: var(--brand); transition: width 0.35s var(--ease);
-}
-.day-progress .count {
-  display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0;
-  font-size: 0.8rem; font-weight: 700; color: var(--text-muted); white-space: nowrap;
-  mat-icon { font-size: 17px; width: 17px; height: 17px; }
-}
-.day-progress.complete .bar span { background: var(--success); }
-.day-progress.complete .count { color: var(--success-fg); }
+.dh-prog { display: flex; align-items: center; gap: 10px; margin-top: 9px; font-size: 0.75rem; color: var(--on-dark-2); }
+.dbar { flex: 1; height: 5px; border-radius: 5px; background: color-mix(in srgb, var(--on-dark-1) 12%, transparent); overflow: hidden; }
+.dbar i { display: block; height: 100%; border-radius: 5px; background: var(--success); transition: width 0.35s var(--ease); }
+.dh-count { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.dh-count mat-icon { font-size: 15px; width: 15px; height: 15px; color: var(--success); }
+.dh-prog.complete .dh-count { color: var(--on-dark-1); font-weight: 600; }
 
-/* Everything ticked: invite to log the session */
-.day-done {
-  display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 16px 16px 0; padding: 14px 16px;
-  border-radius: 16px; background: var(--success-bg); border: 1px solid var(--success-border);
+/* Everything ticked: invite to log the session (the button is right above) */
+.dh-done {
+  display: flex; align-items: center; gap: 10px; margin-top: 11px; padding: 10px 12px; border-radius: 14px;
+  background: color-mix(in srgb, var(--success) 18%, transparent);
+  border: 1px solid color-mix(in srgb, var(--success) 42%, transparent);
   animation: rise 0.3s var(--ease) both;
 }
 .dd-ico {
-  width: 40px; height: 40px; border-radius: 12px; flex-shrink: 0; display: grid; place-items: center;
-  background: var(--success); color: #fff;
-  mat-icon { font-size: 22px; width: 22px; height: 22px; }
-}
-.dd-text { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 0.86rem; }
-.dd-text strong { font-size: 0.95rem; color: var(--success-fg); }
-.dd-text span { color: var(--text-muted); }
-.day-done .btn { min-height: 44px; }
-
-/* ── Exercise cards: one column on phones, two on wide screens ── */
-.ex-grid {
-  display: grid; gap: 14px; padding: 16px; align-items: start;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
-}
-.ex-card {
-  display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 14px;
-  border-radius: 18px; background: var(--surface-2); border: 1px solid var(--border);
-  transition: border-color 0.2s;
-}
-.ex-card.done { border-color: var(--success-border); }
-.ex-head { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
-.ex-idx {
   width: 32px; height: 32px; border-radius: 10px; flex-shrink: 0; display: grid; place-items: center;
-  background: var(--inverse); color: #fff; font-family: 'Sora', sans-serif; font-weight: 700; font-size: 0.85rem;
+  background: var(--success); color: var(--on-dark-1);
+  mat-icon { font-size: 19px; width: 19px; height: 19px; }
+}
+.dd-text { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.dd-text strong { font-size: 0.84rem; color: var(--on-dark-1); }
+.dd-text span { font-size: 0.75rem; color: var(--on-dark-3); }
+
+/* ── Exercises ── */
+.ex-list { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.xcard {
+  display: block; width: 100%; min-width: 0; padding: 12px; text-align: left;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 22px; box-shadow: var(--shadow-sm);
+  color: var(--text); font: inherit; transition: border-color 0.2s;
+}
+.xcard.done { border-color: var(--success-border); }
+
+.xhd { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.idx {
+  flex: none; width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center;
+  background: var(--ink-100); color: var(--text); font-family: 'Sora', sans-serif; font-weight: 700; font-size: 0.84rem;
   transition: background 0.2s;
-  mat-icon { font-size: 20px; width: 20px; height: 20px; }
 }
-.ex-card.done .ex-idx { background: var(--success); }
-.ex-titles { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
-.ex-name {
-  margin: 0; font-family: 'Sora', sans-serif; font-size: 1.05rem; font-weight: 700; letter-spacing: -0.02em;
-  line-height: 1.3; color: var(--text); overflow-wrap: anywhere;
+.idx mat-icon { font-size: 18px; width: 18px; height: 18px; }
+.idx.ok { background: var(--success); color: var(--on-dark-1); }
+.xh-main { flex: 1; min-width: 0; }
+.xname {
+  margin: 0; font-family: 'Inter', sans-serif; font-size: 0.94rem; font-weight: 700; line-height: 1.3; letter-spacing: normal;
+  color: var(--text); overflow-wrap: anywhere;
 }
-.muscle-chip {
-  display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px 3px 7px; border-radius: 999px;
-  background: var(--brand-50); color: var(--brand-fg); font-size: 0.76rem; font-weight: 700; line-height: 1.5;
-  mat-icon { font-size: 15px; width: 15px; height: 15px; }
+.mus {
+  display: inline-flex; align-items: center; gap: 3px; margin-top: 3px; padding: 2px 7px; border-radius: 999px;
+  background: var(--ink-100); color: var(--text-muted); font-size: 0.69rem; font-weight: 600; line-height: 1.45;
 }
+.mus mat-icon { font-size: 12px; width: 12px; height: 12px; }
 
 /* Shortcut: record the technique of this exercise */
-.tech-btn {
-  display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; flex-shrink: 0;
-  color: var(--brand-600); background: var(--brand-50); transition: background 0.15s;
+.tech {
+  position: relative; flex: none; width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center;
+  background: var(--violet-bg); color: var(--violet); transition: background 0.15s;
 }
-.tech-btn:hover { background: var(--brand-100); }
-.tech-btn mat-icon { font-size: 20px; width: 20px; height: 20px; }
+.tech:hover { background: color-mix(in srgb, var(--violet) 22%, var(--surface)); }
+.tech::after { content: ''; position: absolute; inset: -5px; }
+.tech mat-icon { font-size: 19px; width: 19px; height: 19px; }
 
-.ex-notes {
-  display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: 12px;
-  background: var(--surface); border: 1px solid var(--border); color: var(--text-muted); font-size: 0.86rem; line-height: 1.45;
-  mat-icon { font-size: 17px; width: 17px; height: 17px; flex-shrink: 0; margin-top: 1px; color: var(--text-subtle); }
+.xblocks { margin-top: 10px; }
+
+.xn {
+  display: flex; align-items: flex-start; gap: 6px; margin-top: 8px; font-size: 0.78rem; line-height: 1.45; color: var(--text-muted);
+  mat-icon { font-size: 16px; width: 16px; height: 16px; flex-shrink: 0; margin-top: 1px; }
   span { min-width: 0; white-space: pre-line; overflow-wrap: anywhere; }
 }
 
-.done-btn {
-  display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 46px; padding: 10px 14px;
-  border: 1px solid var(--border-strong); border-radius: 14px; background: var(--surface); color: var(--text);
-  font: inherit; font-size: 0.92rem; font-weight: 700; cursor: pointer;
+.dbtn {
+  position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%;
+  min-height: 36px; margin-top: 8px; padding: 6px 12px; border-radius: 12px; border: 1.5px solid var(--border);
+  background: transparent; color: var(--text-muted); font: inherit; font-size: 0.84rem; font-weight: 600; cursor: pointer;
   transition: background 0.2s, border-color 0.2s, color 0.2s, transform 0.15s var(--ease);
-  mat-icon { font-size: 21px; width: 21px; height: 21px; color: var(--text-subtle); }
 }
-.done-btn:hover { border-color: var(--success); color: var(--success-fg); }
-.done-btn:hover mat-icon { color: var(--success); }
-.done-btn:active { transform: scale(0.98); }
-.done-btn:focus-visible { outline: none; box-shadow: var(--ring); }
-.done-btn.on { background: var(--success-bg); border-color: var(--success-border); color: var(--success-fg); }
-.done-btn.on mat-icon { color: var(--success); }
+.dbtn::after { content: ''; position: absolute; inset: -4px 0; }
+.dbtn mat-icon { font-size: 19px; width: 19px; height: 19px; }
+.dbtn:hover { border-color: var(--success); color: var(--success-fg); }
+.dbtn:active { transform: scale(0.98); }
+.dbtn:disabled { opacity: 0.5; cursor: not-allowed; }
+.dbtn.on { background: var(--success-bg); border-color: var(--success-border); color: var(--success-fg); }
+.dbtn.on mat-icon { color: var(--success); }
 
-@media (max-width: 640px) {
-  .hero-card { flex-direction: column; align-items: stretch; padding: 22px 20px; gap: 18px; }
-  .hero-card h1 { font-size: 1.4rem; }
-  .hero-cta { width: 100%; }
-  .desktop-only { display: none; }
-  .pdf-wrap, .pdf-wrap .btn { width: 100%; }
-
-  .day-head { padding: 14px 16px; }
-  .day-head .btn { width: 100%; }
-  .day-done { margin: 12px 12px 0; padding: 12px; }
-  .day-done .btn { width: 100%; }
-  .ex-grid { padding: 12px; gap: 12px; }
-  .ex-card { padding: 12px; }
+/* Done today: folded into one row (tap to open it again) */
+.xrow { display: flex; align-items: center; gap: 10px; padding: 10px 12px; cursor: pointer; }
+.xrow:hover { border-color: var(--success-border); }
+.xr-main { flex: 1; min-width: 0; display: block; }
+.xr-name { display: block; font-size: 0.875rem; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.mini { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.bchip {
+  padding: 1px 7px; border-radius: 999px; background: var(--blk-bg); color: var(--blk-fg);
+  font-size: 0.66rem; font-weight: 700; line-height: 1.5; white-space: nowrap;
+}
+.hecho {
+  flex: none; display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px;
+  background: var(--success-bg); color: var(--success-fg); font-size: 0.75rem; font-weight: 600;
 }
 
+/* ── About the routine (description, days per week, assigned on) ── */
+.about {
+  min-width: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 18px; box-shadow: var(--shadow-xs);
+}
+.about summary {
+  display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 14px; list-style: none; cursor: pointer;
+  font-size: 0.88rem; font-weight: 600; color: var(--text); border-radius: 18px;
+}
+.about summary::-webkit-details-marker { display: none; }
+.about summary mat-icon { font-size: 19px; width: 19px; height: 19px; color: var(--text-subtle); }
+.about .chev { margin-left: auto; transition: transform 0.2s var(--ease); }
+.about[open] .chev { transform: rotate(180deg); }
+.about-body { padding: 0 14px 14px; }
+.about-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.atag {
+  padding: 3px 10px; border-radius: 999px; background: var(--ink-100); color: var(--text-muted);
+  font-size: 0.76rem; font-weight: 600; line-height: 1.5;
+}
 /* Multi-line explanations (RIR, drop set, FST-7…) keep their line breaks */
-.description { white-space: pre-line; }
+.description {
+  margin: 10px 0 0; white-space: pre-line; overflow-wrap: anywhere; font-size: 0.88rem; line-height: 1.5; color: var(--text-muted);
+}
+
+/* ── Phones ── */
+@media (max-width: 640px) {
+  /* Title and PDF button side by side, like the mockup (the global topbar stacks them) */
+  .wk-top { flex-direction: row; align-items: flex-end; gap: 12px; padding: 14px 16px 4px; }
+  .wk-top .page-title { font-size: 1.56rem; }
+  .pdf-btn { width: 40px; height: 40px; padding: 0; }
+  .pdf-label { display: none; }
+}
+
+/* ── Wider screens ── */
+@media (min-width: 641px) {
+  .dh { padding: 16px 18px; }
+  .dh-name { font-size: 1.35rem; }
+  .xcard { padding: 14px 16px; }
+  .xrow { padding: 12px 16px; }
+  .xname { font-size: 1rem; }
+}
+@media (min-width: 1100px) {
+  .wk {
+    max-width: 1120px; grid-template-columns: 340px minmax(0, 1fr); column-gap: 24px; row-gap: 12px; align-items: start;
+    grid-template-areas: 'aside ex';
+  }
+  /* The day card (progress) stays in view while ticking the exercises; below the sticky page header. */
+  .wk-aside {
+    grid-area: aside; display: flex; flex-direction: column; gap: 12px; min-width: 0;
+    position: sticky; top: 112px;
+    /* A long description must not hide under the bottom of the screen: the aside scrolls on its own then. */
+    max-height: calc(100vh - 128px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+    padding: 4px; margin: -4px;
+  }
+  .wk.sk { grid-template-areas: 'days ex' 'dh ex'; }
+}
