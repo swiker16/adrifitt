@@ -13,7 +13,7 @@ import { isoDate, saveBlob } from '../../../shared/utils/download';
 import { ClientWorkout, WorkoutExercise } from '../../../shared/models/workout.model';
 import { WorkoutLog } from '../../../shared/models/workout-log.model';
 import { ExerciseBlocks } from '../../../shared/components/exercise-blocks';
-import { blockChip, blockMeta } from '../../../shared/utils/blocks';
+import { blockCodeChip, blockMeta } from '../../../shared/utils/blocks';
 
 export interface DayGroup {
   /** 0 = routine without days (a single list of exercises; the server logs it as day 1). */
@@ -240,7 +240,7 @@ export class ClientWorkoutView {
   }
 
   chipsOf(ex: WorkoutExercise): { cls: string; text: string }[] {
-    return (ex.blocks ?? []).map((b) => ({ cls: blockMeta(b.type).cls, text: blockChip(b) }));
+    return (ex.blocks ?? []).map((b) => ({ cls: blockMeta(b.type).cls, text: blockCodeChip(b) }));
   }
 
   toggleDone(day: DayGroup, ex: WorkoutExercise, index: number): void {

@@ -46,6 +46,19 @@ public class DietDay {
     @Column(length = 1000)
     private String notes;
 
+    /** Target of the day (optional): kcal and grams of protein, carbs and fat. */
+    @Column(name = "target_kcal")
+    private Integer targetKcal;
+
+    @Column(name = "target_protein_g")
+    private Integer targetProteinG;
+
+    @Column(name = "target_carbs_g")
+    private Integer targetCarbsG;
+
+    @Column(name = "target_fat_g")
+    private Integer targetFatG;
+
     @Column(name = "order_index", nullable = false)
     @Builder.Default
     private Integer orderIndex = 0;

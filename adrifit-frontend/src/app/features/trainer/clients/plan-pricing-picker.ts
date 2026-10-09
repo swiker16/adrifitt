@@ -1,4 +1,4 @@
-import { Component, computed, effect, input, model } from '@angular/core';
+import { Component, booleanAttribute, computed, effect, input, model } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import {
@@ -20,6 +20,7 @@ import {
   imports: [DecimalPipe, MatIconModule],
   templateUrl: './plan-pricing-picker.html',
   styleUrl: './plan-pricing-picker.scss',
+  host: { '[class.compact]': 'compact()' },
 })
 export class PlanPricingPicker {
   readonly plans = input.required<Plan[]>();
@@ -27,6 +28,8 @@ export class PlanPricingPicker {
   readonly currentPlanId = input<number | null>(null);
   /** Show validation errors (set by the parent after a submit attempt). */
   readonly showErrors = input(false);
+  /** Narrow version (new-client side panel, mockup 20): plans in a row of small cards, periods in one row. */
+  readonly compact = input(false, { transform: booleanAttribute });
 
   readonly planId = model<number | null>(null);
   readonly period = model<BillingPeriod>('MONTHLY');

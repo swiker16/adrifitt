@@ -3,7 +3,7 @@
 /* Test account: always visible, so it is never mistaken for the real trainer's account.
    Under the logo in the desktop sidebar and as a chip in the phone topbar, so it never covers the page. */
 .test-ribbon {
-  display: flex; align-items: center; gap: 8px; margin: -6px 0 14px; padding: 8px 12px; border-radius: 12px;
+  display: flex; align-items: center; gap: 8px; margin: -6px 0 0; padding: 8px 12px; border-radius: 12px;
   background: #6d28d9; color: #fff; font-size: 0.8rem; font-weight: 700; line-height: 1.2;
 }
 .test-ribbon mat-icon { font-size: 18px; width: 18px; height: 18px; flex-shrink: 0; }
@@ -16,4 +16,79 @@
 @media (max-width: 860px) {
   .test-ribbon { display: none; }
   .test-chip { display: inline-flex; }
+}
+
+/* ── Grouped menu (mockup 05): Hoy · Clientes · Mensajes · BIBLIOTECA · NEGOCIO ── */
+.sidebar { gap: 14px; padding-left: 12px; padding-right: 12px; }
+.nav > a.active::before { left: -12px; }
+
+.search-btn {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 0 10px; flex-shrink: 0;
+  border: 1px solid color-mix(in srgb, var(--on-dark-1) 6%, transparent); border-radius: 12px; cursor: pointer;
+  background: color-mix(in srgb, var(--on-dark-1) 6%, transparent); color: var(--on-dark-4); font: inherit; font-size: 0.8125rem;
+  text-align: left; transition: background 0.2s, color 0.2s;
+  mat-icon { font-size: 18px; width: 18px; height: 18px; }
+  span { flex: 1; }
+  kbd {
+    font: inherit; font-size: 0.6875rem; line-height: 1.4; padding: 1px 6px; border-radius: 6px;
+    border: 1px solid var(--ink-600); color: var(--on-dark-3);
+  }
+  &:hover { background: color-mix(in srgb, var(--on-dark-1) 10%, transparent); color: var(--on-dark-2); }
+}
+
+.nav .nav-label { padding: 14px 12px 6px; font-size: 0.6875rem; letter-spacing: 0.08em; }
+/* Entries on one line (mockup: 14 px), the longest one cut with "…" only if a counter doesn't fit. */
+.nav > a, .nav-more { gap: 10px; font-size: 0.875rem; }
+.nav > a > span:not(.nav-badge):not(.nav-count) { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nav-badge { background: var(--brand-gradient); font-size: 0.71875rem; }
+.nav-count { margin-left: auto; font-size: 0.75rem; font-weight: 500; color: var(--on-dark-4); }
+
+/* "Emails, testimonios…" opens its submenu (a button, like a menu entry). */
+.nav-more {
+  position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 40px; padding: 8px 12px;
+  border: 0; border-radius: 12px; background: transparent; color: color-mix(in srgb, var(--on-dark-1) 62%, transparent);
+  font: inherit; font-weight: 500; font-size: 0.9rem; text-align: left; cursor: pointer; white-space: nowrap;
+  transition: background 0.2s var(--ease), color 0.2s;
+  > mat-icon { font-size: 20px; width: 20px; height: 20px; color: color-mix(in srgb, var(--on-dark-1) 45%, transparent); }
+  > span:not(.nav-badge) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .chev { font-size: 18px; width: 18px; height: 18px; margin-left: 2px; }
+  .nav-badge { margin-left: 0; }
+  &:hover { background: color-mix(in srgb, var(--on-dark-1) 5%, transparent); color: var(--on-dark-1); }
+  &.active { color: var(--on-dark-1); }
+  &.active > mat-icon:first-child { color: var(--brand-400); }
+}
+
+/* Subsections of the open entry (Hoy, Clientes, Emails…). */
+.nav .subnav { display: flex; flex-direction: column; padding: 2px 0 6px 44px; }
+.nav .subnav a {
+  min-height: 32px; padding: 5px 10px; margin-left: -10px; gap: 4px; border-radius: 10px;
+  font-size: 0.8125rem; font-weight: 500; color: var(--on-dark-4); box-shadow: none; background: transparent;
+  b { font-weight: 600; }
+  &::before { content: none; }
+  &:hover { color: var(--on-dark-1); background: color-mix(in srgb, var(--on-dark-1) 5%, transparent); }
+  &.on { color: var(--on-dark-1); font-weight: 600; }
+}
+
+/* User card: Ajustes and Cerrar sesión as icon buttons (mockup: gear on the card). */
+.sidebar-footer { gap: 10px; }
+.user-chip { gap: 8px; }
+.user-meta { flex: 1; }
+.foot-btn {
+  width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: 10px; border: 0; cursor: pointer;
+  background: transparent; color: var(--on-dark-4); transition: background 0.2s, color 0.2s;
+  mat-icon { font-size: 20px; width: 20px; height: 20px; }
+  &:hover, &.on { background: color-mix(in srgb, var(--on-dark-1) 8%, transparent); color: var(--on-dark-1); }
+  &.danger:hover { background: color-mix(in srgb, var(--danger) 16%, transparent); color: var(--on-dark-1); }
+}
+
+/* Phone topbar: search next to the menu button. */
+.topbar-btns { display: flex; align-items: center; gap: 8px; }
+.mobile-topbar .test-chip + .topbar-btns { margin-left: 0; }
+
+@media (pointer: coarse) {
+  .search-btn kbd { display: none; }
+  .search-btn, .nav-more { min-height: 44px; }
+  .nav .subnav a { min-height: 44px; }
+  .foot-btn { width: 44px; height: 44px; }
+  .hamburger { width: 44px; height: 44px; }
 }

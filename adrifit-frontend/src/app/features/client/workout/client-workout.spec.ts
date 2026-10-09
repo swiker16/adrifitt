@@ -1,5 +1,5 @@
 import { ExerciseBlock } from '../../../shared/models/workout.model';
-import { blockChip } from '../../../shared/utils/blocks';
+import { blockCodeChip } from '../../../shared/utils/blocks';
 
 describe('Mi rutina · chips of a done exercise', () => {
   it('writes each block short, with the code of its type', () => {
@@ -16,12 +16,12 @@ describe('Mi rutina · chips of a done exercise', () => {
       [{ type: 'OTHER', title: 'FST-7', sets: 7 }, 'FST-7 7'],
       [{ type: 'OTHER', fields: [{ label: 'Tiempo', value: '10 min' }] }, 'Otro'],
     ];
-    for (const [block, text] of chips) expect(blockChip(block)).withContext(block.type).toBe(text);
+    for (const [block, text] of chips) expect(blockCodeChip(block)).withContext(block.type).toBe(text);
   });
 
   it('keeps the code alone when the block has no numbers', () => {
-    expect(blockChip({ type: 'NORMAL' })).toBe('S');
-    expect(blockChip({ type: 'NORMAL', reps: '12' })).toBe('S 12');
-    expect(blockChip({ type: 'REST_PAUSE', miniSets: [6, 4] })).toBe('RP 6+4');
+    expect(blockCodeChip({ type: 'NORMAL' })).toBe('S');
+    expect(blockCodeChip({ type: 'NORMAL', reps: '12' })).toBe('S 12');
+    expect(blockCodeChip({ type: 'REST_PAUSE', miniSets: [6, 4] })).toBe('RP 6+4');
   });
 });

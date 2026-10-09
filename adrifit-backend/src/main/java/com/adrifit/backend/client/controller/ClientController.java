@@ -3,6 +3,7 @@ package com.adrifit.backend.client.controller;
 import com.adrifit.backend.client.dto.ClientCreatedResponse;
 import com.adrifit.backend.client.dto.ClientResponse;
 import com.adrifit.backend.client.dto.CreateClientRequest;
+import com.adrifit.backend.client.dto.TargetWeightRequest;
 import com.adrifit.backend.client.dto.UpdateClientRequest;
 import com.adrifit.backend.client.service.ClientOnboardingService;
 import com.adrifit.backend.client.service.ClientService;
@@ -15,6 +16,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -63,6 +65,13 @@ public class ClientController {
     public ResponseEntity<ClientResponse> update(@PathVariable Long id,
                                                  @Valid @RequestBody UpdateClientRequest request) {
         return ResponseEntity.ok(clientService.update(id, request));
+    }
+
+    /** Target weight of the client (header of the client's file); {"targetWeightKg": null} removes it. */
+    @PatchMapping("/{id}/target-weight")
+    public ResponseEntity<ClientResponse> setTargetWeight(@PathVariable Long id,
+                                                          @Valid @RequestBody TargetWeightRequest request) {
+        return ResponseEntity.ok(clientService.setTargetWeight(id, request.targetWeightKg()));
     }
 
     @DeleteMapping("/{id}")

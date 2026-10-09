@@ -9,9 +9,8 @@ import com.adrifit.backend.email.domain.EmailType;
 import com.adrifit.backend.email.service.EmailService;
 import com.adrifit.backend.email.service.EmailTemplates;
 import com.adrifit.backend.report.domain.ReportStatus;
-import com.adrifit.backend.report.domain.WeeklyReport;
 import com.adrifit.backend.report.event.ReportReviewedEvent;
-import com.adrifit.backend.report.repository.WeeklyReportRepository;
+import com.adrifit.backend.report.repository.ReportAggregates;
 import com.adrifit.backend.subscription.domain.Subscription;
 import com.adrifit.backend.subscription.domain.SubscriptionStatus;
 import com.adrifit.backend.subscription.repository.SubscriptionRepository;
@@ -55,7 +54,7 @@ public class TaskService {
     private final ClientRepository clientRepository;
     private final ClientService clientService;
     private final SubscriptionRepository subscriptionRepository;
-    private final WeeklyReportRepository reportRepository;
+    private final ReportAggregates reportAggregates;
     private final EmailService emailService;
     private final EmailTemplates emailTemplates;
     private final org.springframework.context.ApplicationEventPublisher events;
@@ -66,7 +65,7 @@ public class TaskService {
                        ClientRepository clientRepository,
                        ClientService clientService,
                        SubscriptionRepository subscriptionRepository,
-                       WeeklyReportRepository reportRepository,
+                       ReportAggregates reportAggregates,
                        EmailService emailService,
                        EmailTemplates emailTemplates,
                        org.springframework.context.ApplicationEventPublisher events,
@@ -79,7 +78,7 @@ public class TaskService {
         this.clientRepository = clientRepository;
         this.clientService = clientService;
         this.subscriptionRepository = subscriptionRepository;
-        this.reportRepository = reportRepository;
+        this.reportAggregates = reportAggregates;
         this.emailService = emailService;
         this.emailTemplates = emailTemplates;
     }
@@ -151,9 +150,20 @@ public class TaskService {
         LocalDate today = LocalDate.now(clock);
         List<Subscription> active = subscriptionRepository.findByStatus(SubscriptionStatus.ACTIVE);
         Map<Long, Client> clients = clientsById(active.stream().map(Subscription::getClientId).toList());
+        // Last review and pending check-in of every client in two queries (it was two per client: the
+        // "Hoy" panel and the menu counters ask for this schedule on every navigation).
+        Map<Long, Instant> lastReviewed = new java.util.HashMap<>();
+        for (Object[] row : reportAggregates.lastReviewedAtByClient()) {
+            lastReviewed.put((Long) row[0], (Instant) row[1]);
+        }
+        Map<Long, Object[]> pendingReport = new java.util.HashMap<>();
+        for (Object[] row : reportAggregates.byStatusNewestFirst(ReportStatus.PENDING)) {
+            pendingReport.putIfAbsent((Long) row[1], row);
+        }
         return active.stream()
                 .filter(s -> clients.containsKey(s.getClientId()))
-                .map(s -> scheduleOf(s, clients.get(s.getClientId()), today))
+                .map(s -> scheduleOf(s, clients.get(s.getClientId()), today,
+                        lastReviewed.get(s.getClientId()), pendingReport.get(s.getClientId())))
                 .sorted(Comparator.comparing(ReviewScheduleItem::nextReviewDate))
                 .toList();
     }
@@ -251,21 +261,24 @@ public class TaskService {
 
     // ── internals ───────────────────────────────────────────────────────────
 
-    private ReviewScheduleItem scheduleOf(Subscription s, Client client, LocalDate today) {
+    /**
+     * @param lastReviewedAt the client's last reviewed check-in (any), or null
+     * @param pending        [reportId, clientId, createdAt] of its newest check-in waiting for feedback, or null
+     */
+    private ReviewScheduleItem scheduleOf(Subscription s, Client client, LocalDate today, Instant lastReviewedAt, Object[] pending) {
         int frequency = s.getPlan().getReviewFrequencyDays();
-        LocalDate lastReview = reportRepository.findTopByClient_IdAndReviewedAtIsNotNullOrderByReviewedAtDesc(client.getId())
-                .map(r -> LocalDate.ofInstant(r.getReviewedAt(), clock.getZone()))
+        LocalDate lastReview = Optional.ofNullable(lastReviewedAt)
+                .map(at -> LocalDate.ofInstant(at, clock.getZone()))
                 .filter(d -> !d.isBefore(s.getStartDate()))
                 .orElse(null);
         LocalDate next = (lastReview != null ? lastReview : s.getStartDate()).plusDays(frequency);
         long daysUntil = ChronoUnit.DAYS.between(today, next);
         ReviewState state = daysUntil < 0 ? ReviewState.OVERDUE
                 : daysUntil <= DUE_SOON_DAYS ? ReviewState.DUE_SOON : ReviewState.UPCOMING;
-        Optional<WeeklyReport> pending = reportRepository.findTopByClient_IdAndStatusOrderByCreatedAtDesc(client.getId(), ReportStatus.PENDING);
         return new ReviewScheduleItem(client.getId(), client.getFirstName() + " " + client.getLastName(),
                 s.getPlan().getName(), frequency, lastReview, next, daysUntil, state,
-                pending.map(WeeklyReport::getId).orElse(null),
-                pending.map(WeeklyReport::getCreatedAt).orElse(null));
+                pending != null ? (Long) pending[0] : null,
+                pending != null ? (Instant) pending[2] : null);
     }
 
     private void apply(TrainerTask task, SaveTaskRequest request) {

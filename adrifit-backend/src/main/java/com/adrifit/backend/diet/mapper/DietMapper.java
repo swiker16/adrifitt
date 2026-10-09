@@ -13,6 +13,7 @@ import com.adrifit.backend.diet.dto.DietFoodResponse;
 import com.adrifit.backend.diet.dto.DietMealResponse;
 import com.adrifit.backend.diet.dto.DietResponse;
 import com.adrifit.backend.diet.dto.DietSummaryResponse;
+import com.adrifit.backend.common.library.TemplateAssignees;
 import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.List;
@@ -48,7 +49,8 @@ public class DietMapper {
         );
     }
 
-    public DietSummaryResponse toSummary(Diet diet) {
+    /** A diet of the library with who follows it ({@link TemplateAssignees#NONE} if nobody). */
+    public DietSummaryResponse toSummary(Diet diet, TemplateAssignees assignees) {
         int dayCount = diet.getDays() == null ? 0 : diet.getDays().size();
         BigDecimal avgCal = null;
         if (diet.getDays() != null && !diet.getDays().isEmpty()) {
@@ -67,7 +69,9 @@ public class DietMapper {
                 dayCount,
                 avgCal,
                 diet.getCreatedAt(),
-                diet.getUpdatedAt()
+                diet.getUpdatedAt(),
+                assignees.first(),
+                assignees.count()
         );
     }
 
@@ -108,7 +112,11 @@ public class DietMapper {
                 totalProt,
                 totalCarbs,
                 totalFat,
-                meals.size()
+                meals.size(),
+                day.getTargetKcal(),
+                day.getTargetProteinG(),
+                day.getTargetCarbsG(),
+                day.getTargetFatG()
         );
     }
 

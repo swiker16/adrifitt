@@ -1,62 +1,98 @@
-<div class="topbar">
-  <div>
-    <div class="page-title">Rutinas</div>
-    <div class="subtitle">Gestiona las rutinas de entrenamiento</div>
-  </div>
-  <div class="topbar-actions">
-    <a routerLink="/trainer/workouts/new" class="btn btn-primary">
-      <mat-icon>add</mat-icon> Nueva rutina
-    </a>
-  </div>
-</div>
+<div class="content page">
+  <header class="head">
+    <div class="head-t">
+      <div class="overline">Biblioteca</div>
+      <h1>Rutinas</h1>
+      <p class="sub">@if (!loading() && !error()) { {{ summary() }} }</p>
+    </div>
+    <div class="head-actions">
+      <button type="button" class="btn btn-outline" (click)="pickerOpen.set(true)" [disabled]="loading() || !workouts().length">
+        <mat-icon aria-hidden="true">content_copy</mat-icon>Duplicar plantilla
+      </button>
+      <a routerLink="/trainer/workouts/new" class="btn btn-primary"><mat-icon aria-hidden="true">add</mat-icon>Nueva rutina</a>
+    </div>
+  </header>
 
-<div class="content">
+  <div class="bar">
+    <app-library-tabs />
+    <label class="search">
+      <mat-icon aria-hidden="true">search</mat-icon>
+      <span class="sr-only">Buscar rutina</span>
+      <input #q type="search" placeholder="Buscar rutina…" autocomplete="off" [value]="search()" (input)="search.set(q.value)">
+    </label>
+    <div class="chips" role="group" aria-label="Filtrar rutinas">
+      @for (f of filters; track f.key) {
+        <button type="button" class="chip" [class.on]="filter() === f" [attr.aria-pressed]="filter() === f" (click)="filter.set(f)">{{ f.label }}</button>
+      }
+    </div>
+  </div>
+
   @if (loading()) {
-    <div class="lib-grid">
-      @for (i of [1, 2, 3, 4, 5, 6]; track i) { <div class="skeleton lib-skel"></div> }
+    <div class="grid" aria-hidden="true">
+      @for (i of [1, 2, 3, 4, 5, 6]; track i) { <div class="skeleton sk"></div> }
     </div>
+    <span class="sr-only" role="status">Cargando las rutinas…</span>
   } @else if (error()) {
-    <div class="alert error">
-      <mat-icon>error_outline</mat-icon>
+    <div class="alert error state">
+      <mat-icon aria-hidden="true">error_outline</mat-icon>
       <span class="grow">No se pudieron cargar las rutinas.</span>
-      <button class="btn btn-sm btn-outline" (click)="load()">Reintentar</button>
+      <button type="button" class="btn btn-sm btn-outline" (click)="load()">Reintentar</button>
     </div>
-  } @else if (workouts().length === 0) {
-    <div class="panel">
+  } @else if (!workouts().length) {
+    <div class="card-empty">
       <div class="empty">
         <mat-icon>fitness_center</mat-icon>
         <p>Aún no has creado ninguna rutina.</p>
-        <a routerLink="/trainer/workouts/new" class="btn btn-primary empty-cta"><mat-icon>add</mat-icon> Crear la primera</a>
+        <a routerLink="/trainer/workouts/new" class="btn btn-primary empty-cta"><mat-icon aria-hidden="true">add</mat-icon>Crear la primera</a>
+      </div>
+    </div>
+  } @else if (!shown().length) {
+    <div class="card-empty" role="status">
+      <div class="empty">
+        <mat-icon>search_off</mat-icon>
+        <p>Ninguna rutina coincide con la búsqueda o el filtro.</p>
+        <button type="button" class="btn btn-outline empty-cta" (click)="clearFilters()">Ver todas</button>
       </div>
     </div>
   } @else {
-    <div class="lib-grid">
-      @for (w of workouts(); track w.id) {
-        <article class="lib-card">
-          <div class="lib-top">
-            <span class="lib-tile"><mat-icon>fitness_center</mat-icon></span>
-            <div class="grow">
-              <a [routerLink]="['/trainer/workouts', w.id]" class="lib-title">{{ w.name }}</a>
-              @if (w.description) { <div class="lib-desc">{{ w.description }}</div> }
+    <ul class="grid" aria-label="Rutinas">
+      @for (c of shown(); track c.w.id) {
+        <li class="lcard" [class.raised]="menuId() === c.w.id" [class.busy]="busyId() === c.w.id" [attr.aria-busy]="busyId() === c.w.id">
+          <div class="top">
+            <span class="lic" [class]="'tone-' + c.visual.tone" aria-hidden="true"><mat-icon>{{ c.visual.icon }}</mat-icon></span>
+            <div class="tt">
+              <h2 class="name"><a [routerLink]="['/trainer/workouts', c.w.id]">{{ c.w.name }}</a></h2>
+              <div class="meta">{{ c.meta }}</div>
             </div>
+            <app-library-menu [label]="'Acciones de «' + c.w.name + '»'" [actions]="c.actions"
+                              (picked)="onMenu(c.w, $event)" (openChange)="menuId.set($event ? c.w.id : null)" />
           </div>
-          <div class="chips">
-            @if (w.objective) { <span class="chip brand"><mat-icon>flag</mat-icon>{{ w.objective }}</span> }
-            <span class="chip"><mat-icon>format_list_numbered</mat-icon>{{ w.exercises.length }} ejercicios</span>
-            @if (w.daysPerWeek) { <span class="chip"><mat-icon>event_repeat</mat-icon>{{ w.daysPerWeek }} días/sem</span> }
-          </div>
-          <div class="lib-foot">
-            <span class="lib-date"><mat-icon>calendar_today</mat-icon>{{ w.createdAt | date: 'dd/MM/yyyy' }}</span>
-            <div class="lib-actions">
-              <a [routerLink]="['/trainer/workouts', w.id, 'edit']" class="icon-btn" title="Editar"><mat-icon>edit</mat-icon></a>
-              <button class="icon-btn" title="Duplicar" (click)="duplicate(w.id)"><mat-icon>content_copy</mat-icon></button>
-              <button class="icon-btn danger" title="Eliminar"
-                [disabled]="deletingId() === w.id"
-                (click)="delete(w.id)"><mat-icon>delete</mat-icon></button>
+          @if (c.w.objective || c.days) {
+            <div class="tags">
+              @if (c.w.objective) { <span class="tag" [title]="c.w.objective">{{ c.w.objective }}</span> }
+              @if (c.days) { <span class="tag">{{ c.days }} {{ c.days === 1 ? 'día' : 'días' }}</span> }
             </div>
+          }
+          @if (c.days) {
+            <div class="week">
+              <div class="week-l" aria-hidden="true">Días por semana</div>
+              <div class="dayrow" role="img" [attr.aria-label]="c.days + ' de 7 días por semana'">
+                @for (d of week; track d) { <i [class.on]="d <= c.days"></i> }
+              </div>
+            </div>
+          }
+          <div class="foot">
+            <app-assignees [clients]="c.w.assignedClients" [count]="c.w.assignedCount" />
+            <span class="when" [title]="c.editedTitle">{{ c.edited }}</span>
           </div>
-        </article>
+        </li>
       }
-    </div>
+    </ul>
   }
 </div>
+
+@if (pickerOpen()) {
+  <app-template-picker [items]="pickerItems()" searchLabel="Buscar rutina" [busy]="busyId() !== null"
+                       description="Elige la rutina de la que partir: se crea una copia y se abre en el editor."
+                       (picked)="duplicate($event)" (closed)="pickerOpen.set(false)" />
+}

@@ -49,13 +49,16 @@ public class DietPdfService {
     private final ClientService clientService;
     private final ClientDietRepository clientDietRepository;
     private final SubscriptionService subscriptionService;
+    private final DietService dietService;
     private final Clock clock;
 
     public DietPdfService(ClientService clientService,
                           ClientDietRepository clientDietRepository,
                           SubscriptionService subscriptionService,
+                          DietService dietService,
                           Clock clock) {
         this.clock = clock;
+        this.dietService = dietService;
         this.clientService = clientService;
         this.clientDietRepository = clientDietRepository;
         this.subscriptionService = subscriptionService;
@@ -81,6 +84,16 @@ public class DietPdfService {
         return generateForClient(clientId);
     }
 
+    /**
+     * Trainer: the diet itself, assigned or not (no client data). A diet of the other space is not found,
+     * like any lookup by id.
+     */
+    @Transactional(readOnly = true)
+    public byte[] generateForDiet(Long dietId) {
+        return generate(null, dietService.getEntityById(dietId), null);
+    }
+
+    /** {@code client} and {@code cd} are null for the PDF of the diet alone (trainer's diet detail). */
     private byte[] generate(Client client, Diet diet, ClientDiet cd) {
         try {
             ByteArrayOutputStream baos = new ByteArrayOutputStream();
@@ -95,7 +108,8 @@ public class DietPdfService {
             doc.close();
             return baos.toByteArray();
         } catch (Exception e) {
-            log.error("Error generating diet PDF for clientId={}: {}", client.getId(), e.getMessage(), e);
+            log.error("Error generating diet PDF for clientId={} dietId={}: {}", client != null ? client.getId() : null,
+                    diet.getId(), e.getMessage(), e);
             throw new RuntimeException("Error generating diet PDF: " + e.getMessage(), e);
         }
     }
@@ -109,7 +123,7 @@ public class DietPdfService {
         doc.add(brand);
 
         Font subFont = FontFactory.getFont(FontFactory.HELVETICA, 10, GRAY);
-        Paragraph sub = new Paragraph("Plan de nutrición personalizado", subFont);
+        Paragraph sub = new Paragraph(client != null ? "Plan de nutrición personalizado" : "Plan de nutrición", subFont);
         sub.setAlignment(Element.ALIGN_CENTER);
         sub.setSpacingAfter(20);
         doc.add(sub);
@@ -121,12 +135,22 @@ public class DietPdfService {
 
         Font metaFont = FontFactory.getFont(FontFactory.HELVETICA, 10, GRAY);
         String date = LocalDate.now(clock).format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
-        String assignedStr = cd.getAssignedAt() != null
-                ? LocalDate.ofInstant(cd.getAssignedAt(), clock.getZone())
-                    .format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
-                : "—";
-        doc.add(new Paragraph("Cliente: " + client.getFirstName() + " " + client.getLastName()
-                + "   ·   Generado: " + date + "   ·   Asignada: " + assignedStr, metaFont));
+        if (client == null || cd == null) {
+            int days = diet.getDays() == null ? 0 : diet.getDays().size();
+            doc.add(new Paragraph("Generado: " + date + "   ·   " + days + (days == 1 ? " día" : " días"), metaFont));
+            if (diet.getDescription() != null && !diet.getDescription().isBlank()) {
+                Paragraph desc = new Paragraph(diet.getDescription(), metaFont);
+                desc.setSpacingBefore(6);
+                doc.add(desc);
+            }
+        } else {
+            String assignedStr = cd.getAssignedAt() != null
+                    ? LocalDate.ofInstant(cd.getAssignedAt(), clock.getZone())
+                        .format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+                    : "—";
+            doc.add(new Paragraph("Cliente: " + client.getFirstName() + " " + client.getLastName()
+                    + "   ·   Generado: " + date + "   ·   Asignada: " + assignedStr, metaFont));
+        }
 
         if (diet.getObjective() != null && !diet.getObjective().isBlank()) {
             Font objFont = FontFactory.getFont(FontFactory.HELVETICA_OBLIQUE, 10, GRAY);
@@ -135,7 +159,7 @@ public class DietPdfService {
             doc.add(obj);
         }
 
-        if (cd.getTrainerNotes() != null && !cd.getTrainerNotes().isBlank()) {
+        if (cd != null && cd.getTrainerNotes() != null && !cd.getTrainerNotes().isBlank()) {
             Font noteFont = FontFactory.getFont(FontFactory.HELVETICA_OBLIQUE, 9, GRAY);
             Paragraph note = new Paragraph("Notas del entrenador: " + cd.getTrainerNotes(), noteFont);
             note.setSpacingAfter(16);

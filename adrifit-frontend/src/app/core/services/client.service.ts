@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { API_BASE_URL } from '../config/api.config';
-import { Client, ClientCreatedResponse, CreateClientRequest, UpdateClientRequest } from '../../shared/models/client.model';
+import { Client, ClientCreatedResponse, ClientOverview, CreateClientRequest, UpdateClientRequest } from '../../shared/models/client.model';
 
 @Injectable({ providedIn: 'root' })
 export class ClientService {
@@ -11,6 +11,11 @@ export class ClientService {
 
   findAll(): Observable<Client[]> {
     return this.http.get<Client[]>(this.baseUrl);
+  }
+
+  /** Plan, payments, training, routine, review, adherence and risk of every client (client list). */
+  overview(): Observable<ClientOverview[]> {
+    return this.http.get<ClientOverview[]>(`${this.baseUrl}/overview`);
   }
 
   /** Client role: own profile. */
@@ -32,6 +37,11 @@ export class ClientService {
 
   update(id: number, payload: UpdateClientRequest): Observable<Client> {
     return this.http.put<Client>(`${this.baseUrl}/${id}`, payload);
+  }
+
+  /** Target weight of the client in kg (header of the client's file); null removes it. */
+  setTargetWeight(id: number, targetWeightKg: number | null): Observable<Client> {
+    return this.http.patch<Client>(`${this.baseUrl}/${id}/target-weight`, { targetWeightKg });
   }
 
   delete(id: number): Observable<void> {

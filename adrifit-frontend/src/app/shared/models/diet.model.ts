@@ -1,3 +1,5 @@
+import { AssignedClient } from './library.model';
+
 export interface DietAlternative {
   id: number;
   alternativeName: string;
@@ -57,6 +59,11 @@ export interface DietDay {
   totalCarbs?: number;
   totalFat?: number;
   mealCount?: number;
+  /** Target of the day (optional): kcal and grams of protein, carbs and fat. */
+  targetKcal?: number | null;
+  targetProteinG?: number | null;
+  targetCarbsG?: number | null;
+  targetFatG?: number | null;
 }
 
 export interface Diet {
@@ -86,6 +93,10 @@ export interface DietSummary {
   avgCalories?: number;
   createdAt: string;
   updatedAt: string;
+  /** The first clients following it, newest first (at most 3). */
+  assignedClients?: AssignedClient[];
+  /** How many clients follow it. */
+  assignedCount?: number;
 }
 
 export interface ClientDiet {
@@ -115,6 +126,11 @@ export interface CreateDietDayRequest {
   dayNumber?: number;
   notes?: string;
   orderIndex?: number;
+  /** Target of the day (optional; whole kcal and grams). */
+  targetKcal?: number;
+  targetProteinG?: number;
+  targetCarbsG?: number;
+  targetFatG?: number;
   meals?: CreateDietMealRequest[];
 }
 
@@ -156,6 +172,25 @@ export interface CreateDietAlternativeRequest {
   fatGrams?: number;
   notes?: string;
   orderIndex?: number;
+}
+
+/** A client who follows the diet right now (GET /api/trainer/diets/{id}/clients). */
+export interface DietClient {
+  clientId: number;
+  firstName: string;
+  lastName: string;
+  /** yyyy-MM-dd */
+  startDate?: string;
+  assignedAt: string;
+}
+
+/** The active diet of a client, without the diet itself (GET /api/trainer/diets/active-assignments). */
+export interface ActiveDietAssignment {
+  clientId: number;
+  dietId: number;
+  dietName: string;
+  /** yyyy-MM-dd */
+  startDate?: string;
 }
 
 export interface AssignDietRequest {

@@ -3,6 +3,7 @@ package com.adrifit.backend.workout.service;
 import com.adrifit.backend.client.service.ClientService;
 import com.adrifit.backend.common.event.ClientDeletedEvent;
 import com.adrifit.backend.common.exception.ResourceNotFoundException;
+import com.adrifit.backend.common.library.TemplateAssignees;
 import com.adrifit.backend.plan.domain.Plan;
 import com.adrifit.backend.subscription.service.SubscriptionService;
 import com.adrifit.backend.common.security.SecurityUtils;
@@ -10,18 +11,22 @@ import com.adrifit.backend.user.service.UserService;
 import com.adrifit.backend.workout.domain.ClientWorkout;
 import com.adrifit.backend.workout.domain.Workout;
 import com.adrifit.backend.workout.domain.WorkoutExercise;
+import com.adrifit.backend.workout.domain.WorkoutLevel;
 import com.adrifit.backend.workout.dto.AssignWorkoutRequest;
 import com.adrifit.backend.workout.dto.ClientWorkoutResponse;
 import com.adrifit.backend.workout.dto.CreateWorkoutRequest;
+import com.adrifit.backend.workout.dto.WorkoutClientResponse;
 import com.adrifit.backend.workout.dto.WorkoutExerciseRequest;
 import com.adrifit.backend.workout.dto.WorkoutResponse;
 import com.adrifit.backend.workout.mapper.WorkoutMapper;
 import com.adrifit.backend.workout.repository.ClientWorkoutRepository;
 import com.adrifit.backend.workout.repository.WorkoutRepository;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import org.springframework.context.event.EventListener;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -38,6 +43,7 @@ public class WorkoutService {
     private final UserService userService;
     private final SubscriptionService subscriptionService;
     private final com.adrifit.backend.common.space.SpaceGuard spaceGuard;
+    private final com.adrifit.backend.common.space.SpaceContext space;
     private final Clock clock;
 
     public WorkoutService(WorkoutRepository workoutRepository,
@@ -47,9 +53,11 @@ public class WorkoutService {
                           UserService userService,
                           SubscriptionService subscriptionService,
                           com.adrifit.backend.common.space.SpaceGuard spaceGuard,
+                          com.adrifit.backend.common.space.SpaceContext space,
                           Clock clock) {
         this.clock = clock;
         this.spaceGuard = spaceGuard;
+        this.space = space;
         this.workoutRepository = workoutRepository;
         this.clientWorkoutRepository = clientWorkoutRepository;
         this.workoutMapper = workoutMapper;
@@ -58,9 +66,16 @@ public class WorkoutService {
         this.subscriptionService = subscriptionService;
     }
 
+    /**
+     * The trainer's library: every routine of his space with who has it active (first 3 and how many),
+     * from one query for all the routines.
+     */
     public List<WorkoutResponse> findAll() {
-        return workoutRepository.findAllByOrderByCreatedAtDesc()
-                .stream().map(workoutMapper::toResponse).toList();
+        Map<Long, TemplateAssignees> assignees = TemplateAssignees.byTemplate(
+                clientWorkoutRepository.findActiveAssignees(space.trainerSpace().orElse(false)));
+        return workoutRepository.findAllByOrderByCreatedAtDesc().stream()
+                .map(w -> workoutMapper.toResponse(w, assignees.getOrDefault(w.getId(), TemplateAssignees.NONE)))
+                .toList();
     }
 
     public WorkoutResponse findById(Long id) {
@@ -108,6 +123,8 @@ public class WorkoutService {
                 .description(request.description())
                 .objective(request.objective())
                 .daysPerWeek(request.daysPerWeek())
+                .level(level(request.level()))
+                .durationWeeks(request.durationWeeks())
                 .build();
         applyExercises(workout, request.exercises());
         return workoutMapper.toResponse(workoutRepository.save(workout));
@@ -121,6 +138,10 @@ public class WorkoutService {
         workout.setDescription(request.description());
         workout.setObjective(request.objective());
         workout.setDaysPerWeek(request.daysPerWeek());
+        workout.setLevel(level(request.level()));
+        workout.setDurationWeeks(request.durationWeeks());
+        // Also when only the exercises change (the routine row itself would not be written).
+        workout.setUpdatedAt(Instant.now(clock));
         workout.getExercises().clear();
         applyExercises(workout, request.exercises());
         return workoutMapper.toResponse(workoutRepository.save(workout));
@@ -163,6 +184,8 @@ public class WorkoutService {
                 .description(source.getDescription())
                 .objective(source.getObjective())
                 .daysPerWeek(source.getDaysPerWeek())
+                .level(source.getLevel())
+                .durationWeeks(source.getDurationWeeks())
                 .build();
         source.getExercises().forEach(e -> {
             WorkoutExercise ex = WorkoutExercise.builder()
@@ -217,6 +240,12 @@ public class WorkoutService {
         return getActiveForClient(clientId);
     }
 
+    /** Clients who have the routine as their active one ("La usan ahora"): 404 for a routine of the other space. */
+    public List<WorkoutClientResponse> getActiveClients(Long workoutId) {
+        getOrThrow(workoutId);
+        return clientWorkoutRepository.findActiveClientsOfWorkout(workoutId);
+    }
+
     public List<ClientWorkoutResponse> getHistoryForClient(Long clientId) {
         clientService.assertCanAccess(clientId);
         return clientWorkoutRepository.findAllByClientIdOrderByAssignedAtDesc(clientId)
@@ -258,6 +287,11 @@ public class WorkoutService {
             list.add(exercise);
         }
         workout.getExercises().addAll(list);
+    }
+
+    /** Validated by the request ({@code @Pattern}); blank = no level. */
+    private static WorkoutLevel level(String value) {
+        return value == null || value.isBlank() ? null : WorkoutLevel.valueOf(value);
     }
 
     /** Also for ids sent in the body (assign) and the routine of the PDF: never one of the other space. */

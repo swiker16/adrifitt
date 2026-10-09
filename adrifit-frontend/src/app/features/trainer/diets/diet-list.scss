@@ -1,6 +1,8 @@
-@use '../../page';
-@use '../library';
+@use '../library/library-list';
 
-.alert .grow { flex: 1; align-self: center; }
-.alert .btn { margin: -4px 0; }
-.empty-cta { margin-top: 16px; }
+/* Diets have no week bar: two lines of their description instead (multi-line notes keep only the start). */
+.desc {
+  margin: 0; font-size: 0.8125rem; line-height: 1.45; color: var(--text-muted); overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.sk.diet { height: 196px; }

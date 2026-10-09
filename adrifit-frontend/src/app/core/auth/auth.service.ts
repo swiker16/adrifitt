@@ -109,7 +109,7 @@ export class AuthService {
 
   homeUrl(): string {
     const role = this.role();
-    if (role === 'TRAINER') return this.mustChangePassword() ? '/trainer/settings' : '/trainer/dashboard';
+    if (role === 'TRAINER') return this.mustChangePassword() ? '/trainer/settings' : '/trainer/hoy';
     if (role === 'CLIENT') return this.mustChangePassword() ? '/client/settings' : '/client/dashboard';
     return '/login';
   }

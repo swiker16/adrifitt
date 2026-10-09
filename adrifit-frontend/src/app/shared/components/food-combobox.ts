@@ -5,6 +5,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DecimalPipe } from '@angular/common';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { MatIconModule } from '@angular/material/icon';
 import { CdkConnectedOverlay, CdkOverlayOrigin, ConnectedPosition } from '@angular/cdk/overlay';
 import { Observable, Subject, of } from 'rxjs';
 import { catchError, debounceTime, distinctUntilChanged, map, switchMap, tap } from 'rxjs/operators';
@@ -35,11 +36,14 @@ function cacheKey(q: Query): string {
  * hand), Esc closes, Tab picks the one reached with the arrows. Touch and mouse: tapping a result never
  * blurs the input. On phones the input is scrolled up
  * when the list opens so the keyboard doesn't cover it; the list never goes beyond the screen.
+ * The list says where it searched ("En Mercadona · 12 resultados"). `compact`: the input looks like the
+ * text of a table row until it is hovered or focused (diet editor).
  */
 @Component({
   selector: 'app-food-combobox',
-  imports: [ReactiveFormsModule, DecimalPipe, CdkOverlayOrigin, CdkConnectedOverlay],
+  imports: [ReactiveFormsModule, DecimalPipe, MatIconModule, CdkOverlayOrigin, CdkConnectedOverlay],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.compact]': 'compact()' },
   template: `
     <div class="fc" cdkOverlayOrigin #origin="cdkOverlayOrigin" [class.busy]="loading()">
       <input #field type="text" class="fc-input" [formControl]="control()" [placeholder]="placeholder()"
@@ -58,6 +62,10 @@ function cacheKey(q: Query): string {
       (detach)="close()">
       <div class="fc-panel" [class.narrow]="panelWidth() < 430" [style.max-height.px]="panelMaxHeight()"
         (mousedown)="$event.preventDefault()">
+        <div class="fc-head">
+          <mat-icon class="fc-store" aria-hidden="true">storefront</mat-icon>
+          <span>En <b>{{ supermarket() || 'todos los supermercados' }}</b> · {{ countText() }}</span>
+        </div>
         @if (results().length) {
           <ul class="fc-list" role="listbox" [id]="listId" aria-label="Alimentos de la base de datos">
             @for (p of results(); track $index; let i = $index) {
@@ -84,8 +92,11 @@ function cacheKey(q: Query): string {
           <p class="fc-empty" role="status">Sin resultados en la base de alimentos. Puedes escribirlo a mano y poner los macros.</p>
         }
         <div class="fc-foot">
-          Datos: <a href="https://es.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a> ·
-          <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a>
+          @if (keysHint() && panelWidth() >= 430) {
+            <span class="fc-keys" aria-hidden="true"><kbd>↑</kbd> <kbd>↓</kbd> moverse · <kbd>Intro</kbd> elegir · <kbd>Esc</kbd> cerrar</span>
+          }
+          <span class="fc-data">Datos: <a href="https://es.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a> ·
+          <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a></span>
         </div>
       </div>
     </ng-template>
@@ -101,6 +112,21 @@ function cacheKey(q: Query): string {
     .fc.busy .fc-input { padding-right: 34px; }
     .fc-input::placeholder { color: var(--text-subtle); }
     .fc-input:focus { border-color: var(--brand); box-shadow: var(--ring); }
+    :host(.invalid) .fc-input { border-color: var(--danger); }
+    /* Compact (rows of the diet editor): the name reads as text until hovered or focused. */
+    :host(.compact) .fc-input {
+      min-height: 30px; padding: 4px 8px; border-color: transparent; background: transparent; font-weight: 600; font-size: 0.84375rem;
+      text-overflow: ellipsis;
+    }
+    :host(.compact) .fc-input:hover { border-color: var(--border); background: var(--surface); }
+    :host(.compact) .fc-input:placeholder-shown { border-color: var(--border); background: var(--surface); font-weight: 500; }
+    :host(.compact) .fc-input:focus {
+      border: 1.5px solid var(--brand); padding: 3.5px 7.5px; background: var(--surface); box-shadow: 0 0 0 3px var(--brand-50);
+    }
+    :host(.compact.invalid) .fc-input { border-color: var(--danger); background: var(--danger-bg); }
+    :host(.compact) .fc.busy .fc-input { padding-right: 30px; }
+    :host(.compact) .fc-spinner { right: 9px; width: 14px; height: 14px; margin-top: -7px; }
+    @media (pointer: coarse) { :host(.compact) .fc-input { min-height: 44px; } }
     /* Phones: room above the input for the page header when it is scrolled up for the list. */
     @media (pointer: coarse) { .fc-input { scroll-margin-top: 140px; } }
     .fc-spinner {
@@ -115,6 +141,13 @@ function cacheKey(q: Query): string {
       background: var(--surface); border: 1px solid var(--border-strong); border-radius: 14px; box-shadow: var(--shadow-lg);
       margin-top: 4px; margin-bottom: 4px; font-size: 0.88rem; color: var(--text);
     }
+    .fc-head {
+      flex-shrink: 0; display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--ink-100);
+      font-size: 0.72rem; color: var(--text-subtle); white-space: nowrap; overflow: hidden;
+      span { overflow: hidden; text-overflow: ellipsis; }
+      b { color: var(--text-muted); font-weight: 700; }
+    }
+    .fc-store { flex-shrink: 0; width: 15px; height: 15px; font-size: 15px; }
     .fc-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: 4px; list-style: none; }
     .fc-opt {
       display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center;
@@ -141,8 +174,14 @@ function cacheKey(q: Query): string {
     .narrow .fc-macros { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 0 6px; text-align: left; white-space: normal; }
     .fc-empty { margin: 0; padding: 14px 14px 10px; color: var(--text-muted); font-size: 0.84rem; line-height: 1.5; }
     .fc-foot {
-      flex-shrink: 0; padding: 7px 12px; border-top: 1px solid var(--ink-100); background: var(--surface-2);
+      flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap;
+      padding: 7px 12px; border-top: 1px solid var(--ink-100); background: var(--surface-2);
       font-size: 0.7rem; color: var(--text-subtle);
+      kbd {
+        display: inline-block; padding: 0 5px; border: 1px solid var(--border); border-radius: 5px; background: var(--surface);
+        font: inherit; font-size: 0.66rem; line-height: 1.5; color: var(--text-muted);
+      }
+      .fc-data { margin-left: auto; }
       a { color: var(--text-muted); text-decoration: underline; text-underline-offset: 2px; }
       a:hover { color: var(--brand-fg); }
     }
@@ -161,6 +200,8 @@ export class FoodCombobox {
   readonly ariaLabel = input('Alimento');
   /** id of the input, for a <label for>. */
   readonly inputId = input<string | null>(null);
+  /** Looks like plain text until hovered or focused (rows of a table). */
+  readonly compact = input(false);
   readonly picked = output<FoodProduct>();
   /** The user changed the text by hand (what was picked no longer applies). */
   readonly typed = output<string>();
@@ -191,6 +232,13 @@ export class FoodCombobox {
   private readonly queries = new Subject<Query>();
 
   readonly open = computed(() => this.focused() && !this.dismissed() && this.answered() !== null);
+  /** "12 resultados", "1 resultado", "sin resultados" (head of the list). */
+  readonly countText = computed(() => {
+    const n = this.results().length;
+    return n === 0 ? 'sin resultados' : n === 1 ? '1 resultado' : `${n} resultados`;
+  });
+  /** ↑ ↓ Intro Esc under the list: only with a keyboard and a mouse. */
+  readonly keysHint = signal(FINE_POINTER());
   readonly announcement = computed(() => {
     if (!this.open()) return '';
     const n = this.results().length;
@@ -408,7 +456,8 @@ export class FoodCombobox {
     const below = visibleTop + visibleHeight - rect.bottom - 16;
     const above = rect.top - visibleTop - 16;
     const room = below >= 220 || below >= above ? below : above;
-    const width = Math.round(Math.min(Math.max(rect.width, 320), vw - 16));
+    // Wide enough for the name and the macros of each product (470 px in the mockup).
+    const width = Math.round(Math.min(Math.max(rect.width, FINE_POINTER() ? 470 : 320), vw - 16));
     const left = Math.max(8, Math.min(rect.left, vw - 8 - width));
     this.panelWidth.set(width);
     this.offsetX.set(Math.round(left - rect.left));

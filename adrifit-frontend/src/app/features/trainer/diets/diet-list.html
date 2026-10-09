@@ -1,87 +1,97 @@
-<div class="topbar">
-  <div>
-    <div class="page-title">Dietas</div>
-    <div class="subtitle">Gestiona los planes de nutrición</div>
-  </div>
-  <div class="topbar-actions">
-    <a routerLink="/trainer/diets/new" class="btn btn-primary">
-      <mat-icon>add</mat-icon> Nueva dieta
-    </a>
-  </div>
-</div>
-
-<div class="content">
-  <div class="filter-bar">
-    <div class="search">
-      <mat-icon>search</mat-icon>
-      <input type="text" placeholder="Buscar dieta..." [value]="search()" (input)="search.set($any($event.target).value)" />
+<div class="content page">
+  <header class="head">
+    <div class="head-t">
+      <div class="overline">Biblioteca</div>
+      <h1>Dietas</h1>
+      <p class="sub">@if (!loading() && !error()) { {{ summary() }} }</p>
     </div>
-    <select [value]="filterObjective()" (change)="filterObjective.set($any($event.target).value)">
-      <option value="">Todos los objetivos</option>
-      @for (obj of objectives(); track obj) {
-        <option [value]="obj">{{ obj }}</option>
+    <div class="head-actions">
+      <button type="button" class="btn btn-outline" (click)="pickerOpen.set(true)" [disabled]="loading() || !diets().length">
+        <mat-icon aria-hidden="true">content_copy</mat-icon>Duplicar plantilla
+      </button>
+      <a routerLink="/trainer/diets/new" class="btn btn-primary"><mat-icon aria-hidden="true">add</mat-icon>Nueva dieta</a>
+    </div>
+  </header>
+
+  <div class="bar">
+    <app-library-tabs />
+    <label class="search">
+      <mat-icon aria-hidden="true">search</mat-icon>
+      <span class="sr-only">Buscar dieta</span>
+      <input #q type="search" placeholder="Buscar dieta…" autocomplete="off" [value]="search()" (input)="search.set(q.value)">
+    </label>
+    <div class="chips" role="group" aria-label="Filtrar dietas">
+      @for (f of filters; track f.key) {
+        <button type="button" class="chip" [class.on]="filter() === f" [attr.aria-pressed]="filter() === f" (click)="filter.set(f)">{{ f.label }}</button>
       }
-    </select>
-    <select [value]="filterStatus()" (change)="filterStatus.set($any($event.target).value)">
-      <option value="all">Todos</option>
-      <option value="active">Activas</option>
-      <option value="inactive">Inactivas</option>
-    </select>
+      <span class="chip-sep" aria-hidden="true"></span>
+      <button type="button" class="chip" [class.on]="status() === 'active'" [attr.aria-pressed]="status() === 'active'"
+              (click)="toggleStatusFilter('active')">Activas</button>
+      <button type="button" class="chip" [class.on]="status() === 'inactive'" [attr.aria-pressed]="status() === 'inactive'"
+              (click)="toggleStatusFilter('inactive')">Inactivas</button>
+    </div>
   </div>
 
   @if (loading()) {
-    <div class="lib-grid">
-      @for (i of [1, 2, 3, 4, 5, 6]; track i) { <div class="skeleton lib-skel"></div> }
+    <div class="grid" aria-hidden="true">
+      @for (i of [1, 2, 3, 4, 5, 6]; track i) { <div class="skeleton sk diet"></div> }
     </div>
+    <span class="sr-only" role="status">Cargando las dietas…</span>
   } @else if (error()) {
-    <div class="alert error">
-      <mat-icon>error_outline</mat-icon>
+    <div class="alert error state">
+      <mat-icon aria-hidden="true">error_outline</mat-icon>
       <span class="grow">No se pudieron cargar las dietas.</span>
-      <button class="btn btn-sm btn-outline" (click)="load()">Reintentar</button>
+      <button type="button" class="btn btn-sm btn-outline" (click)="load()">Reintentar</button>
     </div>
-  } @else if (diets().length === 0) {
-    <div class="panel">
+  } @else if (!diets().length) {
+    <div class="card-empty">
       <div class="empty">
         <mat-icon>restaurant</mat-icon>
         <p>Aún no has creado ninguna dieta.</p>
-        <a routerLink="/trainer/diets/new" class="btn btn-primary empty-cta"><mat-icon>add</mat-icon> Crear la primera</a>
+        <a routerLink="/trainer/diets/new" class="btn btn-primary empty-cta"><mat-icon aria-hidden="true">add</mat-icon>Crear la primera</a>
       </div>
     </div>
-  } @else if (filtered().length === 0) {
-    <div class="panel"><div class="empty"><mat-icon>search_off</mat-icon><p>No hay dietas que coincidan con los filtros.</p></div></div>
-  } @else {
-    <div class="lib-grid">
-      @for (d of filtered(); track d.id) {
-        <article class="lib-card" [class.inactive]="!d.active">
-          <div class="lib-top">
-            <span class="lib-tile green"><mat-icon>restaurant</mat-icon></span>
-            <div class="grow">
-              <a [routerLink]="['/trainer/diets', d.id]" class="lib-title">{{ d.name }}</a>
-              @if (d.description) { <div class="lib-desc">{{ d.description }}</div> }
-            </div>
-            <span class="badge" [class.green]="d.active" [class.gray]="!d.active">{{ d.active ? 'Activa' : 'Inactiva' }}</span>
-          </div>
-          <div class="chips">
-            @if (d.objective) { <span class="chip brand"><mat-icon>flag</mat-icon>{{ d.objective }}</span> }
-            <span class="chip"><mat-icon>calendar_today</mat-icon>{{ d.dayCount }} días</span>
-            @if (d.avgCalories) { <span class="chip"><mat-icon>local_fire_department</mat-icon>~{{ d.avgCalories | number:'1.0-0' }} kcal</span> }
-          </div>
-          <div class="lib-foot">
-            <span class="lib-date"><mat-icon>update</mat-icon>{{ d.updatedAt | date:'dd/MM/yyyy' }}</span>
-            <div class="lib-actions">
-              <a [routerLink]="['/trainer/diets', d.id, 'edit']" class="icon-btn" title="Editar"><mat-icon>edit</mat-icon></a>
-              <button class="icon-btn" title="Duplicar" (click)="duplicate(d.id)"><mat-icon>content_copy</mat-icon></button>
-              <button class="icon-btn" [title]="d.active ? 'Desactivar' : 'Activar'" (click)="toggleStatus(d)">
-                <mat-icon>{{ d.active ? 'toggle_on' : 'toggle_off' }}</mat-icon>
-              </button>
-              <button class="icon-btn danger" title="Eliminar"
-                [disabled]="deletingId() === d.id" (click)="delete(d.id)">
-                <mat-icon>delete</mat-icon>
-              </button>
-            </div>
-          </div>
-        </article>
-      }
+  } @else if (!shown().length) {
+    <div class="card-empty" role="status">
+      <div class="empty">
+        <mat-icon>search_off</mat-icon>
+        <p>Ninguna dieta coincide con la búsqueda o los filtros.</p>
+        <button type="button" class="btn btn-outline empty-cta" (click)="clearFilters()">Ver todas</button>
+      </div>
     </div>
+  } @else {
+    <ul class="grid" aria-label="Dietas">
+      @for (c of shown(); track c.d.id) {
+        <li class="lcard" [class.inactive]="!c.d.active" [class.raised]="menuId() === c.d.id" [class.busy]="busyId() === c.d.id"
+            [attr.aria-busy]="busyId() === c.d.id">
+          <div class="top">
+            <span class="lic" [class]="'tone-' + c.visual.tone" aria-hidden="true"><mat-icon>{{ c.visual.icon }}</mat-icon></span>
+            <div class="tt">
+              <h2 class="name"><a [routerLink]="['/trainer/diets', c.d.id]">{{ c.d.name }}</a></h2>
+              <div class="meta">{{ c.meta }}</div>
+            </div>
+            <app-library-menu [label]="'Acciones de «' + c.d.name + '»'" [actions]="c.actions"
+                              (picked)="onMenu(c.d, $event)" (openChange)="menuId.set($event ? c.d.id : null)" />
+          </div>
+          @if (c.d.objective || !c.d.active) {
+            <div class="tags">
+              @if (c.d.objective) { <span class="tag" [title]="c.d.objective">{{ c.d.objective }}</span> }
+              @if (!c.d.active) { <span class="tag warn">Inactiva</span> }
+            </div>
+          }
+          @if (c.d.description) { <p class="desc">{{ c.d.description }}</p> }
+          <div class="foot">
+            <app-assignees [clients]="c.d.assignedClients" [count]="c.d.assignedCount" />
+            <span class="when" [title]="c.editedTitle">{{ c.edited }}</span>
+          </div>
+        </li>
+      }
+    </ul>
   }
 </div>
+
+@if (pickerOpen()) {
+  <app-template-picker [items]="pickerItems()" searchLabel="Buscar dieta" [busy]="busyId() !== null"
+                       description="Elige la dieta de la que partir: se crea una copia y se abre en el editor."
+                       (picked)="duplicate($event)" (closed)="pickerOpen.set(false)" />
+}

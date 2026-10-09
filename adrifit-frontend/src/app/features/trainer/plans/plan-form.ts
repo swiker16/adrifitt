@@ -155,7 +155,7 @@ export class PlanForm {
     const destroyRef = inject(DestroyRef);
     autosaveForm(this.form, this.draftName, destroyRef, (at) => {
       this.savedAt.set(at);
-      this.now.set(at);
+      this.now.set(at ?? Date.now());
     });
     const tick = setInterval(() => this.now.set(Date.now()), 5000);
     destroyRef.onDestroy(() => clearInterval(tick));

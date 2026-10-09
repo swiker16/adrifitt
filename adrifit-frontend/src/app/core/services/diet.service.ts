@@ -2,7 +2,8 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
-  AssignDietRequest, ClientDiet, CreateDietRequest, Diet, DietLog, DietLogDay, DietMacrosResult, DietSummary, UpdateDietLogRequest,
+  ActiveDietAssignment, AssignDietRequest, ClientDiet, CreateDietRequest, Diet, DietClient, DietLog, DietLogDay, DietMacrosResult, DietSummary,
+  UpdateDietLogRequest,
 } from '../../shared/models/diet.model';
 import { API_BASE_URL } from '../config/api.config';
 
@@ -44,6 +45,21 @@ export class DietService {
 
   toggleStatus(id: number): Observable<Diet> {
     return this.http.patch<Diet>(`${this.base}/trainer/diets/${id}/status`, {});
+  }
+
+  /** Clients who follow this diet right now, newest assignment first. */
+  activeClients(id: number): Observable<DietClient[]> {
+    return this.http.get<DietClient[]>(`${this.base}/trainer/diets/${id}/clients`);
+  }
+
+  /** The active diet (id and name) of every client that has one. */
+  activeAssignments(): Observable<ActiveDietAssignment[]> {
+    return this.http.get<ActiveDietAssignment[]>(`${this.base}/trainer/diets/active-assignments`);
+  }
+
+  /** PDF of the diet itself, without client data. */
+  downloadPdf(id: number): Observable<Blob> {
+    return this.http.get(`${this.base}/trainer/diets/${id}/pdf`, { responseType: 'blob' });
   }
 
   assignToClient(clientId: number, request: AssignDietRequest): Observable<ClientDiet> {

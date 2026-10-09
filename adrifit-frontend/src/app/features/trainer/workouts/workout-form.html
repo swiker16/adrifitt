@@ -1,283 +1,428 @@
-<div class="topbar">
-  <div>
-    <a routerLink="/trainer/workouts" class="back-link"><mat-icon>arrow_back</mat-icon> Rutinas</a>
-    <div class="page-title">{{ isEdit ? 'Editar rutina' : 'Nueva rutina' }}</div>
-    <div class="subtitle">{{ isEdit ? 'Modifica los días y ejercicios' : 'Define el nombre, los días y sus ejercicios' }}</div>
-  </div>
-</div>
+<form class="ed-page" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <!-- Cabecera: migas, nombre en línea, borrador y acciones -->
+  <header class="hdr">
+    <nav class="crumb" aria-label="Ruta">
+      <a routerLink="/trainer/biblioteca/rutinas" class="crumb-back"><mat-icon class="crumb-arrow" aria-hidden="true">arrow_back</mat-icon>Rutinas</a>
+      <mat-icon class="crumb-sep" aria-hidden="true">chevron_right</mat-icon>
+      <span class="sr-only" aria-current="page">{{ isEdit ? 'Editar rutina' : 'Nueva rutina' }}</span>
+    </nav>
+    <div class="tin-wrap">
+      <!-- Same text, hidden: gives the input the width of the name -->
+      <span class="tin tin-sizer" aria-hidden="true">{{ form.value.name || (isEdit ? 'Nombre de la rutina' : 'Nueva rutina: ponle nombre') }}</span>
+      <input id="w-name" class="tin in" formControlName="name" maxlength="120" autocomplete="off" enterkeyhint="done"
+             [placeholder]="isEdit ? 'Nombre de la rutina' : 'Nueva rutina: ponle nombre'" aria-label="Nombre de la rutina"
+             [class.invalid]="shown(form.get('name'))" [attr.aria-invalid]="shown(form.get('name'))"
+             [attr.aria-describedby]="shown(form.get('name')) ? 'w-name-err' : null">
+      @if (shown(form.get('name'))) {
+        <span class="err tin-err" id="w-name-err">{{ form.get('name')?.hasError('maxlength') ? 'Máximo 120 caracteres.' : 'Ponle un nombre a la rutina.' }}</span>
+      }
+    </div>
+    @let ds = draftStatus();
+    <span class="draft" [class.ok]="ds.tone === 'ok'" [class.warn]="ds.tone === 'warn'" [title]="ds.title ?? ''">
+      <mat-icon aria-hidden="true">{{ ds.icon }}</mat-icon>
+      <span class="draft-t">{{ ds.text }}@if (ds.age) {<span class="draft-age"> · {{ ds.age }}</span>}</span>
+    </span>
+    <div class="hdr-actions">
+      <a routerLink="/trainer/biblioteca/rutinas" class="btn btn-quiet">Cancelar</a>
+      <button type="submit" class="btn btn-primary" [disabled]="saving() || loadingEdit()">
+        <mat-icon aria-hidden="true">check</mat-icon>{{ saveLabel() }}
+      </button>
+    </div>
+  </header>
 
-<div class="content">
+  <!-- Objetivo, días, nivel y descripción (se editan en el panel de debajo) -->
+  @let v = form.value;
+  <button type="button" class="meta-row" (click)="toggleInfo()" [attr.aria-expanded]="infoOpen()" aria-controls="w-info">
+    @if (v.objective) {
+      <span class="pill brand"><mat-icon aria-hidden="true">flag</mat-icon>{{ v.objective }}</span>
+    } @else {
+      <span class="pill dashed"><mat-icon aria-hidden="true">flag</mat-icon>Objetivo</span>
+    }
+    <span class="pill"><mat-icon aria-hidden="true">event_repeat</mat-icon>{{ days.length }} {{ days.length === 1 ? 'día' : 'días' }}</span>
+    @if (levelText()) {
+      <span class="pill"><mat-icon aria-hidden="true">signal_cellular_alt</mat-icon>{{ levelText() }}</span>
+    }
+    <span class="desc" [class.empty]="!v.description">
+      <mat-icon aria-hidden="true">notes</mat-icon><span class="desc-t">{{ v.description || 'Añade nivel, duración y una descripción' }}</span>
+    </span>
+    <mat-icon class="meta-edit" aria-hidden="true">{{ infoOpen() ? 'expand_less' : 'edit' }}</mat-icon>
+    <span class="sr-only">· Editar objetivo, nivel, duración y descripción</span>
+  </button>
+
+  @if (infoOpen()) {
+    <section id="w-info" class="info" aria-label="Datos de la rutina">
+      <div class="info-grid">
+        <div class="field">
+          <label for="w-obj">Objetivo</label>
+          <input id="w-obj" formControlName="objective" maxlength="500" placeholder="Ej. Hipertrofia, Fuerza…">
+        </div>
+        <div class="field">
+          <label for="w-level">Nivel</label>
+          <select id="w-level" formControlName="level">
+            <option [ngValue]="null">Sin indicar</option>
+            <option ngValue="BEGINNER">Principiante</option>
+            <option ngValue="INTERMEDIATE">Intermedio</option>
+            <option ngValue="ADVANCED">Avanzado</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="w-weeks">Duración (semanas)</label>
+          <input id="w-weeks" type="number" inputmode="numeric" min="1" max="52" step="1" formControlName="durationWeeks" placeholder="Ej. 8"
+                 [class.invalid]="form.get('durationWeeks')?.invalid">
+          @if (form.get('durationWeeks')?.invalid) { <span class="err">De 1 a 52 semanas.</span> }
+        </div>
+        <div class="field full">
+          <label for="w-desc">Descripción</label>
+          <textarea id="w-desc" formControlName="description" rows="2" maxlength="2000" placeholder="Para qué es, cómo progresar, técnicas…"></textarea>
+        </div>
+      </div>
+      <button type="button" class="btn btn-light btn-sm info-done" (click)="toggleInfo()">Hecho</button>
+    </section>
+  }
+
+  <app-draft-notice [savedAt]="draftAt()" (discard)="discardDraft()" />
+  @if (serverError()) {
+    <div class="alert error top-err" role="alert"><mat-icon aria-hidden="true">error_outline</mat-icon><span>{{ serverError() }}</span></div>
+  }
+
+  <datalist id="ex-names">
+    @for (n of exerciseNames(); track n) { <option [value]="n"></option> }
+  </datalist>
+
   @if (loadingEdit()) {
-    <div class="skeleton" style="height: 220px; margin-bottom: 20px"></div>
-    <div class="skeleton" style="height: 300px"></div>
+    <div class="ed2" aria-hidden="true">
+      <div class="skeleton sk-main"></div>
+      <div class="rcol"><div class="skeleton sk-side"></div><div class="skeleton sk-side short"></div></div>
+    </div>
+    <span class="sr-only" role="status">Cargando la rutina…</span>
   } @else {
-    <form class="editor" [formGroup]="form" (ngSubmit)="submit()" novalidate>
-      <app-draft-notice [savedAt]="draftAt()" (discard)="discardDraft()" />
-
-      <!-- Información general -->
-      <section class="section">
-        <div class="section-head">
-          <div class="t">
-            <span class="lib-tile"><mat-icon>info</mat-icon></span>
-            <div><h2>Información general</h2><p>Nombre, objetivo y una breve descripción.</p></div>
+    <div class="ed2">
+      <!-- Días y ejercicios -->
+      <section class="card lcol" aria-label="Días y ejercicios">
+        <div class="dtabs">
+          <div class="tablist" role="tablist" aria-label="Días de la rutina">
+            @for (dayCtrl of days.controls; track dayCtrl; let i = $index) {
+              @let dv = dayViews()[i];
+              <button type="button" role="tab" class="dtab" [id]="'day-tab-' + i" [class.on]="i === sel()" [class.bad]="dayInvalid(dayCtrl)"
+                      [attr.aria-selected]="i === sel()" aria-controls="day-panel" [tabIndex]="i === sel() ? 0 : -1"
+                      (click)="selectDay(i)" (keydown)="onTabKey($event, i)">
+                <span class="dt-t">Día {{ i + 1 }}@if (dayInvalid(dayCtrl)) {<mat-icon class="dt-err" aria-hidden="true">error</mat-icon><span class="sr-only"> (con errores)</span>}</span>
+                <small>{{ dv?.name || 'Sin nombre' }} · {{ dv?.exercises?.length ?? 0 }} ej.</small>
+              </button>
+            }
           </div>
+          <button type="button" class="dtab add" (click)="addDay()" aria-label="Añadir un día"><mat-icon aria-hidden="true">add</mat-icon>Día</button>
         </div>
-        <div class="section-body">
-          <div class="form-grid">
-            <div class="field">
-              <label for="w-name">Nombre de la rutina *</label>
-              <input id="w-name" formControlName="name" placeholder="Ej. Rutina Iker">
-              @if (form.get('name')?.invalid && form.get('name')?.touched) {
-                <span class="err">El nombre es obligatorio.</span>
-              }
-            </div>
-            <div class="field">
-              <label for="w-obj">Objetivo</label>
-              <input id="w-obj" formControlName="objective" placeholder="Ej. Hipertrofia, Fuerza...">
-            </div>
-            <div class="field full">
-              <label for="w-desc">Descripción</label>
-              <textarea id="w-desc" formControlName="description" rows="2" placeholder="Descripción opcional de la rutina"></textarea>
-            </div>
-          </div>
-        </div>
-      </section>
 
-      <datalist id="ex-names">
-        @for (n of exerciseNames(); track n) { <option [value]="n"></option> }
-      </datalist>
-
-      <!-- Días -->
-      <div class="days" formArrayName="days">
-        @for (dayCtrl of days.controls; track dayCtrl; let di = $index) {
-          <section class="section day" [formGroupName]="di">
-            <div class="day-head">
-              <span class="day-num">D{{ di + 1 }}</span>
-              <div class="day-name">
-                <span class="overline">Día {{ di + 1 }}</span>
-                <input formControlName="dayName" placeholder="Nombre del día (ej. Pecho y Tríceps)" aria-label="Nombre del día"
-                  [class.invalid]="dayCtrl.get('dayName')?.invalid && (dayCtrl.get('dayName')?.touched || attempted())">
-              </div>
-              <span class="badge gray">{{ dayExercises(di).length }} ejerc.</span>
+        @if (days.length) {
+          @let di = sel();
+          @let dayCtrl = days.at(di);
+          @let cv = dayView();
+          <div class="dpanel" role="tabpanel" id="day-panel" [attr.aria-labelledby]="'day-tab-' + di" [formGroup]="g(dayCtrl)">
+            <div class="dayname">
+              <span class="dn" aria-hidden="true">D{{ di + 1 }}</span>
+              <input class="fin day-in" formControlName="dayName" maxlength="100" autocomplete="off" placeholder="Nombre del día (ej. Torso A)"
+                     [attr.aria-label]="'Nombre del día ' + (di + 1)"
+                     [class.invalid]="shown(dayCtrl.get('dayName'))" [attr.aria-invalid]="shown(dayCtrl.get('dayName'))">
+              <span class="dn-hint">Arrastra <mat-icon aria-hidden="true">drag_indicator</mat-icon> para reordenar ejercicios</span>
+              <button type="button" class="btn-g dup" (click)="duplicateDay(di)" title="Duplicar día" [attr.aria-label]="'Duplicar el día ' + (di + 1)">
+                <mat-icon aria-hidden="true">content_copy</mat-icon><span class="dup-t">Duplicar día</span>
+              </button>
               @if (days.length > 1) {
-                <button type="button" class="icon-btn sm danger" title="Eliminar día" [attr.aria-label]="'Eliminar el día ' + (di + 1)" (click)="removeDay(di)">
+                <button type="button" class="ib dg" (click)="removeDay(di)" title="Eliminar día" [attr.aria-label]="'Eliminar el día ' + (di + 1)">
                   <mat-icon>delete</mat-icon>
                 </button>
               }
             </div>
+            @if (shown(dayCtrl.get('dayName'))) {
+              <span class="err day-err">{{ dayCtrl.get('dayName')?.hasError('maxlength') ? 'Máximo 100 caracteres.' : 'Ponle nombre al día (ej. Torso A).' }}</span>
+            }
 
-            <div class="ex-list" formArrayName="exercises">
-              @for (exCtrl of dayExercises(di).controls; track exCtrl; let ei = $index) {
-                @let exId = di + '-' + ei;
-                <article class="ex-card" [formGroupName]="ei" [attr.data-ex]="exId" [attr.aria-label]="'Ejercicio ' + (ei + 1)">
-                  <!-- Cabecera del ejercicio -->
-                  <div class="ex-head">
-                    <span class="ex-num" aria-hidden="true">{{ ei + 1 }}</span>
-                    <span class="ex-ov" aria-hidden="true">Ejercicio {{ ei + 1 }}</span>
-                    <div class="cell c-name">
-                      <label [for]="'ex-name-' + exId">Ejercicio *</label>
-                      <input [id]="'ex-name-' + exId" formControlName="exerciseName" list="ex-names" autocomplete="off" maxlength="255"
-                        placeholder="Ej. Press banca"
-                        [class.invalid]="exCtrl.get('exerciseName')?.invalid && (exCtrl.get('exerciseName')?.touched || attempted())">
-                      @if (exCtrl.get('exerciseName')?.invalid && (exCtrl.get('exerciseName')?.touched || attempted())) {
-                        <span class="err">{{ exCtrl.get('exerciseName')?.hasError('maxlength') ? 'Máximo 255 caracteres' : 'Indica el ejercicio' }}</span>
-                      }
-                    </div>
-                    <div class="cell c-muscle">
-                      <label [for]="'ex-muscle-' + exId">Grupo muscular</label>
-                      <div class="muscle-select" [class.set]="!!exCtrl.value.muscleGroup">
-                        <mat-icon aria-hidden="true">accessibility_new</mat-icon>
-                        <select [id]="'ex-muscle-' + exId" formControlName="muscleGroup">
-                          <option value="">Sin indicar</option>
-                          @for (m of muscleGroups; track m) { <option [value]="m">{{ m }}</option> }
-                          @if (exCtrl.value.muscleGroup && !muscleGroups.includes(exCtrl.value.muscleGroup)) {
-                            <option [value]="exCtrl.value.muscleGroup">{{ exCtrl.value.muscleGroup }}</option>
+            <div class="list" cdkDropList id="ex-list" (cdkDropListDropped)="drop($event)" aria-label="Ejercicios del día">
+              @for (exCtrl of dayExercises(di).controls; track exCtrl; let ei = $index; let isLast = $last) {
+                @let xv = cv?.exercises?.[ei];
+                <article class="xi" cdkDrag cdkDragLockAxis="y" [cdkDragData]="exCtrl" [attr.data-ex]="exId(exCtrl)" [class.open]="isOpen(exCtrl)">
+                  @if (!isOpen(exCtrl)) {
+                    <!-- Ejercicio plegado -->
+                    <div class="xr" [class.bad]="exInvalid(exCtrl)">
+                      <span class="h" cdkDragHandle title="Arrastra para reordenar"><mat-icon aria-hidden="true">drag_indicator</mat-icon></span>
+                      <button type="button" class="xr-btn" (click)="openExercise(exCtrl)" aria-expanded="false">
+                        <span class="xn" aria-hidden="true">{{ ei + 1 }}</span>
+                        <span class="sr-only">Ejercicio {{ ei + 1 }}:</span>
+                        <span class="xname" [class.ph]="!xv?.name" [title]="xv?.name ?? ''">{{ xv?.name || 'Ejercicio sin nombre' }}</span>
+                        <span class="xr-meta">
+                          @if (xv?.muscle) {
+                            <span class="mus"><mat-icon aria-hidden="true">accessibility_new</mat-icon>{{ xv?.muscle }}</span>
                           }
-                        </select>
-                      </div>
-                    </div>
-                    <div class="ex-actions">
-                      <button type="button" class="icon-btn sm" [disabled]="ei === 0" (click)="moveUp(di, ei)" title="Subir" [attr.aria-label]="'Subir el ejercicio ' + (ei + 1)"><mat-icon>arrow_upward</mat-icon></button>
-                      <button type="button" class="icon-btn sm" [disabled]="ei === dayExercises(di).length - 1" (click)="moveDown(di, ei)" title="Bajar" [attr.aria-label]="'Bajar el ejercicio ' + (ei + 1)"><mat-icon>arrow_downward</mat-icon></button>
-                      <button type="button" class="icon-btn sm danger" (click)="removeExerciseFromDay(di, ei)" title="Eliminar ejercicio" [attr.aria-label]="'Eliminar el ejercicio ' + (ei + 1)"><mat-icon>delete</mat-icon></button>
-                    </div>
-                  </div>
-
-                  <!-- Bloques -->
-                  <div class="blocks-head">
-                    <h3>Bloques de la sesión</h3>
-                    <span class="sets-count" title="Series que el cliente registra (el calentamiento no cuenta)">
-                      {{ exerciseSets(exCtrl) }} {{ exerciseSets(exCtrl) === 1 ? 'serie efectiva' : 'series efectivas' }}
-                    </span>
-                  </div>
-
-                  <div class="blocks" formArrayName="blocks">
-                    @for (bg of blocksOf(exCtrl).controls; track bg; let bi = $index) {
-                      @let m = meta(bg);
-                      <section class="bk" [class]="m.cls" [formGroupName]="bi" [attr.aria-label]="'Bloque ' + (bi + 1) + ': ' + m.label">
-                        <div class="bk-head">
-                          <span class="bk-num" aria-hidden="true">{{ bi + 1 }}</span>
-                          <input class="bk-title" formControlName="title" maxlength="60" [placeholder]="m.label"
-                            [attr.aria-label]="'Título del bloque ' + (bi + 1)">
-                          <input class="bk-sub" formControlName="subtitle" maxlength="120" [placeholder]="defaultSubtitle(bg)"
-                            [attr.aria-label]="'Subtítulo del bloque ' + (bi + 1)">
-                          <div class="bk-menu-wrap">
-                            <button type="button" class="icon-btn sm" aria-haspopup="menu" [attr.aria-expanded]="openMenu() === bg"
-                              [attr.aria-label]="'Más acciones del bloque ' + (bi + 1)" title="Más acciones" (click)="toggleMenu(bg, $event)">
-                              <mat-icon>more_vert</mat-icon>
-                            </button>
-                            @if (openMenu() === bg) {
-                              <div class="bk-menu" role="menu" [attr.aria-label]="'Acciones del bloque ' + (bi + 1)"
-                                (click)="$event.stopPropagation()" (keydown)="onMenuKey($event)">
-                                <button type="button" role="menuitem" [disabled]="bi === 0" (click)="moveBlock(exCtrl, bi, -1)"><mat-icon>arrow_upward</mat-icon> Subir</button>
-                                <button type="button" role="menuitem" [disabled]="bi === blocksOf(exCtrl).length - 1" (click)="moveBlock(exCtrl, bi, 1)"><mat-icon>arrow_downward</mat-icon> Bajar</button>
-                                <button type="button" role="menuitem" [disabled]="blocksOf(exCtrl).length >= maxBlocks" (click)="duplicateBlock(exCtrl, bi)"><mat-icon>content_copy</mat-icon> Duplicar</button>
-                                <button type="button" role="menuitem" class="danger" (click)="removeBlock(exCtrl, bi)"><mat-icon>delete</mat-icon> Eliminar</button>
-                              </div>
+                          <span class="bchips">
+                            @for (c of xv?.chips ?? []; track $index) {
+                              <span class="bc" [class]="c.cls" [title]="c.title"><i>{{ c.code }}</i>@if (c.text) {<span class="bc-t">{{ c.text }}</span>}</span>
                             }
-                          </div>
-                          <button type="button" class="icon-btn sm danger bk-del" (click)="removeBlock(exCtrl, bi)"
-                            title="Eliminar bloque" [attr.aria-label]="'Eliminar el bloque ' + (bi + 1)"><mat-icon>delete</mat-icon></button>
-                          <div class="bk-type">
-                            <label [for]="fid(bg, 'type')">Tipo de serie</label>
-                            <div class="type-select">
-                              <span class="type-ico" aria-hidden="true"><mat-icon>{{ m.icon }}</mat-icon></span>
-                              <select [id]="fid(bg, 'type')" (change)="setType(bg, $event)">
-                                @for (t of blockTypes; track t.type) {
-                                  <option [value]="t.type" [selected]="t.type === m.type">{{ t.label }}</option>
-                                }
-                              </select>
-                            </div>
+                          </span>
+                          @if (exInvalid(exCtrl)) {
+                            <span class="xr-err"><mat-icon aria-hidden="true">error</mat-icon>Revisar</span>
+                          }
+                          <span class="eff">{{ xv?.sets ?? 0 }} {{ xv?.sets === 1 ? 'serie' : 'series' }}</span>
+                        </span>
+                        <mat-icon class="chev" aria-hidden="true">expand_more</mat-icon>
+                      </button>
+                    </div>
+                  } @else {
+                    <!-- Ejercicio abierto -->
+                    <div class="xe" [formGroup]="g(exCtrl)" tabindex="-1" [attr.aria-label]="'Ejercicio ' + (ei + 1) + (xv?.name ? ': ' + xv?.name : '')">
+                      <div class="xe-h">
+                        <span class="h" cdkDragHandle title="Arrastra para reordenar"><mat-icon aria-hidden="true">drag_indicator</mat-icon></span>
+                        <span class="xn" aria-hidden="true">{{ ei + 1 }}</span>
+                        <div class="cell c-name">
+                          <label class="lbl" [for]="exId(exCtrl) + '-name'">Ejercicio *</label>
+                          <input [id]="exId(exCtrl) + '-name'" class="fin ex-name" formControlName="exerciseName" list="ex-names" autocomplete="off"
+                                 maxlength="255" placeholder="Ej. Press banca" (change)="fillMuscle(exCtrl)"
+                                 [class.invalid]="shown(exCtrl.get('exerciseName'))" [attr.aria-invalid]="shown(exCtrl.get('exerciseName'))">
+                          @if (shown(exCtrl.get('exerciseName'))) {
+                            <span class="err">{{ exCtrl.get('exerciseName')?.hasError('maxlength') ? 'Máximo 255 caracteres' : 'Indica el ejercicio' }}</span>
+                          }
+                        </div>
+                        <div class="cell c-muscle">
+                          <label class="lbl" [for]="exId(exCtrl) + '-muscle'">Grupo muscular</label>
+                          <div class="sel" [class.set]="!!xv?.muscle">
+                            <mat-icon class="sel-ic" aria-hidden="true">accessibility_new</mat-icon>
+                            <select [id]="exId(exCtrl) + '-muscle'" formControlName="muscleGroup">
+                              <option value="">Sin indicar</option>
+                              @for (m of muscleGroups; track m) { <option [value]="m">{{ m }}</option> }
+                              @if (exCtrl.value.muscleGroup && !muscleGroups.includes(exCtrl.value.muscleGroup)) {
+                                <option [value]="exCtrl.value.muscleGroup">{{ exCtrl.value.muscleGroup }}</option>
+                              }
+                            </select>
+                            <mat-icon class="sel-dd" aria-hidden="true">expand_more</mat-icon>
                           </div>
                         </div>
+                        <div class="xe-act">
+                          <button type="button" class="ib mv-up" [disabled]="ei === 0" (click)="moveExercise(di, ei, -1)" title="Subir"
+                                  [attr.aria-label]="'Subir el ejercicio ' + (ei + 1)"><mat-icon>arrow_upward</mat-icon></button>
+                          <button type="button" class="ib mv-down" [disabled]="isLast" (click)="moveExercise(di, ei, 1)" title="Bajar"
+                                  [attr.aria-label]="'Bajar el ejercicio ' + (ei + 1)"><mat-icon>arrow_downward</mat-icon></button>
+                          <button type="button" class="ib dg" (click)="removeExercise(di, ei)" title="Eliminar ejercicio"
+                                  [attr.aria-label]="'Eliminar el ejercicio ' + (ei + 1)"><mat-icon>delete</mat-icon></button>
+                          <button type="button" class="ib fold" (click)="collapse(exCtrl)" title="Plegar" aria-expanded="true"
+                                  [attr.aria-label]="'Plegar el ejercicio ' + (ei + 1)"><mat-icon>expand_less</mat-icon></button>
+                        </div>
+                      </div>
 
-                        <div class="bk-fields">
-                          @for (f of specs(bg); track f.key) {
-                            @let e = err(bg, f.key);
-                            @switch (f.kind) {
-                              @case ('switch') {
-                                <label class="f wide switch-row">
-                                  <input type="checkbox" class="switch" role="switch" [formControlName]="f.key">
-                                  <span>{{ f.label }}</span>
-                                </label>
-                              }
-                              @case ('fields') {
-                                <div class="f wide custom" formArrayName="fields">
-                                  <span class="f-label" [id]="fid(bg, 'fields')">{{ f.label }}</span>
-                                  @for (fc of fieldsOf(bg).controls; track fc; let fi = $index) {
-                                    <div class="custom-row" [formGroupName]="fi" role="group" [attr.aria-labelledby]="fid(bg, 'fields')">
-                                      <input formControlName="label" maxlength="40" placeholder="Nombre (ej. Cadencia)"
-                                        [attr.aria-label]="'Nombre del campo ' + (fi + 1)">
-                                      <input formControlName="value" maxlength="80" placeholder="Valor (ej. Explosiva)"
-                                        [attr.aria-label]="'Valor del campo ' + (fi + 1)">
-                                      <button type="button" class="icon-btn sm danger" (click)="removeField(bg, fi)"
-                                        [attr.aria-label]="'Quitar el campo ' + (fi + 1)" title="Quitar campo"><mat-icon>close</mat-icon></button>
+                      <div class="bh">
+                        <h4>Bloques de la sesión</h4>
+                        @let es = exerciseSets(exCtrl);
+                        <span class="effp" title="Series que el cliente registra (el calentamiento no cuenta)">{{ es }} {{ es === 1 ? 'serie efectiva' : 'series efectivas' }}</span>
+                      </div>
+
+                      <div class="blocks" formArrayName="blocks">
+                        @for (bg of blocksOf(exCtrl).controls; track bg; let bi = $index; let lastBlock = $last) {
+                          @let m = meta(bg);
+                          <section class="bk" [class]="m.cls" [formGroupName]="bi" [attr.aria-label]="'Bloque ' + (bi + 1) + ': ' + m.label">
+                            <div class="bk-h">
+                              <span class="bnum" aria-hidden="true">{{ bi + 1 }}</span>
+                              <input class="bt bk-title" formControlName="title" maxlength="60" [placeholder]="m.label" autocomplete="off"
+                                     [attr.aria-label]="'Título del bloque ' + (bi + 1)">
+                              <input class="bt bk-sub" formControlName="subtitle" maxlength="120" [placeholder]="defaultSubtitle(bg)" autocomplete="off"
+                                     [attr.aria-label]="'Subtítulo del bloque ' + (bi + 1)">
+                              <div class="ts-wrap">
+                                <label class="lbl ts-lbl" [for]="fid(bg, 'type')">Tipo de serie</label>
+                                <div class="ts">
+                                  <span class="ti" aria-hidden="true"><mat-icon>{{ m.icon }}</mat-icon></span>
+                                  <select [id]="fid(bg, 'type')" (change)="setType(bg, $event)" [attr.aria-label]="'Tipo de serie del bloque ' + (bi + 1)">
+                                    @for (t of blockTypes; track t.type) {
+                                      <option [value]="t.type" [selected]="t.type === m.type">{{ t.label }}</option>
+                                    }
+                                  </select>
+                                  <mat-icon class="dd" aria-hidden="true">expand_more</mat-icon>
+                                </div>
+                              </div>
+                              <div class="bk-menu-wrap">
+                                <button type="button" class="ib" aria-haspopup="menu" [attr.aria-expanded]="openMenu() === bg"
+                                        [attr.aria-label]="'Más acciones del bloque ' + (bi + 1)" title="Más acciones" (click)="toggleMenu(bg, $event)">
+                                  <mat-icon>more_vert</mat-icon>
+                                </button>
+                                @if (openMenu() === bg) {
+                                  <div class="bk-menu" [class.up]="menuUp()" role="menu" [attr.aria-label]="'Acciones del bloque ' + (bi + 1)"
+                                       (click)="$event.stopPropagation()" (keydown)="onMenuKey($event)">
+                                    <button type="button" role="menuitem" [disabled]="bi === 0" (click)="moveBlock(exCtrl, bi, -1)"><mat-icon>arrow_upward</mat-icon> Subir</button>
+                                    <button type="button" role="menuitem" [disabled]="lastBlock" (click)="moveBlock(exCtrl, bi, 1)"><mat-icon>arrow_downward</mat-icon> Bajar</button>
+                                    <button type="button" role="menuitem" [disabled]="blocksOf(exCtrl).length >= maxBlocks" (click)="duplicateBlock(exCtrl, bi)"><mat-icon>content_copy</mat-icon> Duplicar</button>
+                                    <button type="button" role="menuitem" class="danger" (click)="removeBlock(exCtrl, bi)"><mat-icon>delete</mat-icon> Eliminar</button>
+                                  </div>
+                                }
+                              </div>
+                            </div>
+
+                            <div class="bf">
+                              @for (f of specs(bg); track f.key) {
+                                @let e = err(bg, f.key);
+                                @switch (f.kind) {
+                                  @case ('switch') {
+                                    <label class="f sw">
+                                      <input type="checkbox" class="switch" role="switch" [formControlName]="f.key">
+                                      <span>{{ f.label }}</span>
+                                    </label>
+                                  }
+                                  @case ('fields') {
+                                    <div class="f wide custom" formArrayName="fields">
+                                      <span class="lbl" [id]="fid(bg, 'fields')">{{ f.label }}</span>
+                                      @for (fc of fieldsOf(bg).controls; track fc; let fi = $index) {
+                                        <div class="custom-row" [formGroupName]="fi" role="group" [attr.aria-labelledby]="fid(bg, 'fields')">
+                                          <input formControlName="label" maxlength="40" placeholder="Nombre (ej. Cadencia)" autocomplete="off"
+                                                 [attr.aria-label]="'Nombre del campo ' + (fi + 1)">
+                                          <input formControlName="value" maxlength="80" placeholder="Valor (ej. Explosiva)" autocomplete="off"
+                                                 [attr.aria-label]="'Valor del campo ' + (fi + 1)">
+                                          <button type="button" class="ib dg" (click)="removeField(bg, fi)"
+                                                  [attr.aria-label]="'Quitar el campo ' + (fi + 1)" title="Quitar campo"><mat-icon>close</mat-icon></button>
+                                        </div>
+                                      }
+                                      @if (fieldsOf(bg).length < 6) {
+                                        <button type="button" class="btn-g add-field" (click)="addField(bg)"><mat-icon aria-hidden="true">add</mat-icon> Añadir campo</button>
+                                      }
+                                      @if (e) { <span class="err">{{ e }}</span> }
                                     </div>
                                   }
-                                  @if (fieldsOf(bg).length < 6) {
-                                    <button type="button" class="btn btn-light btn-sm add-field" (click)="addField(bg)"><mat-icon>add</mat-icon> Añadir campo</button>
+                                  @default {
+                                    <div class="f" [class.wide]="f.wide" [style.--fw]="(f.w ?? 72) + 'px'">
+                                      <label class="lbl" [for]="fid(bg, f.key)" [title]="f.label">{{ f.label }}</label>
+                                      <div class="fv" [class.has-unit]="!!f.unit">
+                                        @if (f.kind === 'int' || f.kind === 'minutes') {
+                                          <input [id]="fid(bg, f.key)" type="number" [attr.inputmode]="f.kind === 'minutes' ? 'decimal' : 'numeric'"
+                                                 [attr.min]="f.min" [attr.max]="f.max" [attr.step]="f.kind === 'minutes' ? 0.5 : 1"
+                                                 [formControlName]="f.key" [class.invalid]="!!e" [attr.aria-invalid]="!!e" placeholder="—">
+                                        } @else {
+                                          <input [id]="fid(bg, f.key)" type="text" autocomplete="off" [formControlName]="f.key"
+                                                 [attr.list]="f.key === 'partnerExercise' ? 'ex-names' : null"
+                                                 [attr.maxlength]="f.key === 'partnerExercise' ? 200 : 30"
+                                                 [placeholder]="f.placeholder ?? ''" [class.invalid]="!!e" [attr.aria-invalid]="!!e">
+                                        }
+                                        @if (f.unit) { <span class="unit" aria-hidden="true">{{ f.unit }}</span> }
+                                      </div>
+                                      @if (e) { <span class="err">{{ e }}</span> }
+                                    </div>
                                   }
-                                  @if (e) { <span class="err">{{ e }}</span> }
-                                </div>
+                                }
                               }
-                              @default {
-                                <div class="f" [class.wide]="f.wide">
-                                  <label [for]="fid(bg, f.key)">{{ f.label }}</label>
-                                  <div class="affix" [class.has-unit]="!!f.unit">
-                                    @if (f.kind === 'int' || f.kind === 'minutes') {
-                                      <input [id]="fid(bg, f.key)" type="number" [attr.inputmode]="f.kind === 'minutes' ? 'decimal' : 'numeric'"
-                                        [attr.min]="f.min" [attr.max]="f.max" [attr.step]="f.kind === 'minutes' ? 0.5 : 1"
-                                        [formControlName]="f.key" [class.invalid]="!!e" [attr.aria-invalid]="!!e" placeholder="—">
-                                    } @else {
-                                      <input [id]="fid(bg, f.key)" type="text" autocomplete="off" [formControlName]="f.key"
-                                        [attr.list]="f.key === 'partnerExercise' ? 'ex-names' : null"
-                                        [attr.maxlength]="f.key === 'partnerExercise' ? 200 : 30"
-                                        [placeholder]="f.placeholder ?? ''" [class.invalid]="!!e" [attr.aria-invalid]="!!e">
-                                    }
-                                    @if (f.unit) { <span class="unit" aria-hidden="true">{{ f.unit }}</span> }
-                                  </div>
-                                  @if (e) { <span class="err">{{ e }}</span> }
+                              <div class="f note">
+                                <label class="lbl" [for]="fid(bg, 'note')">Nota del bloque</label>
+                                <div class="fv">
+                                  <input [id]="fid(bg, 'note')" type="text" formControlName="note" maxlength="300" autocomplete="off"
+                                         placeholder="Opcional (ej. barra vacía)">
                                 </div>
-                              }
-                            }
-                          }
-                          <div class="f wide">
-                            <label [for]="fid(bg, 'note')">Nota del bloque</label>
-                            <input [id]="fid(bg, 'note')" type="text" formControlName="note" maxlength="300" autocomplete="off"
-                              placeholder="Opcional (ej. sin soltar la barra entre mini-series)">
-                          </div>
-                        </div>
+                              </div>
+                            </div>
 
-                        <p class="bk-preview"><mat-icon aria-hidden="true">visibility</mat-icon><span>{{ preview(bg) }}</span></p>
-                      </section>
-                    }
-                  </div>
-                  @if (blocksOf(exCtrl).errors?.['noBlocks'] && (attempted() || exCtrl.touched)) {
-                    <span class="err blocks-err">Añade al menos un bloque.</span>
-                  } @else if (blocksOf(exCtrl).errors?.['noWorkBlock'] && (attempted() || exCtrl.touched)) {
-                    <span class="err blocks-err">Añade al menos un bloque de trabajo: el calentamiento no cuenta como serie.</span>
+                            @let pv = preview(bg);
+                            <p class="pv"><mat-icon aria-hidden="true">visibility</mat-icon><span><span class="sr-only">Vista previa: </span><b>{{ pv.label }}{{ pv.details ? ':' : '' }}</b> {{ pv.details }}</span></p>
+                          </section>
+                        }
+                      </div>
+                      @if (blocksOf(exCtrl).errors?.['noBlocks'] && (attempted() || exCtrl.touched)) {
+                        <span class="err blocks-err">Añade al menos un bloque.</span>
+                      } @else if (blocksOf(exCtrl).errors?.['noWorkBlock'] && (attempted() || exCtrl.touched)) {
+                        <span class="err blocks-err">Añade al menos un bloque de trabajo: el calentamiento no cuenta como serie.</span>
+                      }
+
+                      @let nb = blocksOf(exCtrl).length;
+                      <button type="button" class="addb" [class.on]="picker() === exCtrl" (click)="openPicker(exCtrl, $event)"
+                              [disabled]="nb >= maxBlocks" aria-haspopup="dialog" [attr.aria-expanded]="picker() === exCtrl">
+                        <mat-icon aria-hidden="true">add</mat-icon>
+                        @if (nb >= maxBlocks) {
+                          Máximo {{ maxBlocks }} bloques
+                        } @else {
+                          Añadir bloque <span class="addb-hint">· {{ nb }} de {{ maxBlocks }}@if (wide()) {<span class="addb-side"> · elige el tipo a la derecha</span>}</span>
+                          @if (wide()) { <mat-icon class="addb-arrow" aria-hidden="true">arrow_forward</mat-icon> }
+                        }
+                      </button>
+
+                      <!-- Notas -->
+                      <div class="notes">
+                        <button type="button" class="notes-toggle" (click)="toggleNotes(exCtrl)" [attr.aria-expanded]="isNotesOpen(exCtrl)"
+                                [attr.aria-controls]="isNotesOpen(exCtrl) ? exId(exCtrl) + '-notes' : null">
+                          <mat-icon aria-hidden="true">notes</mat-icon>
+                          <span class="nt">Notas del ejercicio</span>
+                          @if (!isNotesOpen(exCtrl)) { <span class="notes-peek">{{ exCtrl.value.notes }}</span> }
+                          <mat-icon class="chev" aria-hidden="true">{{ isNotesOpen(exCtrl) ? 'expand_less' : 'expand_more' }}</mat-icon>
+                        </button>
+                        @if (isNotesOpen(exCtrl)) {
+                          <textarea [id]="exId(exCtrl) + '-notes'" formControlName="notes" rows="2" maxlength="1000" aria-label="Notas del ejercicio"
+                                    placeholder="Técnica, sensaciones, indicaciones… (ej. contrae 2″ arriba)"></textarea>
+                        }
+                      </div>
+                    </div>
                   }
-
-                  <button type="button" class="add-row add-block" (click)="openPicker(di, ei, $event)"
-                    [disabled]="blocksOf(exCtrl).length >= maxBlocks" aria-haspopup="dialog">
-                    <mat-icon>add</mat-icon>
-                    {{ blocksOf(exCtrl).length >= maxBlocks ? 'Máximo ' + maxBlocks + ' bloques' : 'Añadir bloque' }}
-                  </button>
-
-                  <!-- Notas -->
-                  <div class="ex-notes">
-                    <button type="button" class="notes-toggle" (click)="toggleNotes(exCtrl)" [attr.aria-expanded]="isNotesOpen(exCtrl)"
-                      [attr.aria-controls]="isNotesOpen(exCtrl) ? 'ex-notes-' + exId : null">
-                      <mat-icon aria-hidden="true">notes</mat-icon>
-                      <span class="nt">Notas del ejercicio</span>
-                      @if (!isNotesOpen(exCtrl) && exCtrl.value.notes) { <span class="notes-peek">{{ exCtrl.value.notes }}</span> }
-                      <mat-icon class="chev" aria-hidden="true">{{ isNotesOpen(exCtrl) ? 'expand_less' : 'expand_more' }}</mat-icon>
-                    </button>
-                    @if (isNotesOpen(exCtrl)) {
-                      <textarea [id]="'ex-notes-' + exId" formControlName="notes" rows="2" maxlength="1000" aria-label="Notas del ejercicio"
-                        placeholder="Técnica, sensaciones, indicaciones… (ej. contrae 2″ arriba)"></textarea>
-                    }
-                  </div>
                 </article>
+              } @empty {
+                <p class="list-empty">Este día no tiene ejercicios. Añade uno abajo o desde el catálogo.</p>
               }
-              <button type="button" class="add-row" (click)="addExerciseToDay(di)">
-                <mat-icon>add</mat-icon> Añadir ejercicio
-              </button>
             </div>
+
+            <footer class="cfoot">
+              <span class="st"><b>{{ cv?.sets ?? 0 }}</b> {{ cv?.sets === 1 ? 'serie efectiva' : 'series efectivas' }} en el día</span>
+              <span class="st" title="Series × (45 s de trabajo + descanso) de todos los bloques"><b>~{{ cv?.minutes ?? 0 }} min</b> estimados</span>
+              <span class="st"><b>{{ weekSets() }}</b> {{ weekSets() === 1 ? 'serie' : 'series' }} en la semana</span>
+              <button type="button" class="btn-s add-ex" (click)="addExercise()"><mat-icon aria-hidden="true">add</mat-icon>Añadir ejercicio</button>
+            </footer>
+          </div>
+        }
+      </section>
+
+      <!-- Tipos de serie (panel lateral en escritorio), catálogo y series por músculo -->
+      <aside class="rcol" aria-label="Tipos de serie, catálogo de ejercicios y series por músculo">
+        @if (wide() && picker()) {
+          <section class="card pickp" role="dialog" aria-labelledby="picker-title">
+            <div class="pick-h">
+              <div>
+                <h3 id="picker-title">Tipos de serie</h3>
+                <div class="pick-sub">Nuevo bloque para <b>{{ pickerTarget() }}</b></div>
+              </div>
+              <button type="button" class="ib" (click)="closePicker()" aria-label="Cerrar los tipos de serie" title="Cerrar"><mat-icon>close</mat-icon></button>
+            </div>
+            <ul class="opts">
+              @for (t of blockTypes; track t.type) {
+                <li>
+                  <button type="button" class="opt2" [class]="t.cls" (click)="pickType(t.type)" [title]="t.fieldsText">
+                    <span class="tt" aria-hidden="true"><mat-icon>{{ t.icon }}</mat-icon></span>
+                    <span class="ot"><span class="n">{{ t.label }}</span><span class="d">{{ t.fieldsText }}</span></span>
+                    <mat-icon class="chev" aria-hidden="true">chevron_right</mat-icon>
+                  </button>
+                </li>
+              }
+            </ul>
           </section>
         }
-      </div>
-
-      <button type="button" class="add-row add-day" (click)="addDay()">
-        <mat-icon>add_circle_outline</mat-icon> Añadir día
-      </button>
-
-      <div class="save-bar">
-        @if (serverError()) {
-          <span class="save-msg err" role="alert">{{ serverError() }}</span>
-        } @else {
-          <span class="save-msg">{{ days.length }} día{{ days.length !== 1 ? 's' : '' }} de entrenamiento</span>
-        }
-        <a routerLink="/trainer/workouts" class="btn btn-outline">Cancelar</a>
-        <button type="submit" class="btn btn-primary" [disabled]="saving()">
-          <mat-icon>check</mat-icon> {{ saving() ? 'Guardando...' : (isEdit ? 'Guardar cambios' : 'Crear rutina') }}
-        </button>
-      </div>
-    </form>
+        <app-exercise-catalog class="card cat" [class.is-hidden]="wide() && !!picker()" [items]="catalog()" [loaded]="catalogLoaded()"
+                              [target]="dayLabel()" (add)="addFromCatalog($event)" />
+        <app-muscle-volume class="card" [rows]="muscles().rows" [ungrouped]="muscles().ungrouped" />
+      </aside>
+    </div>
   }
-</div>
 
-<!-- Tipos de serie (diálogo en escritorio, hoja inferior en el móvil) -->
-@if (picker()) {
+  <!-- Guardar en móvil y tableta (en escritorio está en la cabecera) -->
+  <div class="save-bar">
+    <span class="save-msg" [class.err]="!!serverError()" aria-hidden="true">
+      {{ serverError() || (days.length + (days.length === 1 ? ' día · ' : ' días · ') + weekSets() + ' series a la semana') }}
+    </span>
+    <a routerLink="/trainer/biblioteca/rutinas" class="btn btn-outline">Cancelar</a>
+    <button type="submit" class="btn btn-primary" [disabled]="saving() || loadingEdit()">
+      <mat-icon aria-hidden="true">check</mat-icon>{{ saveLabel() }}
+    </button>
+  </div>
+</form>
+
+<!-- Tipos de serie en móvil y tableta: hoja inferior -->
+@if (picker() && !wide()) {
   <div class="modal-backdrop" (click)="closePicker()">
-    <div class="modal picker" role="dialog" aria-modal="true" aria-labelledby="picker-title"
-      (click)="$event.stopPropagation()" (keydown)="trapFocus($event)">
+    <div class="modal picker" role="dialog" aria-modal="true" aria-labelledby="picker-modal-title"
+         (click)="$event.stopPropagation()" (keydown)="trapFocus($event)">
       <div class="modal-head">
-        <h2 id="picker-title">Tipos de serie</h2>
+        <div>
+          <h2 id="picker-modal-title">Tipos de serie</h2>
+          <p class="picker-hint">Nuevo bloque para <b>{{ pickerTarget() }}</b></p>
+        </div>
         <button type="button" class="modal-close" (click)="closePicker()" aria-label="Cerrar"><mat-icon>close</mat-icon></button>
       </div>
       <div class="modal-body">
-        <p class="picker-hint">Elige cómo se hace el bloque. Después puedes cambiar el tipo y sus valores.</p>
         <ul class="type-list">
           @for (t of blockTypes; track t.type) {
             <li>

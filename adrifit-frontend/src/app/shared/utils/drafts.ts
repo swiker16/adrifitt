@@ -45,11 +45,14 @@ export const drafts = {
     }
   },
 
-  save<T>(name: string, value: T): void {
+  /** False when the device didn't keep it (storage full or blocked). */
+  save<T>(name: string, value: T): boolean {
     try {
       localStorage.setItem(storageKey(name), JSON.stringify({ v: value, at: Date.now() }));
+      return true;
     } catch {
       // Storage full or blocked (private mode): the form still works, only without a draft.
+      return false;
     }
   },
 
@@ -65,20 +68,19 @@ export const drafts = {
 /**
  * Saves a reactive form as a draft on every change the user makes (not while it is being filled from
  * the server: only once the form is dirty). `name()` null = don't save right now. `onSaved` gets the
- * time of each save (e.g. "Borrador guardado hace 5 s").
+ * time of each save, or null when the device couldn't keep it.
  */
 export function autosaveForm(
   form: AbstractControl,
   name: () => string | null,
   destroyRef: DestroyRef,
-  onSaved?: (at: number) => void,
+  onSaved?: (savedAt: number | null) => void,
 ): void {
   const save = () => {
     const n = name();
-    if (n && form.dirty) {
-      drafts.save(n, form.getRawValue());
-      onSaved?.(Date.now());
-    }
+    if (!n || !form.dirty) return;
+    const ok = drafts.save(n, form.getRawValue());
+    onSaved?.(ok ? Date.now() : null);
   };
   const sub = form.valueChanges.pipe(debounceTime(300)).subscribe(save);
   // Leaving the app (home button, switching apps): save right away, the debounce might not run.
@@ -101,6 +103,15 @@ export function draftAge(savedAt: number): string {
   if (h < 24) return `hace ${h} h`;
   const d = new Date(savedAt);
   return `del ${d.getDate()}/${d.getMonth() + 1} a las ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+/** "ahora mismo", "hace 4 s", "hace 3 min", then as `draftAge` (indicator of a draft saved while typing). */
+export function savedAgo(savedAt: number, now = Date.now()): string {
+  const s = Math.max(0, Math.round((now - savedAt) / 1000));
+  if (s < 3) return 'ahora mismo';
+  if (s < 60) return `hace ${s} s`;
+  if (s < 3600) return `hace ${Math.floor(s / 60)} min`;
+  return draftAge(savedAt);
 }
 
 // ── Files (photos) of a draft: IndexedDB, they don't fit in localStorage ─────

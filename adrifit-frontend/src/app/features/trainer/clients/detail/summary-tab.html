@@ -1,0 +1,113 @@
+<div class="grid3">
+  <!-- Último seguimiento -->
+  <section class="card card-pad sum" aria-labelledby="sum-report">
+    <div class="card-head">
+      <h2 id="sum-report">Último seguimiento</h2>
+      @if (last(); as l) {
+        @if (l.pending) { <span class="pill brand"><span class="dot"></span>Sin feedback</span> }
+        @else { <span class="pill success"><span class="dot"></span>Revisado</span> }
+      }
+    </div>
+    @if (last(); as l) {
+      <p class="card-sub">Nº {{ l.number }} · {{ l.report.createdAt | date: "EEEE d 'de' MMMM" }}</p>
+      <div class="big-num">{{ l.weight }} @if (l.delta) { <span class="muted">{{ l.delta }}</span> }</div>
+      @if (l.photos.length) {
+        <div class="thumbs">
+          @for (ph of l.photos.slice(0, 4); track ph.id; let i = $index) {
+            <button type="button" class="thumb" (click)="s.openPhotos(l.photos, i, l.report.createdAt)" [attr.aria-label]="'Ver foto ' + (i + 1) + ' de ' + l.photos.length">
+              <app-secure-img [src]="ph.contentUrl" imgClass="thumb-img" alt="" />
+              @if (i === 3 && l.photos.length > 4) { <span class="thumb-more">+{{ l.photos.length - 4 }}</span> }
+            </button>
+          }
+        </div>
+      }
+      <div class="sum-actions">
+        <button type="button" class="sbtn" [class.primary]="l.pending" (click)="s.review(l.report)">
+          <mat-icon aria-hidden="true">{{ l.pending ? 'rate_review' : 'visibility' }}</mat-icon>{{ l.pending ? 'Revisar' : 'Ver revisión' }}
+        </button>
+      </div>
+    } @else {
+      <div class="empty-sm mt"><mat-icon>assignment</mat-icon><p>Aún no ha enviado ningún seguimiento.</p></div>
+    }
+  </section>
+
+  <!-- Rutina -->
+  <section class="card card-pad sum" aria-labelledby="sum-routine">
+    <div class="card-head"><h2 id="sum-routine">Rutina</h2></div>
+    @if (s.clientWorkout(); as cw) {
+      <div class="item">
+        <span class="tico success"><mat-icon aria-hidden="true">fitness_center</mat-icon></span>
+        <div class="grow">
+          <div class="item-t">{{ cw.workout.name }}</div>
+          <div class="item-s">@if (cw.workout.daysPerWeek) { {{ cw.workout.daysPerWeek }} días/semana · }asignada el {{ shortDay(cw.assignedAt) }}</div>
+        </div>
+      </div>
+      <div class="sum-actions">
+        <button type="button" class="sbtn" (click)="s.go('plan', 'rutina')">Ver plan</button>
+        <button type="button" class="sbtn ghost" (click)="s.exportPdf()"><mat-icon aria-hidden="true">picture_as_pdf</mat-icon>PDF</button>
+      </div>
+    } @else {
+      <div class="empty-sm mt"><mat-icon>fitness_center</mat-icon><p>Sin rutina asignada.</p></div>
+      <div class="sum-actions">
+        <button type="button" class="sbtn primary" (click)="s.showAssignWorkout.set(true); s.go('plan', 'rutina')">Asignar rutina</button>
+      </div>
+    }
+  </section>
+
+  <!-- Dieta -->
+  <section class="card card-pad sum" aria-labelledby="sum-diet">
+    <div class="card-head"><h2 id="sum-diet">Dieta</h2></div>
+    @if (s.clientDiet(); as cd) {
+      <div class="item">
+        <span class="tico brand"><mat-icon aria-hidden="true">restaurant</mat-icon></span>
+        <div class="grow">
+          <div class="item-t">{{ cd.dietName }}</div>
+          <div class="item-s">{{ cd.dietObjective ? cd.dietObjective + ' · ' : '' }}@if (cd.startDate) {desde el {{ shortDay(cd.startDate) }}} @else {asignada}</div>
+        </div>
+      </div>
+      <div class="sum-actions">
+        <a class="sbtn" [routerLink]="['/trainer/diets', cd.dietId]">Ver dieta</a>
+        <button type="button" class="sbtn ghost" (click)="s.go('plan', 'dieta')">Cambiar</button>
+      </div>
+    } @else {
+      <div class="empty-sm mt"><mat-icon>restaurant</mat-icon><p>Sin dieta asignada.</p></div>
+      <div class="sum-actions">
+        <button type="button" class="sbtn primary" (click)="s.showAssignDiet.set(true); s.go('plan', 'dieta')">Asignar dieta</button>
+      </div>
+    }
+  </section>
+</div>
+
+<div class="grid2">
+  <section class="card card-pad" aria-labelledby="sum-weight">
+    <div class="card-head">
+      <h2 id="sum-weight">Peso</h2>
+      @if (weightSummary()) { <span class="aside">{{ weightSummary() }}</span> }
+    </div>
+    <div class="chart">
+      <app-line-chart [points]="s.weightPoints()" unit="kg" color="var(--brand)"
+                      emptyText="Con dos seguimientos verás aquí cómo cambia su peso." />
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="sum-activity">
+    <div class="card-head card-pad act-head"><h2 id="sum-activity">Actividad reciente</h2></div>
+    @if (activity().length) {
+      <ul class="act">
+        @for (a of activity(); track a.key) {
+          <li>
+            <span class="tico" [class]="'tico ' + a.tone"><mat-icon aria-hidden="true">{{ a.icon }}</mat-icon></span>
+            <div class="grow">
+              <div class="item-t">{{ a.title }}</div>
+              <div class="item-s">{{ a.sub }}</div>
+            </div>
+            <span class="when">{{ shortDay(a.at) }}</span>
+            @if (a.pending) { <span class="pill brand">Sin feedback</span> }
+          </li>
+        }
+      </ul>
+    } @else {
+      <div class="empty-sm card-pad"><mat-icon>history</mat-icon><p>Todavía no hay actividad.</p></div>
+    }
+  </section>
+</div>

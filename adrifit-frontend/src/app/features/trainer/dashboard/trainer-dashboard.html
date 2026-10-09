@@ -1,400 +1,282 @@
-<!-- ── Header ── -->
-<div class="topbar">
-  <div>
-    <div class="overline">{{ today | date:'EEEE, d \'de\' MMMM':'':'es' | titlecase }}</div>
-    <div class="page-title">¡Bienvenido, {{ username() }}!</div>
-    <div class="subtitle">Resumen general de tu negocio</div>
-  </div>
-  <div class="topbar-actions">
-    <button class="icon-btn" title="Revisiones y seguimientos pendientes" routerLink="/trainer/tasks">
-      <mat-icon>notifications_none</mat-icon>
-      @if ((data()?.reviewsPending ?? 0) + (data()?.reportsPendingFeedback ?? 0) > 0) {
-        <span class="count-badge">{{ (data()?.reviewsPending ?? 0) + (data()?.reportsPendingFeedback ?? 0) }}</span>
-      }
-    </button>
-    <a class="btn btn-primary" routerLink="/trainer/clients" [queryParams]="{ new: 1 }">
-      <mat-icon>person_add</mat-icon> Nuevo cliente
-    </a>
-  </div>
-</div>
+<div class="content page">
+  <header class="head">
+    <div class="head-t">
+      <div class="overline">{{ dateLine() }}</div>
+      <h1>{{ greeting() }}, {{ displayName() }}</h1>
+      <p class="sub" aria-live="polite">
+        @if (loading()) {
+          Mirando lo que tienes pendiente…
+        } @else if (data()) {
+          @if (counts().all === 0) {
+            No tienes nada pendiente. ¡Todo al día!
+          } @else {
+            Tienes <b>{{ counts().all }} {{ counts().all === 1 ? 'cosa pendiente' : 'cosas pendientes' }}</b>.
+            Te llevará unos {{ minutes() }} minutos.
+          }
+        }
+      </p>
+    </div>
+    <div class="head-actions">
+      <a class="btn btn-outline" routerLink="/trainer/emails" [queryParams]="{ nuevo: 1 }">
+        <mat-icon aria-hidden="true">mail</mat-icon>Email a clientes
+      </a>
+      <a class="btn btn-primary" routerLink="/trainer/clients" [queryParams]="{ new: 1 }">
+        <mat-icon aria-hidden="true">person_add</mat-icon>Nuevo cliente
+      </a>
+    </div>
+  </header>
 
-<div class="content">
   @if (loading()) {
-    <div class="hero-row">
-      <div class="skeleton sk-hero"></div>
-      <div class="skeleton sk-hero"></div>
+    <div class="kpis" aria-hidden="true">
+      @for (i of [1, 2, 3, 4]; track i) { <div class="skeleton sk-kpi"></div> }
     </div>
-    <div class="kpi-grid">
-      @for (i of [1,2,3,4,5,6,7,8]; track i) { <div class="skeleton sk-kpi"></div> }
+    <div class="cols" aria-hidden="true">
+      <div class="skeleton sk-list"></div>
+      <div class="side-col"><div class="skeleton sk-side"></div><div class="skeleton sk-side short"></div></div>
     </div>
-    <div class="dash-body">
-      <div class="dash-col"><div class="skeleton sk-panel"></div><div class="skeleton sk-panel"></div></div>
-      <div class="dash-col"><div class="skeleton sk-panel tall"></div></div>
+    <span class="sr-only" role="status">Cargando el panel…</span>
+  } @else if (error()) {
+    <div class="alert error state" role="alert">
+      <mat-icon aria-hidden="true">error_outline</mat-icon>
+      <span class="grow">No se pudo cargar el panel.</span>
+      <button type="button" class="btn btn-sm btn-outline" (click)="load()">Reintentar</button>
     </div>
-  } @else {
-
-  <!-- ── Highlight + quick actions ── -->
-  <div class="hero-row">
-    <section class="hero-card">
-      <div class="hero-top">
-        <span class="hero-overline"><mat-icon>trending_up</mat-icon> Ingresos este mes</span>
-        <a routerLink="/trainer/business" class="hero-link">Ver negocio <mat-icon>arrow_forward</mat-icon></a>
-      </div>
-      <div class="hero-value">{{ (data()?.revenueThisMonth ?? 0) | number:'1.0-0' }}<span>€</span></div>
-      <div class="hero-mrr">MRR {{ (data()?.monthlyRecurringRevenue ?? 0) | number:'1.0-0' }} €/mes</div>
-      <div class="hero-stats">
-        <a routerLink="/trainer/payments" class="hero-stat">
-          <span class="hs-label">Cobros próximos</span>
-          <span class="hs-value">{{ ingresos() | number:'1.0-0' }} €</span>
-          @if ((data()?.upcomingRenewalsCount ?? 0) > 0) {
-            <span class="hs-hint">{{ data()?.upcomingRenewalsCount }} pendiente{{ (data()?.upcomingRenewalsCount ?? 0) > 1 ? 's' : '' }}</span>
-          } @else {
-            <span class="hs-hint">Sin renovaciones</span>
-          }
-        </a>
-        <a routerLink="/trainer/payments" class="hero-stat">
-          <span class="hs-label">Cobros pendientes</span>
-          <span class="hs-value">{{ (data()?.pendingPaymentsAmount ?? 0) | number:'1.2-2' }} €</span>
-          @if ((data()?.overduePaymentsCount ?? 0) > 0) {
-            <span class="hs-hint warn">{{ data()?.overduePaymentsCount }} vencido{{ (data()?.overduePaymentsCount ?? 0) > 1 ? 's' : '' }}</span>
-          } @else {
-            <span class="hs-hint">Sin vencidos</span>
-          }
-        </a>
-      </div>
-    </section>
-
-    <div class="quick-actions">
-      <a routerLink="/trainer/clients" [queryParams]="{ new: 1 }" class="qa-tile">
-        <span class="tile orange"><mat-icon>person_add</mat-icon></span>
-        <span class="qa-text"><strong>Nuevo cliente</strong><small>Añadir cliente</small></span>
-      </a>
-      <a routerLink="/trainer/workouts/new" class="qa-tile">
-        <span class="tile green"><mat-icon>fitness_center</mat-icon></span>
-        <span class="qa-text"><strong>Nueva rutina</strong><small>Crear rutina</small></span>
-      </a>
-      <a routerLink="/trainer/diets/new" class="qa-tile">
-        <span class="tile violet"><mat-icon>restaurant</mat-icon></span>
-        <span class="qa-text"><strong>Nueva dieta</strong><small>Crear dieta</small></span>
-      </a>
-      <a routerLink="/trainer/plans/new" class="qa-tile">
-        <span class="tile blue"><mat-icon>workspace_premium</mat-icon></span>
-        <span class="qa-text"><strong>Nuevo plan</strong><small>Crear plan</small></span>
-      </a>
-    </div>
-  </div>
+  } @else if (data(); as d) {
 
   <!-- ── KPIs ── -->
-  <div class="kpi-grid">
-    <a routerLink="/trainer/clients" class="kpi">
-      <span class="tile orange"><mat-icon>group</mat-icon></span>
-      <div class="kpi-value">{{ data()?.activeClients ?? 0 }}</div>
-      <div class="kpi-label">Clientes activos</div>
-      <div class="kpi-hint up">+{{ data()?.newClientsThisMonth ?? 0 }} este mes</div>
+  <section class="kpis" aria-label="Resumen">
+    <a class="card kpi" routerLink="/trainer/clients">
+      <span class="ic success" aria-hidden="true"><mat-icon>group</mat-icon></span>
+      <span class="kt">
+        <span class="v">{{ d.activeClients }}</span>
+        <span class="l">Clientes activos @if (d.newClientsThisMonth > 0) {· <b class="up">+{{ d.newClientsThisMonth }}</b> este mes}</span>
+      </span>
     </a>
-
-    <a routerLink="/trainer/tasks" class="kpi">
-      <span class="tile red"><mat-icon>pending_actions</mat-icon></span>
-      <div class="kpi-value">{{ overdueReviews().length }}</div>
-      <div class="kpi-label">Revisiones pendientes</div>
-      @if (overdueReviews().length === 0) {
-        <div class="kpi-hint ok">Todo al día</div>
-      } @else {
-        <div class="kpi-hint warn">Requieren atención</div>
-      }
+    <a class="card kpi" routerLink="/trainer/business">
+      <span class="ic brand" aria-hidden="true"><mat-icon>euro</mat-icon></span>
+      <span class="kt">
+        <span class="v">{{ euros(d.revenueThisMonth, 0) }}</span>
+        <span class="l">Ingresos del mes @if (collectedPct() !== null) {· {{ collectedPct() }} % cobrado}</span>
+      </span>
     </a>
-
-    <a routerLink="/trainer/reports" class="kpi">
-      <span class="tile blue"><mat-icon>show_chart</mat-icon></span>
-      <div class="kpi-value">{{ data()?.reportsThisWeek ?? 0 }}</div>
-      <div class="kpi-label">Seguimientos esta semana</div>
-      <div class="kpi-hint">{{ data()?.totalReports ?? 0 }} en total</div>
+    <a class="card kpi" routerLink="/trainer/reports"
+       [title]="d.checkInsDueThisWeek ? d.checkInsSentThisWeek + ' de ' + d.checkInsDueThisWeek + ' seguimientos de esta semana' : ''">
+      <span class="ic info" aria-hidden="true"><mat-icon>fact_check</mat-icon></span>
+      <span class="kt">
+        <span class="v">{{ checkInPct() !== null ? checkInPct() + ' %' : '—' }}</span>
+        <span class="l">{{ checkInPct() !== null ? 'Seguimientos enviados esta semana' : 'Sin seguimientos previstos esta semana' }}</span>
+      </span>
     </a>
-
-    <a routerLink="/trainer/workouts" class="kpi">
-      <span class="tile green"><mat-icon>fitness_center</mat-icon></span>
-      <div class="kpi-value">{{ data()?.clientsWithoutWorkout ?? 0 }}</div>
-      <div class="kpi-label">Sin rutina activa</div>
-      @if ((data()?.clientsWithoutWorkout ?? 0) === 0) {
-        <div class="kpi-hint ok">Todos asignados</div>
-      } @else {
-        <div class="kpi-hint warn">Asignar rutina</div>
-      }
+    <a class="card kpi" href="#riesgo" (click)="$event.preventDefault(); goToRisk(riskCard)">
+      <span class="ic danger" aria-hidden="true"><mat-icon>warning_amber</mat-icon></span>
+      <span class="kt">
+        <span class="v">{{ atRisk().length }}</span>
+        <span class="l">{{ atRisk().length === 1 ? 'Cliente en riesgo de abandono' : 'Clientes en riesgo de abandono' }}</span>
+      </span>
     </a>
+  </section>
 
-    <a routerLink="/trainer/messages" class="kpi">
-      <span class="tile blue"><mat-icon>chat_bubble_outline</mat-icon></span>
-      <div class="kpi-value">{{ data()?.unreadMessages ?? 0 }}</div>
-      <div class="kpi-label">Mensajes sin leer</div>
-      @if ((data()?.unreadMessages ?? 0) === 0) {
-        <div class="kpi-hint ok">Bandeja al día</div>
-      } @else {
-        <div class="kpi-hint warn">Responder</div>
-      }
-    </a>
-
-    <a routerLink="/trainer/tasks" class="kpi">
-      <span class="tile orange"><mat-icon>event_available</mat-icon></span>
-      <div class="kpi-value">{{ data()?.tasksDue ?? 0 }}</div>
-      <div class="kpi-label">Tareas para hoy</div>
-      @if ((data()?.tasksDue ?? 0) === 0) {
-        <div class="kpi-hint ok">Nada pendiente</div>
-      } @else {
-        <div class="kpi-hint warn">Vencidas o para hoy</div>
-      }
-    </a>
-
-    <a routerLink="/trainer/analyses" class="kpi">
-      <span class="tile violet"><mat-icon>biotech</mat-icon></span>
-      <div class="kpi-value">{{ data()?.pendingAnalyses ?? 0 }}</div>
-      <div class="kpi-label">Analíticas por revisar</div>
-      @if ((data()?.pendingAnalyses ?? 0) === 0) {
-        <div class="kpi-hint ok">Todas revisadas</div>
-      } @else {
-        <div class="kpi-hint warn">Pendientes</div>
-      }
-    </a>
-
-    <a routerLink="/trainer/payments" class="kpi">
-      <span class="tile green"><mat-icon>payments</mat-icon></span>
-      <div class="kpi-value">{{ data()?.pendingPaymentsCount ?? 0 }}</div>
-      <div class="kpi-label">Cobros pendientes</div>
-      @if ((data()?.overduePaymentsCount ?? 0) > 0) {
-        <div class="kpi-hint warn">{{ data()?.overduePaymentsCount }} vencido{{ (data()?.overduePaymentsCount ?? 0) > 1 ? 's' : '' }}</div>
-      } @else {
-        <div class="kpi-hint ok">Sin vencidos</div>
-      }
-    </a>
-  </div>
-
-  <!-- ── Main layout ── -->
-  <div class="dash-body">
-    <div class="dash-col">
-
-      <!-- Revisiones pendientes -->
-      <section class="panel">
-        <div class="panel-head">
-          <div class="ph-title"><span class="tile sm red"><mat-icon>schedule</mat-icon></span><h2>Revisiones pendientes</h2></div>
-          <span class="badge" [class.red]="overdueReviews().length > 0" [class.green]="overdueReviews().length === 0">
-            {{ overdueReviews().length }} pendiente{{ overdueReviews().length !== 1 ? 's' : '' }}
-          </span>
-        </div>
-        <div class="list">
-          @if (overdueReviews().length === 0) {
-            <div class="empty-sm"><mat-icon>check_circle</mat-icon><span>Todos al día</span></div>
-          } @else {
-            @for (r of overdueReviews(); track r.clientId) {
-              <div class="row" (click)="goToClient(r.clientId)">
-                <span class="avatar">{{ initials(r.clientFirstName, r.clientLastName) }}</span>
-                <div class="row-info">
-                  <div class="row-name">{{ r.clientFirstName }} {{ r.clientLastName }}</div>
-                  <div class="row-sub">{{ r.planName }} · Revisión prevista {{ r.nextReviewDate | date:'d MMM' }}</div>
-                </div>
-                <span class="badge red" title="Días desde la última revisión">{{ r.daysSinceLastReview }}d sin revisión</span>
-                <button class="btn btn-primary btn-sm" (click)="$event.stopPropagation(); goToClient(r.clientId)">Revisar</button>
-              </div>
-            }
+  <div class="cols">
+    <!-- ── Pending ── -->
+    <section class="card inbox" aria-labelledby="inbox-title">
+      <div class="filters">
+        <h2 id="inbox-title">Pendiente</h2>
+        <div class="chips" role="group" aria-label="Filtrar lo pendiente">
+          @for (f of filters; track f.key) {
+            <button type="button" class="chip" [class.on]="filter() === f.key" [attr.aria-pressed]="filter() === f.key" (click)="setFilter(f.key)">
+              {{ f.label }} <b>{{ countOf(f.key) }}</b>
+            </button>
           }
         </div>
-      </section>
-
-      <div class="two-up">
-        <!-- Sin rutina -->
-        <section class="panel">
-          <div class="panel-head">
-            <div class="ph-title"><span class="tile sm violet"><mat-icon>fitness_center</mat-icon></span><h2>Sin rutina activa</h2></div>
-            <span class="badge gray">{{ data()?.clientsWithoutWorkout ?? 0 }}</span>
-          </div>
-          <div class="list">
-            @if ((data()?.clientsWithoutWorkouts ?? []).length === 0) {
-              <div class="empty-sm"><mat-icon>check_circle</mat-icon><span>Todos tienen rutina asignada</span></div>
-            } @else {
-              @for (c of data()!.clientsWithoutWorkouts; track c.clientId) {
-                <div class="row" (click)="goToClient(c.clientId)">
-                  <span class="avatar">{{ initials(c.clientFirstName, c.clientLastName) }}</span>
-                  <div class="row-info">
-                    <div class="row-name">{{ c.clientFirstName }} {{ c.clientLastName }}</div>
-                    <div class="row-sub">{{ c.planName }}</div>
-                  </div>
-                  <button class="btn btn-outline btn-sm" (click)="$event.stopPropagation(); goToClient(c.clientId)">Asignar</button>
-                </div>
-              }
-            }
-          </div>
-        </section>
-
-        <!-- Seguimientos sin feedback -->
-        <section class="panel">
-          <div class="panel-head">
-            <div class="ph-title"><span class="tile sm blue"><mat-icon>description</mat-icon></span><h2>Seguimientos sin feedback</h2></div>
-            <span class="badge gray">{{ data()?.reportsPendingFeedback ?? 0 }}</span>
-          </div>
-          <div class="list">
-            @if ((data()?.reportsWithoutFeedback ?? []).length === 0) {
-              <div class="empty-sm"><mat-icon>check_circle</mat-icon><span>Todos tienen feedback</span></div>
-            } @else {
-              @for (r of data()!.reportsWithoutFeedback; track r.reportId) {
-                <div class="row" (click)="goToClient(r.clientId)">
-                  <span class="avatar">{{ initials(r.clientFirstName, r.clientLastName) }}</span>
-                  <div class="row-info">
-                    <div class="row-name">{{ r.clientFirstName }} {{ r.clientLastName }}</div>
-                    <div class="row-sub">{{ r.reportDate | date:'dd MMM' }} · {{ r.weight }} kg</div>
-                  </div>
-                  <button class="btn btn-outline btn-sm" (click)="$event.stopPropagation(); goToClient(r.clientId)">Responder</button>
-                </div>
-              }
-            }
-          </div>
-        </section>
+        <span class="sort"><mat-icon aria-hidden="true">sort</mat-icon>Más urgente primero</span>
       </div>
 
-      <!-- Próximos cobros -->
-      <section class="panel">
-        <div class="panel-head">
-          <div class="ph-title"><span class="tile sm green"><mat-icon>euro_symbol</mat-icon></span><h2>Próximos cobros <small>30 días</small></h2></div>
-          <span class="badge green">{{ data()?.upcomingRenewalsCount ?? 0 }} pendiente{{ (data()?.upcomingRenewalsCount ?? 0) !== 1 ? 's' : '' }}</span>
-        </div>
-        <div class="list">
-          @if ((data()?.upcomingRenewals ?? []).length === 0) {
-            <div class="empty-sm"><mat-icon>payments</mat-icon><span>Sin cobros próximos</span></div>
-          } @else {
-            @for (r of data()!.upcomingRenewals; track r.clientId) {
-              <div class="row" (click)="goToClient(r.clientId)">
-                <span class="avatar">{{ initials(r.clientFirstName, r.clientLastName) }}</span>
-                <div class="row-info">
-                  <div class="row-name">{{ r.clientFirstName }} {{ r.clientLastName }}</div>
-                  <div class="row-sub">{{ r.planName }} · {{ r.renewalDate | date:'d MMM yyyy' }}</div>
-                </div>
-                <span class="amount">{{ r.amount | number:'1.0-0' }} €</span>
-                <span class="badge" [class.red]="r.daysUntilRenewal <= 3" [class.gray]="r.daysUntilRenewal > 3">{{ r.daysUntilRenewal }}d</span>
-              </div>
-            }
-          }
-        </div>
-      </section>
-
-      <!-- Actividad reciente -->
-      <section class="panel">
-        <div class="panel-head">
-          <div class="ph-title"><span class="tile sm orange"><mat-icon>bolt</mat-icon></span><h2>Actividad reciente</h2></div>
-          @if ((data()?.recentActivity ?? []).length > 0) {
-            <a routerLink="/trainer/reports" class="link">Ver todo</a>
-          }
-        </div>
-        <div class="list">
-          @if ((data()?.recentActivity ?? []).length === 0) {
-            <div class="empty-sm"><mat-icon>timeline</mat-icon><span>Sin actividad reciente</span></div>
-          } @else {
-            @for (a of data()!.recentActivity; track $index) {
-              <div class="row" (click)="goToClient(a.clientId)">
-                <span class="tile sm" [class]="activityColor(a.type)"><mat-icon>{{ activityIcon(a.type) }}</mat-icon></span>
-                <div class="row-info">
-                  <div class="row-name">{{ a.description }}</div>
-                  <div class="row-sub">{{ a.clientFirstName }} {{ a.clientLastName }}</div>
-                </div>
-                <span class="time">{{ timeAgo(a.occurredAt) }}</span>
-              </div>
-            }
-          }
-        </div>
-      </section>
-    </div>
-
-    <!-- Calendario -->
-    <div class="dash-col">
-      <section class="panel cal-panel">
-        <div class="panel-head">
-          <div class="ph-title"><span class="tile sm orange"><mat-icon>calendar_month</mat-icon></span><h2>Cobros y revisiones</h2></div>
-          <div class="cal-nav">
-            <button class="cal-btn" (click)="prevMonth()" title="Mes anterior"><mat-icon>chevron_left</mat-icon></button>
-            <button class="cal-today" (click)="resetMonth()">Hoy</button>
-            <button class="cal-btn" (click)="nextMonth()" title="Mes siguiente"><mat-icon>chevron_right</mat-icon></button>
+      @if (!filtered().length) {
+        <div class="empty">
+          <span class="ic success" aria-hidden="true"><mat-icon>task_alt</mat-icon></span>
+          <div>
+            <b>{{ filter() === 'all' ? 'Nada pendiente' : 'Nada pendiente aquí' }}</b>
+            <p>{{ filter() === 'all' ? 'Cuando un cliente envíe su seguimiento, te escriba o tenga un cobro vencido, aparecerá aquí.' : 'Prueba con «Todo» para ver el resto.' }}</p>
           </div>
         </div>
-        <div class="cal-body">
-          <div class="cal-title">{{ calendarTitle() }}</div>
-          <div class="cal-grid">
-            @for (dow of ['L','M','X','J','V','S','D']; track $index) {
-              <div class="cal-dow">{{ dow }}</div>
-            }
-            @for (day of calendarDays(); track day.date.toISOString()) {
-              <div class="cal-cell"
-                   [class.other-month]="!day.isCurrentMonth"
-                   [class.today]="day.isToday"
-                   [class.has-events]="day.payments.length > 0 || day.reviews.length > 0"
-                   [attr.role]="day.payments.length || day.reviews.length ? 'button' : null"
-                   [attr.tabindex]="day.payments.length || day.reviews.length ? 0 : null"
-                   [attr.aria-label]="day.payments.length || day.reviews.length ? 'Ver cobros y revisiones del ' + day.dayNum : null"
-                   (click)="openDay(day)" (keydown.enter)="openDay(day)">
-                <span class="cal-num">{{ day.dayNum }}</span>
-                @if (day.payments.length > 0) {
-                  <div class="cal-ev pay" [title]="paymentTitle(day)">
-                    <i></i><span>{{ day.payments[0].clientFirstName }}</span>
-                    @if (day.payments.length > 1) { <b>+{{ day.payments.length - 1 }}</b> }
-                  </div>
-                }
-                @if (day.reviews.length > 0) {
-                  <div class="cal-ev rev" [title]="reviewTitle(day)">
-                    <i></i><span>{{ day.reviews[0].clientFirstName }}</span>
-                    @if (day.reviews.length > 1) { <b>+{{ day.reviews.length - 1 }}</b> }
-                  </div>
+      } @else {
+        <ul class="rows">
+          @for (item of shown(); track item.key) {
+            <li class="row" [class.raised]="raised() === item.key">
+              <span class="tico" [class]="'tico ' + item.tone" aria-hidden="true"><mat-icon>{{ item.icon }}</mat-icon></span>
+              <span class="av" [class]="'av ' + (item.kind === 'lead' ? 'muted' : avatarTone(item.clientId, item.name))" aria-hidden="true">{{ item.initials }}</span>
+              <div class="rt">
+                <div class="rt-top">
+                  @if (item.clientId) {
+                    <a class="name" [routerLink]="['/trainer/clients', item.clientId]">{{ item.name }}</a>
+                  } @else {
+                    <span class="name">{{ item.name }}</span>
+                  }
+                  <span class="pill" [class]="'pill ' + item.tone">{{ item.tag }}</span>
+                </div>
+                <div class="rt-detail" [title]="item.detail">{{ item.detail }}</div>
+              </div>
+              <span class="age" [title]="item.ageTitle">{{ item.age }}</span>
+              <div class="acts">
+                <a class="btn act" [class.primary]="item.action.primary" [routerLink]="item.action.link" [queryParams]="item.action.query"
+                   [attr.aria-label]="item.action.label + ': ' + item.name">{{ item.action.label }}</a>
+                @if (item.more.length) {
+                  <app-library-menu class="more" [label]="'Más acciones de ' + item.name" [actions]="moreActions(item)"
+                                    (picked)="pickMore(item, $event)" (openChange)="raised.set($event ? item.key : null)" />
                 }
               </div>
+            </li>
+          }
+        </ul>
+        @if (hiddenCount() > 0) {
+          <button type="button" class="list-more" (click)="expanded.set(true)">
+            Ver {{ hiddenCount() }} más <mat-icon aria-hidden="true">expand_more</mat-icon>
+          </button>
+        } @else if (beyondList() > 0) {
+          <p class="list-note">
+            Y {{ beyondList() }} más:
+            @switch (filter()) {
+              @case ('checkins') { <a routerLink="/trainer/reports">ver todos los seguimientos</a> }
+              @case ('payments') { <a routerLink="/trainer/payments">ver todos los cobros</a> }
+              @case ('messages') { <a routerLink="/trainer/messages">ir a mensajes</a> }
+              @default { <a routerLink="/trainer/tasks">ver revisiones y tareas</a> }
             }
-          </div>
-          <div class="cal-legend">
-            <span><i class="pay"></i> Cobro</span>
-            <span><i class="rev"></i> Revisión</span>
-          </div>
+          </p>
+        }
+      }
+    </section>
+
+    <div class="side-col">
+      <!-- ── At risk ── -->
+      <section class="card risk" id="riesgo" #riskCard aria-labelledby="risk-title">
+        <div class="side-head"><h2 id="risk-title" tabindex="-1">Clientes en riesgo</h2>
+          @if (atRisk().length) { <span class="count">{{ atRisk().length }}</span> }
         </div>
+        @if (!atRisk().length) {
+          <p class="side-empty"><mat-icon aria-hidden="true">verified</mat-icon> Ningún cliente en riesgo ahora mismo.</p>
+        } @else {
+          <ul class="risk-list">
+            @for (c of riskShown(); track c.clientId) {
+              <li>
+                <a class="risk-row" [routerLink]="['/trainer/clients', c.clientId]">
+                  <span class="dot" [class.high]="c.level === 'HIGH'" [attr.aria-label]="c.level === 'HIGH' ? 'Riesgo alto' : 'Riesgo medio'" role="img"></span>
+                  <span class="av sm" [class]="'av sm ' + avatarTone(c.clientId, c.clientFirstName)" aria-hidden="true">{{ initials(c.clientFirstName, c.clientLastName) }}</span>
+                  <span class="risk-t">
+                    <b>{{ fullName(c.clientFirstName, c.clientLastName) }}</b>
+                    <small>{{ riskReason(c) }}</small>
+                  </span>
+                  <span class="spark" [class.high]="c.level === 'HIGH'" role="img" [attr.aria-label]="sparkLabel(c)" [title]="sparkLabel(c)">
+                    @for (h of spark(c); track $index) { <i [style.height.%]="h"></i> }
+                  </span>
+                </a>
+              </li>
+            }
+          </ul>
+          @if (atRisk().length > riskShown().length) {
+            <button type="button" class="risk-more" (click)="riskAll.set(true)">Ver los {{ atRisk().length }}</button>
+          }
+          @if (reachable().length) {
+            <button type="button" class="risk-cta" (click)="openCompose()">
+              {{ reachable().length === 1 ? 'Mandar un mensaje a ' + reachable()[0].clientFirstName : 'Mandar un mensaje a los ' + reachable().length }}
+              <mat-icon aria-hidden="true">arrow_forward</mat-icon>
+            </button>
+          }
+        }
+      </section>
+
+      <!-- ── This week ── -->
+      <section class="card week" aria-labelledby="week-title">
+        <h2 id="week-title">Esta semana</h2>
+        <div class="days">
+          @for (c of week(); track c.date) {
+            <div class="day" [class.today]="c.state === 'today'">
+              <span class="dl" aria-hidden="true">{{ c.letter }}</span>
+              <button type="button" class="cell" [class]="'cell ' + c.state" [class.done]="c.state === 'past' && c.items.length > 0"
+                      [disabled]="!c.items.length" [attr.aria-label]="cellLabel(c)" [title]="cellLabel(c)" (click)="openDay(c)">
+                {{ c.items.length }}
+              </button>
+            </div>
+          }
+        </div>
+        <p class="week-note">Revisiones y cobros por día. @if (weekNote()) { {{ weekNote() }} }</p>
       </section>
     </div>
   </div>
-
   }
 </div>
 
-<!-- Day of the calendar: every payment and review (several clients can share a day) -->
-@if (dayDetail(); as d) {
-  <div class="modal-backdrop" (click)="dayDetail.set(null)">
-    <div class="modal day-modal" role="dialog" aria-modal="true" [attr.aria-label]="'Cobros y revisiones'" (click)="$event.stopPropagation()">
+<!-- Day of the week: its reviews and payments -->
+@if (dayOpen(); as c) {
+  <div class="modal-backdrop" (click)="dayOpen.set(null)">
+    <div class="modal day-modal" role="dialog" aria-modal="true" aria-labelledby="day-title" cdkTrapFocus cdkTrapFocusAutoCapture
+         (click)="$event.stopPropagation()" (keydown.escape)="dayOpen.set(null)">
       <div class="modal-head">
-        <h2>{{ d.date | date:"EEEE d 'de' MMMM":'':'es' | titlecase }}</h2>
-        <button type="button" class="modal-close" aria-label="Cerrar" (click)="dayDetail.set(null)"><mat-icon>close</mat-icon></button>
+        <h2 id="day-title" class="cap">{{ longDate(c.date) }}</h2>
+        <button type="button" class="modal-close" aria-label="Cerrar" (click)="dayOpen.set(null)"><mat-icon>close</mat-icon></button>
       </div>
       <div class="modal-body">
-        @if (d.payments.length) {
-          <h3 class="dd-title"><i class="dd-dot pay"></i> Cobros ({{ d.payments.length }})
-            <span class="dd-total">{{ dayTotal(d) | number:'1.2-2' }} €</span></h3>
+        @for (g of dayGroups(c); track g.title) {
+          <h3 class="dd-title"><i class="dd-dot" [class]="'dd-dot ' + g.tone"></i>{{ g.title }} ({{ g.items.length }})
+            @if (g.total !== null) { <span class="dd-total">{{ euros(g.total) }}</span> }
+          </h3>
           <ul class="dd-list">
-            @for (p of d.payments; track p.clientId) {
+            @for (i of g.items; track $index) {
               <li>
-                <a [routerLink]="['/trainer/clients', p.clientId]" (click)="dayDetail.set(null)">
-                  <span class="dd-avatar pay">{{ p.clientFirstName.charAt(0) }}{{ p.clientLastName.charAt(0) }}</span>
-                  <span class="dd-main"><strong>{{ p.clientFirstName }} {{ p.clientLastName }}</strong><small>{{ p.planName }}</small></span>
-                  <b class="dd-amount">{{ p.amount | number:'1.2-2' }} €</b>
-                  <mat-icon>chevron_right</mat-icon>
-                </a>
-              </li>
-            }
-          </ul>
-        }
-        @if (d.reviews.length) {
-          <h3 class="dd-title"><i class="dd-dot rev"></i> Revisiones ({{ d.reviews.length }})</h3>
-          <ul class="dd-list">
-            @for (r of d.reviews; track r.clientId) {
-              <li>
-                <a [routerLink]="['/trainer/clients', r.clientId]" (click)="dayDetail.set(null)">
-                  <span class="dd-avatar rev">{{ r.clientFirstName.charAt(0) }}{{ r.clientLastName.charAt(0) }}</span>
-                  <span class="dd-main"><strong>{{ r.clientFirstName }} {{ r.clientLastName }}</strong>
-                    <small>{{ r.planName }} · última revisión hace {{ r.daysSinceLastReview }} {{ r.daysSinceLastReview === 1 ? 'día' : 'días' }}</small></span>
-                  <mat-icon>chevron_right</mat-icon>
+                <a [routerLink]="['/trainer/clients', i.clientId]" (click)="dayOpen.set(null)">
+                  <span class="av sm" [class]="'av sm ' + avatarTone(i.clientId, i.clientFirstName)" aria-hidden="true">{{ initials(i.clientFirstName, i.clientLastName) }}</span>
+                  <span class="dd-main">{{ fullName(i.clientFirstName, i.clientLastName) }}</span>
+                  @if (i.amount !== null) { <b class="dd-amount">{{ euros(i.amount) }}</b> }
+                  <mat-icon aria-hidden="true">chevron_right</mat-icon>
                 </a>
               </li>
             }
           </ul>
         }
       </div>
+    </div>
+  </div>
+}
+
+<!-- Message to the clients at risk -->
+@if (composeOpen()) {
+  <div class="modal-backdrop" (click)="!sending() && composeOpen.set(false)">
+    <div class="modal compose" role="dialog" aria-modal="true" aria-labelledby="compose-title" cdkTrapFocus cdkTrapFocusAutoCapture
+         (click)="$event.stopPropagation()" (keydown.escape)="!sending() && composeOpen.set(false)">
+      <form (submit)="$event.preventDefault(); send()" novalidate>
+      <div class="modal-head">
+        <h2 id="compose-title">Mensaje a los clientes en riesgo</h2>
+        <button type="button" class="modal-close" aria-label="Cerrar" [disabled]="sending()" (click)="composeOpen.set(false)"><mat-icon>close</mat-icon></button>
+      </div>
+      <div class="modal-body">
+        <fieldset class="to">
+          <legend>Para</legend>
+          @for (c of atRisk(); track c.clientId) {
+            <label class="to-chip" [class.off]="!c.messagingEnabled" [title]="c.messagingEnabled ? '' : 'Su plan no incluye el chat'">
+              <input type="checkbox" [checked]="recipients().has(c.clientId)" [disabled]="!c.messagingEnabled || sending()"
+                     (change)="toggleRecipient(c.clientId)">
+              {{ fullName(c.clientFirstName, c.clientLastName) }}
+              @if (!c.messagingEnabled) { <small>sin chat</small> }
+            </label>
+          }
+        </fieldset>
+        @if (sendTried() && !recipients().size) { <p class="err" role="alert">Elige al menos un cliente.</p> }
+        <div class="field">
+          <label for="compose-text">Mensaje</label>
+          <textarea id="compose-text" rows="5" [formControl]="message" [attr.aria-invalid]="sendTried() && message.invalid"
+                    aria-describedby="compose-hint"></textarea>
+          <span class="hint" id="compose-hint">«{{ '{' }}nombre{{ '}' }}» se cambia por el nombre de cada cliente. Lo recibe en el chat de la app.</span>
+          @if (sendTried() && message.hasError('required')) { <span class="err" role="alert">Escribe el mensaje.</span> }
+          @if (message.hasError('maxlength')) { <span class="err" role="alert">El mensaje es demasiado largo.</span> }
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-outline" [disabled]="sending()" (click)="composeOpen.set(false)">Cancelar</button>
+        <button type="submit" class="btn btn-primary" [disabled]="sending()">
+          <mat-icon aria-hidden="true">send</mat-icon>
+          {{ sending() ? 'Enviando…' : recipients().size === 1 ? 'Enviar' : 'Enviar a ' + recipients().size }}
+        </button>
+      </div>
+      </form>
     </div>
   </div>
 }

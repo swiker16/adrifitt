@@ -145,7 +145,8 @@ export class ExerciseBlocks {
     (this.blocks() ?? []).map((b) => ({
       cls: blockMeta(b.type).cls,
       label: blockLabel(b),
-      details: blockDetails(b),
+      // A number never ends a line apart from its unit ("90 s", "−20 %", "2 min").
+      details: blockDetails(b).replace(/(\d) (?=(s|min|%)(\s|$))/g, '$1\u00a0'),
       note: b.note?.trim() || null,
     })),
   );

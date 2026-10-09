@@ -110,6 +110,26 @@ export function workSets(blocks: ExerciseBlock[] | null | undefined): number {
   return Math.max(1, n);
 }
 
+/** Seconds of work per series used for the time estimate (an isometric or an AMRAP lasts what it says). */
+export const WORK_SECONDS_PER_SET = 45;
+
+/**
+ * Estimated seconds of a block: series × (45 s of work + rest). Warm-ups count (they take time); a block
+ * without series counts as one, an isometric uses its hold time and an AMRAP its duration.
+ */
+export function blockSeconds(b: ExerciseBlock): number {
+  const work = b.type === 'ISOMETRIC' && b.holdSeconds != null ? b.holdSeconds
+    : b.type === 'AMRAP' && b.durationSeconds != null ? b.durationSeconds
+    : WORK_SECONDS_PER_SET;
+  return Math.max(1, b.sets ?? 1) * (work + (b.restSeconds ?? 0));
+}
+
+/** Estimated minutes of a list of exercises (a training day), rounded: "~64 min". */
+export function estimatedMinutes(exercises: { blocks?: ExerciseBlock[] | null }[]): number {
+  const seconds = exercises.reduce((sum, e) => sum + (e.blocks ?? []).reduce((s, b) => s + blockSeconds(b), 0), 0);
+  return Math.round(seconds / 60);
+}
+
 /** Starting values of a new block of that type. */
 export function defaultBlock(type: BlockType): ExerciseBlock {
   switch (type) {
@@ -285,8 +305,8 @@ export function blockSummary(b: ExerciseBlock): string {
   return details ? `${blockLabel(b)}: ${details}` : blockLabel(b);
 }
 
-/** Short text of a block for chips (done exercise in Mi rutina, next exercise in Registrar entreno): "C 1 × 12", "RP 2 · 5+5+5", "S 2 × 8-10". */
-export function blockChip(b: ExerciseBlock): string {
+/** Short text of a block with its code, for chips (done exercise in Mi rutina, next exercise in Registrar entreno): "C 1 × 12", "RP 2 · 5+5+5", "S 2 × 8-10". */
+export function blockCodeChip(b: ExerciseBlock): string {
   const meta = blockMeta(b.type);
   const txt = (v: string | null | undefined) => (v ?? '').trim();
   const setsReps = (sets: number | null | undefined, reps: string) =>
@@ -325,6 +345,71 @@ export function blockChip(b: ExerciseBlock): string {
       return join(' ', blockLabel(b), b.sets);
   }
   return join(' ', meta.code, detail);
+}
+
+/**
+ * Short text of a block for the chips of a folded exercise in the editor ("1 × 12", "2 · 5+5+5",
+ * "12-15 + 4 × 3-5"); the code ("C", "RP"…) goes apart. Empty when the block has nothing to show yet.
+ */
+export function blockChip(b: ExerciseBlock): string {
+  const sr = (sets: number | null | undefined, reps: string | null | undefined): string =>
+    sets != null && has(reps) ? `${sets} × ${reps.trim()}` : has(reps) ? reps.trim() : sets != null ? String(sets) : '';
+  const join = (...parts: (string | null | undefined | false)[]) => parts.filter((p): p is string => has(p || null)).join(' · ');
+  switch (b.type) {
+    case 'WARMUP':
+    case 'NORMAL':
+      return sr(b.sets, b.reps);
+    case 'REST_PAUSE':
+      return join(b.sets != null && String(b.sets), b.miniSets?.length ? b.miniSets.join('+') : null);
+    case 'DROP_SET':
+      return join(sr(b.sets, b.reps), b.dropPercent != null && `−${b.dropPercent} %`);
+    case 'MYO_REPS': {
+      const mini = b.miniSetCount != null && has(b.miniReps) ? `${b.miniSetCount} × ${b.miniReps.trim()}` : null;
+      return [has(b.activationReps) ? b.activationReps.trim() : null, mini].filter(Boolean).join(' + ');
+    }
+    case 'CLUSTER':
+      return join(b.sets != null && String(b.sets), b.miniSetCount != null && has(b.miniReps) ? `${b.miniSetCount} × ${b.miniReps.trim()}` : null);
+    case 'SUPERSET':
+      return sr(b.sets, has(b.reps) && has(b.partnerReps) ? `${b.reps.trim()}+${b.partnerReps.trim()}` : has(b.reps) ? b.reps : b.partnerReps);
+    case 'ISOMETRIC':
+      return b.holdSeconds != null ? `${b.sets != null ? b.sets + ' × ' : ''}${b.holdSeconds} s` : b.sets != null ? String(b.sets) : '';
+    case 'AMRAP':
+      return durationText(b.durationSeconds);
+    case 'OTHER':
+      return has(b.title) ? b.title.trim() : series(b.sets) ?? '';
+  }
+}
+
+/** Effective series of the week for one muscle group. */
+export interface MuscleSets {
+  muscle: string;
+  sets: number;
+}
+
+/**
+ * Effective series per muscle group of a whole routine (each training day once a week): the sum of
+ * `workSets` of its exercises, most first. Groups are matched without caring about case or spaces;
+ * exercises without a group are counted apart (`ungrouped`).
+ */
+export function weeklySetsByMuscle(
+  exercises: { muscleGroup?: string | null; blocks?: ExerciseBlock[] | null }[],
+): { rows: MuscleSets[]; ungrouped: number } {
+  const byKey = new Map<string, MuscleSets>();
+  let ungrouped = 0;
+  for (const e of exercises) {
+    const sets = workSets(e.blocks);
+    const muscle = (e.muscleGroup ?? '').trim();
+    if (!muscle) {
+      ungrouped += sets;
+      continue;
+    }
+    const key = muscle.toLocaleLowerCase('es');
+    const row = byKey.get(key);
+    if (row) row.sets += sets;
+    else byKey.set(key, { muscle, sets });
+  }
+  const rows = [...byKey.values()].sort((a, b) => b.sets - a.sets || a.muscle.localeCompare(b.muscle, 'es'));
+  return { rows, ungrouped };
 }
 
 // ── Display of a block card ───────────────────────────────────────────────

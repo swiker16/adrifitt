@@ -164,6 +164,14 @@ public class ClientService {
         return clientMapper.toResponse(clientRepository.save(client));
     }
 
+    /** Target weight of the client (kg, rounded to one decimal); null removes it. */
+    @Transactional
+    public ClientResponse setTargetWeight(Long id, java.math.BigDecimal targetWeightKg) {
+        Client client = getClientOrThrow(id);
+        client.setTargetWeightKg(targetWeightKg == null ? null : targetWeightKg.setScale(1, java.math.RoundingMode.HALF_UP));
+        return clientMapper.toResponse(clientRepository.save(client));
+    }
+
     @Transactional
     public ClientResponse uploadPhoto(Long id, MultipartFile file) {
         if (file.isEmpty()) {

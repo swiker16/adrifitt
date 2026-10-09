@@ -5,6 +5,7 @@ import com.adrifit.backend.common.exception.BusinessException;
 import com.adrifit.backend.client.domain.Client;
 import com.adrifit.backend.client.service.ClientService;
 import com.adrifit.backend.common.exception.ResourceNotFoundException;
+import com.adrifit.backend.common.library.TemplateAssignees;
 import com.adrifit.backend.common.security.SecurityUtils;
 import com.adrifit.backend.diet.domain.ClientDiet;
 import com.adrifit.backend.diet.domain.Diet;
@@ -12,10 +13,12 @@ import com.adrifit.backend.diet.domain.DietAlternative;
 import com.adrifit.backend.diet.domain.DietDay;
 import com.adrifit.backend.diet.domain.DietFood;
 import com.adrifit.backend.diet.domain.DietMeal;
+import com.adrifit.backend.diet.dto.ActiveDietAssignmentResponse;
 import com.adrifit.backend.diet.dto.AssignDietRequest;
 import com.adrifit.backend.diet.dto.ClientDietResponse;
 import com.adrifit.backend.diet.dto.CreateDietRequest;
 import com.adrifit.backend.diet.dto.DietAlternativeRequest;
+import com.adrifit.backend.diet.dto.DietClientResponse;
 import com.adrifit.backend.diet.dto.DietDayRequest;
 import com.adrifit.backend.diet.dto.DietFoodRequest;
 import com.adrifit.backend.diet.dto.DietMacrosResponse;
@@ -53,6 +56,7 @@ public class DietService {
     private final ClientService clientService;
     private final UserService userService;
     private final com.adrifit.backend.common.space.SpaceGuard spaceGuard;
+    private final com.adrifit.backend.common.space.SpaceContext space;
     private final Clock clock;
 
     public DietService(DietRepository dietRepository,
@@ -61,8 +65,10 @@ public class DietService {
                        ClientService clientService,
                        UserService userService,
                        com.adrifit.backend.common.space.SpaceGuard spaceGuard,
+                       com.adrifit.backend.common.space.SpaceContext space,
                        Clock clock) {
         this.clock = clock;
+        this.space = space;
         this.spaceGuard = spaceGuard;
         this.dietRepository = dietRepository;
         this.clientDietRepository = clientDietRepository;
@@ -71,9 +77,13 @@ public class DietService {
         this.userService = userService;
     }
 
+    /** The trainer's library: every diet of his space with who follows it (first 3 and how many), one query for all. */
     public List<DietSummaryResponse> findAll() {
-        return dietRepository.findAllByOrderByCreatedAtDesc()
-                .stream().map(dietMapper::toSummary).toList();
+        Map<Long, TemplateAssignees> assignees = TemplateAssignees.byTemplate(
+                clientDietRepository.findActiveAssignees(space.trainerSpace().orElse(false)));
+        return dietRepository.findAllByOrderByCreatedAtDesc().stream()
+                .map(d -> dietMapper.toSummary(d, assignees.getOrDefault(d.getId(), TemplateAssignees.NONE)))
+                .toList();
     }
 
     public DietResponse findById(Long id) {
@@ -132,6 +142,10 @@ public class DietService {
                     .name(srcDay.getName())
                     .dayNumber(srcDay.getDayNumber())
                     .notes(srcDay.getNotes())
+                    .targetKcal(srcDay.getTargetKcal())
+                    .targetProteinG(srcDay.getTargetProteinG())
+                    .targetCarbsG(srcDay.getTargetCarbsG())
+                    .targetFatG(srcDay.getTargetFatG())
                     .orderIndex(srcDay.getOrderIndex())
                     .build();
             for (DietMeal srcMeal : srcDay.getMeals()) {
@@ -299,6 +313,17 @@ public class DietService {
                 .orElseThrow(() -> new ResourceNotFoundException("No active diet for client: " + clientId));
     }
 
+    /** Clients who follow the diet right now ("La siguen ahora"): 404 for a diet of the other space. */
+    public List<DietClientResponse> getActiveClients(Long dietId) {
+        getOrThrow(dietId);
+        return clientDietRepository.findActiveClientsOfDiet(dietId);
+    }
+
+    /** The active diet of every client of the trainer's space (the client picker of the diet detail). */
+    public List<ActiveDietAssignmentResponse> getActiveAssignments() {
+        return clientDietRepository.findActiveAssignments(space.trainerSpace().orElse(false));
+    }
+
     public ClientDietResponse getMyDiet() {
         Long clientId = getCurrentClientId();
         return getActiveForClient(clientId);
@@ -324,6 +349,10 @@ public class DietService {
                     .name(dr.name())
                     .dayNumber(dr.dayNumber())
                     .notes(dr.notes())
+                    .targetKcal(dr.targetKcal())
+                    .targetProteinG(dr.targetProteinG())
+                    .targetCarbsG(dr.targetCarbsG())
+                    .targetFatG(dr.targetFatG())
                     .orderIndex(dr.orderIndex() != null ? dr.orderIndex() : di)
                     .build();
             applyMeals(day, dr.meals());

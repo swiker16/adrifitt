@@ -42,7 +42,28 @@ public record TrainerDashboardResponse(
         List<UpcomingRenewal> upcomingRenewals,
 
         // ── Actividad reciente ──
-        List<ActivityItem> recentActivity
+        List<ActivityItem> recentActivity,
+
+        // ── Panel "Hoy" ──
+        /** Pending payments due this month (overdue ones of this month too): "% cobrado" = revenue / (revenue + this). */
+        BigDecimal pendingThisMonthAmount,
+        /** Active clients whose check-in was due this week so far, or who sent one this week. */
+        long checkInsDueThisWeek,
+        /** Of those, the ones that sent it (this week, or one still waiting for feedback). */
+        long checkInsSentThisWeek,
+        /** All the routines that end (the list brings the first ones). */
+        long endingWorkoutsCount,
+        List<OverduePayment> overduePayments,
+        List<UnreadConversation> unreadConversations,
+        List<VideoToReview> videosToReview,
+        /** Active routines whose planned weeks end within 7 days (or already ended). */
+        List<EndingWorkout> endingWorkouts,
+        /** New website requests and answered questionnaires, oldest first. */
+        List<LeadToReview> leadsToReview,
+        /** Traffic light of clients that may drop out (see TodayPanel), most worrying first. */
+        List<AtRiskClient> atRiskClients,
+        /** This week (Monday to Sunday): reviews and payments done so far and due from today on. */
+        List<AgendaItem> weekAgenda
 ) {
 
     public record PlanDistribution(Long planId, String planName, long clients) {}
@@ -54,7 +75,9 @@ public record TrainerDashboardResponse(
             String planName,
             LocalDate renewalDate,
             LocalDate nextReviewDate,
-            long daysSinceLastReview
+            long daysSinceLastReview,
+            /** Its plan includes the chat (to remind it there). */
+            boolean messagingEnabled
     ) {}
 
     public record ReportWithoutFeedback(
@@ -63,7 +86,13 @@ public record TrainerDashboardResponse(
             String clientFirstName,
             String clientLastName,
             Instant reportDate,
-            BigDecimal weight
+            BigDecimal weight,
+            int photoCount,
+            /** Against the client's previous check-in; null for the first one. */
+            BigDecimal weightChange,
+            String comments,
+            /** 1 for the client's first check-in, 2 for the second… */
+            int checkInNumber
     ) {}
 
     public record ClientWithoutWorkout(
@@ -91,5 +120,99 @@ public record TrainerDashboardResponse(
             String clientLastName,
             String description,
             Instant occurredAt
+    ) {}
+
+    public record OverduePayment(
+            Long paymentId,
+            Long clientId,
+            String clientFirstName,
+            String clientLastName,
+            String concept,
+            BigDecimal amount,
+            LocalDate dueDate,
+            long daysOverdue,
+            /** TRANSFER, CARD, BIZUM, CASH or null. */
+            String method,
+            /** The client said it made the transfer (waiting for the trainer's confirmation). */
+            Instant transferNotifiedAt,
+            boolean messagingEnabled
+    ) {}
+
+    public record UnreadConversation(
+            Long clientId,
+            String clientFirstName,
+            String clientLastName,
+            long unreadCount,
+            /** The newest unread message (first 160 characters). */
+            String lastMessage,
+            /** Since when the client has been waiting for an answer. */
+            Instant firstUnreadAt
+    ) {}
+
+    public record VideoToReview(
+            Long videoId,
+            Long clientId,
+            String clientFirstName,
+            String clientLastName,
+            String exerciseName,
+            String note,
+            Instant uploadedAt
+    ) {}
+
+    public record EndingWorkout(
+            Long clientId,
+            String clientFirstName,
+            String clientLastName,
+            Long workoutId,
+            String workoutName,
+            int durationWeeks,
+            int weeksCompleted,
+            LocalDate assignedOn,
+            /** Last day of its planned weeks. */
+            LocalDate endsOn
+    ) {}
+
+    public record LeadToReview(
+            Long leadId,
+            String firstName,
+            String lastName,
+            /** NEW or QUESTIONNAIRE_COMPLETED. */
+            String status,
+            String objective,
+            String planName,
+            /** Request received or questionnaire answered. */
+            Instant receivedAt
+    ) {}
+
+    public record AtRiskClient(
+            Long clientId,
+            String clientFirstName,
+            String clientLastName,
+            /** HIGH (red) or MEDIUM (amber). */
+            String level,
+            /** Days since its last logged session (or since it got the routine); null without an active routine. */
+            Integer daysWithoutTraining,
+            /** Null when it never logged a session. */
+            LocalDate lastTrainedOn,
+            /** Check-in periods gone by without one (counted from the last one sent, or the start). */
+            int missedCheckIns,
+            /** Days trained in the last 2 weeks (or since it started, from 7 days on); null when not measured. */
+            Integer trainedDays,
+            Integer windowDays,
+            Integer routineDaysPerWeek,
+            boolean overduePayment,
+            /** Days trained in each of the last 4 weeks (7-day blocks ending today), oldest first. */
+            List<Integer> weeklyTraining,
+            boolean messagingEnabled
+    ) {}
+
+    public record AgendaItem(
+            LocalDate date,
+            /** REVIEW, PAYMENT (due that day), REVIEW_DONE, PAYMENT_DONE. */
+            String type,
+            Long clientId,
+            String clientFirstName,
+            String clientLastName,
+            BigDecimal amount
     ) {}
 }

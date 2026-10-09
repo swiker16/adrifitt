@@ -3,6 +3,7 @@ package com.adrifit.backend.workout.controller;
 import com.adrifit.backend.workout.dto.AssignWorkoutRequest;
 import com.adrifit.backend.workout.dto.ClientWorkoutResponse;
 import com.adrifit.backend.workout.dto.CreateWorkoutRequest;
+import com.adrifit.backend.workout.dto.WorkoutClientResponse;
 import com.adrifit.backend.workout.dto.WorkoutResponse;
 import com.adrifit.backend.workout.service.WorkoutPdfService;
 import com.adrifit.backend.workout.service.WorkoutService;
@@ -72,6 +73,13 @@ public class WorkoutController {
     public ResponseEntity<WorkoutResponse> duplicate(@PathVariable Long id) {
         WorkoutResponse copy = workoutService.duplicate(id);
         return ResponseEntity.created(URI.create("/api/workouts/" + copy.id())).body(copy);
+    }
+
+    /** Clients with this routine active right now. */
+    @GetMapping("/{id}/clients")
+    @PreAuthorize("hasRole('TRAINER')")
+    public ResponseEntity<List<WorkoutClientResponse>> activeClients(@PathVariable Long id) {
+        return ResponseEntity.ok(workoutService.getActiveClients(id));
     }
 
     @PostMapping("/clients/{clientId}/assign")

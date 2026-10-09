@@ -31,7 +31,7 @@ import {
   WorkoutLog,
 } from '../../../shared/models/workout-log.model';
 import {
-  blockChip,
+  blockCodeChip,
   blockDetails,
   blockLabel,
   blockMeta,
@@ -577,7 +577,7 @@ export class ClientWorkoutLog {
           note: b.note?.trim() || null, warmUp: !isWorkBlock(b),
         };
       }),
-      chips: blocks.map((b) => ({ cls: blockMeta(b.type).cls, text: blockChip(b) })),
+      chips: blocks.map((b) => ({ cls: blockMeta(b.type).cls, text: blockCodeChip(b) })),
     };
   }
 

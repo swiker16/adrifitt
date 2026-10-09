@@ -1,130 +1,184 @@
-<div class="topbar">
-  <div>
-    <a routerLink="/trainer/workouts" class="back-link"><mat-icon>arrow_back</mat-icon> Rutinas</a>
-    <div class="page-title">{{ workout()?.name || 'Rutina' }}</div>
-    <div class="subtitle">Detalle y ejercicios</div>
-  </div>
-  <div class="topbar-actions">
-    @if (workout()) {
-      <a [routerLink]="['/trainer/workouts', workout()!.id, 'edit']" class="btn btn-primary">
-        <mat-icon>edit</mat-icon> Editar
-      </a>
-    }
-  </div>
-</div>
-
-<ng-template #exRow let-ex let-i="i">
-  <div class="ex-row">
-    <span class="ex-num">{{ i + 1 }}</span>
-    <div class="ex-main">
-      <div class="ex-title">
-        <span class="ex-name">{{ ex.exerciseName }}</span>
-        @if (ex.muscleGroup) { <span class="muscle-chip"><mat-icon aria-hidden="true">accessibility_new</mat-icon>{{ ex.muscleGroup }}</span> }
-        <span class="ex-sets" title="Series que registra el cliente (el calentamiento no cuenta)">{{ ex.sets }} {{ ex.sets === 1 ? 'serie' : 'series' }}</span>
+<div class="content page">
+  <header class="top">
+    <nav class="crumb" aria-label="Ruta">
+      <a routerLink="/trainer/biblioteca/rutinas" class="crumb-back"><mat-icon aria-hidden="true">arrow_back</mat-icon>Rutinas</a>
+      <mat-icon class="crumb-sep" aria-hidden="true">chevron_right</mat-icon>
+      <span class="crumb-here" aria-current="page">Detalle</span>
+    </nav>
+    @if (workout(); as w) {
+      <div class="top-actions">
+        <button type="button" class="btn btn-outline" (click)="duplicate()" [disabled]="duplicating()">
+          <mat-icon aria-hidden="true">content_copy</mat-icon>{{ duplicating() ? 'Duplicando…' : 'Duplicar' }}
+        </button>
+        <a [routerLink]="['/trainer/workouts', w.id, 'edit']" class="btn btn-primary">
+          <mat-icon aria-hidden="true">edit</mat-icon>Editar rutina
+        </a>
       </div>
-      <app-exercise-blocks [blocks]="ex.blocks" compact [label]="'Bloques de ' + ex.exerciseName" />
-      @if (ex.notes) { <div class="ex-notes"><mat-icon>notes</mat-icon><span>{{ ex.notes }}</span></div> }
-    </div>
-  </div>
-</ng-template>
+    }
+  </header>
 
-<div class="content">
   @if (loading()) {
-    <div class="skeleton" style="height: 128px; margin-bottom: 20px"></div>
-    <div class="skeleton" style="height: 320px"></div>
+    <div class="skeleton sk-hero" aria-hidden="true"></div>
+    <div class="layout" aria-hidden="true">
+      <div class="skeleton sk-main"></div>
+      <div class="side"><div class="skeleton sk-side"></div><div class="skeleton sk-side short"></div></div>
+    </div>
+    <span class="sr-only" role="status">Cargando la rutina…</span>
   } @else if (error() || !workout()) {
-    <div class="panel">
+    <div class="card">
       <div class="empty">
         <mat-icon>error_outline</mat-icon>
         <p>No se encontró la rutina.</p>
-        <a routerLink="/trainer/workouts" class="btn btn-outline empty-cta">Volver a rutinas</a>
+        <a routerLink="/trainer/biblioteca/rutinas" class="btn btn-outline empty-cta">Volver a rutinas</a>
       </div>
     </div>
   } @else {
-    <div class="stack">
-      <div>
-        <div class="hero">
-          <span class="lib-tile"><mat-icon>fitness_center</mat-icon></span>
-          <div class="hero-main">
-            <h2>{{ workout()!.name }}</h2>
-            @if (workout()!.description) {
-              <p class="hero-desc">{{ workout()!.description }}</p>
-            }
-            <div class="chips">
-              @if (workout()!.objective) { <span class="chip brand"><mat-icon>flag</mat-icon>{{ workout()!.objective }}</span> }
-              <span class="chip"><mat-icon>calendar_today</mat-icon>Creada {{ workout()!.createdAt | date: 'dd/MM/yyyy' }}</span>
-            </div>
-          </div>
-        </div>
-        <div class="kpi-row">
-          <div class="kpi"><div class="v">{{ workout()!.exercises.length }}</div><div class="l">Ejercicios</div></div>
-          <div class="kpi"><div class="v">{{ totalSets() }}</div><div class="l">Series totales</div></div>
-          <div class="kpi"><div class="v">{{ groupedByDay().length || workout()!.daysPerWeek || 1 }}</div><div class="l">Días de entreno</div></div>
+    @let w = workout()!;
+    <section class="card hero" aria-labelledby="workout-name">
+      <span class="hero-tile" aria-hidden="true"><mat-icon>fitness_center</mat-icon></span>
+      <div class="hero-main">
+        <h1 id="workout-name">{{ w.name }}</h1>
+        @if (w.description) { <p class="hero-desc">{{ w.description }}</p> }
+        <div class="pills">
+          @if (w.objective) { <span class="pill brand"><mat-icon aria-hidden="true">flag</mat-icon>{{ w.objective }}</span> }
+          <span class="pill"><mat-icon aria-hidden="true">calendar_today</mat-icon>Creada {{ w.createdAt | date: 'dd/MM/yyyy' }}</span>
         </div>
       </div>
+      <dl class="kpis">
+        <div><dt>Ejercicios</dt><dd>{{ w.exercises.length }}</dd></div>
+        <div><dt title="Las series de calentamiento no cuentan">Series efectivas</dt><dd>{{ totalSets() }}</dd></div>
+        <div><dt>Días de entreno</dt><dd>{{ trainingDays() }}</dd></div>
+      </dl>
+    </section>
 
-      @if (workout()!.exercises.length === 0) {
-        <div class="panel"><div class="empty"><mat-icon>list_alt</mat-icon><p>Esta rutina no tiene ejercicios.</p></div></div>
-      } @else if (groupedByDay().length > 0) {
-        @for (day of groupedByDay(); track day.dayNumber) {
-          <section class="panel">
-            <div class="panel-head">
-              <div class="day-title">
-                <span class="day-num">D{{ day.dayNumber }}</span>
-                <div>
-                  <div class="overline">Día {{ day.dayNumber }}</div>
-                  <h2>{{ day.dayName }}</h2>
-                </div>
-              </div>
-              <span class="badge gray">{{ day.exercises.length }} ejercicio{{ day.exercises.length !== 1 ? 's' : '' }}</span>
-            </div>
-            <div class="ex-list">
-              @for (ex of day.exercises; track ex.id; let i = $index) {
-                <ng-container *ngTemplateOutlet="exRow; context: { $implicit: ex, i: i }" />
+    <div class="layout">
+      <section class="card days" aria-label="Ejercicios por día">
+        @if (currentDay(); as day) {
+          <div class="dtabs">
+            <div class="tablist" role="tablist" aria-label="Días de la rutina">
+              @for (d of days(); track d.key; let i = $index) {
+                <button #tab type="button" role="tab" class="dtab" [id]="'day-tab-' + d.key"
+                        [class.on]="d.key === day.key" [attr.aria-selected]="d.key === day.key"
+                        aria-controls="day-panel" [tabIndex]="d.key === day.key ? 0 : -1"
+                        (click)="selectDay(d.key)" (keydown)="onTabKey($event, i)">
+                  {{ d.title }}<small>{{ d.subtitle }}</small>
+                </button>
               }
             </div>
+            <span class="day-sum">{{ day.sets }} {{ day.sets === 1 ? 'serie efectiva' : 'series efectivas' }} · ~{{ day.minutes }} min</span>
+          </div>
+
+          <div class="xpanel" role="tabpanel" id="day-panel" tabindex="0" [attr.aria-labelledby]="'day-tab-' + day.key">
+            <ol class="xlist">
+              @for (ex of day.exercises; track ex.id ?? $index; let i = $index) {
+                <li class="xrow">
+                  <span class="xn" aria-hidden="true">{{ i + 1 }}</span>
+                  <div class="xinfo">
+                    <div class="xname">{{ ex.exerciseName }}</div>
+                    <div class="xtags">
+                      @if (ex.muscleGroup) {
+                        <span class="mus"><mat-icon aria-hidden="true">accessibility_new</mat-icon>{{ ex.muscleGroup }}</span>
+                      }
+                      <span class="sets" title="Series que registra el cliente (el calentamiento no cuenta)">{{ ex.sets }} {{ ex.sets === 1 ? 'serie' : 'series' }}</span>
+                    </div>
+                    @if (ex.notes) {
+                      <div class="xnote"><mat-icon aria-hidden="true">notes</mat-icon><span>{{ ex.notes }}</span></div>
+                    }
+                  </div>
+                  <app-exercise-blocks class="xblocks" [blocks]="ex.blocks" compact [label]="'Bloques de ' + ex.exerciseName" />
+                </li>
+              }
+            </ol>
+          </div>
+
+          <footer class="dfoot">
+            <span class="dfoot-t">Series efectivas del día</span>
+            <ul class="mtags" aria-label="Series efectivas por grupo muscular">
+              @for (m of day.muscles; track m.name) { <li class="tag">{{ m.name }} {{ m.sets }}</li> }
+            </ul>
+            <span class="dfoot-n">El calentamiento no cuenta</span>
+          </footer>
+        } @else {
+          <div class="empty"><mat-icon>list_alt</mat-icon><p>Esta rutina no tiene ejercicios.</p></div>
+        }
+      </section>
+
+      <aside class="side" aria-label="Asignación y resumen">
+        <section class="card rp" aria-labelledby="assign-title">
+          <div class="rp-head">
+            <span class="tico" aria-hidden="true"><mat-icon>person_add</mat-icon></span>
+            <div>
+              <h2 id="assign-title">Asignar a cliente</h2>
+              <div class="rp-sub">Pasa a ser su rutina activa</div>
+            </div>
+          </div>
+          <label class="sr-only" for="assign-client">Cliente</label>
+          <div class="fld">
+            @if (selectedClient(); as c) {
+              <span class="avatar" [class]="avatarTone(c.id)" aria-hidden="true">{{ initials(c.firstName, c.lastName) }}</span>
+            } @else {
+              <span class="avatar empty-av" aria-hidden="true"><mat-icon>person</mat-icon></span>
+            }
+            <select id="assign-client" [ngModel]="selectedClientId()" (ngModelChange)="selectedClientId.set($event)">
+              <option [ngValue]="null" disabled>Selecciona un cliente</option>
+              @for (c of clients(); track c.id) {
+                <option [ngValue]="c.id">{{ c.firstName }} {{ c.lastName }}</option>
+              }
+            </select>
+            <mat-icon class="chev" aria-hidden="true">expand_more</mat-icon>
+          </div>
+          <div class="assign-actions">
+            <button type="button" class="btn btn-primary grow" [disabled]="assigning() || !selectedClientId()" (click)="assignToClient()">
+              <mat-icon aria-hidden="true">send</mat-icon>{{ assigning() ? 'Asignando…' : 'Asignar rutina' }}
+            </button>
+            <button type="button" class="btn btn-outline" [disabled]="!selectedClientId() || downloading()" (click)="exportPdf()"
+                    [attr.aria-label]="'Descargar el PDF de la rutina' + (selectedClient() ? ' para ' + selectedClient()!.firstName + ' ' + selectedClient()!.lastName : '')"
+                    [title]="selectedClientId() ? 'Descargar el PDF con los datos del cliente elegido' : 'Elige un cliente para descargar su PDF'">
+              <mat-icon aria-hidden="true">picture_as_pdf</mat-icon>{{ downloading() ? '…' : 'PDF' }}
+            </button>
+          </div>
+          <div role="status" class="msg-slot">
+            @if (assignResult(); as r) {
+              <div class="msg" [class.ok]="r.ok" [class.err]="!r.ok">
+                <mat-icon aria-hidden="true">{{ r.ok ? 'check_circle' : 'error_outline' }}</mat-icon><span>{{ r.text }}</span>
+              </div>
+            }
+          </div>
+          <p class="rp-note">El PDF sale con los datos del cliente elegido y los bloques escritos igual que aquí.</p>
+        </section>
+
+        @if (activeClients(); as list) {
+          <section class="card rp" aria-labelledby="using-title">
+            <h2 id="using-title">La usan ahora</h2>
+            @if (list.length) {
+              <ul class="clis">
+                @for (c of list; track c.clientId) {
+                  <li>
+                    <a class="cli" [routerLink]="['/trainer/clients', c.clientId]">
+                      <span class="avatar" [class]="avatarTone(c.clientId)" aria-hidden="true">{{ initials(c.firstName, c.lastName) }}</span>
+                      <span class="cli-t"><b>{{ c.firstName }} {{ c.lastName }}</b><span class="cli-s">{{ since(c.assignedAt) }}</span></span>
+                      <mat-icon class="chev" aria-hidden="true">chevron_right</mat-icon>
+                    </a>
+                  </li>
+                }
+              </ul>
+            } @else {
+              <p class="rp-empty">Ningún cliente la tiene ahora como rutina activa.</p>
+            }
           </section>
         }
-      } @else {
-        <section class="panel">
-          <div class="panel-head"><h2>Ejercicios</h2></div>
-          <div class="ex-list">
-            @for (ex of workout()!.exercises; track ex.id; let i = $index) {
-              <ng-container *ngTemplateOutlet="exRow; context: { $implicit: ex, i: i }" />
-            }
-          </div>
-        </section>
-      }
 
-      <section class="section">
-        <div class="section-head">
-          <div class="t">
-            <span class="lib-tile blue"><mat-icon>person_add</mat-icon></span>
-            <div><h2>Asignar a cliente</h2><p>La rutina pasará a ser la activa del cliente.</p></div>
-          </div>
-        </div>
-        <div class="section-body">
-          <div class="assign-row">
-            <div class="field grow">
-              <select [ngModel]="selectedClientId()" (ngModelChange)="selectedClientId.set($event)">
-                <option [ngValue]="null" disabled>Selecciona un cliente</option>
-                @for (c of clients(); track c.id) {
-                  <option [ngValue]="c.id">{{ c.firstName }} {{ c.lastName }}</option>
-                }
-              </select>
-            </div>
-            <button class="btn btn-primary" [disabled]="assigning() || !selectedClientId()" (click)="assignToClient()">
-              <mat-icon>send</mat-icon> {{ assigning() ? 'Asignando...' : 'Asignar rutina' }}
-            </button>
-            @if (selectedClientId()) {
-              <button class="btn btn-outline" (click)="exportPdf(selectedClientId()!)">
-                <mat-icon>picture_as_pdf</mat-icon> Exportar PDF
-              </button>
-            }
-          </div>
-          @if (assignMessage()) { <div class="assign-msg" [class.err]="assignMessage()!.startsWith('No ')">{{ assignMessage() }}</div> }
-        </div>
-      </section>
+        @if (blockTypes().length) {
+          <section class="card rp" aria-labelledby="types-title">
+            <h2 id="types-title">Tipos de serie en la rutina</h2>
+            <ul class="leg">
+              @for (t of blockTypes(); track t.type) {
+                <li class="bc" [class]="t.cls"><i aria-hidden="true">{{ t.code }}</i>{{ t.label }} · {{ t.count }}</li>
+              }
+            </ul>
+          </section>
+        }
+      </aside>
     </div>
   }
 </div>

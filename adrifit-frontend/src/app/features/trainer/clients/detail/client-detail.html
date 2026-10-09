@@ -1,0 +1,317 @@
+<div class="content detail" [class.stuck]="stuck()">
+  <nav class="crumb" aria-label="Migas de pan">
+    <a routerLink="/trainer/clients">Clientes</a>
+    <mat-icon aria-hidden="true">chevron_right</mat-icon>
+    <span aria-current="page">{{ s.name() || 'Cliente' }}</span>
+  </nav>
+
+  @if (s.loading()) {
+    <div class="card head" aria-busy="true" aria-label="Cargando la ficha">
+      <div class="skeleton sk-avatar"></div>
+      <div class="who"><div class="skeleton sk-line w40"></div><div class="skeleton sk-line"></div><div class="skeleton sk-line w25"></div></div>
+    </div>
+    <div class="skeleton sk-tabs"></div>
+    <div class="skeleton sk-block"></div>
+  } @else if (s.error() || !s.client()) {
+    <div class="card empty-card">
+      <mat-icon aria-hidden="true">person_off</mat-icon>
+      <p>No se encontró el cliente.</p>
+      <a class="btn btn-outline" routerLink="/trainer/clients"><mat-icon>arrow_back</mat-icon> Volver a clientes</a>
+    </div>
+  } @else {
+    @let c = s.client()!;
+    <div #sentinel class="sentinel" aria-hidden="true"></div>
+    <div class="sticky">
+      <section class="card head" aria-labelledby="client-name">
+        <div class="who-row">
+          @if (c.photoBase64) {
+            <img class="big-av" [src]="c.photoBase64" alt="" />
+          } @else {
+            <div class="big-av" [class]="'big-av ' + s.tone()" aria-hidden="true">{{ s.initials() }}</div>
+          }
+          <div class="who">
+            <div class="name-row">
+              <h1 id="client-name">{{ s.name() }}</h1>
+              <span class="pill status" [class]="'pill status ' + s.status().tone" [title]="s.status().why">
+                <span class="dot" aria-hidden="true"></span>{{ s.status().label }}
+                <span class="sr-only">: {{ s.status().why }}</span>
+              </span>
+              @if (s.subscription()?.cancelAtPeriodEnd) { <span class="pill danger">Cancelación programada</span> }
+            </div>
+            <p class="meta">{{ meta() }}</p>
+            <div class="actions">
+              <a class="hbtn primary" routerLink="/trainer/messages" [queryParams]="{ clientId: c.id }">
+                <mat-icon aria-hidden="true">chat_bubble</mat-icon>Mensaje
+              </a>
+              <button type="button" class="hbtn" (click)="goNotes()">
+                <mat-icon aria-hidden="true">edit_note</mat-icon>Nota
+              </button>
+              <app-library-menu class="more" [label]="'Más acciones de ' + s.name()" [actions]="menuActions()" (picked)="onMenu($event)" />
+            </div>
+          </div>
+        </div>
+
+        <dl class="facts">
+          <div class="fact">
+            <dt>Plan</dt>
+            @if (planFact(); as p) {
+              <dd class="v">{{ p.value }}@if (p.special) {<span class="special" title="Precio especial"> · especial</span>}</dd>
+              <dd class="sub">{{ p.sub }}</dd>
+            } @else {
+              <dd class="v muted-v">Sin plan</dd>
+              <dd class="sub"><button type="button" class="link" (click)="onMenu('plan')">Asignar plan</button></dd>
+            }
+          </div>
+          <div class="fact">
+            <dt>Adherencia</dt>
+            @if (s.adherence(); as a) {
+              <dd class="v" [class]="'v ' + adherenceTone()">{{ a.pct }} %</dd>
+              <dd class="sub">{{ a.done }} de {{ a.total }} {{ a.unit }}</dd>
+            } @else {
+              <dd class="v muted-v">—</dd>
+              <dd class="sub">{{ s.reportsLoaded() ? 'aún sin semanas' : 'cargando…' }}</dd>
+            }
+          </div>
+          <div class="fact">
+            <dt>Peso</dt>
+            @let w = weightFact();
+            <dd class="v">{{ w.value }}@if (w.delta) { <span class="delta" [class]="'delta ' + w.tone">{{ w.delta }}</span>}</dd>
+            <dd class="sub">
+              <button type="button" class="link quiet" (click)="openTarget()" [attr.aria-label]="w.targetText ? 'Objetivo ' + w.targetText + ' kg. Cambiar el peso objetivo' : 'Poner peso objetivo'">
+                {{ w.targetText ? 'Objetivo ' + w.targetText + ' kg' : 'Poner objetivo' }}
+                <mat-icon aria-hidden="true">edit</mat-icon>
+              </button>
+            </dd>
+          </div>
+          <div class="fact">
+            <dt>Próxima revisión</dt>
+            @if (reviewFact(); as r) {
+              <dd class="v" [class]="'v ' + r.tone">{{ r.value }}</dd>
+              <dd class="sub">{{ r.sub }}</dd>
+            } @else {
+              <dd class="v muted-v">—</dd>
+              <dd class="sub">sin plan activo</dd>
+            }
+          </div>
+        </dl>
+      </section>
+
+      <div class="tabs" role="tablist" aria-label="Secciones de la ficha">
+        @for (t of tabs; track t; let i = $index) {
+          <button type="button" role="tab" class="tab" [class.on]="s.activeTab() === t" [id]="'tab-' + t"
+                  [attr.aria-selected]="s.activeTab() === t" [attr.aria-controls]="'panel-' + t"
+                  [attr.tabindex]="s.activeTab() === t ? 0 : -1"
+                  (click)="selectTab(t)" (keydown)="onTabKey($event, i)">
+            {{ tabLabel[t] }}
+            @if (t === 'plan') { <span class="hint">rutina + dieta</span> }
+            @if (t === 'progreso' && s.newReports() > 0) {
+              <span class="n"><span class="n-num">{{ s.newReports() }}</span><span class="n-word"> {{ s.newReports() === 1 ? 'nuevo' : 'nuevos' }}</span></span>
+              <span class="sr-only">{{ s.newReports() === 1 ? 'seguimiento' : 'seguimientos' }} sin feedback</span>
+            }
+            @if (t === 'pagos' && s.overduePayments().length > 0) {
+              <span class="n warn">{{ s.overduePayments().length }}<span class="sr-only"> vencido</span></span>
+            }
+          </button>
+        }
+      </div>
+    </div>
+
+    <div class="panel-area" role="tabpanel" [id]="'panel-' + s.activeTab()" [attr.aria-labelledby]="'tab-' + s.activeTab()">
+      @switch (s.activeTab()) {
+        @case ('resumen') { <app-client-summary-tab /> }
+        @case ('plan') { <app-client-plan-tab /> }
+        @case ('progreso') { <app-client-progress-tab /> }
+        @case ('pagos') { <app-client-payments-tab /> }
+        @case ('notas') { <app-client-notes-tab /> }
+      }
+    </div>
+  }
+</div>
+
+<!-- ── Modal: peso objetivo ── -->
+@if (targetOpen()) {
+  <div class="modal-backdrop" (click)="closeTarget()">
+    <div class="modal narrow" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-labelledby="target-title"
+         cdkTrapFocus [cdkTrapFocusAutoCapture]="true" (keydown.escape)="closeTarget()">
+      <div class="modal-head">
+        <h2 id="target-title">Peso objetivo</h2>
+        <button type="button" class="modal-close" (click)="closeTarget()" aria-label="Cerrar"><mat-icon>close</mat-icon></button>
+      </div>
+      <form (ngSubmit)="saveTarget()">
+        <div class="modal-body">
+          <div class="field">
+            <label for="target-kg">Peso al que quiere llegar {{ s.client()?.firstName }}</label>
+            <div class="affix">
+              <input id="target-kg" name="target" inputmode="decimal" autocomplete="off" placeholder="65"
+                     [(ngModel)]="targetText" [attr.aria-invalid]="!!targetError()" aria-describedby="target-help" cdkFocusInitial />
+              <span>kg</span>
+            </div>
+            @if (targetError()) { <span class="err" role="alert">{{ targetError() }}</span> }
+            <span class="hint" id="target-help">Se ve en la cabecera de la ficha y como línea discontinua en su peso.</span>
+          </div>
+        </div>
+        <div class="modal-foot">
+          @if (s.client()?.targetWeightKg != null) {
+            <button type="button" class="btn btn-light push-left" (click)="saveTarget(true)" [disabled]="savingTarget()">Quitar objetivo</button>
+          }
+          <button type="button" class="btn btn-outline" (click)="closeTarget()" [disabled]="savingTarget()">Cancelar</button>
+          <button type="submit" class="btn btn-primary" [disabled]="savingTarget()">{{ savingTarget() ? 'Guardando…' : 'Guardar' }}</button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- ── Modal: editar cliente ── -->
+@if (editOpen()) {
+  <div class="modal-backdrop" (click)="savingEdit() || editOpen.set(false)">
+    <div class="modal" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-labelledby="edit-title"
+         cdkTrapFocus [cdkTrapFocusAutoCapture]="true" (keydown.escape)="savingEdit() || editOpen.set(false)">
+      <div class="modal-head">
+        <h2 id="edit-title">Editar datos del cliente</h2>
+        <button type="button" class="modal-close" (click)="editOpen.set(false)" aria-label="Cerrar"><mat-icon>close</mat-icon></button>
+      </div>
+      <form (ngSubmit)="saveEdit()">
+        <div class="modal-body">
+          <div class="form-grid">
+            <div class="field">
+              <label for="e-first">Nombre *</label>
+              <input id="e-first" name="firstName" type="text" autocomplete="off" required [(ngModel)]="editForm.firstName" />
+            </div>
+            <div class="field">
+              <label for="e-last">Apellidos *</label>
+              <input id="e-last" name="lastName" type="text" autocomplete="off" required [(ngModel)]="editForm.lastName" />
+            </div>
+            <div class="field">
+              <label for="e-phone">Teléfono</label>
+              <input id="e-phone" name="phone" type="tel" inputmode="tel" autocomplete="off" [(ngModel)]="editForm.phone" />
+            </div>
+            <div class="field">
+              <label for="e-birth">Fecha de nacimiento</label>
+              <input id="e-birth" name="birthDate" type="date" [(ngModel)]="editForm.birthDate" />
+            </div>
+            <div class="field">
+              <label for="e-sex">Sexo</label>
+              <select id="e-sex" name="sex" [(ngModel)]="editForm.sex">
+                <option value="">Sin indicar</option>
+                <option value="MUJER">Mujer</option>
+                <option value="HOMBRE">Hombre</option>
+                <option value="OTRO">Otro</option>
+              </select>
+              <span class="hint">Decide qué medidas se piden en los seguimientos (plan con medidas).</span>
+            </div>
+            <div class="field full">
+              <label for="e-obj">Objetivo</label>
+              <input id="e-obj" name="objective" type="text" autocomplete="off" [(ngModel)]="editForm.objective" />
+            </div>
+          </div>
+          <div class="danger-zone">
+            <div>
+              <strong>Eliminar cliente</strong>
+              <span>Borra su cuenta y todo su historial. No se puede deshacer.</span>
+            </div>
+            <button type="button" class="btn btn-outline btn-sm danger-btn" (click)="openDelete()">
+              <mat-icon>delete_forever</mat-icon> Eliminar…
+            </button>
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-outline" (click)="editOpen.set(false)">Cancelar</button>
+          <button type="submit" class="btn btn-primary" [disabled]="savingEdit()">{{ savingEdit() ? 'Guardando...' : 'Guardar cambios' }}</button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- ── Modal: eliminar cliente ── -->
+@if (deleteOpen() && s.client(); as c) {
+  <div class="modal-backdrop" (click)="deleting() || deleteOpen.set(false)">
+    <div class="modal" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-labelledby="del-title"
+         cdkTrapFocus [cdkTrapFocusAutoCapture]="true" (keydown.escape)="deleting() || deleteOpen.set(false)">
+      <div class="modal-head">
+        <h2 id="del-title">Eliminar a {{ c.firstName }} {{ c.lastName }}</h2>
+        <button type="button" class="modal-close" (click)="deleteOpen.set(false)" aria-label="Cerrar"><mat-icon>close</mat-icon></button>
+      </div>
+      <form (ngSubmit)="deleteClient()">
+        <div class="modal-body del-body">
+          <div class="alert error">
+            <mat-icon>warning</mat-icon>
+            <span>Se borrará <strong>para siempre</strong>: su cuenta (ya no podrá entrar), seguimientos y fotos, entrenos registrados,
+              medidas, mensajes, pagos y su historial, analíticas, vídeos, rutina y dieta asignadas y su reseña.</span>
+          </div>
+          <p class="muted">Si solo deja de entrenar contigo, mejor <strong>cancela su suscripción</strong> (pestaña Pagos):
+            así conservas su historial por si vuelve.</p>
+          <div class="field">
+            <label for="del-confirm">Para confirmar, escribe su nombre: <strong>{{ c.firstName }} {{ c.lastName }}</strong></label>
+            <input id="del-confirm" name="confirm" autocomplete="off" [(ngModel)]="deleteConfirm" [placeholder]="c.firstName + ' ' + c.lastName" />
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-outline" (click)="deleteOpen.set(false)" [disabled]="deleting()">Cancelar</button>
+          <button type="submit" class="btn btn-danger" [disabled]="!deleteConfirmed() || deleting()">
+            <mat-icon>delete_forever</mat-icon> {{ deleting() ? 'Eliminando…' : 'Eliminar definitivamente' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- ── Modal: contraseña temporal ── -->
+@if (tempPassword()) {
+  <div class="modal-backdrop">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="pwd-title" cdkTrapFocus [cdkTrapFocusAutoCapture]="true"
+         (keydown.escape)="tempPassword.set(null)">
+      <div class="modal-head">
+        <h2 id="pwd-title">Contraseña restablecida</h2>
+        <button type="button" class="modal-close" (click)="tempPassword.set(null)" aria-label="Cerrar"><mat-icon>close</mat-icon></button>
+      </div>
+      <div class="modal-body">
+        <p>Nueva contraseña temporal de <strong>{{ s.client()?.firstName }} {{ s.client()?.lastName }}</strong>
+          @if (s.client()?.username) { (usuario <strong>{{ s.client()!.username }}</strong>) }:</p>
+        <div class="temp-pwd">
+          <code>{{ tempPassword() }}</code>
+          <button type="button" class="btn btn-outline btn-sm" (click)="copyTempPassword()"><mat-icon>content_copy</mat-icon> Copiar</button>
+        </div>
+        <div class="alert info mt">
+          <mat-icon>mail</mat-icon>
+          <span>Se ha generado un email al cliente con la nueva contraseña (modo prueba: queda en la bandeja de Emails, no se envía). Deberá cambiarla al iniciar sesión.</span>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-primary" (click)="tempPassword.set(null)">Entendido</button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- ── Visor: fotos del seguimiento ── -->
+@if (s.lightbox(); as lb) {
+  <div class="modal-backdrop" (click)="s.lightbox.set(null)">
+    <div class="modal wide photo-modal" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-labelledby="lb-title"
+         (keydown.arrowLeft)="s.moveLightbox(-1)" (keydown.arrowRight)="s.moveLightbox(1)" (keydown.escape)="s.lightbox.set(null)"
+         cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+      <div class="modal-head">
+        <h2 id="lb-title">Fotos · {{ lb.date | date: 'dd/MM/yyyy' }} <span class="lb-count">{{ lb.index + 1 }} / {{ lb.photos.length }}</span></h2>
+        <button type="button" class="modal-close" (click)="s.lightbox.set(null)" aria-label="Cerrar"><mat-icon>close</mat-icon></button>
+      </div>
+      <div class="modal-body lb-body">
+        <app-secure-img [src]="lb.photos[lb.index].contentUrl" imgClass="photo-large" alt="Foto de progreso" />
+        @if (lb.photos.length > 1) {
+          <button type="button" class="lb-nav prev" (click)="s.moveLightbox(-1)" aria-label="Foto anterior"><mat-icon>chevron_left</mat-icon></button>
+          <button type="button" class="lb-nav next" (click)="s.moveLightbox(1)" aria-label="Foto siguiente"><mat-icon>chevron_right</mat-icon></button>
+        }
+      </div>
+      @if (lb.photos.length > 1) {
+        <div class="lb-strip">
+          @for (ph of lb.photos; track ph.id; let i = $index) {
+            <button type="button" class="thumb" [class.active]="i === lb.index" (click)="s.lightbox.set({ photos: lb.photos, index: i, date: lb.date })" [attr.aria-label]="'Foto ' + (i + 1)">
+              <app-secure-img [src]="ph.contentUrl" imgClass="thumb-img" alt="" />
+            </button>
+          }
+        </div>
+      }
+    </div>
+  </div>
+}
