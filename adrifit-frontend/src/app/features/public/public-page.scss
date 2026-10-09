@@ -203,6 +203,10 @@ h2.sr:focus { outline: none; box-shadow: none; }
 .hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
 
 /* ─── Bottom bar: fixed on phones, after the form on wide screens ─────── */
+/* Whatever gets focus (Tab, first field with an error) stops above the fixed bar. */
+@media (max-width: 767.98px) {
+  .inpt, .ta, .goal, .pc, .choice, .consent, .edit, .note { scroll-margin: 16px 0 104px; }
+}
 .bar {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
   padding: 12px 18px max(12px, calc(env(safe-area-inset-bottom, 0px) - 4px));

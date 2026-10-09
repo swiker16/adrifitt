@@ -393,9 +393,15 @@ export class ApplyPage implements OnInit {
     this.error.set(null);
     this.step.set(step);
     this.saveDraft();
-    window.scrollTo({ top: 0 });
+    this.scrollToTop();
     // After the new step is drawn: screen readers hear "Paso 2 de 3: Tu objetivo".
     setTimeout(() => this.stepTitle()?.nativeElement.focus({ preventScroll: true }));
+  }
+
+  /** On phones the page scrolls in body, not the window (overflow-x: hidden on html and body, styles.scss). */
+  private scrollToTop(behavior: ScrollBehavior = 'auto'): void {
+    window.scrollTo({ top: 0, behavior });
+    document.body.scrollTo({ top: 0, behavior });
   }
 
   private stepControls(step: Step): (keyof typeof this.form.controls)[] {
@@ -451,7 +457,7 @@ export class ApplyPage implements OnInit {
           this.sending.set(false);
           this.sent.set(true);
           this.clearDraft();
-          window.scrollTo({ top: 0, behavior: 'smooth' });
+          this.scrollToTop('smooth');
         },
         error: (err) => {
           this.sending.set(false);
