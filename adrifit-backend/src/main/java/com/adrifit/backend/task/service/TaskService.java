@@ -204,7 +204,14 @@ public class TaskService {
                 break;
             }
         }
-        return Optional.of(scheduleOf(active.get(), client, LocalDate.now(clock), lastReviewed, pending));
+        Instant lastReminder = null;
+        for (Object[] row : reminders.lastSentAtByClient()) {
+            if (id.equals(row[0])) {
+                lastReminder = (Instant) row[1];
+                break;
+            }
+        }
+        return Optional.of(scheduleOf(active.get(), client, LocalDate.now(clock), lastReviewed, pending, lastReminder));
     }
 
     /**
