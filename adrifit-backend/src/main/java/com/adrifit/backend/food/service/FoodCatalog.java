@@ -119,6 +119,16 @@ public class FoodCatalog {
         return cached;
     }
 
+    /** The {@code n} chains where most products were seen, most first (ties alphabetically). */
+    public List<SupermarketResponse> topSupermarkets(int n) {
+        List<SupermarketResponse> all = supermarkets();
+        // Stable sort of the alphabetical list: ties keep their alphabetical order.
+        return all.stream()
+                .sorted(Comparator.comparingLong(SupermarketResponse::products).reversed())
+                .limit(Math.max(0, n))
+                .toList();
+    }
+
     /** Products in the catalog. */
     public long count() {
         Long cached = count;
