@@ -112,8 +112,9 @@
               <span class="n"><span class="n-num">{{ s.newReports() }}</span><span class="n-word"> {{ s.newReports() === 1 ? 'nuevo' : 'nuevos' }}</span></span>
               <span class="sr-only">{{ s.newReports() === 1 ? 'seguimiento' : 'seguimientos' }} sin feedback</span>
             }
-            @if (t === 'analiticas' && s.pendingAnalyses() > 0) {
-              <span class="n"><span class="n-num">{{ s.pendingAnalyses() }}</span><span class="n-word"> por revisar</span></span>
+            @if (t === 'progreso' && s.pendingAnalyses() > 0) {
+              <span class="n warn" [title]="s.pendingAnalyses() + ' analíticas por revisar'"><mat-icon class="n-ic" aria-hidden="true">biotech</mat-icon>{{ s.pendingAnalyses() }}</span>
+              <span class="sr-only">{{ s.pendingAnalyses() === 1 ? 'analítica' : 'analíticas' }} por revisar</span>
             }
             @if (t === 'pagos' && s.overduePayments().length > 0) {
               <span class="n warn">{{ s.overduePayments().length }}<span class="sr-only"> vencido</span></span>
@@ -128,7 +129,6 @@
         @case ('resumen') { <app-client-summary-tab /> }
         @case ('plan') { <app-client-plan-tab /> }
         @case ('progreso') { <app-client-progress-tab /> }
-        @case ('analiticas') { <app-client-analyses-tab /> }
         @case ('pagos') { <app-client-payments-tab /> }
         @case ('notas') { <app-client-notes-tab /> }
       }

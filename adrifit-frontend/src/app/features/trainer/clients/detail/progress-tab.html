@@ -1,307 +1,324 @@
-<!-- ════ Revisión del seguimiento (mockup 06) ════ -->
-<div class="review" id="sec-revision">
-  <section class="card rv" aria-labelledby="rv-title">
-    @if (review(); as rv) {
-      <div class="rv-head">
-        <div class="grow">
-          <h2 id="rv-title">Seguimiento nº {{ rv.number }}</h2>
-          <p class="card-sub">{{ rv.facts }}</p>
-        </div>
-        @if (rv.poses.length > 1) {
-          <label class="pose">
-            <span class="sr-only">Pose de la foto</span>
-            <select [ngModel]="rv.current?.pose" (ngModelChange)="pickPose($event)">
-              @for (p of rv.poses; track p) { <option [ngValue]="p">{{ poseName[p] }}</option> }
-            </select>
-            <mat-icon aria-hidden="true">expand_more</mat-icon>
-          </label>
-        } @else if (rv.current) {
-          <span class="pose static">{{ poseName[rv.current.pose] }}</span>
-        }
-      </div>
-
-      @if (rv.current) {
-        <div class="compare">
-          @if (initial(); as ini) {
-            <button type="button" class="ph" (click)="openInitial()" [attr.aria-label]="'Foto inicial, ' + ini.label + '. Ampliar'">
-              <app-secure-img [src]="ini.photo.contentUrl" imgClass="ph-img" alt="" />
-              <span class="lbl">{{ ini.label }}</span>
-            </button>
-          } @else {
-            <div class="ph none">
-              <mat-icon aria-hidden="true">image_not_supported</mat-icon>
-              <span>Sin foto inicial{{ rv.current.pose !== 'OTHER' ? ' de ' + poseName[rv.current.pose].toLowerCase() : '' }}</span>
-            </div>
-          }
-          <button type="button" class="ph now" (click)="openCurrent()" [attr.aria-label]="'Foto de este seguimiento, ' + currentLabel() + ', ' + poseName[rv.current.pose] + '. Ampliar'">
-            <app-secure-img [src]="rv.current.contentUrl" imgClass="ph-img" alt="" />
-            <span class="lbl">{{ currentLabel() }}</span>
-          </button>
-        </div>
-        @if (rv.photos.length > 1) {
-          <div class="dots" role="group" [attr.aria-label]="'Fotos del seguimiento (' + rv.photos.length + ')'" (keydown)="onDotsKey($event)">
-            @for (p of rv.photos; track p.id; let i = $index) {
-              <button type="button" [class.on]="i === rv.index" [attr.aria-pressed]="i === rv.index" [attr.tabindex]="i === rv.index ? 0 : -1"
-                      [attr.aria-label]="'Foto ' + (i + 1) + ' de ' + rv.photos.length + ' · ' + poseName[p.pose]"
-                      (click)="s.photoIndex.set(i)"><span></span></button>
-            }
-          </div>
-        }
-      } @else {
-        <div class="no-photos"><mat-icon aria-hidden="true">no_photography</mat-icon><span>Este seguimiento no trae fotos.</span></div>
-      }
-
-      @if (rv.report.comments) {
-        <blockquote class="comment"><mat-icon aria-hidden="true">chat_bubble_outline</mat-icon><span>{{ rv.report.comments }}</span></blockquote>
-      }
-
-      <div class="wline">
-        @if (weightLine(); as wl) {
-          <span class="wl-label">Peso · {{ wl.label }}</span>
-          <app-weight-spark class="spark" [values]="weights()" [target]="s.client()?.targetWeightKg ?? null" />
-          <b class="wl-total">{{ wl.total }}</b>
-          <span class="sr-only">Peso de cada seguimiento: {{ weights().join(', ') }} kg.</span>
-        } @else {
-          <span class="wl-label">Peso · {{ rv.report.weight }} kg. Con dos seguimientos verás la línea de su peso.</span>
-        }
-      </div>
-    } @else if (!s.reportsLoaded()) {
-      <div class="sk-rows pad"><div class="skeleton tall"></div><div class="skeleton"></div></div>
-    } @else {
-      <div class="empty">
-        <mat-icon>assignment_late</mat-icon>
-        <p>{{ s.client()?.firstName }} todavía no ha enviado ningún seguimiento. Cuando lo haga, lo revisarás aquí: fotos de antes y ahora, medidas y tu feedback.</p>
-      </div>
-    }
-  </section>
-
-  <div class="side">
-    <!-- Medidas -->
-    <section class="card card-pad" aria-labelledby="ms-title">
-      <div class="card-head"><h2 id="ms-title">Medidas</h2>@if (measuresSince()) { <span class="aside">{{ measuresSince() }}</span> }</div>
-      @if (measures().length || strength()) {
-        <dl class="mrows">
-          @for (m of visibleMeasures(); track m.key) {
-            <div class="mrow">
-              <dt>{{ m.label }}</dt>
-              <dd><b>{{ m.value | number: '1.0-1' }} {{ m.unit }}</b>
-                @if (m.delta !== null && m.delta !== 0) {
-                  <span class="md" [class.up]="m.lowerIsBetter ? m.delta < 0 : m.delta > 0" [class.down]="m.lowerIsBetter ? m.delta > 0 : m.delta < 0">{{ m.delta > 0 ? '+' : '−' }}{{ (m.delta < 0 ? -m.delta : m.delta) | number: '1.0-1' }}</span>
-                }
-              </dd>
-            </div>
-          }
-          @if (strength(); as st) {
-            <div class="mrow">
-              <dt>{{ st.label }}</dt>
-              <dd><b>{{ st.value }}</b> @if (st.delta) { <span class="md" [class.up]="st.up" [class.down]="!st.up">{{ st.delta }}</span> }</dd>
-            </div>
-          }
-        </dl>
-        @if (measures().length > measuresShown + 1) {
-          <button type="button" class="link more-measures" [attr.aria-expanded]="allMeasures()" (click)="allMeasures.set(!allMeasures())">
-            {{ allMeasures() ? 'Ver menos' : 'Ver las ' + measures().length + ' medidas' }}
-            <mat-icon aria-hidden="true">{{ allMeasures() ? 'expand_less' : 'expand_more' }}</mat-icon>
-          </button>
-        }
-      } @else {
-        <p class="none-text">{{ review() ? 'Este seguimiento no trae medidas (su plan solo pide el peso).' : 'Sin medidas todavía.' }}</p>
-      }
-    </section>
-
-    <!-- Tu feedback -->
-    <section class="card card-pad fb" aria-labelledby="fb-title">
-      <div class="card-head">
-        <h2 id="fb-title">Tu feedback</h2>
-        <div class="fb-tools">
-          @if (review(); as rv) {
-            @if (!rv.pending) { <span class="pill success"><span class="dot"></span>Enviado</span> }
-          }
-        </div>
-      </div>
-      @if (review(); as rv) {
-        @if (editing()) {
-          <app-report-feedback class="fb-box" [text]="s.draftOf(rv.report)" [firstName]="s.client()?.firstName"
-                               [error]="s.feedbackError()" [status]="draftStatus()" [sending]="s.sendingFeedback()"
-                               [canCancel]="!rv.pending"
-                               [sendLabel]="!rv.pending ? 'Guardar cambios' : s.nextPending() ? 'Enviar y siguiente' : 'Enviar'"
-                               (textChange)="onFeedbackInput(rv.report, $event)" (saveDraft)="saveDraft()"
-                               (send)="send(rv.report)" (cancel)="cancelEdit(rv.report)" />
-          @if (rv.pending && s.nextPending(); as next) {
-            <p class="next">Después: {{ next.clientFirstName }} {{ next.clientLastName }} · seguimiento del {{ day(next.reportDate) }}</p>
-          }
-        } @else {
-          <div class="sent">{{ rv.report.coachFeedback }}</div>
-          <div class="fb-foot">
-            @if (rv.report.reviewedAt) { <span class="fb-status">Enviado el {{ day(rv.report.reviewedAt) }}</span> }
-            <button type="button" class="sbtn" (click)="editFeedback(rv.report)"><mat-icon aria-hidden="true">edit</mat-icon>Editar feedback</button>
-            @if (s.nextPending(); as next) {
-              <a class="sbtn primary" [routerLink]="['/trainer/clients', next.clientId]" [queryParams]="{ tab: 'progreso' }"
-                 [attr.aria-label]="'Siguiente seguimiento sin feedback: ' + next.clientFirstName + ' ' + next.clientLastName">Siguiente<mat-icon aria-hidden="true">arrow_forward</mat-icon></a>
-            }
-          </div>
-        }
-      } @else {
-        <p class="none-text">Aquí escribirás tu feedback cuando llegue su primer seguimiento.</p>
-      }
-    </section>
+<div class="part-switch">
+  <div class="segmented" role="group" aria-label="Qué ver del progreso">
+    <button type="button" [class.active]="s.progressSection() === 'seguimiento'" [attr.aria-pressed]="s.progressSection() === 'seguimiento'"
+            (click)="s.progressSection.set('seguimiento')">
+      <mat-icon aria-hidden="true">monitor_weight</mat-icon>Seguimiento@if (s.newReports()) {<span class="count">{{ s.newReports() }}</span>}
+    </button>
+    <button type="button" [class.active]="s.progressSection() === 'analiticas'" [attr.aria-pressed]="s.progressSection() === 'analiticas'"
+            (click)="s.progressSection.set('analiticas')">
+      <mat-icon aria-hidden="true">biotech</mat-icon>Analíticas@if (s.pendingAnalyses()) {<span class="count">{{ s.pendingAnalyses() }}</span>}
+    </button>
   </div>
 </div>
 
-<!-- ════ Evolución, seguimientos, fotos y analíticas ════ -->
-<section class="card more" id="sec-progreso-mas" aria-label="Historial de progreso">
-  <div class="card-pad more-head">
-    <div class="seg-wrap">
-      <div class="segmented" role="group" aria-label="Qué ver">
-        @for (v of views(); track v.key) {
-          <button type="button" [class.active]="s.progressView() === v.key" [attr.aria-pressed]="s.progressView() === v.key"
-                  (click)="s.progressView.set(v.key)">{{ v.label }}@if (v.count) {<span class="count">{{ v.count }}</span>}</button>
+@if (s.progressSection() === 'analiticas') {
+  <app-client-analyses-tab />
+} @else {
+  <!-- ════ Revisión del seguimiento (mockup 06) ════ -->
+  <div class="review" id="sec-revision">
+    <section class="card rv" aria-labelledby="rv-title">
+      @if (review(); as rv) {
+        <div class="rv-head">
+          <div class="grow">
+            <h2 id="rv-title">Seguimiento nº {{ rv.number }}</h2>
+            <p class="card-sub">{{ rv.facts }}</p>
+          </div>
+          @if (rv.poses.length > 1) {
+            <label class="pose">
+              <span class="sr-only">Pose de la foto</span>
+              <select [ngModel]="rv.current?.pose" (ngModelChange)="pickPose($event)">
+                @for (p of rv.poses; track p) { <option [ngValue]="p">{{ poseName[p] }}</option> }
+              </select>
+              <mat-icon aria-hidden="true">expand_more</mat-icon>
+            </label>
+          } @else if (rv.current) {
+            <span class="pose static">{{ poseName[rv.current.pose] }}</span>
+          }
+        </div>
+
+        @if (rv.current) {
+          <div class="compare">
+            @if (initial(); as ini) {
+              <button type="button" class="ph" (click)="openInitial()" [attr.aria-label]="'Foto inicial, ' + ini.label + '. Ampliar'">
+                <app-secure-img [src]="ini.photo.contentUrl" imgClass="ph-img" alt="" />
+                <span class="lbl">{{ ini.label }}</span>
+              </button>
+            } @else {
+              <div class="ph none">
+                <mat-icon aria-hidden="true">image_not_supported</mat-icon>
+                <span>Sin foto inicial{{ rv.current.pose !== 'OTHER' ? ' de ' + poseName[rv.current.pose].toLowerCase() : '' }}</span>
+              </div>
+            }
+            <button type="button" class="ph now" (click)="openCurrent()" [attr.aria-label]="'Foto de este seguimiento, ' + currentLabel() + ', ' + poseName[rv.current.pose] + '. Ampliar'">
+              <app-secure-img [src]="rv.current.contentUrl" imgClass="ph-img" alt="" />
+              <span class="lbl">{{ currentLabel() }}</span>
+            </button>
+          </div>
+          @if (rv.photos.length > 1) {
+            <div class="dots" role="group" [attr.aria-label]="'Fotos del seguimiento (' + rv.photos.length + ')'" (keydown)="onDotsKey($event)">
+              @for (p of rv.photos; track p.id; let i = $index) {
+                <button type="button" [class.on]="i === rv.index" [attr.aria-pressed]="i === rv.index" [attr.tabindex]="i === rv.index ? 0 : -1"
+                        [attr.aria-label]="'Foto ' + (i + 1) + ' de ' + rv.photos.length + ' · ' + poseName[p.pose]"
+                        (click)="s.photoIndex.set(i)"><span></span></button>
+              }
+            </div>
+          }
+        } @else {
+          <div class="no-photos"><mat-icon aria-hidden="true">no_photography</mat-icon><span>Este seguimiento no trae fotos.</span></div>
         }
-      </div>
+
+        @if (rv.report.comments) {
+          <blockquote class="comment"><mat-icon aria-hidden="true">chat_bubble_outline</mat-icon><span>{{ rv.report.comments }}</span></blockquote>
+        }
+
+        <div class="wline">
+          @if (weightLine(); as wl) {
+            <span class="wl-label">Peso · {{ wl.label }}</span>
+            <app-weight-spark class="spark" [values]="weights()" [target]="s.client()?.targetWeightKg ?? null" />
+            <b class="wl-total">{{ wl.total }}</b>
+            <span class="sr-only">Peso de cada seguimiento: {{ weights().join(', ') }} kg.</span>
+          } @else {
+            <span class="wl-label">Peso · {{ rv.report.weight }} kg. Con dos seguimientos verás la línea de su peso.</span>
+          }
+        </div>
+      } @else if (!s.reportsLoaded()) {
+        <div class="sk-rows pad"><div class="skeleton tall"></div><div class="skeleton"></div></div>
+      } @else {
+        <div class="empty">
+          <mat-icon>assignment_late</mat-icon>
+          <p>{{ s.client()?.firstName }} todavía no ha enviado ningún seguimiento. Cuando lo haga, lo revisarás aquí: fotos de antes y ahora, medidas y tu feedback.</p>
+        </div>
+      }
+    </section>
+
+    <div class="side">
+      <!-- Medidas -->
+      <section class="card card-pad" aria-labelledby="ms-title">
+        <div class="card-head"><h2 id="ms-title">Medidas</h2>@if (measuresSince()) { <span class="aside">{{ measuresSince() }}</span> }</div>
+        @if (measures().length || strength()) {
+          <dl class="mrows">
+            @for (m of visibleMeasures(); track m.key) {
+              <div class="mrow">
+                <dt>{{ m.label }}</dt>
+                <dd><b>{{ m.value | number: '1.0-1' }} {{ m.unit }}</b>
+                  @if (m.delta !== null && m.delta !== 0) {
+                    <span class="md" [class.up]="m.lowerIsBetter ? m.delta < 0 : m.delta > 0" [class.down]="m.lowerIsBetter ? m.delta > 0 : m.delta < 0">{{ m.delta > 0 ? '+' : '−' }}{{ (m.delta < 0 ? -m.delta : m.delta) | number: '1.0-1' }}</span>
+                  }
+                </dd>
+              </div>
+            }
+            @if (strength(); as st) {
+              <div class="mrow">
+                <dt>{{ st.label }}</dt>
+                <dd><b>{{ st.value }}</b> @if (st.delta) { <span class="md" [class.up]="st.up" [class.down]="!st.up">{{ st.delta }}</span> }</dd>
+              </div>
+            }
+          </dl>
+          @if (measures().length > measuresShown + 1) {
+            <button type="button" class="link more-measures" [attr.aria-expanded]="allMeasures()" (click)="allMeasures.set(!allMeasures())">
+              {{ allMeasures() ? 'Ver menos' : 'Ver las ' + measures().length + ' medidas' }}
+              <mat-icon aria-hidden="true">{{ allMeasures() ? 'expand_less' : 'expand_more' }}</mat-icon>
+            </button>
+          }
+        } @else {
+          <p class="none-text">{{ review() ? 'Este seguimiento no trae medidas (su plan solo pide el peso).' : 'Sin medidas todavía.' }}</p>
+        }
+      </section>
+
+      <!-- Tu feedback -->
+      <section class="card card-pad fb" aria-labelledby="fb-title">
+        <div class="card-head">
+          <h2 id="fb-title">Tu feedback</h2>
+          <div class="fb-tools">
+            @if (review(); as rv) {
+              @if (!rv.pending) { <span class="pill success"><span class="dot"></span>Enviado</span> }
+            }
+          </div>
+        </div>
+        @if (review(); as rv) {
+          @if (editing()) {
+            <app-report-feedback class="fb-box" [text]="s.draftOf(rv.report)" [firstName]="s.client()?.firstName"
+                                 [error]="s.feedbackError()" [status]="draftStatus()" [sending]="s.sendingFeedback()"
+                                 [canCancel]="!rv.pending"
+                                 [sendLabel]="!rv.pending ? 'Guardar cambios' : s.nextPending() ? 'Enviar y siguiente' : 'Enviar'"
+                                 (textChange)="onFeedbackInput(rv.report, $event)" (saveDraft)="saveDraft()"
+                                 (send)="send(rv.report)" (cancel)="cancelEdit(rv.report)" />
+            @if (rv.pending && s.nextPending(); as next) {
+              <p class="next">Después: {{ next.clientFirstName }} {{ next.clientLastName }} · seguimiento del {{ day(next.reportDate) }}</p>
+            }
+          } @else {
+            <div class="sent">{{ rv.report.coachFeedback }}</div>
+            <div class="fb-foot">
+              @if (rv.report.reviewedAt) { <span class="fb-status">Enviado el {{ day(rv.report.reviewedAt) }}</span> }
+              <button type="button" class="sbtn" (click)="editFeedback(rv.report)"><mat-icon aria-hidden="true">edit</mat-icon>Editar feedback</button>
+              @if (s.nextPending(); as next) {
+                <a class="sbtn primary" [routerLink]="['/trainer/clients', next.clientId]" [queryParams]="{ tab: 'progreso' }"
+                   [attr.aria-label]="'Siguiente seguimiento sin feedback: ' + next.clientFirstName + ' ' + next.clientLastName">Siguiente<mat-icon aria-hidden="true">arrow_forward</mat-icon></a>
+              }
+            </div>
+          }
+        } @else {
+          <p class="none-text">Aquí escribirás tu feedback cuando llegue su primer seguimiento.</p>
+        }
+      </section>
     </div>
   </div>
 
-  <div class="more-body">
-    @switch (s.progressView()) {
-      <!-- Evolución -->
-      @case ('evolucion') {
-        @if (s.reports().length < 2) {
-          <div class="empty-sm"><mat-icon>show_chart</mat-icon><p>Con dos seguimientos verás aquí cómo cambian su peso y sus medidas.</p></div>
-        } @else {
-          <div class="charts" [class.one]="!s.hasMetric().waist && !s.hasMetric().bodyFat">
-            <div class="chart-box"><h3>Peso (kg)</h3><app-line-chart [points]="s.weightPoints()" unit="kg" color="var(--brand)" /></div>
-            @if (s.hasMetric().waist) {
-              <div class="chart-box"><h3>Cintura (cm)</h3><app-line-chart [points]="s.waistPoints()" unit="cm" color="var(--info)" /></div>
-            }
-            @if (s.hasMetric().bodyFat) {
-              <div class="chart-box"><h3>% Grasa corporal</h3><app-line-chart [points]="s.bodyFatPoints()" unit="%" color="var(--violet)" /></div>
-            }
-          </div>
-          <div class="table-wrap">
-            <table class="history-table">
-              <thead>
-                <tr>
-                  <th>Fecha</th><th>Peso (kg)</th><th>Fotos</th>
-                  @if (s.hasMetric().waist) { <th>Cintura (cm)</th> }
-                  @if (s.hasMetric().bodyFat) { <th>% Grasa</th> }
-                  @if (s.hasMetric().energy) { <th>Energía</th> }
-                  @if (s.hasMetric().diet) { <th>Dieta</th> }
-                  @if (s.hasMetric().training) { <th>Entreno</th> }
-                  <th>Feedback</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (r of s.progressChartData(); track $index) {
-                  <tr>
-                    <td>{{ r.date | date: 'dd MMM yyyy' }}</td>
-                    <td>{{ r.weight }}</td>
-                    <td>{{ r.photoCount || '—' }}</td>
-                    @if (s.hasMetric().waist) { <td>{{ r.waist ?? '—' }}</td> }
-                    @if (s.hasMetric().bodyFat) { <td>{{ r.bodyFat ?? '—' }}</td> }
-                    @if (s.hasMetric().energy) { <td>{{ r.energyLevel !== null ? r.energyLevel + '/10' : '—' }}</td> }
-                    @if (s.hasMetric().diet) { <td>{{ r.dietAdherence !== null ? r.dietAdherence + ' %' : '—' }}</td> }
-                    @if (s.hasMetric().training) { <td>{{ r.trainingAdherence !== null ? r.trainingAdherence + ' %' : '—' }}</td> }
-                    <td>@if (r.hasFeedback) { <span class="pill success">Sí</span> } @else { <span class="pill brand">Pendiente</span> }</td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-        }
-      }
-
-      <!-- Seguimientos -->
-      @case ('seguimientos') {
-        @if (s.reports().length === 0) {
-          <div class="empty"><mat-icon>assignment_late</mat-icon><p>Este cliente aún no ha enviado seguimientos.</p></div>
-        } @else {
-          @for (r of s.reports(); track r.id) {
-            <article class="report" [class.current]="review()?.report?.id === r.id">
-              <div class="r-head">
-                <span class="r-title">Nº {{ s.reportNumber().get(r.id) }} · {{ r.createdAt | date: "EEEE d 'de' MMMM yyyy" }}</span>
-                @if (!r.coachFeedback) { <span class="pill brand"><span class="dot"></span>Sin feedback</span> }
-                <button type="button" class="sbtn r-btn" [class.primary]="!r.coachFeedback" (click)="s.review(r)">
-                  {{ !r.coachFeedback ? 'Revisar' : 'Ver' }}
-                </button>
-              </div>
-              <div class="r-metrics">
-                <span>Peso <b>{{ r.weight }} kg</b>@if (s.wDeltas().get(r.id); as d) { <em [class.down]="d > 0" [class.up]="d < 0">{{ d > 0 ? '+' : '' }}{{ d }}</em> }</span>
-                <span>Fotos <b>{{ r.photos.length }}</b></span>
-                @if (r.waist != null) { <span>Cintura <b>{{ r.waist }} cm</b></span> }
-                @if (r.bodyFat != null) { <span>% Grasa <b>{{ r.bodyFat }} %</b></span> }
-                @if (r.energyLevel != null) { <span>Energía <b>{{ r.energyLevel }}/10</b></span> }
-                @if (r.dietAdherence != null) { <span>Dieta <b>{{ r.dietAdherence }} %</b></span> }
-                @if (r.trainingAdherence != null) { <span>Entreno <b>{{ r.trainingAdherence }} %</b></span> }
-              </div>
-              @if (r.measurements?.length) {
-                <div class="r-measures" aria-label="Medidas corporales">
-                  @for (m of r.measurements!; track m.key) {
-                    <span>{{ m.label }} <strong>{{ m.value }}</strong> cm
-                      @if (s.mDeltas().get(r.id)?.[m.key]; as d) { <em [class.up]="d < 0" [class.down]="d > 0">{{ d > 0 ? '+' : '' }}{{ d }}</em> }
-                    </span>
-                  }
-                </div>
-              }
-              @if (r.photos.length) {
-                <div class="r-photos">
-                  @for (ph of r.photos; track ph.id; let i = $index) {
-                    <button type="button" class="thumb" (click)="s.openLightbox(r, i)" [attr.aria-label]="'Ampliar foto ' + (i + 1) + ' de ' + r.photos.length">
-                      <app-secure-img [src]="ph.contentUrl" imgClass="thumb-img" alt="" />
-                    </button>
-                  }
-                </div>
-              }
-              @if (r.comments) { <p class="r-comment"><mat-icon aria-hidden="true">chat_bubble_outline</mat-icon> <em>{{ r.comments }}</em></p> }
-              @if (r.coachFeedback) { <p class="r-feedback"><mat-icon aria-hidden="true">rate_review</mat-icon> <span>{{ r.coachFeedback }}</span></p> }
-            </article>
+  <!-- ════ Evolución, seguimientos, fotos y analíticas ════ -->
+  <section class="card more" id="sec-progreso-mas" aria-label="Historial de progreso">
+    <div class="card-pad more-head">
+      <div class="seg-wrap">
+        <div class="segmented" role="group" aria-label="Qué ver">
+          @for (v of views(); track v.key) {
+            <button type="button" [class.active]="s.progressView() === v.key" [attr.aria-pressed]="s.progressView() === v.key"
+                    (click)="s.progressView.set(v.key)">{{ v.label }}@if (v.count) {<span class="count">{{ v.count }}</span>}</button>
           }
-        }
-      }
+        </div>
+      </div>
+    </div>
 
-      <!-- Fotos -->
-      @case ('fotos') {
-        @if (s.photosLoading()) {
-          <div class="photo-grid">@for (i of [1, 2, 3, 4]; track i) { <div class="skeleton sk-photo"></div> }</div>
-        } @else if (s.photosError()) {
-          <div class="empty">
-            <mat-icon>cloud_off</mat-icon><p>No se pudieron cargar las fotos.</p>
-            <button type="button" class="sbtn" (click)="s.loadPhotos()">Reintentar</button>
-          </div>
-        } @else if (s.photos().length === 0) {
-          <div class="empty"><mat-icon>photo_library</mat-icon><p>El cliente aún no ha subido fotos de progreso.</p></div>
-        } @else {
-          @for (g of photoGroups(); track g.date) {
-            <div class="photo-group">
-              <h3 class="photo-date"><mat-icon aria-hidden="true">event</mat-icon> {{ g.date | date: "EEEE d 'de' MMMM yyyy" }}</h3>
-              <div class="photo-grid">
-                @for (ph of g.photos; track ph.id) {
-                  <div class="photo-card">
-                    <button type="button" class="photo-thumb" (click)="s.viewingPhoto.set(ph)" [attr.aria-label]="'Ampliar foto ' + poseLabel[ph.pose]">
-                      <app-secure-img [src]="ph.contentUrl" imgClass="photo-img" [alt]="poseLabel[ph.pose]" />
-                      <span class="pose-chip">{{ poseLabel[ph.pose] }}</span>
-                    </button>
-                    <div class="photo-info">
-                      @if (ph.notes) { <div class="photo-notes">“{{ ph.notes }}”</div> }
-                      <textarea class="area" rows="2" placeholder="Comentario para el cliente..." maxlength="1000"
-                                [ngModel]="commentDraft(ph.id)" (ngModelChange)="setCommentDraft(ph.id, $event)"
-                                [attr.aria-label]="'Comentario para el cliente sobre la foto ' + poseLabel[ph.pose] + ' del ' + (g.date | date: 'd/M')"></textarea>
-                      @if (commentChanged(ph)) {
-                        <button type="button" class="sbtn primary" [disabled]="s.savingCommentId() === ph.id" (click)="saveComment(ph)">
-                          {{ s.savingCommentId() === ph.id ? 'Guardando...' : 'Guardar comentario' }}
-                        </button>
-                      }
-                    </div>
-                  </div>
-                }
-              </div>
+    <div class="more-body">
+      @switch (s.progressView()) {
+        <!-- Evolución -->
+        @case ('evolucion') {
+          @if (s.reports().length < 2) {
+            <div class="empty-sm"><mat-icon>show_chart</mat-icon><p>Con dos seguimientos verás aquí cómo cambian su peso y sus medidas.</p></div>
+          } @else {
+            <div class="charts" [class.one]="!s.hasMetric().waist && !s.hasMetric().bodyFat">
+              <div class="chart-box"><h3>Peso (kg)</h3><app-line-chart [points]="s.weightPoints()" unit="kg" color="var(--brand)" /></div>
+              @if (s.hasMetric().waist) {
+                <div class="chart-box"><h3>Cintura (cm)</h3><app-line-chart [points]="s.waistPoints()" unit="cm" color="var(--info)" /></div>
+              }
+              @if (s.hasMetric().bodyFat) {
+                <div class="chart-box"><h3>% Grasa corporal</h3><app-line-chart [points]="s.bodyFatPoints()" unit="%" color="var(--violet)" /></div>
+              }
+            </div>
+            <div class="table-wrap">
+              <table class="history-table">
+                <thead>
+                  <tr>
+                    <th>Fecha</th><th>Peso (kg)</th><th>Fotos</th>
+                    @if (s.hasMetric().waist) { <th>Cintura (cm)</th> }
+                    @if (s.hasMetric().bodyFat) { <th>% Grasa</th> }
+                    @if (s.hasMetric().energy) { <th>Energía</th> }
+                    @if (s.hasMetric().diet) { <th>Dieta</th> }
+                    @if (s.hasMetric().training) { <th>Entreno</th> }
+                    <th>Feedback</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (r of s.progressChartData(); track $index) {
+                    <tr>
+                      <td>{{ r.date | date: 'dd MMM yyyy' }}</td>
+                      <td>{{ r.weight }}</td>
+                      <td>{{ r.photoCount || '—' }}</td>
+                      @if (s.hasMetric().waist) { <td>{{ r.waist ?? '—' }}</td> }
+                      @if (s.hasMetric().bodyFat) { <td>{{ r.bodyFat ?? '—' }}</td> }
+                      @if (s.hasMetric().energy) { <td>{{ r.energyLevel !== null ? r.energyLevel + '/10' : '—' }}</td> }
+                      @if (s.hasMetric().diet) { <td>{{ r.dietAdherence !== null ? r.dietAdherence + ' %' : '—' }}</td> }
+                      @if (s.hasMetric().training) { <td>{{ r.trainingAdherence !== null ? r.trainingAdherence + ' %' : '—' }}</td> }
+                      <td>@if (r.hasFeedback) { <span class="pill success">Sí</span> } @else { <span class="pill brand">Pendiente</span> }</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
             </div>
           }
         }
-      }
 
-    }
-  </div>
-</section>
+        <!-- Seguimientos -->
+        @case ('seguimientos') {
+          @if (s.reports().length === 0) {
+            <div class="empty"><mat-icon>assignment_late</mat-icon><p>Este cliente aún no ha enviado seguimientos.</p></div>
+          } @else {
+            @for (r of s.reports(); track r.id) {
+              <article class="report" [class.current]="review()?.report?.id === r.id">
+                <div class="r-head">
+                  <span class="r-title">Nº {{ s.reportNumber().get(r.id) }} · {{ r.createdAt | date: "EEEE d 'de' MMMM yyyy" }}</span>
+                  @if (!r.coachFeedback) { <span class="pill brand"><span class="dot"></span>Sin feedback</span> }
+                  <button type="button" class="sbtn r-btn" [class.primary]="!r.coachFeedback" (click)="s.review(r)">
+                    {{ !r.coachFeedback ? 'Revisar' : 'Ver' }}
+                  </button>
+                </div>
+                <div class="r-metrics">
+                  <span>Peso <b>{{ r.weight }} kg</b>@if (s.wDeltas().get(r.id); as d) { <em [class.down]="d > 0" [class.up]="d < 0">{{ d > 0 ? '+' : '' }}{{ d }}</em> }</span>
+                  <span>Fotos <b>{{ r.photos.length }}</b></span>
+                  @if (r.waist != null) { <span>Cintura <b>{{ r.waist }} cm</b></span> }
+                  @if (r.bodyFat != null) { <span>% Grasa <b>{{ r.bodyFat }} %</b></span> }
+                  @if (r.energyLevel != null) { <span>Energía <b>{{ r.energyLevel }}/10</b></span> }
+                  @if (r.dietAdherence != null) { <span>Dieta <b>{{ r.dietAdherence }} %</b></span> }
+                  @if (r.trainingAdherence != null) { <span>Entreno <b>{{ r.trainingAdherence }} %</b></span> }
+                </div>
+                @if (r.measurements?.length) {
+                  <div class="r-measures" aria-label="Medidas corporales">
+                    @for (m of r.measurements!; track m.key) {
+                      <span>{{ m.label }} <strong>{{ m.value }}</strong> cm
+                        @if (s.mDeltas().get(r.id)?.[m.key]; as d) { <em [class.up]="d < 0" [class.down]="d > 0">{{ d > 0 ? '+' : '' }}{{ d }}</em> }
+                      </span>
+                    }
+                  </div>
+                }
+                @if (r.photos.length) {
+                  <div class="r-photos">
+                    @for (ph of r.photos; track ph.id; let i = $index) {
+                      <button type="button" class="thumb" (click)="s.openLightbox(r, i)" [attr.aria-label]="'Ampliar foto ' + (i + 1) + ' de ' + r.photos.length">
+                        <app-secure-img [src]="ph.contentUrl" imgClass="thumb-img" alt="" />
+                      </button>
+                    }
+                  </div>
+                }
+                @if (r.comments) { <p class="r-comment"><mat-icon aria-hidden="true">chat_bubble_outline</mat-icon> <em>{{ r.comments }}</em></p> }
+                @if (r.coachFeedback) { <p class="r-feedback"><mat-icon aria-hidden="true">rate_review</mat-icon> <span>{{ r.coachFeedback }}</span></p> }
+              </article>
+            }
+          }
+        }
+
+        <!-- Fotos -->
+        @case ('fotos') {
+          @if (s.photosLoading()) {
+            <div class="photo-grid">@for (i of [1, 2, 3, 4]; track i) { <div class="skeleton sk-photo"></div> }</div>
+          } @else if (s.photosError()) {
+            <div class="empty">
+              <mat-icon>cloud_off</mat-icon><p>No se pudieron cargar las fotos.</p>
+              <button type="button" class="sbtn" (click)="s.loadPhotos()">Reintentar</button>
+            </div>
+          } @else if (s.photos().length === 0) {
+            <div class="empty"><mat-icon>photo_library</mat-icon><p>El cliente aún no ha subido fotos de progreso.</p></div>
+          } @else {
+            @for (g of photoGroups(); track g.date) {
+              <div class="photo-group">
+                <h3 class="photo-date"><mat-icon aria-hidden="true">event</mat-icon> {{ g.date | date: "EEEE d 'de' MMMM yyyy" }}</h3>
+                <div class="photo-grid">
+                  @for (ph of g.photos; track ph.id) {
+                    <div class="photo-card">
+                      <button type="button" class="photo-thumb" (click)="s.viewingPhoto.set(ph)" [attr.aria-label]="'Ampliar foto ' + poseLabel[ph.pose]">
+                        <app-secure-img [src]="ph.contentUrl" imgClass="photo-img" [alt]="poseLabel[ph.pose]" />
+                        <span class="pose-chip">{{ poseLabel[ph.pose] }}</span>
+                      </button>
+                      <div class="photo-info">
+                        @if (ph.notes) { <div class="photo-notes">“{{ ph.notes }}”</div> }
+                        <textarea class="area" rows="2" placeholder="Comentario para el cliente..." maxlength="1000"
+                                  [ngModel]="commentDraft(ph.id)" (ngModelChange)="setCommentDraft(ph.id, $event)"
+                                  [attr.aria-label]="'Comentario para el cliente sobre la foto ' + poseLabel[ph.pose] + ' del ' + (g.date | date: 'd/M')"></textarea>
+                        @if (commentChanged(ph)) {
+                          <button type="button" class="sbtn primary" [disabled]="s.savingCommentId() === ph.id" (click)="saveComment(ph)">
+                            {{ s.savingCommentId() === ph.id ? 'Guardando...' : 'Guardar comentario' }}
+                          </button>
+                        }
+                      </div>
+                    </div>
+                  }
+                </div>
+              </div>
+            }
+          }
+        }
+
+      }
+    </div>
+  </section>
+}
 
 <!-- ── Modal: foto ampliada (galería) ── -->
 @if (s.viewingPhoto(); as vp) {

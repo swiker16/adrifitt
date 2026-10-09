@@ -7,6 +7,11 @@
 .pad { padding: 4px 0; }
 .skeleton.tall { height: 250px; }
 
+/* ─── Seguimiento | Analíticas ─────────────────────────────────────────── */
+.part-switch { display: flex; }
+.part-switch .segmented button { display: inline-flex; align-items: center; gap: 6px; }
+.part-switch mat-icon { font-size: 18px; width: 18px; height: 18px; }
+
 /* ─── Review ───────────────────────────────────────────────────────────── */
 .review { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 18px; align-items: stretch; }
 .rv { padding: 18px; display: flex; flex-direction: column; min-width: 0; }

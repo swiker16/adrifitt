@@ -57,14 +57,6 @@
         <mat-icon>group</mat-icon> <span>Clientes</span>
         @if (activeClients() !== null) { <span class="nav-count" [attr.aria-label]="activeClients() + ' clientes activos'">{{ activeClients() }}</span> }
       </a>
-      @if (inClients()) {
-        <div class="subnav">
-          <a routerLink="/trainer/clients" routerLinkActive="on" ariaCurrentWhenActive="page" (click)="closeMenu()">Todos</a>
-          <a routerLink="/trainer/reports" routerLinkActive="on" ariaCurrentWhenActive="page" (click)="closeMenu()">
-            Seguimientos @if (reportsPending() > 0) { <b>· {{ reportsPending() }}</b> }
-          </a>
-        </div>
-      }
 
       <a routerLink="/trainer/messages" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="closeMenu()">
         <mat-icon>chat_bubble</mat-icon> <span>Mensajes</span>

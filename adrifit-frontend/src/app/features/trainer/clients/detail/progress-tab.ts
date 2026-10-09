@@ -15,6 +15,7 @@ import { ClientDetailStore, ProgressView } from './client-detail.store';
 import { revealOnRequest } from './reveal';
 import { WeightSpark } from './weight-spark';
 import { ReportFeedback } from '../../../../shared/components/report-feedback';
+import { AnalysesTab } from './analyses-tab';
 import { MeasureRow, dayOf, initialPhotoFor, measureRows, num, orderedPhotos, shortDay, signed } from './client-file.utils';
 
 interface PhotoGroup {
@@ -32,7 +33,7 @@ const POSE_NAME: Record<PhotoPose, string> = { FRONT: 'Frente', SIDE: 'Perfil', 
  */
 @Component({
   selector: 'app-client-progress-tab',
-  imports: [DatePipe, DecimalPipe, RouterLink, FormsModule, MatIconModule, A11yModule, LineChart, SecureImg, WeightSpark, ReportFeedback],
+  imports: [DatePipe, DecimalPipe, RouterLink, FormsModule, MatIconModule, A11yModule, LineChart, SecureImg, WeightSpark, ReportFeedback, AnalysesTab],
   templateUrl: './progress-tab.html',
   styleUrl: './progress-tab.scss',
 })

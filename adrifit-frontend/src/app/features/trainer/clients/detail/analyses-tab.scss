@@ -6,10 +6,18 @@
 .grow { flex: 1; min-width: 0; }
 .sk { height: 360px; border-radius: var(--radius-md); }
 
-.an-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; align-items: start; }
-@container analyses (min-width: 900px) {
-  .an-layout { grid-template-columns: 300px minmax(0, 1fr); }
-  .an-list { position: sticky; top: 12px; }
+/* List · PDF · review, side by side; on narrower screens the list goes on top. */
+.an-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+@container analyses (min-width: 760px) {
+  .an-layout { grid-template-columns: minmax(0, 1fr) 300px; }
+  .an-list { grid-column: 1 / -1; }
+  .an-list ul { max-height: 190px; }
+  .review { position: sticky; top: 12px; }
+}
+@container analyses (min-width: 1180px) {
+  .an-layout { grid-template-columns: 250px minmax(0, 1fr) 310px; }
+  .an-list { grid-column: auto; position: sticky; top: 12px; }
+  .an-list ul { max-height: 70vh; }
 }
 
 /* List */
@@ -32,8 +40,7 @@
 }
 
 /* Viewer */
-.an-main { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
-.viewer { overflow: hidden; display: flex; flex-direction: column; }
+.viewer { overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
 .v-head { display: flex; align-items: center; gap: 8px; padding: 14px 16px; border-bottom: 1px solid var(--border);
   h2 { font-size: 1rem; overflow-wrap: anywhere; } }
 .v-body { height: min(78vh, 900px); min-height: 420px; background: var(--ink-100); display: flex; }

@@ -18,10 +18,9 @@ import { PlanTab } from './plan-tab';
 import { ProgressTab } from './progress-tab';
 import { PaymentsTab } from './payments-tab';
 import { NotesTab } from './notes-tab';
-import { AnalysesTab } from './analyses-tab';
 
 const TAB_LABEL: Record<DetailTab, string> = {
-  resumen: 'Resumen', plan: 'Plan', progreso: 'Progreso', analiticas: 'Analíticas', pagos: 'Pagos', notas: 'Notas',
+  resumen: 'Resumen', plan: 'Plan', progreso: 'Progreso', pagos: 'Pagos', notas: 'Notas',
 };
 
 /**
@@ -31,7 +30,7 @@ const TAB_LABEL: Record<DetailTab, string> = {
  */
 @Component({
   selector: 'app-client-detail',
-  imports: [DatePipe, RouterLink, FormsModule, MatIconModule, A11yModule, SecureImg, LibraryMenu, SummaryTab, PlanTab, ProgressTab, PaymentsTab, NotesTab, AnalysesTab],
+  imports: [DatePipe, RouterLink, FormsModule, MatIconModule, A11yModule, SecureImg, LibraryMenu, SummaryTab, PlanTab, ProgressTab, PaymentsTab, NotesTab],
   providers: [ClientDetailStore],
   templateUrl: './client-detail.html',
   styleUrl: './client-detail.scss',

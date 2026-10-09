@@ -35,8 +35,10 @@ import { avatarTone, fullName, initials, riskReason, Tone } from '../../dashboar
 import { Adherence, adherence, ageOn, ascending, dayOf } from './client-file.utils';
 
 /** The 5 tabs of the file (mockup 06). */
-export type DetailTab = 'resumen' | 'plan' | 'progreso' | 'analiticas' | 'pagos' | 'notas';
-export const TABS: DetailTab[] = ['resumen', 'plan', 'progreso', 'analiticas', 'pagos', 'notas'];
+export type DetailTab = 'resumen' | 'plan' | 'progreso' | 'pagos' | 'notas';
+/** The two parts of "Progreso": the check-ins (review and history) and the blood tests. */
+export type ProgressSection = 'seguimiento' | 'analiticas';
+export const TABS: DetailTab[] = ['resumen', 'plan', 'progreso', 'pagos', 'notas'];
 
 /** Views under the check-in review of "Progreso". */
 export type ProgressView = 'evolucion' | 'seguimientos' | 'fotos';
@@ -50,7 +52,7 @@ export type DetailSection = 'rutina' | 'dieta' | 'entrenos' | 'revision' | 'prog
  * ?tab= of the links: the 5 tabs and the 12 of before (links from "Hoy", other pages and bookmarks),
  * each to its tab and the part of it where that content is now.
  */
-const LINKS: Record<string, { tab: DetailTab; section?: DetailSection; progress?: ProgressView; training?: TrainingView }> = {
+const LINKS: Record<string, { tab: DetailTab; section?: DetailSection; progress?: ProgressView; training?: TrainingView; part?: ProgressSection }> = {
   resumen: { tab: 'resumen' },
   plan: { tab: 'plan' },
   rutinas: { tab: 'plan', section: 'rutina' },
@@ -60,7 +62,7 @@ const LINKS: Record<string, { tab: DetailTab; section?: DetailSection; progress?
   reportes: { tab: 'progreso', section: 'progreso-mas', progress: 'seguimientos' },
   seguimientos: { tab: 'progreso', section: 'progreso-mas', progress: 'seguimientos' },
   fotos: { tab: 'progreso', section: 'progreso-mas', progress: 'fotos' },
-  analiticas: { tab: 'analiticas' },
+  analiticas: { tab: 'progreso', part: 'analiticas' },
   pagos: { tab: 'pagos', section: 'pagos' },
   suscripciones: { tab: 'pagos', section: 'suscripcion' },
   notas: { tab: 'notas' },
@@ -125,6 +127,7 @@ export class ClientDetailStore {
   /** Part of the tab to scroll to once it is shown (then back to null). */
   readonly focusSection = signal<DetailSection | null>(null);
   readonly progressView = signal<ProgressView>('evolucion');
+  readonly progressSection = signal<ProgressSection>('seguimiento');
   readonly trainingView = signal<TrainingView>('cargas');
 
   // ── From the trainer's panel: the next check-in to review and the client's risk ──
@@ -380,6 +383,7 @@ export class ClientDetailStore {
     const link = LINKS[(tab ?? '').toLowerCase()];
     if (link) {
       this.activeTab.set(link.tab);
+      if (link.tab === 'progreso') this.progressSection.set(link.part ?? 'seguimiento');
       if (link.progress) this.progressView.set(link.progress);
       if (link.training) this.trainingView.set(link.training);
       this.focusSection.set(link.section ?? null);
@@ -583,6 +587,8 @@ export class ClientDetailStore {
   }
 
   go(tab: DetailTab, section: DetailSection | null = null): void {
+    // A part of the check-ins (review, history): "Seguimiento" of Progreso.
+    if (tab === 'progreso' && section) this.progressSection.set('seguimiento');
     this.activeTab.set(tab);
     this.focusSection.set(section);
   }
