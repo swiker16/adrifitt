@@ -81,3 +81,39 @@ export interface StreamPresence {
   online: boolean;
   lastSeenAt: string | null;
 }
+
+// ── Side panel of the trainer's chat (GET /api/messages/clients/{id}/context) ──
+
+export interface ChatContextReport {
+  id: number;
+  createdAt: string;
+  weight: number | null;
+  /** Against the check-in before (null when it is the first). */
+  weightChange: number | null;
+  comments: string | null;
+  status: 'PENDING' | 'REVIEWED';
+}
+
+export interface ChatContext {
+  clientId: number;
+  planName: string | null;
+  /** Amount of each billing period. */
+  price: number | null;
+  billingPeriod: 'MONTHLY' | 'QUARTERLY' | 'SEMIANNUAL' | 'ANNUAL' | null;
+  subscriptionStatus: 'ACTIVE' | 'PAUSED' | 'CANCELLED' | null;
+  lastWorkoutOn: string | null;
+  lastWorkoutName: string | null;
+  /** % of weeks with a check-in over the last 8 (null: no week to count yet). */
+  adherencePercent: number | null;
+  adherenceWeeks: number;
+  reportedWeeks: number;
+  nextReviewDate: string | null;
+  reviewState: 'OVERDUE' | 'DUE_SOON' | 'UPCOMING' | null;
+  lastReport: ChatContextReport | null;
+  workoutId: number | null;
+  workoutName: string | null;
+  dietId: number | null;
+  dietName: string | null;
+  /** The trainer's private note about the client. */
+  notes: string | null;
+}

@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { map, Observable } from 'rxjs';
 import {
+  ChatContext,
   ChatMessage,
   Conversation,
   ConversationSummary,
@@ -49,6 +50,11 @@ export class MessageService {
 
   markClientRead(clientId: number): Observable<void> {
     return this.http.post<void>(`${this.base}/clients/${clientId}/read`, {});
+  }
+
+  /** Side panel of the chat: plan, last workout, adherence, next review, latest check-in, note. */
+  context(clientId: number): Observable<ChatContext> {
+    return this.http.get<ChatContext>(`${this.base}/clients/${clientId}/context`);
   }
 
   trainerUnreadCount(): Observable<number> {
