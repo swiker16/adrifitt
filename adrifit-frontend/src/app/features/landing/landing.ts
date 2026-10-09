@@ -1,4 +1,4 @@
-import { Component, inject, signal, computed, OnInit } from '@angular/core';
+import { Component, HostListener, inject, signal, computed, OnInit } from '@angular/core';
 import { ThemeToggle } from '../../shared/components/theme-toggle';
 import { RouterLink } from '@angular/router';
 import { DecimalPipe } from '@angular/common';
@@ -51,6 +51,23 @@ export class Landing implements OnInit {
 
   toggleMenu(): void {
     this.menuOpen.update((v) => !v);
+  }
+
+  /**
+   * In-page links ("Ver planes", the menu): the page scrolls inside the app's own container, where the
+   * browser's jump to "#planes" does nothing, so the section is scrolled into view by hand.
+   */
+  @HostListener('click', ['$event'])
+  onAnchor(event: MouseEvent): void {
+    const link = (event.target as HTMLElement | null)?.closest('a[href^="#"]');
+    if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    const id = link.getAttribute('href')!.slice(1);
+    const target = id ? document.getElementById(id) : null;
+    if (!target) return;
+    event.preventDefault();
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+    history.replaceState(history.state, '', '#' + id);
   }
 
   closeMenu(): void {
@@ -184,6 +201,9 @@ export class Landing implements OnInit {
   readonly featurePreview = 3;
 
   ngOnInit(): void {
+    // Opened with a section in the address (e.g. a shared /#planes link): go there once it is drawn.
+    const hash = location.hash.slice(1);
+    if (hash) setTimeout(() => document.getElementById(hash)?.scrollIntoView({ block: 'start' }), 400);
     this.planService.findAll(true).subscribe({
       next: (plans) => {
         this.apiPlans.set(plans);
