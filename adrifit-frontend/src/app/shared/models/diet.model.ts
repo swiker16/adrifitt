@@ -59,6 +59,11 @@ export interface DietDay {
   totalCarbs?: number;
   totalFat?: number;
   mealCount?: number;
+  /** Target of the day (optional): kcal and grams of protein, carbs and fat. */
+  targetKcal?: number | null;
+  targetProteinG?: number | null;
+  targetCarbsG?: number | null;
+  targetFatG?: number | null;
 }
 
 export interface Diet {
@@ -121,6 +126,11 @@ export interface CreateDietDayRequest {
   dayNumber?: number;
   notes?: string;
   orderIndex?: number;
+  /** Target of the day (optional; whole kcal and grams). */
+  targetKcal?: number;
+  targetProteinG?: number;
+  targetCarbsG?: number;
+  targetFatG?: number;
   meals?: CreateDietMealRequest[];
 }
 

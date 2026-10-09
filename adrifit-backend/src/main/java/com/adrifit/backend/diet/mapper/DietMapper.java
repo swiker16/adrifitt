@@ -112,7 +112,11 @@ public class DietMapper {
                 totalProt,
                 totalCarbs,
                 totalFat,
-                meals.size()
+                meals.size(),
+                day.getTargetKcal(),
+                day.getTargetProteinG(),
+                day.getTargetCarbsG(),
+                day.getTargetFatG()
         );
     }
 

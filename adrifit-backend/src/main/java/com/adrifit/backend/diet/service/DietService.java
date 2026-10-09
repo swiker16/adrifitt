@@ -142,6 +142,10 @@ public class DietService {
                     .name(srcDay.getName())
                     .dayNumber(srcDay.getDayNumber())
                     .notes(srcDay.getNotes())
+                    .targetKcal(srcDay.getTargetKcal())
+                    .targetProteinG(srcDay.getTargetProteinG())
+                    .targetCarbsG(srcDay.getTargetCarbsG())
+                    .targetFatG(srcDay.getTargetFatG())
                     .orderIndex(srcDay.getOrderIndex())
                     .build();
             for (DietMeal srcMeal : srcDay.getMeals()) {
@@ -345,6 +349,10 @@ public class DietService {
                     .name(dr.name())
                     .dayNumber(dr.dayNumber())
                     .notes(dr.notes())
+                    .targetKcal(dr.targetKcal())
+                    .targetProteinG(dr.targetProteinG())
+                    .targetCarbsG(dr.targetCarbsG())
+                    .targetFatG(dr.targetFatG())
                     .orderIndex(dr.orderIndex() != null ? dr.orderIndex() : di)
                     .build();
             applyMeals(day, dr.meals());
