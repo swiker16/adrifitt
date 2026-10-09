@@ -28,6 +28,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -89,9 +90,9 @@ public class WorkoutLogService {
         repository.findFirstByClientIdAndDayNumberOrderByPerformedOnDescIdDesc(clientId, dayNumber).ifPresent(last -> {
             for (WorkoutLogSet s : last.getSets()) {
                 previous.computeIfAbsent(key(s.getExerciseId(), s.getExerciseName()), k -> new ArrayList<>())
-                        .add(new SetValue(s.getSetNumber(), s.getWeightKg(), s.getReps(), s.getRir()));
+                        .add(setValue(s));
                 previous.computeIfAbsent(nameKey(s.getExerciseName()), k -> new ArrayList<>())
-                        .add(new SetValue(s.getSetNumber(), s.getWeightKg(), s.getReps(), s.getRir()));
+                        .add(setValue(s));
             }
         });
 
@@ -238,6 +239,7 @@ public class WorkoutLogService {
             order.put(dayExercises.get(i).getId(), i);
         }
         Set<String> seen = new HashSet<>();
+        Map<Long, List<SetSlots.Slot>> slots = new HashMap<>();
         for (LogSetRequest s : sets) {
             WorkoutExercise exercise = byId.get(s.exerciseId());
             if (exercise == null) {
@@ -249,6 +251,8 @@ public class WorkoutLogService {
             if (!seen.add(s.exerciseId() + ":" + s.setNumber())) {
                 throw new BusinessException("Serie duplicada en " + exercise.getExerciseName());
             }
+            SetSlots.Slot slot = slots.computeIfAbsent(exercise.getId(),
+                    id -> SetSlots.of(workoutMapper.blocks(exercise), exercise.getSets())).get(s.setNumber() - 1);
             log.getSets().add(WorkoutLogSet.builder()
                     .log(log)
                     .exerciseId(exercise.getId())
@@ -258,6 +262,8 @@ public class WorkoutLogService {
                     .weightKg(s.weightKg())
                     .reps(s.reps())
                     .rir(s.rir())
+                    .blockType(slot != null ? slot.type() : null)
+                    .blockIndex(slot != null ? slot.index() : null)
                     .build());
         }
     }
@@ -305,6 +311,10 @@ public class WorkoutLogService {
         return log;
     }
 
+    private static SetValue setValue(WorkoutLogSet s) {
+        return new SetValue(s.getSetNumber(), s.getWeightKg(), s.getReps(), s.getRir(), s.getBlockType(), s.getBlockIndex());
+    }
+
     private static String key(Long exerciseId, String name) {
         return exerciseId != null ? "id:" + exerciseId : nameKey(name);
     }
@@ -323,7 +333,7 @@ public class WorkoutLogService {
         for (WorkoutLogSet s : log.getSets()) {
             exercises.computeIfAbsent(s.getExerciseOrder() + "|" + s.getExerciseName(),
                             k -> new LoggedExercise(s.getExerciseId(), s.getExerciseName(), new ArrayList<>()))
-                    .sets().add(new SetValue(s.getSetNumber(), s.getWeightKg(), s.getReps(), s.getRir()));
+                    .sets().add(setValue(s));
             if (s.getReps() != null) {
                 volume = volume.add(s.getWeightKg().multiply(BigDecimal.valueOf(s.getReps())));
             }

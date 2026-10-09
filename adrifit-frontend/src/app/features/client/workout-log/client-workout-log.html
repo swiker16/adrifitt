@@ -1,19 +1,57 @@
-<div class="topbar">
-  <div>
-    <div class="page-title">Registrar entreno</div>
-    <div class="subtitle">Apunta el peso y el RIR de cada serie</div>
-  </div>
-  <div class="topbar-actions">
-    <div class="segmented">
-      <button type="button" [class.active]="tab() === 'log'" (click)="tab.set('log')">
-        {{ editingId() ? 'Editando' : 'Registrar' }}
-      </button>
-      <button type="button" [class.active]="tab() === 'history'" (click)="tab.set('history')">
-        Historial ({{ history().length }})
-      </button>
+@if (inSession()) {
+  <!-- ── Cabecera de la sesión: día, fecha (abre el selector), ejercicio N de M, cronómetro y guardar ── -->
+  <header class="lg-head">
+    <button type="button" class="lg-back" (click)="leave()"
+      [attr.aria-label]="editingId() ? 'Cancelar la edición' : 'Volver a los días'">
+      <mat-icon aria-hidden="true">arrow_back_ios_new</mat-icon>
+    </button>
+    <div class="lg-titles">
+      <div class="lg-ov">
+        <button type="button" class="ov-btn" (click)="openDatePicker()"
+          [attr.aria-label]="'Día ' + selectedDay() + (template() ? ', ' + template()!.dayName : '') + ', ' + dateLabel() + '. Cambiar la fecha'">
+          <span class="ov-day">Día {{ selectedDay() }}@if (template()) { · {{ template()!.dayName }}}</span>
+          <span class="ov-date">· {{ dateLabel() }}</span>
+          <mat-icon class="ov-ico" aria-hidden="true">edit_calendar</mat-icon>
+        </button>
+        <!-- Native date field under the date: a tap opens the phone's picker; showPicker() on computers. -->
+        <input #dateProxy class="ov-proxy" type="date" tabindex="-1" aria-hidden="true"
+          [value]="performedOn()" [max]="today" (change)="onDate($event)" />
+      </div>
+      <h1 class="lg-title">
+        @if (loadingTemplate()) { Cargando… }
+        @else if (exercises().length) { Ejercicio {{ current() + 1 }} de {{ exercises().length }} }
+        @else { {{ template()?.workoutName || 'Registrar entreno' }} }
+      </h1>
+    </div>
+    @if (showClock()) {
+      <span class="lg-clock" role="timer" [attr.aria-label]="'Tiempo de la sesión: ' + elapsed()">
+        <mat-icon aria-hidden="true">schedule</mat-icon><span aria-hidden="true">{{ elapsed() }}</span>
+      </span>
+    }
+    <button type="button" class="lg-save" (click)="save()" [disabled]="saving() || loadingTemplate()"
+      [attr.aria-label]="saving() ? 'Guardando el entreno' : editingId() ? 'Guardar los cambios' : 'Guardar el entreno'"
+      [title]="editingId() ? 'Guardar cambios' : 'Guardar entreno'">
+      <mat-icon aria-hidden="true">{{ saving() ? 'hourglass_empty' : 'save' }}</mat-icon>
+    </button>
+  </header>
+} @else {
+  <div class="topbar">
+    <div>
+      <div class="page-title">Registrar entreno</div>
+      <div class="subtitle">Apunta el peso y el RIR de cada serie</div>
+    </div>
+    <div class="topbar-actions">
+      <div class="segmented">
+        <button type="button" [class.active]="tab() === 'log'" (click)="tab.set('log')">
+          {{ editingId() ? 'Editando' : selectedDay() !== null ? 'En curso' : 'Registrar' }}
+        </button>
+        <button type="button" [class.active]="tab() === 'history'" (click)="tab.set('history')">
+          Historial ({{ history().length }})
+        </button>
+      </div>
     </div>
   </div>
-</div>
+}
 
 <div class="content">
   @if (tab() === 'log') {
@@ -57,72 +95,108 @@
       </div>
       <p class="hint-link"><a routerLink="/client/workout"><mat-icon>list_alt</mat-icon> Ver mi rutina completa</a></p>
     } @else {
-      <!-- ── Paso 2: series ── -->
-      @if (restoredAt() !== null) {
-        <div class="alert info draft-alert" role="status">
-          <mat-icon>restore</mat-icon>
-          <span>Hemos recuperado tu entreno sin guardar ({{ restoredText() }}). Sigue donde lo dejaste y pulsa «Guardar entreno» al terminar.</span>
-          <button type="button" class="btn btn-outline btn-sm" (click)="discardDraft()">Descartar</button>
-        </div>
-      }
-      <div class="log-head panel">
-        <div class="log-head-main">
-          @if (!editingId()) {
-            <button type="button" class="btn btn-outline btn-sm back-btn" (click)="backToDays()">
-              <mat-icon>arrow_back</mat-icon> Días
-            </button>
-          }
-          <div>
-            <div class="log-title">
-              <span class="day-badge">Día {{ selectedDay() }}</span>
-              {{ template()?.dayName }}
+      <!-- ── Paso 2: un ejercicio cada vez ── -->
+      <div class="lg" [class.last]="isLast()" [class.resting]="!!rest()" (focusin)="onFocusIn($event)" (focusout)="typing.set(false)">
+        <div class="lg-main">
+          @if (dateOpen() || dateError()) {
+            <div class="panel date-panel">
+              <div class="field">
+                <label for="performedOn2">Fecha del entreno</label>
+                <input id="performedOn2" type="date" [value]="performedOn()" [max]="today" (change)="onDate($event)" />
+                @if (dateError()) { <small class="err">{{ dateError() }}</small> }
+              </div>
+              @if (!dateError()) {
+                <button type="button" class="btn btn-light btn-sm" (click)="dateOpen.set(false)">Listo</button>
+              }
             </div>
-            @if (template()) { <div class="log-sub">{{ template()!.workoutName }}</div> }
-          </div>
-        </div>
-        <div class="field date-inline">
-          <label for="performedOn2">Fecha</label>
-          <input id="performedOn2" type="date" [value]="performedOn()" [max]="today" (change)="onDate($event)" />
-          @if (dateError()) { <small class="err">{{ dateError() }}</small> }
-        </div>
-      </div>
+          }
 
-      @if (editingId()) {
-        <div class="alert info mb">
-          <mat-icon>edit</mat-icon>
-          <span>
-            Estás editando un entreno ya registrado. El día no se puede cambiar.
-            @if (editingDropped() > 0) {
-              <br /><strong>{{ editingDropped() }} series</strong> de ejercicios que ya no están en tu rutina se eliminarán al guardar.
-            }
-          </span>
-        </div>
-      }
+          @if (restoredAt() !== null) {
+            <div class="alert info draft-alert" role="status">
+              <mat-icon>restore</mat-icon>
+              <span>Hemos recuperado tu entreno sin guardar ({{ restoredText() }}). Sigue donde lo dejaste y guárdalo al terminar.</span>
+              <button type="button" class="btn btn-outline btn-sm" (click)="discardDraft()">Descartar</button>
+            </div>
+          }
 
-      @if (loadingTemplate()) {
-        <div class="sk-list" aria-busy="true" aria-label="Cargando ejercicios"><div class="skeleton tall"></div><div class="skeleton tall"></div></div>
-      } @else if (templateError()) {
-        <div class="alert error mb"><mat-icon>error</mat-icon><span>{{ templateError() }}</span></div>
-        <button type="button" class="btn btn-outline" (click)="selectDay(selectedDay()!)">Reintentar</button>
-      } @else if (exercises().length === 0) {
-        <div class="panel"><div class="empty"><mat-icon>info</mat-icon><p>Este día no tiene ejercicios.</p></div></div>
-      } @else {
-        @for (e of exercises(); track e.ex.exerciseId; let ei = $index) {
-          <div class="panel ex-card">
-            <div class="ex-head">
-              <div class="ex-num">{{ ei + 1 }}</div>
-              <div class="ex-info">
-                <div class="ex-title">
-                  <span class="ex-name">{{ e.ex.exerciseName }}</span>
-                  @if (e.ex.muscleGroup) { <span class="muscle-chip">{{ e.ex.muscleGroup }}</span> }
+          @if (editingId()) {
+            <div class="alert info">
+              <mat-icon>edit</mat-icon>
+              <span>
+                Estás editando un entreno ya registrado. El día no se puede cambiar.
+                @if (editingDropped() > 0) {
+                  <br /><strong>{{ editingDropped() }} series</strong> de ejercicios que ya no están en tu rutina se eliminarán al guardar.
+                }
+              </span>
+            </div>
+          }
+
+          @if (saveError()) {
+            <div class="alert error" role="alert">
+              <mat-icon>error</mat-icon>
+              <div>
+                <div>{{ saveError() }}</div>
+                @if (conflictLog()) {
+                  <button type="button" class="btn btn-sm btn-outline conflict-btn" (click)="openConflict()">
+                    <mat-icon>edit</mat-icon> Abrir el registro existente para editarlo
+                  </button>
+                }
+              </div>
+            </div>
+          }
+
+          @if (loadingTemplate()) {
+            <div class="sk-list" aria-busy="true" aria-label="Cargando ejercicios"><div class="skeleton tall"></div><div class="skeleton"></div></div>
+          } @else if (templateError()) {
+            <div class="alert error"><mat-icon>error</mat-icon><span>{{ templateError() }}</span></div>
+            <button type="button" class="btn btn-outline" (click)="selectDay(selectedDay()!)">Reintentar</button>
+          } @else if (exercises().length === 0) {
+            <div class="panel"><div class="empty"><mat-icon>info</mat-icon><p>Este día no tiene ejercicios.</p></div></div>
+          } @else {
+            @let ei = current();
+            @let e = currentExercise()!;
+            @let cur = currentRow(e);
+            @for (k of [e.ex.exerciseId]; track k) {
+              <section class="xc" aria-labelledby="ex-title" (touchstart)="onTouchStart($event)" (touchend)="onTouchEnd($event)">
+                <div class="xh">
+                  <div class="xth" aria-hidden="true"><mat-icon>{{ icon(e) }}</mat-icon></div>
+                  <div class="xh-txt">
+                    <h2 class="xn" id="ex-title" tabindex="-1">{{ e.ex.exerciseName }}</h2>
+                    <div class="xmeta">
+                      @if (e.ex.muscleGroup) { <span class="mus"><mat-icon aria-hidden="true">accessibility_new</mat-icon>{{ e.ex.muscleGroup }}</span> }
+                      <span class="xsets">{{ setsText(e.ex.sets) }}</span>
+                    </div>
+                  </div>
+                  @if (e.ex.previous.length > 0) {
+                    <button type="button" class="cpy" (click)="copyPrevious(ei)" aria-label="Copiar la última sesión en todas las series" title="Copiar última sesión">
+                      <mat-icon aria-hidden="true">content_copy</mat-icon>
+                    </button>
+                  }
                 </div>
-                @if (e.workBlocks.length || e.warmUps.length) {
-                  @for (w of e.warmUps; track $index) {
-                    <div class="warm-line blk blk-warmup"><mat-icon aria-hidden="true">local_fire_department</mat-icon><span>{{ w }}</span></div>
-                  }
-                  @if (e.workBlocks.length) {
-                    <app-exercise-blocks [blocks]="e.workBlocks" compact [label]="'Series de ' + e.ex.exerciseName" />
-                  }
+
+                <div class="pg">
+                  <div class="pg-bar" role="progressbar" aria-label="Series hechas del día" aria-valuemin="0"
+                    [attr.aria-valuemax]="totalRows()" [attr.aria-valuenow]="doneRows()">
+                    <i [style.width.%]="totalRows() ? (doneRows() / totalRows()) * 100 : 0"></i>
+                  </div>
+                  <span>{{ doneRows() }}/{{ totalRows() }} series del día</span>
+                </div>
+
+                @if (e.lines.length) {
+                  <ul class="bl" [attr.aria-label]="'Bloques de ' + e.ex.exerciseName">
+                    @for (l of e.lines; track $index) {
+                      <li class="br" [class]="l.cls">
+                        <span class="bn" aria-hidden="true">
+                          @if (l.warmUp) { <mat-icon>local_fire_department</mat-icon> } @else { {{ l.code }} }
+                        </span>
+                        <span class="bt">
+                          <b>{{ l.label }}</b> {{ l.details }}
+                          @if (l.note) { <small class="bnote">{{ l.note }}</small> }
+                        </span>
+                        @if (l.warmUp) { <span class="bw">no se registra</span> }
+                      </li>
+                    }
+                  </ul>
                 } @else {
                   <div class="ex-target">
                     <span class="chip"><mat-icon>repeat</mat-icon>{{ targetText(e.ex) }}</span>
@@ -130,118 +204,174 @@
                     @if (e.ex.restSeconds) { <span class="chip"><mat-icon>timer</mat-icon>{{ restText(e.ex.restSeconds) }}</span> }
                   </div>
                 }
-                @if (e.ex.notes) { <div class="ex-notes"><mat-icon>sticky_note_2</mat-icon><span>{{ e.ex.notes }}</span></div> }
-              </div>
-              @if (e.ex.previous.length > 0) {
-                <button type="button" class="btn btn-light btn-sm copy-btn" (click)="copyPrevious(ei)" title="Copiar última sesión">
-                  <mat-icon>content_copy</mat-icon><span class="copy-label">Copiar última sesión</span>
-                </button>
-              }
-            </div>
+                @if (e.ex.notes) { <div class="ex-notes"><mat-icon aria-hidden="true">sticky_note_2</mat-icon><span>{{ e.ex.notes }}</span></div> }
 
-            <div class="sets">
-              <div class="set-row set-header">
-                <span></span><span>Peso kg</span><span>Reps</span><span>RIR</span><span class="c">Hecha</span>
-              </div>
-              @for (r of e.rows; track r.setNumber; let ri = $index) {
-                @let err = errors()[ei][ri];
-                @let prev = previousFor(e.ex, r.setNumber);
-                @let slot = e.slots[ri];
-                <div class="set-row" [class.done]="r.done">
-                  <span class="set-label" [class]="slot.cls" [attr.title]="slot.name"><small>{{ slot.code }}</small>{{ slot.index }}</span>
-                  <input
-                    class="in"
-                    [class.invalid]="!!err.weight"
-                    type="text"
-                    inputmode="decimal"
-                    pattern="[0-9]*[.,]?[0-9]*"
-                    step="0.5"
-                    enterkeyhint="next"
-                    autocomplete="off"
-                    [attr.aria-label]="'Peso, ' + slot.name"
-                    [placeholder]="prev ? prev.weightKg : 'kg'"
-                    [value]="r.weight"
-                    (input)="onInput(ei, ri, 'weight', $event)"
-                  />
-                  <input
-                    class="in"
-                    [class.invalid]="!!err.reps"
-                    type="text"
-                    inputmode="numeric"
-                    pattern="[0-9]*"
-                    enterkeyhint="next"
-                    autocomplete="off"
-                    [attr.aria-label]="'Repeticiones, ' + slot.name"
-                    [placeholder]="prev?.reps ?? slot.reps ?? e.ex.targetReps ?? 'reps'"
-                    [value]="r.reps"
-                    (input)="onInput(ei, ri, 'reps', $event)"
-                  />
-                  <select
-                    class="in"
-                    [class.invalid]="!!err.rir"
-                    [attr.aria-label]="'RIR, ' + slot.name"
-                    (change)="onRir(ei, ri, $event)"
-                  >
-                    <option value="" [selected]="r.rir === ''">{{ prev ? prev.rir : '—' }}</option>
-                    @for (o of rirOptions; track o) {
-                      <option [value]="o" [selected]="r.rir === '' + o">{{ o }}</option>
+                <div class="tbl" role="group" [attr.aria-label]="'Series de ' + e.ex.exerciseName">
+                  <div class="rw h" aria-hidden="true"><span>Serie</span><span>Última vez</span><span>kg</span><span>Reps</span><span>RIR</span><span></span></div>
+                  @for (r of e.rows; track r.setNumber; let ri = $index) {
+                    @let err = errors()[ei][ri];
+                    @let prev = previousFor(e.ex, r.setNumber);
+                    @let slot = e.slots[ri];
+                    @let record = isRecord(e, r);
+                    @let hasErr = !!(err.weight || err.reps || err.rir);
+                    <div class="rw" [class]="slot.cls" [class.done]="r.done" [class.cur]="ri === cur" [class.bad]="hasErr">
+                      <span class="code" [attr.title]="slot.name"><small>{{ slot.code }}</small>{{ slot.index }}</span>
+                      <span class="pv">
+                        @if (prev) {
+                          <b>{{ fmt(prev.weightKg) }}{{ prev.reps != null ? ' × ' + prev.reps : ' kg' }}</b>
+                        } @else {
+                          <b class="none">–</b>
+                        }
+                        @if (record) {
+                          <span class="rec"><mat-icon aria-hidden="true">emoji_events</mat-icon>Récord</span>
+                        } @else if (prev) {
+                          <span class="pv-rir">RIR {{ prev.rir }}</span>
+                        }
+                        <span class="sr-only">{{ prev ? 'Última vez: ' + fmt(prev.weightKg) + ' kg' + (prev.reps != null ? ' por ' + prev.reps : '') + ', RIR ' + prev.rir : 'Sin datos de la última vez' }}</span>
+                      </span>
+                      <input
+                        class="in"
+                        [id]="'w-' + ei + '-' + ri"
+                        [class.invalid]="!!err.weight"
+                        type="text"
+                        inputmode="decimal"
+                        pattern="[0-9]*[.,]?[0-9]*"
+                        enterkeyhint="next"
+                        autocomplete="off"
+                        [attr.aria-label]="'Peso en kg, ' + slot.name"
+                        [attr.aria-invalid]="!!err.weight || null"
+                        [attr.aria-describedby]="hasErr ? 'err-' + ei + '-' + ri : null"
+                        [placeholder]="weightHint(e, ri)"
+                        [value]="r.weight"
+                        (input)="onInput(ei, ri, 'weight', $event)"
+                      />
+                      <input
+                        class="in"
+                        [class.invalid]="!!err.reps"
+                        type="text"
+                        inputmode="numeric"
+                        pattern="[0-9]*"
+                        enterkeyhint="next"
+                        autocomplete="off"
+                        [attr.aria-label]="'Repeticiones, ' + slot.name"
+                        [attr.aria-invalid]="!!err.reps || null"
+                        [attr.aria-describedby]="hasErr ? 'err-' + ei + '-' + ri : null"
+                        [placeholder]="repsHint(e, ri)"
+                        [value]="r.reps"
+                        (input)="onInput(ei, ri, 'reps', $event)"
+                      />
+                      <select
+                        class="in"
+                        [class.invalid]="!!err.rir"
+                        [class.ph]="r.rir === ''"
+                        [attr.aria-label]="'RIR, ' + slot.name"
+                        [attr.aria-invalid]="!!err.rir || null"
+                        [attr.aria-describedby]="hasErr ? 'err-' + ei + '-' + ri : null"
+                        (change)="onRir(ei, ri, $event)"
+                      >
+                        <option value="" [selected]="r.rir === ''">{{ rirHint(e, ri) }}</option>
+                        @for (o of rirOptions; track o) {
+                          <option [value]="o" [selected]="r.rir === '' + o">{{ o }}</option>
+                        }
+                      </select>
+                      <button type="button" class="ck" [attr.aria-pressed]="r.done"
+                        [attr.aria-label]="(r.done ? 'Hecha: ' : 'Marcar como hecha: ') + slot.name"
+                        (click)="toggleDone(ei, ri)">
+                        <mat-icon aria-hidden="true">check</mat-icon>
+                      </button>
+                    </div>
+                    @if (hasErr) {
+                      <div class="rw-err" [id]="'err-' + ei + '-' + ri">
+                        @if (err.weight) { <span class="err">{{ err.weight }}</span> }
+                        @if (err.reps) { <span class="err">{{ err.reps }}</span> }
+                        @if (err.rir) { <span class="err">{{ err.rir }}</span> }
+                      </div>
                     }
-                  </select>
-                  <label class="done-toggle" [attr.aria-label]="slot.name + ' hecha'">
-                    <input type="checkbox" [checked]="r.done" (change)="toggleDone(ei, ri, $event)" />
-                    <span class="check"><mat-icon>check</mat-icon></span>
-                  </label>
+                  }
                 </div>
-                @if (prev || err.weight || err.reps || err.rir) {
-                  <div class="set-sub">
-                    @if (prev) { <span class="prev"><mat-icon>history</mat-icon>Última vez: {{ previousText(prev) }}</span> }
-                    @if (err.weight) { <span class="err">{{ err.weight }}</span> }
-                    @if (err.reps) { <span class="err">{{ err.reps }}</span> }
-                    @if (err.rir) { <span class="err">{{ err.rir }}</span> }
-                  </div>
+              </section>
+            }
+
+            <!-- Siguiente / anterior -->
+            @let nx = nextExercise();
+            @let pv = prevExercise();
+            <nav class="ex-nav" aria-label="Ejercicios del día">
+              @if (nx) {
+                @if (pv) {
+                  <button type="button" class="prev-btn" (click)="goTo(ei - 1)" [attr.aria-label]="'Anterior: ' + pv.ex.exerciseName">
+                    <mat-icon aria-hidden="true">chevron_left</mat-icon>
+                  </button>
                 }
-              }
-            </div>
-          </div>
-        }
-
-        <div class="panel notes-panel">
-          <div class="field">
-            <label for="notes">Notas de la sesión</label>
-            <textarea id="notes" rows="3" maxlength="1000" placeholder="¿Cómo te has sentido? Molestias, sensaciones..." [value]="notes()" (input)="onNotes($event)"></textarea>
-          </div>
-        </div>
-
-        @if (saveError()) {
-          <div class="alert error mb">
-            <mat-icon>error</mat-icon>
-            <div>
-              <div>{{ saveError() }}</div>
-              @if (conflictLog()) {
-                <button type="button" class="btn btn-sm btn-outline conflict-btn" (click)="openConflict()">
-                  <mat-icon>edit</mat-icon> Abrir el registro existente para editarlo
+                <button type="button" class="nxt" (click)="goTo(ei + 1)">
+                  <span class="xth sm" aria-hidden="true"><mat-icon>{{ icon(nx) }}</mat-icon></span>
+                  <span class="nxt-txt">
+                    <span class="nxt-name">Siguiente: {{ nx.ex.exerciseName }}</span>
+                    @if (nx.chips.length) {
+                      <span class="mini">@for (c of nx.chips; track $index) { <i [class]="c.cls">{{ c.text }}</i> }</span>
+                    }
+                  </span>
+                  <mat-icon class="chev" aria-hidden="true">chevron_right</mat-icon>
+                </button>
+              } @else if (pv) {
+                <button type="button" class="nxt back" (click)="goTo(ei - 1)">
+                  <mat-icon class="chev" aria-hidden="true">chevron_left</mat-icon>
+                  <span class="nxt-txt">
+                    <span class="nxt-name">Anterior: {{ pv.ex.exerciseName }}</span>
+                    <span class="nxt-sub">Último ejercicio del día</span>
+                  </span>
                 </button>
               }
-            </div>
-          </div>
-        }
-
-        <div class="save-bar">
-          <div class="save-info">
-            <strong>{{ doneRows() }}/{{ totalRows() }}</strong> series hechas
-            @if (volumePreview() > 0) { <span class="vol">· {{ volumePreview() | number: '1.0-0' }} kg</span> }
-          </div>
-          <div class="save-actions">
-            @if (editingId()) {
-              <button type="button" class="btn btn-outline" (click)="cancelEdit()" [disabled]="saving()">Cancelar</button>
-            }
-            <button type="button" class="btn btn-primary" (click)="save()" [disabled]="saving()">
-              <mat-icon>{{ saving() ? 'hourglass_empty' : 'save' }}</mat-icon>
-              {{ saving() ? 'Guardando...' : editingId() ? 'Guardar cambios' : 'Guardar entreno' }}
-            </button>
-          </div>
+            </nav>
+          }
         </div>
-      }
+
+        @if (!loadingTemplate() && !templateError() && exercises().length) {
+          <aside class="lg-side" aria-label="Resumen y guardar">
+            <section class="panel ov">
+              <h2 class="ov-h">Ejercicios del día</h2>
+              <ol class="ov-list">
+                @for (x of exercises(); track x.ex.exerciseId; let xi = $index) {
+                  @let xd = doneIn(x);
+                  <li>
+                    <button type="button" class="ov-item" [class.on]="xi === current()" [class.ok]="xd === x.rows.length"
+                      [attr.aria-current]="xi === current() ? 'step' : null" (click)="goTo(xi)">
+                      <span class="ov-n" aria-hidden="true">@if (xd === x.rows.length) { <mat-icon>check</mat-icon> } @else { {{ xi + 1 }} }</span>
+                      <span class="ov-name">{{ x.ex.exerciseName }}</span>
+                      <span class="ov-count">{{ xd }}/{{ x.rows.length }}</span>
+                    </button>
+                  </li>
+                }
+              </ol>
+            </section>
+
+            <div class="panel notes-panel">
+              <div class="field">
+                <label for="notes">Notas de la sesión</label>
+                <textarea id="notes" rows="3" maxlength="1000" placeholder="¿Cómo te has sentido? Molestias, sensaciones..." [value]="notes()" (input)="onNotes($event)"></textarea>
+              </div>
+            </div>
+
+            <div class="finish">
+              <div class="finish-info">
+                <strong>{{ doneRows() }}/{{ totalRows() }}</strong> series hechas
+                @if (volumePreview() > 0) { <span class="vol">· {{ volumePreview() | number: '1.0-0' }} kg</span> }
+              </div>
+              <div class="finish-actions">
+                @if (editingId()) {
+                  <button type="button" class="btn btn-outline" (click)="cancelEdit()" [disabled]="saving()">Cancelar</button>
+                }
+                <button type="button" class="btn btn-primary" (click)="save()" [disabled]="saving()">
+                  <mat-icon>{{ saving() ? 'hourglass_empty' : 'save' }}</mat-icon>
+                  {{ saving() ? 'Guardando...' : editingId() ? 'Guardar cambios' : 'Guardar entreno' }}
+                </button>
+              </div>
+            </div>
+            <button type="button" class="hist-link" (click)="tab.set('history')">
+              <mat-icon aria-hidden="true">history</mat-icon> Ver historial ({{ history().length }})
+            </button>
+          </aside>
+        }
+      </div>
     }
   } @else {
     <!-- ── Historial ── -->
@@ -283,8 +413,10 @@
                     <div class="le-name">{{ le.exerciseName }}</div>
                     <div class="le-sets">
                       @for (s of le.sets; track s.setNumber) {
+                        @let tag = setTag(s);
                         <span class="set-pill">
-                          <b>{{ s.setNumber }}</b> {{ s.weightKg | number: '1.0-2' }} kg{{ s.reps != null ? ' × ' + s.reps : '' }} &#64;RIR{{ s.rir }}
+                          @if (tag) { <i class="set-tag" [class]="tag.cls">{{ tag.text }}</i> } @else { <b>{{ s.setNumber }}</b> }
+                          {{ s.weightKg | number: '1.0-2' }} kg{{ s.reps != null ? ' × ' + s.reps : '' }} &#64;RIR{{ s.rir }}
                         </span>
                       }
                     </div>
@@ -305,3 +437,36 @@
     }
   }
 </div>
+
+<!-- ── Descanso: tarjeta oscura sobre la barra inferior ── -->
+@if (inSession() && rest(); as rs) {
+  <div class="rest" [class.finished]="rs.finished" [class.typing]="typing()" role="region" aria-label="Descanso">
+    <div class="ring" aria-hidden="true">
+      <svg viewBox="0 0 64 64" width="58" height="58">
+        <defs>
+          <linearGradient id="rest-grad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" class="g1" />
+            <stop offset="1" class="g2" />
+          </linearGradient>
+        </defs>
+        <circle class="trk" cx="32" cy="32" r="27" />
+        <circle class="arc" cx="32" cy="32" r="27" [attr.stroke-dasharray]="ring" [attr.stroke-dashoffset]="restOffset()" transform="rotate(-90 32 32)" />
+      </svg>
+      <span>{{ restClock() }}</span>
+    </div>
+    <div class="rest-txt">
+      <div class="rest-ov">{{ rs.finished ? '¡Descanso terminado!' : 'Descanso · ' + rs.label }}</div>
+      @if (rs.next) {
+        <div class="rest-next">
+          <span class="tag" [class]="rs.next.cls">{{ rs.next.code }} {{ rs.next.index }}</span>
+          <span class="rest-what">{{ rs.next.ei !== current() ? rs.next.exercise : rs.finished ? 'ahora' : 'al sonar' }}</span>
+        </div>
+      }
+      <div class="rest-sub">{{ rs.finished ? 'A por la siguiente serie' : canVibrate ? 'Vibrará al terminar' : 'Te avisará al terminar' }}</div>
+      <span class="sr-only" role="timer">Quedan {{ restClock() }}</span>
+    </div>
+    <button type="button" class="tb" (click)="addRest(15)" aria-label="Añadir 15 segundos de descanso">+15 s</button>
+    <button type="button" class="tb skip" (click)="skipRest()" [attr.aria-label]="rs.finished ? 'Cerrar el aviso de descanso' : 'Saltar el descanso'">{{ rs.finished ? 'Cerrar' : 'Saltar' }}</button>
+  </div>
+}
+<div class="sr-only" aria-live="polite">{{ announce() }}</div>

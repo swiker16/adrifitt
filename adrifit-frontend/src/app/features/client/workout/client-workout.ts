@@ -10,10 +10,10 @@ import { DashboardService } from '../../../core/services/dashboard.service';
 import { NotifyService } from '../../../core/services/notify.service';
 import { AuthService } from '../../../core/auth/auth.service';
 import { isoDate, saveBlob } from '../../../shared/utils/download';
-import { ClientWorkout, ExerciseBlock, WorkoutExercise } from '../../../shared/models/workout.model';
+import { ClientWorkout, WorkoutExercise } from '../../../shared/models/workout.model';
 import { WorkoutLog } from '../../../shared/models/workout-log.model';
 import { ExerciseBlocks } from '../../../shared/components/exercise-blocks';
-import { blockLabel, blockMeta, durationText } from '../../../shared/utils/blocks';
+import { blockChip, blockMeta } from '../../../shared/utils/blocks';
 
 export interface DayGroup {
   /** 0 = routine without days (a single list of exercises; the server logs it as day 1). */
@@ -31,48 +31,6 @@ export interface DayChip {
 
 /** Exercises ticked today, per day of the routine: adrifit_workout_done_<user>_<yyyy-mm-dd>_<day>. */
 const DONE_PREFIX = 'adrifit_workout_done_';
-
-/** Short text of a block for the chips of a done exercise: "C 1 × 12", "RP 2 · 5+5+5", "S 2 × 8-10". */
-export function blockChip(b: ExerciseBlock): string {
-  const meta = blockMeta(b.type);
-  const txt = (v: string | null | undefined) => (v ?? '').trim();
-  const setsReps = (sets: number | null | undefined, reps: string) =>
-    sets != null && reps ? `${sets} × ${reps}` : reps || (sets != null ? String(sets) : '');
-  const join = (sep: string, ...parts: (string | number | null | undefined | false)[]) =>
-    parts.filter((p) => p !== null && p !== undefined && p !== false && p !== '').join(sep);
-  let detail = '';
-  switch (b.type) {
-    case 'WARMUP':
-    case 'NORMAL':
-    case 'DROP_SET':
-      detail = setsReps(b.sets, txt(b.reps));
-      break;
-    case 'REST_PAUSE':
-      detail = join(' · ', b.sets, b.miniSets?.length ? b.miniSets.join('+') : null);
-      break;
-    case 'MYO_REPS':
-      detail = join(' + ', txt(b.activationReps), b.miniSetCount != null && txt(b.miniReps) ? `${b.miniSetCount}×${txt(b.miniReps)}` : null);
-      break;
-    case 'CLUSTER':
-      detail = join(' · ', b.sets, b.miniSetCount != null && txt(b.miniReps) ? `${b.miniSetCount}×${txt(b.miniReps)}` : null);
-      break;
-    case 'SUPERSET': {
-      const a = txt(b.reps);
-      const p = txt(b.partnerReps);
-      detail = setsReps(b.sets, a && p ? `${a}+${p}` : a || p);
-      break;
-    }
-    case 'ISOMETRIC':
-      detail = b.holdSeconds != null ? `${b.sets != null ? b.sets + ' × ' : ''}${b.holdSeconds} s` : setsReps(b.sets, '');
-      break;
-    case 'AMRAP':
-      detail = durationText(b.durationSeconds);
-      break;
-    case 'OTHER':
-      return join(' ', blockLabel(b), b.sets);
-  }
-  return join(' ', meta.code, detail);
-}
 
 /** Monday of the week of `d` (local time) as yyyy-mm-dd. */
 function weekStartIso(d: Date = new Date()): string {

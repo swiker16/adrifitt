@@ -1,5 +1,5 @@
 import { ExerciseBlock } from '../../../shared/models/workout.model';
-import { blockChip } from './client-workout';
+import { blockChip } from '../../../shared/utils/blocks';
 
 describe('Mi rutina · chips of a done exercise', () => {
   it('writes each block short, with the code of its type', () => {
