@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { API_BASE_URL } from '../config/api.config';
-import { AssignWorkoutRequest, ClientWorkout, Workout, WorkoutRequest } from '../../shared/models/workout.model';
+import { AssignWorkoutRequest, ClientWorkout, Workout, WorkoutClient, WorkoutRequest } from '../../shared/models/workout.model';
 
 @Injectable({ providedIn: 'root' })
 export class WorkoutService {
@@ -31,6 +31,11 @@ export class WorkoutService {
 
   duplicate(id: number): Observable<Workout> {
     return this.http.post<Workout>(`${this.base}/${id}/duplicate`, {});
+  }
+
+  /** Clients with this routine active right now, newest assignment first. */
+  activeClients(id: number): Observable<WorkoutClient[]> {
+    return this.http.get<WorkoutClient[]>(`${this.base}/${id}/clients`);
   }
 
   assignToClient(clientId: number, payload: AssignWorkoutRequest): Observable<ClientWorkout> {

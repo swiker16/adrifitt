@@ -110,6 +110,26 @@ export function workSets(blocks: ExerciseBlock[] | null | undefined): number {
   return Math.max(1, n);
 }
 
+/** Seconds of work per series used for the time estimate (an isometric or an AMRAP lasts what it says). */
+export const WORK_SECONDS_PER_SET = 45;
+
+/**
+ * Estimated seconds of a block: series × (45 s of work + rest). Warm-ups count (they take time); a block
+ * without series counts as one, an isometric uses its hold time and an AMRAP its duration.
+ */
+export function blockSeconds(b: ExerciseBlock): number {
+  const work = b.type === 'ISOMETRIC' && b.holdSeconds != null ? b.holdSeconds
+    : b.type === 'AMRAP' && b.durationSeconds != null ? b.durationSeconds
+    : WORK_SECONDS_PER_SET;
+  return Math.max(1, b.sets ?? 1) * (work + (b.restSeconds ?? 0));
+}
+
+/** Estimated minutes of a list of exercises (a training day), rounded: "~64 min". */
+export function estimatedMinutes(exercises: { blocks?: ExerciseBlock[] | null }[]): number {
+  const seconds = exercises.reduce((sum, e) => sum + (e.blocks ?? []).reduce((s, b) => s + blockSeconds(b), 0), 0);
+  return Math.round(seconds / 60);
+}
+
 /** Starting values of a new block of that type. */
 export function defaultBlock(type: BlockType): ExerciseBlock {
   switch (type) {

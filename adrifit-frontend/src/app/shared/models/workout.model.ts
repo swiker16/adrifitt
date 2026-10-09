@@ -103,6 +103,14 @@ export interface ClientWorkout {
   active: boolean;
 }
 
+/** A client who has the routine active right now (GET /api/workouts/{id}/clients). */
+export interface WorkoutClient {
+  clientId: number;
+  firstName: string;
+  lastName: string;
+  assignedAt: string;
+}
+
 export interface AssignWorkoutRequest {
   workoutId: number;
 }

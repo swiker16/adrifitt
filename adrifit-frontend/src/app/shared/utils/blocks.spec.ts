@@ -1,10 +1,12 @@
 import { ExerciseBlock } from '../models/workout.model';
 import {
   BLOCK_TYPE_LIST,
+  blockSeconds,
   blockSummary,
   blockView,
   cleanBlock,
   defaultBlock,
+  estimatedMinutes,
   restText,
   setSlots,
   workSets,
@@ -106,5 +108,19 @@ describe('blocks', () => {
     expect(normal.main).toEqual(['12 reps', 'RIR 1']);
     expect(normal.tempo).toBe('2″ ↑ · 5″ ↓');
     expect(normal.rest).toBe('120 s');
+  });
+
+  it('estimates the time of a day: series × (45 s + rest)', () => {
+    expect(blockSeconds({ type: 'WARMUP', sets: 1, reps: '12', restSeconds: 90 })).toBe(135);
+    expect(blockSeconds({ type: 'NORMAL', sets: 3, reps: '10' })).toBe(135);
+    expect(blockSeconds({ type: 'ISOMETRIC', sets: 3, holdSeconds: 45, restSeconds: 60 })).toBe(315);
+    expect(blockSeconds({ type: 'AMRAP', durationSeconds: 300, restSeconds: 120 })).toBe(420);
+    expect(blockSeconds({ type: 'OTHER' })).toBe(45);
+    expect(estimatedMinutes([
+      { blocks: [{ type: 'WARMUP', sets: 1, reps: '12', restSeconds: 90 }, { type: 'NORMAL', sets: 2, reps: '10', restSeconds: 120 }] },
+      { blocks: null },
+      { blocks: [{ type: 'ISOMETRIC', sets: 3, holdSeconds: 45, restSeconds: 60 }] },
+    ])).toBe(13);
+    expect(estimatedMinutes([])).toBe(0);
   });
 });

@@ -13,6 +13,7 @@ import com.adrifit.backend.workout.domain.WorkoutExercise;
 import com.adrifit.backend.workout.dto.AssignWorkoutRequest;
 import com.adrifit.backend.workout.dto.ClientWorkoutResponse;
 import com.adrifit.backend.workout.dto.CreateWorkoutRequest;
+import com.adrifit.backend.workout.dto.WorkoutClientResponse;
 import com.adrifit.backend.workout.dto.WorkoutExerciseRequest;
 import com.adrifit.backend.workout.dto.WorkoutResponse;
 import com.adrifit.backend.workout.mapper.WorkoutMapper;
@@ -215,6 +216,12 @@ public class WorkoutService {
     public ClientWorkoutResponse getMyWorkout() {
         Long clientId = getCurrentClientId();
         return getActiveForClient(clientId);
+    }
+
+    /** Clients who have the routine as their active one ("La usan ahora"): 404 for a routine of the other space. */
+    public List<WorkoutClientResponse> getActiveClients(Long workoutId) {
+        getOrThrow(workoutId);
+        return clientWorkoutRepository.findActiveClientsOfWorkout(workoutId);
     }
 
     public List<ClientWorkoutResponse> getHistoryForClient(Long clientId) {
