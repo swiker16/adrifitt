@@ -43,10 +43,11 @@
 /* ── Layout: one column on phones; days and the day card beside the exercises on wide screens ── */
 .wk {
   display: grid; grid-template-columns: minmax(0, 1fr); row-gap: 10px; max-width: 760px;
-  grid-template-areas: 'days' 'dh' 'ex' 'about';
+  grid-template-areas: 'week' 'days' 'dh' 'ex' 'about';
 }
 /* On phones the aside is not a box: its parts sit in the grid (the about box goes after the exercises). */
 .wk-aside { display: contents; }
+.week-bar { grid-area: week; }
 .days, .sk-days { grid-area: days; }
 .dh, .sk-hero { grid-area: dh; }
 .ex-list, .sk-ex { grid-area: ex; }
@@ -271,3 +272,17 @@
   }
   .wk.sk { grid-template-areas: 'days ex' 'dh ex'; }
 }
+
+/* "Mi semana" */
+.week-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; }
+.wk-note, .rest { display: inline-flex; align-items: flex-start; gap: 6px; line-height: 1.35; font-size: 0.8125rem; color: var(--text-muted); min-width: 0;
+  mat-icon { font-size: 18px; width: 18px; height: 18px; flex: none; } }
+.rest { color: var(--success-fg); font-weight: 600; }
+.rest-next { font-weight: 500; color: var(--text-muted); }
+.week-btn {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: 11px; flex: none;
+  border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 0.8125rem; font-weight: 600; cursor: pointer;
+  mat-icon { font-size: 18px; width: 18px; height: 18px; color: var(--brand); }
+  &:hover { border-color: var(--brand-400); }
+}
+@media (pointer: coarse) { .week-btn { min-height: 44px; } }

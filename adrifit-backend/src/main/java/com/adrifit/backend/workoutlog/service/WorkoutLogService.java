@@ -93,6 +93,14 @@ public class WorkoutLogService {
      * routine assigned now, or null: then there is no target and no day left.
      */
     public WeekProgress weekProgress(Long clientId, Workout active, LocalDate today) {
+        return weekProgress(clientId, active, today, null);
+    }
+
+    /**
+     * Same, with the client's week ({@code week}: weekday 1-7 → day number, missing or null = rest): the
+     * target is its training days and the days left go in the order of the week, from today.
+     */
+    public WeekProgress weekProgress(Long clientId, Workout active, LocalDate today, Map<Integer, Integer> week) {
         LocalDate monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
         List<WorkoutLogRepository.LoggedDay> logged = repository.findLoggedDays(clientId, monday, monday.plusDays(6));
         Set<LocalDate> trained = logged.stream().map(WorkoutLogRepository.LoggedDay::getPerformedOn).collect(Collectors.toSet());
@@ -107,6 +115,9 @@ public class WorkoutLogService {
         List<WorkoutDayResponse> routineDays = daysOf(active);
         Integer perWeek = active.getDaysPerWeek();
         Integer target = perWeek != null && perWeek > 0 ? perWeek : routineDays.isEmpty() ? null : routineDays.size();
+        if (week != null && !routineDays.isEmpty()) {
+            return weekProgressByWeekday(clientId, active, today, week, days, logged, routineDays);
+        }
         if (routineDays.isEmpty()) {
             return new WeekProgress(days, logged.size(), target, List.of());
         }
@@ -130,6 +141,32 @@ public class WorkoutLogService {
         for (int k = 0; k < routineDays.size(); k++) {
             WorkoutDayResponse day = routineDays.get((start + k) % routineDays.size());
             if (!done.contains(day.dayNumber())) {
+                remaining.add(day);
+            }
+        }
+        return new WeekProgress(days, logged.size(), target, remaining);
+    }
+
+    private WeekProgress weekProgressByWeekday(Long clientId, Workout active, LocalDate today, Map<Integer, Integer> week,
+                                               List<WeekDayResponse> days, List<WorkoutLogRepository.LoggedDay> logged,
+                                               List<WorkoutDayResponse> routineDays) {
+        int target = (int) week.values().stream().filter(java.util.Objects::nonNull).count();
+        LocalDate monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+        // Days of this routine already trained this week.
+        Set<Integer> done = logged.stream()
+                .filter(l -> active.getId().equals(l.getWorkoutId()))
+                .map(WorkoutLogRepository.LoggedDay::getDayNumber)
+                .collect(Collectors.toSet());
+        Set<LocalDate> trainedOn = logged.stream().map(WorkoutLogRepository.LoggedDay::getPerformedOn).collect(Collectors.toSet());
+        Map<Integer, WorkoutDayResponse> byNumber = new java.util.HashMap<>();
+        routineDays.forEach(d -> byNumber.put(d.dayNumber(), d));
+        List<WorkoutDayResponse> remaining = new ArrayList<>();
+        Set<Integer> added = new java.util.HashSet<>();
+        for (int i = today.getDayOfWeek().getValue(); i <= 7; i++) {
+            Integer number = week.get(i);
+            WorkoutDayResponse day = number != null ? byNumber.get(number) : null;
+            boolean trainedThatDay = i == today.getDayOfWeek().getValue() && trainedOn.contains(today);
+            if (day != null && !done.contains(number) && !trainedThatDay && added.add(number)) {
                 remaining.add(day);
             }
         }

@@ -65,6 +65,14 @@
       <div class="dt">
         <!-- Days, what has been eaten and the trainer's note: beside the meals on wide screens -->
         <div class="dt-aside">
+          <div class="diet-tools">
+            @if (days().length > 1 && weekSection()) {
+              <button type="button" class="tool-btn" (click)="editingWeek.set(true)">
+                <mat-icon aria-hidden="true">calendar_month</mat-icon>{{ weekConfigured() ? 'Mi semana' : 'Organizar por semana' }}
+              </button>
+            }
+            <a class="tool-btn" routerLink="/client/reminders"><mat-icon aria-hidden="true">notifications_active</mat-icon>Recordatorios</a>
+          </div>
           @if (days().length > 1) {
             <div class="days" role="tablist" aria-label="Días de la dieta">
               @for (dd of days(); track dd.id; let i = $index) {
@@ -292,4 +300,8 @@
       <p class="sw-attr">Datos de <a routerLink="/datos-alimentos">Open Food Facts (ODbL)</a> · valores orientativos</p>
     </div>
   </div>
+}
+
+@if (editingWeek() && weekSection(); as ws) {
+  <app-week-editor kind="dieta" [section]="ws" (saved)="onWeekSaved($event)" (close)="editingWeek.set(false)" />
 }

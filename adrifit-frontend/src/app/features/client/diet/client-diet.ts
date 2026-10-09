@@ -3,6 +3,9 @@ import {
 } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
+import { PlannerService } from '../../../core/services/planner.service';
+import { WeekPlan, dayForWeekday, weekdayOf } from '../../../shared/models/planner.model';
+import { WeekEditor } from '../week/week-editor';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MatIconModule } from '@angular/material/icon';
 import { catchError, forkJoin, map, of } from 'rxjs';
@@ -36,7 +39,7 @@ interface SwapSheet {
  */
 @Component({
   selector: 'app-client-diet',
-  imports: [DecimalPipe, MatIconModule, RouterLink],
+  imports: [DecimalPipe, MatIconModule, RouterLink, WeekEditor],
   templateUrl: './client-diet.html',
   styleUrl: './client-diet.scss',
 })
@@ -84,9 +87,30 @@ export class ClientDietView {
   readonly doneIds = computed(() => new Set(this.log().meals.map((m) => m.mealId)));
   readonly swaps = computed(() => new Map(this.log().swaps.map((s) => [s.foodId, s.alternativeId] as const)));
 
-  /** Today's day by the start date of the diet ("Día 1 · hoy"). */
+  // ── "Mi semana": the diet's days by weekday ──
+  private readonly planner = inject(PlannerService);
+  readonly week = signal<WeekPlan | null>(null);
+  readonly editingWeek = signal(false);
+  readonly weekSection = computed(() => {
+    const s = this.week()?.diet;
+    return s && s.planId === this.clientDiet()?.diet?.id ? s : null;
+  });
+  readonly weekConfigured = computed(() => !!this.weekSection()?.configured);
+
+  onWeekSaved(plan: WeekPlan): void {
+    this.week.set(plan);
+    this.editingWeek.set(false);
+    this.pickedDayId.set(null);
+  }
+
+  /** Today's day: the client's week when set ("los lunes, día de entreno"), else by the diet's start date. */
   readonly scheduledIndex = computed(() => {
     const cd = this.clientDiet();
+    const planned = dayForWeekday(this.weekSection(), weekdayOf(new Date(this.today() + 'T12:00:00')));
+    if (typeof planned === 'number') {
+      const i = this.days().findIndex((d, k) => this.dayNumber(d, k) === planned);
+      if (i >= 0) return i;
+    }
     return cd ? scheduledDayIndex(cd.startDate, cd.assignedAt, this.today(), this.days().length) : 0;
   });
 
@@ -149,6 +173,7 @@ export class ClientDietView {
 
   constructor() {
     this.load();
+    this.planner.myWeek().subscribe({ next: (w) => this.week.set(w), error: () => this.week.set(null) });
     const timer = setInterval(() => this.tick(), 60_000);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
   }

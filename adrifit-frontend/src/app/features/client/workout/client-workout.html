@@ -67,6 +67,20 @@
       <!-- Days, day card and "Sobre tu rutina": beside the exercises (sticky) on wide screens -->
       <div class="wk-aside">
         @if (hasDays()) {
+          <div class="week-bar">
+            @if (restToday()) {
+              <span class="rest"><mat-icon aria-hidden="true">self_improvement</mat-icon><span>Hoy descansas@if (nextTraining(); as nt) {<span class="rest-next"> · {{ nt.weekday }}: {{ nt.day.dayName }}</span>}</span></span>
+            } @else if (weekConfigured()) {
+              <span class="wk-note"><mat-icon aria-hidden="true">event</mat-icon><span>Siguiendo tu semana</span></span>
+            } @else {
+              <span class="wk-note">¿Entrenas días fijos? Organízalos por semana</span>
+            }
+            @if (weekSection()) {
+              <button type="button" class="week-btn" (click)="editingWeek.set(true)">
+                <mat-icon aria-hidden="true">calendar_month</mat-icon>Mi semana
+              </button>
+            }
+          </div>
           <div class="days" role="tablist" aria-label="Días de la rutina">
             @for (c of chips(); track c.day.dayNumber; let i = $index) {
               @let on = c.day.dayNumber === day.dayNumber;
@@ -77,9 +91,11 @@
                 <span class="dc-num">Día {{ c.day.dayNumber }}</span>
                 <span class="dc-val">
                   @if (c.due) {
-                    {{ trainedToday() ? 'Próximo' : 'Hoy' }}
+                    {{ restToday() || trainedToday() ? 'Próximo' : 'Hoy' }}
                   } @else if (c.done) {
                     <mat-icon>check</mat-icon>
+                  } @else if (weekdaysOf(c.day.dayNumber); as wd) {
+                    {{ wd }}
                   } @else {
                     {{ c.day.dayName }}
                   }
@@ -197,3 +213,7 @@
     </div>
   }
 </div>
+
+@if (editingWeek() && weekSection(); as ws) {
+  <app-week-editor kind="rutina" [section]="ws" (saved)="onWeekSaved($event)" (close)="editingWeek.set(false)" />
+}

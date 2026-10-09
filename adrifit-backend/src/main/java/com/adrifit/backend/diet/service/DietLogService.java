@@ -95,6 +95,13 @@ public class DietLogService {
         return logOf(clientId, date);
     }
 
+    /** A meal of the client's diet eaten on that date ("Hecho" in its reminder). */
+    @Transactional
+    public void markMealDone(Long clientId, LocalDate date, Long mealId) {
+        clientDiets.findByClient_IdAndActiveTrue(clientId)
+                .ifPresent(cd -> markMeal(clientId, date, cd.getDiet().getId(), mealId, true));
+    }
+
     private void markMeal(Long clientId, LocalDate date, Long dietId, Long mealId, Boolean done) {
         if (done == null) {
             throw new BusinessException("Indica si la comida está hecha.");

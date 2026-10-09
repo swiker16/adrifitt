@@ -3,6 +3,7 @@ package com.adrifit.backend.notification.service;
 import com.adrifit.backend.client.repository.ClientRepository;
 import com.adrifit.backend.common.exception.BusinessException;
 import com.adrifit.backend.notification.domain.PushSubscription;
+import com.adrifit.backend.notification.dto.PushDtos.PushAction;
 import com.adrifit.backend.notification.dto.PushDtos.PushMessage;
 import com.adrifit.backend.notification.dto.PushDtos.PushStatusResponse;
 import com.adrifit.backend.notification.dto.PushDtos.SubscribeRequest;
@@ -103,7 +104,12 @@ public class PushNotificationService {
     // ── Sending ─────────────────────────────────────────────────────────────
 
     public void sendToClient(Long clientId, PushMessage message) {
-        clientRepository.findById(clientId).ifPresent(c -> sendToUsers(List.of(c.getUserId()), message));
+        sendToClient(clientId, message, List.of());
+    }
+
+    /** With buttons (reminders: "Posponer", "Hecho"). @return devices it reached */
+    public int sendToClient(Long clientId, PushMessage message, List<PushAction> actions) {
+        return clientRepository.findById(clientId).map(c -> sendToUsers(List.of(c.getUserId()), message, actions)).orElse(0);
     }
 
     /** To the real trainer (website requests, questionnaires). */
@@ -125,10 +131,15 @@ public class PushNotificationService {
     /** @return number of devices the message was delivered to */
     @Transactional
     public int sendToUsers(List<Long> userIds, PushMessage message) {
+        return sendToUsers(userIds, message, List.of());
+    }
+
+    @Transactional
+    public int sendToUsers(List<Long> userIds, PushMessage message, List<PushAction> actions) {
         if (!enabled || userIds.isEmpty()) {
             return 0;
         }
-        String payload = payload(message);
+        String payload = payload(message, actions);
         int delivered = 0;
         for (PushSubscription sub : repository.findByUserIdIn(userIds)) {
             if (!PushEndpoints.isAllowed(sub.getEndpoint())) {
@@ -167,9 +178,21 @@ public class PushNotificationService {
         }
     }
 
-    /** Angular service worker (ngsw) notification format: a tap opens {@code url}. */
     String payload(PushMessage message) {
+        return payload(message, List.of());
+    }
+
+    /**
+     * Angular service worker (ngsw) notification format: a tap opens {@code url}; each button calls its own
+     * URL in the background ("sendRequest").
+     */
+    String payload(PushMessage message, List<PushAction> actions) {
         Map<String, Object> onClick = Map.of("operation", "navigateLastFocusedOrOpen", "url", message.url());
+        Map<String, Object> onActionClick = new LinkedHashMap<>();
+        onActionClick.put("default", onClick);
+        for (PushAction a : actions) {
+            onActionClick.put(a.action(), Map.of("operation", "sendRequest", "url", a.url()));
+        }
         Map<String, Object> notification = new LinkedHashMap<>();
         notification.put("title", message.title());
         notification.put("body", message.body());
@@ -181,7 +204,10 @@ public class PushNotificationService {
             notification.put("tag", message.tag());
             notification.put("renotify", true);
         }
-        notification.put("data", Map.of("url", message.url(), "onActionClick", Map.of("default", onClick)));
+        if (!actions.isEmpty()) {
+            notification.put("actions", actions.stream().map(a -> Map.of("action", a.action(), "title", a.title())).toList());
+        }
+        notification.put("data", Map.of("url", message.url(), "onActionClick", onActionClick));
         try {
             return objectMapper.writeValueAsString(Map.of("notification", notification));
         } catch (Exception e) {

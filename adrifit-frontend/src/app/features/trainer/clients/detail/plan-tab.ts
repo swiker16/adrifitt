@@ -12,11 +12,12 @@ import { saveBlob } from '../../../../shared/utils/download';
 import { ClientDetailStore, TrainingView } from './client-detail.store';
 import { revealOnRequest } from './reveal';
 import { shortDay } from './client-file.utils';
+import { PlanExtras } from './plan-extras';
 
 /** "Plan" tab of the client's file: routine, diet and the logged workouts. */
 @Component({
   selector: 'app-client-plan-tab',
-  imports: [DatePipe, DecimalPipe, RouterLink, FormsModule, MatIconModule, LineChart, LoadsDashboard],
+  imports: [DatePipe, DecimalPipe, RouterLink, FormsModule, MatIconModule, LineChart, LoadsDashboard, PlanExtras],
   templateUrl: './plan-tab.html',
   styleUrl: './plan-tab.scss',
 })

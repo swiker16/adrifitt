@@ -106,6 +106,8 @@ adrifit:
   jobs:
     # Daily job: subscription renewals, charges and review reminders (Spanish time, Europe/Madrid).
     daily-cron: ${JOBS_DAILY_CRON:0 0 6 * * *}
+    # Client reminders (meals, supplements): every minute, Spanish time.
+    reminders-cron: ${JOBS_REMINDERS_CRON:0 * * * * *}
   seed:
     # Creates a demo client with routine, diet, reports, logs... (only if it does not exist).
     demo-data: ${SEED_DEMO_DATA:false}

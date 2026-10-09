@@ -20,7 +20,7 @@ class MigrationVersionsTest {
     /**
      * Numbers skipped while higher ones were already written: V21, V25, and the unused ones of the four
      * screen lanes worked on in parallel (V30–V39, V40–V49, V50–V59, V60–V69). Never to be used: the next
-     * migration is V64.
+     * migration is V65.
      */
     private static final Set<Integer> SKIPPED = Set.of(21, 25, 27, 28, 29, 33, 34, 35, 36, 37, 38, 39, 44, 45, 46, 47, 48, 49, 52, 53, 54, 55, 56, 57, 58, 59);
 

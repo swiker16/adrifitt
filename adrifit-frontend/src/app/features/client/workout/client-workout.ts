@@ -13,6 +13,9 @@ import { isoDate, saveBlob } from '../../../shared/utils/download';
 import { ClientWorkout, WorkoutExercise } from '../../../shared/models/workout.model';
 import { WorkoutLog } from '../../../shared/models/workout-log.model';
 import { ExerciseBlocks } from '../../../shared/components/exercise-blocks';
+import { PlannerService } from '../../../core/services/planner.service';
+import { WEEKDAYS, WeekPlan, dayForWeekday, weekdayOf } from '../../../shared/models/planner.model';
+import { WeekEditor } from '../week/week-editor';
 import { blockCodeChip, blockMeta } from '../../../shared/utils/blocks';
 
 export interface DayGroup {
@@ -41,7 +44,7 @@ function weekStartIso(d: Date = new Date()): string {
 
 @Component({
   selector: 'app-client-workout',
-  imports: [MatIconModule, DatePipe, RouterLink, ExerciseBlocks],
+  imports: [MatIconModule, DatePipe, RouterLink, ExerciseBlocks, WeekEditor],
   templateUrl: './client-workout.html',
   styleUrl: './client-workout.scss',
 })
@@ -113,10 +116,53 @@ export class ClientWorkoutView {
     return set;
   });
 
-  /** The day after the last one logged (the first one if nothing is logged yet). */
+  // ── "Mi semana": the client's days by weekday ──
+  private readonly planner = inject(PlannerService);
+  readonly week = signal<WeekPlan | null>(null);
+  readonly editingWeek = signal(false);
+  readonly weekSection = computed(() => {
+    const s = this.week()?.workout;
+    return s && s.planId === this.clientWorkout()?.workout.id ? s : null;
+  });
+  readonly weekConfigured = computed(() => !!this.weekSection()?.configured);
+  /** Today by the client's week: a day number, 'REST', or null (no week: the days rotate). */
+  readonly weekToday = computed(() => {
+    const plan = dayForWeekday(this.weekSection(), weekdayOf());
+    return plan === 'REST' || plan == null || this.groupedByDay().some((d) => d.dayNumber === plan) ? plan : null;
+  });
+  readonly restToday = computed(() => this.weekToday() === 'REST');
+  /** The next training day of the week after today (for "Hoy descansas"). */
+  readonly nextTraining = computed((): { weekday: string; day: DayGroup } | null => {
+    const today = weekdayOf();
+    for (let k = 1; k <= 7; k++) {
+      const wd = ((today - 1 + k) % 7) + 1;
+      const n = dayForWeekday(this.weekSection(), wd);
+      const day = typeof n === 'number' ? this.groupedByDay().find((d) => d.dayNumber === n) : undefined;
+      if (day) return { weekday: k === 1 ? 'mañana' : 'el ' + WEEKDAYS[wd - 1].long.toLowerCase(), day };
+    }
+    return null;
+  });
+
+  /** Weekdays a day of the routine is on ("L · J"), when the client set its week. */
+  weekdaysOf(dayNumber: number): string {
+    const s = this.weekSection();
+    if (!s?.configured) return '';
+    return s.week.filter((e) => e.dayNumber === dayNumber).map((e) => WEEKDAYS[e.weekday - 1].short).join(' · ');
+  }
+
+  onWeekSaved(plan: WeekPlan): void {
+    this.week.set(plan);
+    this.editingWeek.set(false);
+    this.pickedDay.set(null);
+  }
+
+  /** Today's day: the client's week when set; otherwise the day after the last one logged (the first one if none). */
   readonly dueDay = computed((): number | null => {
     const days = this.groupedByDay();
     if (!days.length) return null;
+    const planned = this.weekToday();
+    if (typeof planned === 'number') return planned;
+    if (planned === 'REST') return this.nextTraining()?.day.dayNumber ?? days[0].dayNumber;
     const last = [...this.routineLogs()].sort(
       (a, b) => b.performedOn.localeCompare(a.performedOn) || b.id - a.id,
     )[0];
@@ -143,6 +189,7 @@ export class ClientWorkoutView {
   constructor() {
     this.pruneOldTicks();
     this.load();
+    this.planner.myWeek().subscribe({ next: (w) => this.week.set(w), error: () => this.week.set(null) });
     this.dashboardService.getClientDashboard().subscribe({
       next: (d) => this.pdfExportEnabled.set(!!d.pdfExportEnabled),
       error: () => this.pdfExportEnabled.set(false),
@@ -201,7 +248,9 @@ export class ClientWorkoutView {
   chipAria(c: DayChip): string {
     const parts = [`Día ${c.day.dayNumber}`, c.day.dayName];
     if (c.done) parts.push('hecho esta semana');
-    if (c.due) parts.push(this.trainedToday() ? 'el próximo' : 'toca hoy');
+    if (c.due) parts.push(this.restToday() ? 'el próximo' : this.trainedToday() ? 'el próximo' : 'toca hoy');
+    const wd = this.weekdaysOf(c.day.dayNumber);
+    if (wd) parts.push('lo haces: ' + wd);
     return parts.join(', ');
   }
 

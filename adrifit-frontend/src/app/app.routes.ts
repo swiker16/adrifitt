@@ -263,6 +263,16 @@ export const routes: Routes = [
           import('./features/client/analyses/client-analyses').then((m) => m.ClientAnalyses),
       },
       {
+        path: 'supplements',
+        loadComponent: () =>
+          import('./features/client/supplements/client-supplements').then((m) => m.ClientSupplements),
+      },
+      {
+        path: 'reminders',
+        loadComponent: () =>
+          import('./features/client/reminders/client-reminders').then((m) => m.ClientReminders),
+      },
+      {
         path: 'messages',
         loadComponent: () =>
           import('./features/client/messages/client-messages').then((m) => m.ClientMessages),

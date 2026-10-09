@@ -334,3 +334,14 @@
   .dt.sk .sk-sum { grid-area: sum; }
   .dt.sk .sk-meals { grid-area: meals; }
 }
+
+/* "Mi semana" and reminders */
+.diet-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.tool-btn {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: 11px;
+  border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 0.8125rem; font-weight: 600;
+  cursor: pointer; text-decoration: none;
+  mat-icon { font-size: 18px; width: 18px; height: 18px; color: var(--brand); }
+  &:hover { border-color: var(--brand-400); }
+}
+@media (pointer: coarse) { .tool-btn { min-height: 44px; } }

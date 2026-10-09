@@ -1,0 +1,145 @@
+<header class="topbar rm-top">
+  <a class="hd-btn" routerLink="/client/diet" aria-label="Volver a Mi dieta"><mat-icon aria-hidden="true">arrow_back_ios_new</mat-icon></a>
+  <div class="rm-title">
+    <div class="overline">Comidas, suplementos y más</div>
+    <h1 class="page-title">Recordatorios</h1>
+  </div>
+  @if (!loading() && !loadError()) {
+    <button type="button" class="btn btn-primary rm-add" (click)="startNew()"><mat-icon aria-hidden="true">add</mat-icon><span>Nuevo</span></button>
+  }
+</header>
+
+<div class="content">
+  <div class="rm">
+    <!-- Notifications on this phone -->
+    @switch (pushState()) {
+      @case ('off') {
+        <div class="alert warn push">
+          <mat-icon>notifications_off</mat-icon>
+          <div class="grow"><strong>Activa las notificaciones en este móvil</strong> para que te lleguen tus recordatorios.</div>
+          <button type="button" class="btn btn-sm btn-primary" [disabled]="enabling()" (click)="enablePush()">{{ enabling() ? 'Activando…' : 'Activar' }}</button>
+        </div>
+      }
+      @case ('denied') {
+        <div class="alert error push"><mat-icon>block</mat-icon>
+          <div class="grow">Has bloqueado las notificaciones de AdriFitt. Actívalas en los ajustes del navegador para recibir tus recordatorios.</div></div>
+      }
+      @case ('ios-needs-install') {
+        <div class="alert info push"><mat-icon>ios_share</mat-icon>
+          <div class="grow">En iPhone, los recordatorios llegan con la app instalada: <strong>Compartir → Añadir a pantalla de inicio</strong>.</div></div>
+      }
+      @case ('unsupported') {
+        <div class="alert info push"><mat-icon>info</mat-icon>
+          <div class="grow">Este navegador no recibe notificaciones. Abre AdriFitt desde la app instalada en tu móvil.</div></div>
+      }
+      @case ('on') {
+        <p class="push-ok"><mat-icon aria-hidden="true">notifications_active</mat-icon> Te llegarán a este móvil, con «Posponer 15 min» y «Hecho».</p>
+      }
+    }
+
+    @if (loading()) {
+      <div class="skeleton sk"></div><div class="skeleton sk"></div>
+    } @else if (loadError()) {
+      <div class="card empty"><mat-icon>cloud_off</mat-icon><p>No se pudieron cargar tus recordatorios.</p>
+        <button type="button" class="btn btn-outline" (click)="load()">Reintentar</button></div>
+    } @else if (!reminders().length) {
+      <div class="card empty">
+        <mat-icon>alarm_add</mat-icon>
+        <p><b>Sin recordatorios todavía.</b> Por ejemplo: «Desayuno, de lunes a viernes a las 9:00» o la creatina después de entrenar.</p>
+        <button type="button" class="btn btn-primary" (click)="startNew()"><mat-icon aria-hidden="true">add</mat-icon>Crear recordatorio</button>
+      </div>
+    } @else {
+      <ul class="list">
+        @for (r of reminders(); track r.id) {
+          <li class="card item" [class.off]="!r.enabled">
+            <button type="button" class="it-main" (click)="edit(r)" [attr.aria-label]="'Editar ' + r.title + ', ' + r.time + ', ' + daysLabel(r.weekdays)">
+              <span class="ico" [class]="'ico k-' + r.kind" aria-hidden="true"><mat-icon>{{ kindIcon[r.kind] }}</mat-icon></span>
+              <span class="tx">
+                <span class="time">{{ r.time }}</span>
+                <span class="t">{{ r.title }}</span>
+                <small>{{ kindLabel[r.kind] }} · {{ daysLabel(r.weekdays) }}@if (!r.enabled) { · en pausa}</small>
+              </span>
+            </button>
+            <button type="button" class="sw" role="switch" [class.on]="r.enabled" [attr.aria-checked]="r.enabled"
+              [disabled]="busyId() === r.id" [attr.aria-label]="(r.enabled ? 'Pausar ' : 'Activar ') + r.title" (click)="toggle(r)"></button>
+          </li>
+        }
+      </ul>
+    }
+  </div>
+</div>
+
+@if (draft(); as d) {
+  <div class="modal-backdrop" (click)="close()">
+    <div class="modal rm-form" role="dialog" aria-modal="true" aria-labelledby="rm-form-title" (click)="$event.stopPropagation()"
+         cdkTrapFocus [cdkTrapFocusAutoCapture]="true" (keydown.escape)="close()">
+      <div class="modal-head">
+        <h2 id="rm-form-title">{{ d.id == null ? 'Nuevo recordatorio' : 'Editar recordatorio' }}</h2>
+        <button type="button" class="modal-close" (click)="close()" aria-label="Cerrar"><mat-icon aria-hidden="true">close</mat-icon></button>
+      </div>
+      <div class="modal-body">
+        <div class="seg" role="radiogroup" aria-label="Qué te recordamos">
+          @for (k of kinds; track k) {
+            <button type="button" role="radio" [class.on]="d.kind === k" [attr.aria-checked]="d.kind === k" (click)="setKind(k)">
+              <mat-icon aria-hidden="true">{{ kindIcon[k] }}</mat-icon>{{ kindLabel[k] }}
+            </button>
+          }
+        </div>
+
+        @if (d.kind === 'MEAL') {
+          @if (meals().length) {
+            <label class="lbl" for="rm-meal">Comida de tu dieta</label>
+            <select id="rm-meal" class="fld" (change)="pickMeal($any($event.target).value)">
+              @for (m of meals(); track m.name) { <option [value]="m.name" [selected]="m.name === d.mealName">{{ m.name }}</option> }
+            </select>
+          } @else {
+            <p class="note">Aún no tienes dieta: ponle nombre a la comida y te lo recordaremos igual.</p>
+          }
+        }
+        @if (d.kind === 'SUPPLEMENT') {
+          @if (supplements().length) {
+            <label class="lbl" for="rm-sup">Suplemento</label>
+            <select id="rm-sup" class="fld" (change)="pickSupplement(+$any($event.target).value)">
+              @for (s of supplements(); track s.id) { <option [value]="'' + s.id" [selected]="s.id === d.supplementId">{{ s.name }}@if (s.dose) { · {{ s.dose }}}</option> }
+            </select>
+          } @else {
+            <p class="note">Tu entrenador todavía no te ha puesto suplementación.</p>
+          }
+        }
+
+        <label class="lbl" for="rm-title">Nombre</label>
+        <input id="rm-title" class="fld" maxlength="80" autocomplete="off" [value]="d.title" (input)="patch({ title: $any($event.target).value })"
+               placeholder="Ej. Desayuno, Beber agua, Pesarme…" />
+
+        <label class="lbl" for="rm-time">Hora</label>
+        <input id="rm-time" class="fld time" type="time" [value]="d.time" (input)="patch({ time: $any($event.target).value })" />
+
+        <span class="lbl" id="rm-days">Días</span>
+        <div class="days" role="group" aria-labelledby="rm-days">
+          @for (w of weekdays; track w.n) {
+            <button type="button" class="day" [class.on]="d.weekdays.includes(w.n)" [attr.aria-pressed]="d.weekdays.includes(w.n)"
+                    [attr.aria-label]="w.long" (click)="toggleDay(w.n)">{{ w.short }}</button>
+          }
+        </div>
+        <div class="quick">
+          <button type="button" class="link" (click)="setDays([1, 2, 3, 4, 5, 6, 7])">Todos</button>
+          <button type="button" class="link" (click)="setDays([1, 2, 3, 4, 5])">De lunes a viernes</button>
+          <button type="button" class="link" (click)="setDays([6, 7])">Fin de semana</button>
+        </div>
+        @if (!d.weekdays.length) { <small class="err">Elige al menos un día.</small> }
+      </div>
+      <div class="modal-foot">
+        @if (d.id != null) {
+          @if (confirmDelete()) {
+            <button type="button" class="btn btn-danger" [disabled]="saving()" (click)="remove()">Sí, eliminar</button>
+          } @else {
+            <button type="button" class="btn btn-outline del" (click)="confirmDelete.set(true)"><mat-icon aria-hidden="true">delete</mat-icon>Eliminar</button>
+          }
+        }
+        <button type="button" class="btn btn-primary" [disabled]="saving() || draftInvalid()" (click)="save()">
+          <mat-icon aria-hidden="true">check</mat-icon>{{ saving() ? 'Guardando…' : 'Guardar' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

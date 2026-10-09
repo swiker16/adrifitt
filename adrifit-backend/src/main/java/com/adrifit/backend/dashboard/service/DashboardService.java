@@ -86,6 +86,7 @@ public class DashboardService {
     private final TechniqueVideoService videoService;
     private final LeadService leadService;
     private final TodayPanel todayPanel;
+    private final com.adrifit.backend.schedule.service.WeekPlanService weekPlans;
     private final Clock clock;
 
     public DashboardService(ClientRepository clientRepository,
@@ -108,8 +109,10 @@ public class DashboardService {
                             TechniqueVideoService videoService,
                             LeadService leadService,
                             TodayPanel todayPanel,
+                            com.adrifit.backend.schedule.service.WeekPlanService weekPlans,
                             Clock clock) {
         this.clock = clock;
+        this.weekPlans = weekPlans;
         this.todayPanel = todayPanel;
         this.clientRepository = clientRepository;
         this.clientService = clientService;
@@ -435,8 +438,13 @@ public class DashboardService {
 
         Optional<ClientWorkout> activeWorkout = clientWorkoutRepository.findByClientIdAndActiveTrue(clientId);
         Optional<ClientDiet> activeDiet = clientDietRepository.findByClient_IdAndActiveTrue(clientId);
+        // The client's week ("los lunes, espalda"), when it set one for this routine.
+        java.util.Map<Integer, Integer> trainingWeek = activeWorkout
+                .flatMap(cw -> weekPlans.weekOf(clientId, com.adrifit.backend.schedule.domain.ClientWeekDay.Kind.WORKOUT,
+                        cw.getWorkout().getId()))
+                .orElse(null);
         WeekProgress week = workoutLogService.weekProgress(clientId,
-                activeWorkout.map(ClientWorkout::getWorkout).orElse(null), today);
+                activeWorkout.map(ClientWorkout::getWorkout).orElse(null), today, trainingWeek);
 
         return new ClientDashboardResponse(
                 clientMapper.toResponse(client),
@@ -476,6 +484,16 @@ public class DashboardService {
                 : today;
         long elapsed = ChronoUnit.DAYS.between(start, today);
         int index = elapsed <= 0 ? 0 : (int) (elapsed % days.size());
+        // The client's week, when it set one: the day it chose for this weekday.
+        Integer chosen = weekPlans.dietDayNumberFor(assignment.getClient().getId(), assignment, today);
+        if (chosen != null) {
+            for (int i = 0; i < days.size(); i++) {
+                Integer number = days.get(i).dayNumber() != null ? days.get(i).dayNumber() : i + 1;
+                if (chosen.equals(number)) {
+                    index = i;
+                }
+            }
+        }
         DietDayTotals day = days.get(index);
         Integer number = day.dayNumber() != null ? day.dayNumber() : index + 1;
         String name = day.name() != null && !day.name().isBlank() ? day.name() : "Día " + number;

@@ -231,6 +231,7 @@
                 @if (p.description) { <p class="plan-desc">{{ p.description }}</p> }
                 @if (priceFor(p); as pp) {
                   <div class="price">{{ pp.price | number: digits(pp.price) }} €<span> {{ periodSuffix[pp.period] }}</span></div>
+                  <div class="vat">IVA incluido</div>
                   <div class="price-meta">
                     @if (pp.months > 1) {
                       <span>equivale a <b>{{ pp.monthlyEquivalent | number: '1.2-2' }} €/mes</b></span>
@@ -241,6 +242,7 @@
                   </div>
                 } @else {
                   <div class="price">{{ monthlyOption(p).price | number: digits(monthlyOption(p).price) }} €<span> /mes</span></div>
+                  <div class="vat">IVA incluido</div>
                   <div class="price-meta"><span>Sin pago {{ periodLabel[period()].toLowerCase() }} en este plan</span></div>
                 }
                 <div class="review-line"><mat-icon aria-hidden="true">event_repeat</mat-icon> {{ reviewLabel(p) }}</div>

@@ -38,4 +38,11 @@ public final class PushDtos {
     /** What the user sees. {@code url} is opened when the notification is tapped. */
     public record PushMessage(String title, String body, String url, String tag) {
     }
+
+    /**
+     * A button of the notification ("Posponer"): tapping it calls {@code url} (GET, no session: the URL
+     * carries its own token) without opening the app.
+     */
+    public record PushAction(String action, String title, String url) {
+    }
 }
