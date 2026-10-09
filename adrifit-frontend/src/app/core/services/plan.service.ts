@@ -30,6 +30,11 @@ export class PlanService {
     return this.http.put<Plan>(`${this.baseUrl}/${id}/deactivate`, {});
   }
 
+  /** Inactive copy named "Premium (copia)". */
+  duplicate(id: number): Observable<Plan> {
+    return this.http.post<Plan>(`${this.baseUrl}/${id}/duplicate`, {});
+  }
+
   deletePermanently(id: number): Observable<void> {
     return this.http.delete<void>(`${this.baseUrl}/${id}`);
   }

@@ -1,9 +1,13 @@
 package com.adrifit.backend.plan.repository;
 
 import com.adrifit.backend.plan.domain.Plan;
+import com.adrifit.backend.subscription.domain.Subscription;
+import com.adrifit.backend.subscription.domain.SubscriptionStatus;
+import java.util.Collection;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface PlanRepository extends JpaRepository<Plan, Long> {
 
@@ -16,6 +20,28 @@ public interface PlanRepository extends JpaRepository<Plan, Long> {
     @Query("SELECT COUNT(s) FROM com.adrifit.backend.subscription.domain.Subscription s WHERE s.plan.id = :planId AND s.active = true")
     long countActiveSubscriptionsByPlanId(Long planId);
 
-    @Query("SELECT COUNT(s) FROM com.adrifit.backend.subscription.domain.Subscription s WHERE s.plan.id = :planId")
-    long countSubscriptionsByPlanId(Long planId);
+    // ── Trainer's figures per plan (screen 32): a fixed number of queries for any number of plans ──
+    // JPQL queries on Subscription go through the "space" filter (trainer's space only).
+
+    /** Subscriptions of those plans in the given states, with their plan (for the MRR). */
+    @Query("SELECT s FROM com.adrifit.backend.subscription.domain.Subscription s JOIN FETCH s.plan p "
+            + "WHERE p.id IN :planIds AND s.status IN :statuses")
+    List<Subscription> findSubscriptionsOfPlans(@Param("planIds") Collection<Long> planIds,
+                                                @Param("statuses") Collection<SubscriptionStatus> statuses);
+
+    /** [planId, number of subscriptions] for those plans, past and current. */
+    @Query("SELECT s.plan.id, COUNT(s) FROM com.adrifit.backend.subscription.domain.Subscription s "
+            + "WHERE s.plan.id IN :planIds GROUP BY s.plan.id")
+    List<Object[]> countSubscriptionsByPlanIds(@Param("planIds") Collection<Long> planIds);
+
+    /** [id, first name, last name] of those clients (not the whole client: no photo). */
+    @Query("SELECT c.id, c.firstName, c.lastName FROM com.adrifit.backend.client.domain.Client c WHERE c.id IN :ids")
+    List<Object[]> findClientNames(@Param("ids") Collection<Long> ids);
+
+    /**
+     * Plans (among those) that some subscription references, in ANY space: native SQL, so the space
+     * filter does not apply. Such a plan can't be deleted (the subscriptions point to it).
+     */
+    @Query(value = "SELECT DISTINCT plan_id FROM subscriptions WHERE plan_id IN (:planIds)", nativeQuery = true)
+    List<Number> findPlanIdsWithAnySubscription(@Param("planIds") Collection<Long> planIds);
 }

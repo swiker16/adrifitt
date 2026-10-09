@@ -31,7 +31,8 @@ public class PlanMapper {
                 plan.isPrioritySupport(),
                 plan.isActive(),
                 plan.isBodyMeasurements(),
-                plan.getCreatedAt()
+                plan.getCreatedAt(),
+                null
         );
     }
 

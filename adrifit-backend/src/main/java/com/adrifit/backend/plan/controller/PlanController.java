@@ -60,6 +60,14 @@ public class PlanController {
         return ResponseEntity.ok(planService.setActive(id, false));
     }
 
+    /** Inactive copy named "Premium (copia)" (screen 32, "Duplicar"). */
+    @PostMapping("/{id}/duplicate")
+    @PreAuthorize("hasRole('TRAINER')")
+    public ResponseEntity<PlanResponse> duplicate(@PathVariable Long id) {
+        PlanResponse copy = planService.duplicate(id);
+        return ResponseEntity.created(URI.create("/api/plans/" + copy.id())).body(copy);
+    }
+
     @DeleteMapping("/{id}")
     @PreAuthorize("hasRole('TRAINER')")
     public ResponseEntity<Void> deletePermanently(@PathVariable Long id) {

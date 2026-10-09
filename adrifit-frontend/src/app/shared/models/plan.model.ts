@@ -54,6 +54,28 @@ export interface Plan {
   /** Premium questionnaire and body measurements in every check-in. */
   bodyMeasurements: boolean;
   createdAt: string;
+  /** Only for the trainer: clients and income of the plan in his space. */
+  stats?: PlanStats;
+}
+
+/** A client with the plan (avatars on the plan card). */
+export interface PlanSampleClient {
+  id: number;
+  name: string;
+  initials: string;
+}
+
+export interface PlanStats {
+  activeClients: number;
+  pausedClients: number;
+  /** What the active subscriptions really pay, per month. */
+  mrr: number;
+  /** Every subscription to the plan, past and current. */
+  subscriptionsCount: number;
+  /** No subscription points to it (in any space): it can be deleted for good. */
+  deletable: boolean;
+  /** Up to 3 clients with an active subscription, newest first. */
+  sampleClients: PlanSampleClient[];
 }
 
 export interface PlanRequest {
