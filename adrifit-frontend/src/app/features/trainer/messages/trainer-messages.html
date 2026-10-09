@@ -36,11 +36,14 @@
           @for (c of filtered(); track c.clientId) {
             <button class="conv-item" [class.active]="c.clientId === selectedId()" [class.disabled]="!c.messagingEnabled"
                     (click)="open(c.clientId)">
-              @if (c.photoBase64) {
-                <img class="conv-avatar" [src]="c.photoBase64" alt="" />
-              } @else {
-                <span class="conv-avatar initials">{{ initials(c.clientName) }}</span>
-              }
+              <span class="av-wrap">
+                @if (c.photoBase64) {
+                  <img class="conv-avatar" [src]="c.photoBase64" alt="" />
+                } @else {
+                  <span class="conv-avatar initials">{{ initials(c.clientName) }}</span>
+                }
+                @if (isOnline(c.clientId)) { <i class="online-dot" title="En línea"></i><span class="sr-only">(en línea)</span> }
+              </span>
               <div class="conv-main">
                 <div class="conv-top">
                   <span class="conv-name">{{ c.clientName }}</span>
@@ -54,6 +57,8 @@
                 </div>
                 @if (!c.messagingEnabled) {
                   <div class="conv-preview muted">Sin mensajería en su plan</div>
+                } @else if (isTyping(c.clientId)) {
+                  <div class="conv-preview typing-now">Escribiendo…</div>
                 } @else if (c.lastMessage) {
                   <div class="conv-preview" [class.unread]="c.unreadCount > 0">
                     @if (c.lastMessageFrom === 'TRAINER') { <span class="muted">Tú: </span> }{{ c.lastMessage }}
@@ -84,14 +89,20 @@
           <button class="back-btn" (click)="back()" aria-label="Volver a la lista">
             <mat-icon>arrow_back</mat-icon>
           </button>
-          @if (selectedSummary()?.photoBase64) {
-            <img class="conv-avatar sm" [src]="selectedSummary()!.photoBase64" alt="" />
-          } @else {
-            <span class="conv-avatar sm initials">{{ initials(conversation()?.clientName ?? selectedSummary()?.clientName ?? '') }}</span>
-          }
+          <span class="av-wrap">
+            @if (selectedSummary()?.photoBase64) {
+              <img class="conv-avatar sm" [src]="selectedSummary()!.photoBase64" alt="" />
+            } @else {
+              <span class="conv-avatar sm initials">{{ initials(conversation()?.clientName ?? selectedSummary()?.clientName ?? '') }}</span>
+            }
+            @if (isOnline(selectedId()!)) { <i class="online-dot"></i> }
+          </span>
           <div class="chat-title">
             <a [routerLink]="['/trainer/clients', selectedId()]">{{ conversation()?.clientName ?? selectedSummary()?.clientName }}</a>
-            <span>{{ conversation()?.planName ?? selectedSummary()?.planName ?? 'Sin plan' }}</span>
+            <span>
+              @if (presence().text) { <b class="presence" [class.on]="presence().on">{{ presence().text }}</b> · }
+              {{ conversation()?.planName ?? selectedSummary()?.planName ?? 'Sin plan' }}
+            </span>
           </div>
           @if (selectedSummary()?.prioritySupport) { <span class="badge violet">Prioritario</span> }
         </header>
@@ -116,12 +127,18 @@
                     <div class="bubble-meta">
                       {{ m.createdAt | date: 'HH:mm' }}
                       @if (m.senderRole === 'TRAINER') {
-                        <mat-icon [class.read]="m.readAt">{{ m.readAt ? 'done_all' : 'done' }}</mat-icon>
+                        <mat-icon [class.read]="m.readAt" [attr.aria-label]="m.readAt ? 'Leído' : 'Entregado'">{{ m.readAt ? 'done_all' : 'done' }}</mat-icon>
+                        @if (m.id === lastMineId()) { <span>{{ m.readAt ? 'Leído' : 'Entregado' }}</span> }
                       }
                     </div>
                   </div>
                 </div>
               }
+            }
+            @if (clientTyping()) {
+              <div class="bubble-row typing-row" role="status">
+                <div class="bubble typing"><i></i><i></i><i></i><span class="sr-only">{{ conversation()?.clientName }} está escribiendo…</span></div>
+              </div>
             }
           }
         </div>
@@ -135,7 +152,7 @@
 
         <form class="composer" (submit)="$event.preventDefault(); send()">
           <textarea rows="1" placeholder="Escribe un mensaje... (Enter para enviar, Mayús+Enter para salto de línea)"
-                    [ngModel]="draft()" (ngModelChange)="draft.set($event)" name="draft"
+                    [ngModel]="draft()" (ngModelChange)="onDraft($event)" name="draft"
                     (keydown)="onKeydown($event)" maxlength="2000"
                     [disabled]="!conversation() || !conversation()!.messagingEnabled || sending()"
                     aria-label="Mensaje"></textarea>

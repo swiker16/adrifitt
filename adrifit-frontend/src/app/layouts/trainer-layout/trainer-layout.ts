@@ -9,6 +9,7 @@ import { DeviceSetupPrompt } from '../../shared/components/device-setup-prompt';
 import { ThemeToggle } from '../../shared/components/theme-toggle';
 import { InstallButton } from '../../shared/components/install-button';
 import { InstallService } from '../../core/services/install.service';
+import { MessageStreamService } from '../../core/services/message-stream.service';
 
 @Component({
   selector: 'app-trainer-layout',
@@ -18,6 +19,8 @@ import { InstallService } from '../../core/services/install.service';
 })
 export class TrainerLayout {
   private readonly auth = inject(AuthService);
+  /** Chat in real time (new messages, read receipts, "escribiendo…", who is connected) while the area is open. */
+  readonly chatStream = inject(MessageStreamService).start(inject(DestroyRef));
   readonly install = inject(InstallService);
   private readonly dashboardService = inject(DashboardService);
   private readonly router = inject(Router);

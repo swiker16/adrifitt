@@ -6,6 +6,7 @@ import {
   Conversation,
   ConversationSummary,
   MyConversation,
+  StreamTicket,
 } from '../../shared/models/message.model';
 import { API_BASE_URL } from '../config/api.config';
 
@@ -52,5 +53,22 @@ export class MessageService {
 
   trainerUnreadCount(): Observable<number> {
     return this.http.get<{ unread: number }>(`${this.base}/unread-count`).pipe(map((r) => r.unread));
+  }
+
+  // ── Real time (both) ────────────────────────────────────────────────────
+
+  /** Single-use ticket (30 s) to open the stream: EventSource can't send the session header. */
+  streamTicket(): Observable<StreamTicket> {
+    return this.http.post<StreamTicket>(`${this.base}/stream-ticket`, {});
+  }
+
+  /** ngsw-bypass: the service worker leaves the long-lived stream to the browser. */
+  streamUrl(ticket: string): string {
+    return `${this.base}/stream?ticket=${encodeURIComponent(ticket)}&ngsw-bypass=true`;
+  }
+
+  /** "Escribiendo…" to the other side (the trainer says which client). */
+  typing(clientId: number | null, typing: boolean): Observable<void> {
+    return this.http.post<void>(`${this.base}/typing`, clientId === null ? { typing } : { clientId, typing });
   }
 }

@@ -163,6 +163,41 @@
   &:disabled { opacity: 0.4; cursor: not-allowed; box-shadow: none; }
 }
 
+/* ── Real time: who is connected, "escribiendo…", read receipts (spec 03) ── */
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
+  clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+.av-wrap { position: relative; flex-shrink: 0; display: grid; }
+.online-dot {
+  position: absolute; right: -2px; bottom: -2px; width: 12px; height: 12px; border-radius: 50%;
+  background: var(--success); border: 2.5px solid var(--surface); pointer-events: none;
+}
+.conv-item.active .online-dot { border-color: var(--brand-50); }
+.conv-preview.typing-now { color: var(--success); font-weight: 600; font-style: normal; }
+.chat-title .presence { font-weight: 600; color: var(--text-muted); }
+.chat-title .presence.on { color: var(--success); }
+:host-context(html[data-theme='dark']) {
+  .conv-preview.typing-now, .chat-title .presence.on { color: var(--success-fg); }
+}
+.bubble-meta span { margin-left: 1px; }
+.bubble.typing {
+  display: flex; gap: 5px; padding: 12px 14px; border-radius: 18px 18px 18px 6px;
+  i { width: 7px; height: 7px; border-radius: 50%; background: var(--ink-400); animation: typing-dot 1.2s ease-in-out infinite; }
+  i:nth-child(2) { animation-delay: 0.15s; }
+  i:nth-child(3) { animation-delay: 0.3s; }
+}
+.typing-row { margin-top: 6px; }
+@keyframes typing-dot {
+  0%, 60%, 100% { opacity: 0.3; transform: translateY(0); }
+  30% { opacity: 1; transform: translateY(-3px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bubble.typing i { animation: none; }
+  .bubble.typing i:nth-child(2) { opacity: 0.6; }
+  .bubble.typing i:nth-child(3) { opacity: 0.3; }
+}
+
 /* ── Skeletons ── */
 .sk-conv { display: flex; align-items: center; gap: 12px; padding: 10px; }
 .sk-av { width: 44px; height: 44px; border-radius: 14px; flex-shrink: 0; }

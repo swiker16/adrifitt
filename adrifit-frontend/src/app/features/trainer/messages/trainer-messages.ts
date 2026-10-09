@@ -4,8 +4,10 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { interval } from 'rxjs';
+import { EMPTY, Subject, catchError, debounceTime, filter, interval, switchMap } from 'rxjs';
 import { MessageService } from '../../../core/services/message.service';
+import { MessageStreamService } from '../../../core/services/message-stream.service';
+import { lastSeenLabel } from '../../../shared/utils/last-seen';
 import { NotifyService } from '../../../core/services/notify.service';
 import { ChatMessage, Conversation, ConversationSummary } from '../../../shared/models/message.model';
 
@@ -20,6 +22,7 @@ interface DayGroup {
   imports: [DatePipe, FormsModule, MatIconModule, RouterLink],
   templateUrl: './trainer-messages.html',
   styleUrl: './trainer-messages.scss',
+  host: { '(document:visibilitychange)': 'onVisibility()' },
 })
 export class TrainerMessages {
   private readonly messageService = inject(MessageService);
@@ -27,6 +30,7 @@ export class TrainerMessages {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  readonly stream = inject(MessageStreamService);
 
   private readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller');
 
@@ -44,6 +48,34 @@ export class TrainerMessages {
   readonly sending = signal(false);
 
   private lastMessageCount = 0;
+  /** Asks again for the inbox (order, previews, unread) a moment after real-time changes. */
+  private readonly listChanged = new Subject<void>();
+  /** Ticks every 30 s for «Última vez hace X». */
+  private readonly now = signal(Date.now());
+
+  /** The open client is writing. */
+  readonly clientTyping = computed(() => {
+    const id = this.selectedId();
+    return id !== null && this.stream.typing().has(`client:${id}`);
+  });
+
+  /** Header status of the open conversation: «Escribiendo…», «En línea» or «Última vez hace X». */
+  readonly presence = computed<{ on: boolean; text: string | null }>(() => {
+    const id = this.selectedId();
+    if (id === null) return { on: false, text: null };
+    if (this.clientTyping()) return { on: true, text: 'Escribiendo…' };
+    if (this.isOnline(id)) return { on: true, text: 'En línea' };
+    const seen = this.stream.lastSeen().get(`client:${id}`) ?? this.conversation()?.clientLastSeenAt
+      ?? this.selectedSummary()?.lastSeenAt;
+    return { on: false, text: lastSeenLabel(seen, this.now()) };
+  });
+
+  /** Last message sent by the trainer in the open conversation (it says "Leído" / "Entregado"). */
+  readonly lastMineId = computed(() => {
+    const msgs = this.conversation()?.messages ?? [];
+    for (let i = msgs.length - 1; i >= 0; i--) if (msgs[i].senderRole === 'TRAINER') return msgs[i].id;
+    return null;
+  });
 
   readonly filtered = computed(() => {
     const q = this.search().trim().toLowerCase();
@@ -87,17 +119,53 @@ export class TrainerMessages {
       if (id && id !== this.selectedId()) this.open(id, false);
     });
 
+    // Real time (MessageStreamService); without it (connection lost, old browser) every 10 s as before.
     interval(10000)
+      .pipe(
+        filter(() => !this.stream.live()),
+        takeUntilDestroyed()
+      )
+      .subscribe(() => this.reloadAll());
+    this.stream.connected$.pipe(takeUntilDestroyed()).subscribe(() => this.reloadAll());
+    this.stream.messages$.pipe(takeUntilDestroyed()).subscribe((m) => {
+      if (m.clientId === this.selectedId()) {
+        this.conversation.update((c) => (c && !c.messages.some((x) => x.id === m.id) ? { ...c, messages: [...c.messages, m] } : c));
+        if (m.senderRole === 'CLIENT') this.markReadIfSeen(m.clientId);
+      }
+      this.listChanged.next();
+    });
+    this.stream.reads$.pipe(takeUntilDestroyed()).subscribe((r) => {
+      if (r.clientId === this.selectedId()) {
+        const from = r.by === 'CLIENT' ? 'TRAINER' : 'CLIENT';
+        this.conversation.update((c) =>
+          c
+            ? {
+                ...c,
+                messages: c.messages.map((m) =>
+                  m.senderRole === from && !m.readAt && Date.parse(m.createdAt) <= Date.parse(r.readAt) ? { ...m, readAt: r.readAt } : m,
+                ),
+              }
+            : c,
+        );
+      }
+      if (r.by === 'TRAINER') {
+        this.conversations.update((list) => list.map((c) => (c.clientId === r.clientId ? { ...c, unreadCount: 0 } : c)));
+      }
+    });
+    this.listChanged
+      .pipe(
+        debounceTime(300),
+        switchMap(() => this.messageService.conversations().pipe(catchError(() => EMPTY))),
+        takeUntilDestroyed(),
+      )
+      .subscribe((list) => this.conversations.set(list));
+    interval(30000)
       .pipe(takeUntilDestroyed())
-      .subscribe(() => {
-        this.loadConversations(true);
-        const id = this.selectedId();
-        if (id) this.loadConversation(id, true);
-      });
+      .subscribe(() => this.now.set(Date.now()));
 
-    // Auto-scroll to the bottom when new messages arrive.
+    // Auto-scroll to the bottom when new messages arrive (and when the "escribiendo…" bubble shows).
     effect(() => {
-      const count = this.conversation()?.messages.length ?? 0;
+      const count = (this.conversation()?.messages.length ?? 0) + (this.clientTyping() ? 1 : 0);
       const el = this.scroller()?.nativeElement;
       if (!el) return;
       if (count !== this.lastMessageCount) {
@@ -156,7 +224,7 @@ export class TrainerMessages {
           const hasUnread = conv.messages.some((m) => m.senderRole === 'CLIENT' && !m.readAt);
           this.conversation.set(conv);
           this.chatLoading.set(false);
-          if (hasUnread) this.markRead(clientId);
+          if (hasUnread) this.markReadIfSeen(clientId);
         },
         error: (err) => {
           this.chatLoading.set(false);
@@ -166,6 +234,41 @@ export class TrainerMessages {
           }
         },
       });
+  }
+
+  private reloadAll(): void {
+    this.loadConversations(true);
+    const id = this.selectedId();
+    if (id) this.loadConversation(id, true);
+  }
+
+  /** Online now: the stream knows while it is live; otherwise what the pages loaded. */
+  isOnline(clientId: number): boolean {
+    if (this.stream.live()) return this.stream.online().has(`client:${clientId}`);
+    if (this.selectedId() === clientId && this.conversation()) return !!this.conversation()!.clientOnline;
+    return !!this.conversations().find((c) => c.clientId === clientId)?.online;
+  }
+
+  isTyping(clientId: number): boolean {
+    return this.stream.typing().has(`client:${clientId}`);
+  }
+
+  /** Read only when the conversation is really in front of the trainer. */
+  private markReadIfSeen(clientId: number): void {
+    if (document.visibilityState === 'visible') this.markRead(clientId);
+  }
+
+  onVisibility(): void {
+    const conv = this.conversation();
+    if (document.visibilityState === 'visible' && conv && conv.messages.some((m) => m.senderRole === 'CLIENT' && !m.readAt)) {
+      this.markRead(conv.clientId);
+    }
+  }
+
+  onDraft(text: string): void {
+    this.draft.set(text);
+    const id = this.selectedId();
+    if (id !== null && this.conversation()?.messagingEnabled) this.stream.notifyTyping(id, text);
   }
 
   private markRead(clientId: number): void {
@@ -193,7 +296,9 @@ export class TrainerMessages {
       next: (msg) => {
         this.sending.set(false);
         this.draft.set('');
-        this.conversation.update((c) => (c ? { ...c, messages: [...c.messages, msg] } : c));
+        this.stream.sent(clientId);
+        // The stream may have brought it already.
+        this.conversation.update((c) => (c && !c.messages.some((x) => x.id === msg.id) ? { ...c, messages: [...c.messages, msg] } : c));
         this.conversations.update((list) =>
           list.map((c) =>
             c.clientId === clientId

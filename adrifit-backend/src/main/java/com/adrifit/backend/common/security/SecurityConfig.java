@@ -48,6 +48,14 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/passkey/**").permitAll()
                         // Signed, short-lived links (VideoLinkSigner): <video> cannot send the JWT header.
                         .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/videos/*/stream").permitAll()
+                        // Chat in real time: EventSource can't send the JWT either; a single-use ticket instead (StreamTickets).
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/messages/stream").permitAll()
+                        // When the app leaves, Tomcat reports the broken stream through the error page (an include,
+                        // the answer was already sent): nothing to protect there, the stream had no session. Only the
+                        // container sets that attribute.
+                        .requestMatchers(request -> "/api/messages/stream".equals(
+                                request.getAttribute(jakarta.servlet.RequestDispatcher.ERROR_REQUEST_URI)))
+                        .permitAll()
                         .requestMatchers("/api/public/**").permitAll()
                         .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/plans", "/api/plans/**").permitAll()
                         .anyRequest().authenticated())
