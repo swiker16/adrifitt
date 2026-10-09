@@ -1,3 +1,5 @@
+import { AssignedClient } from './library.model';
+
 /** Series type of a block of an exercise (see shared/utils/blocks.ts for labels, colours and defaults). */
 export type BlockType =
   | 'WARMUP'
@@ -76,14 +78,25 @@ export interface WorkoutExercise {
   blocks?: ExerciseBlock[] | null;
 }
 
+/** Level of a routine (Principiante, Intermedio, Avanzado). */
+export type WorkoutLevel = 'BEGINNER' | 'INTERMEDIATE' | 'ADVANCED';
+
 export interface Workout {
   id: number;
   name: string;
   description?: string | null;
   objective?: string | null;
   daysPerWeek?: number | null;
+  level?: WorkoutLevel | null;
+  durationWeeks?: number | null;
   createdAt: string;
+  /** Last save (the createdAt of routines saved before it existed). */
+  updatedAt?: string;
   exercises: WorkoutExercise[];
+  /** Library only (GET /api/workouts): the first clients with it active, newest first (at most 3). */
+  assignedClients?: AssignedClient[];
+  /** Library only: how many clients have it active. */
+  assignedCount?: number;
 }
 
 export interface WorkoutRequest {
@@ -91,6 +104,8 @@ export interface WorkoutRequest {
   description?: string | null;
   objective?: string | null;
   daysPerWeek?: number | null;
+  level?: WorkoutLevel | null;
+  durationWeeks?: number | null;
   exercises: WorkoutExercise[];
 }
 

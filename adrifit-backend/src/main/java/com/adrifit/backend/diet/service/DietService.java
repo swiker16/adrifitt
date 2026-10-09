@@ -5,6 +5,7 @@ import com.adrifit.backend.common.exception.BusinessException;
 import com.adrifit.backend.client.domain.Client;
 import com.adrifit.backend.client.service.ClientService;
 import com.adrifit.backend.common.exception.ResourceNotFoundException;
+import com.adrifit.backend.common.library.TemplateAssignees;
 import com.adrifit.backend.common.security.SecurityUtils;
 import com.adrifit.backend.diet.domain.ClientDiet;
 import com.adrifit.backend.diet.domain.Diet;
@@ -76,9 +77,13 @@ public class DietService {
         this.userService = userService;
     }
 
+    /** The trainer's library: every diet of his space with who follows it (first 3 and how many), one query for all. */
     public List<DietSummaryResponse> findAll() {
-        return dietRepository.findAllByOrderByCreatedAtDesc()
-                .stream().map(dietMapper::toSummary).toList();
+        Map<Long, TemplateAssignees> assignees = TemplateAssignees.byTemplate(
+                clientDietRepository.findActiveAssignees(space.trainerSpace().orElse(false)));
+        return dietRepository.findAllByOrderByCreatedAtDesc().stream()
+                .map(d -> dietMapper.toSummary(d, assignees.getOrDefault(d.getId(), TemplateAssignees.NONE)))
+                .toList();
     }
 
     public DietResponse findById(Long id) {

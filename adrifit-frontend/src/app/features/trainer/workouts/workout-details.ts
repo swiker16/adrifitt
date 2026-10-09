@@ -1,4 +1,6 @@
-import { Component, DestroyRef, ElementRef, computed, effect, inject, input, signal, untracked, viewChildren } from '@angular/core';
+import {
+  Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, input, signal, untracked, viewChildren,
+} from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -51,6 +53,9 @@ export class WorkoutDetails {
   private readonly router = inject(Router);
 
   readonly id = input.required<string>();
+  /** ?asignar=1 from the library: open with the client picker focused. */
+  readonly asignar = input<string | undefined>();
+  private readonly injector = inject(Injector);
 
   readonly workout = signal<Workout | null>(null);
   readonly loading = signal(true);
@@ -138,11 +143,26 @@ export class WorkoutDetails {
     this.assignResult.set(null);
     this.requests = [
       this.workoutService.findById(id).subscribe({
-        next: (w) => { this.workout.set(w); this.loading.set(false); },
+        next: (w) => {
+          this.workout.set(w);
+          this.loading.set(false);
+          if (this.asignar()) this.focusAssign();
+        },
         error: () => { this.error.set(true); this.loading.set(false); },
       }),
     ];
     this.loadActiveClients(id);
+  }
+
+  /** The library's "Asignar" (?asignar=1): once the page is shown, the client picker gets the focus. */
+  private focusAssign(): void {
+    // After the page with the routine/diet is drawn (change detection runs in the next frame).
+    afterNextRender(() => {
+      const picker = document.getElementById('assign-client');
+      if (!picker) return;
+      picker.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      picker.focus({ preventScroll: true });
+    }, { injector: this.injector });
   }
 
   private loadActiveClients(id: number): void {

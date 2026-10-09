@@ -1,8 +1,8 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
-import { EMPTY, catchError, filter, interval, merge, startWith, switchMap } from 'rxjs';
+import { EMPTY, catchError, filter, interval, map, merge, startWith, switchMap } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { DashboardService } from '../../core/services/dashboard.service';
 import { DeviceSetupPrompt } from '../../shared/components/device-setup-prompt';
@@ -28,6 +28,17 @@ export class TrainerLayout {
   readonly isTest = this.auth.isTestAccount;
   readonly initials = computed(() => (this.auth.user()?.username ?? 'T').slice(0, 2));
   readonly menuOpen = signal(false);
+
+  /** Current address: "Rutinas" and "Dietas" stay lit in the library list and in a routine/diet detail or editor. */
+  private readonly url = toSignal(
+    this.router.events.pipe(
+      filter((e): e is NavigationEnd => e instanceof NavigationEnd),
+      map((e) => e.urlAfterRedirects),
+    ),
+    { initialValue: this.router.url },
+  );
+  readonly inWorkouts = computed(() => /^\/trainer\/(biblioteca\/rutinas|workouts)(\/|\?|#|$)/.test(this.url()));
+  readonly inDiets = computed(() => /^\/trainer\/(biblioteca\/dietas|diets)(\/|\?|#|$)/.test(this.url()));
 
   readonly unreadMessages = signal(0);
   readonly tasksDue = signal(0);

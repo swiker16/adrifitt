@@ -41,7 +41,7 @@
         <mat-icon>person_add</mat-icon> <span>Solicitudes</span>
         @if (pendingLeads() > 0) { <span class="nav-badge">{{ pendingLeads() }}</span> }
       </a>
-      <a routerLink="/trainer/questionnaires" routerLinkActive="active" (click)="closeMenu()">
+      <a routerLink="/trainer/biblioteca/cuestionarios" routerLinkActive="active" (click)="closeMenu()">
         <mat-icon>quiz</mat-icon> <span>Cuestionarios</span>
       </a>
       <a routerLink="/trainer/messages" routerLinkActive="active" (click)="closeMenu()">
@@ -59,7 +59,7 @@
       <a routerLink="/trainer/reports" routerLinkActive="active" (click)="closeMenu()">
         <mat-icon>monitoring</mat-icon> <span>Seguimientos</span>
       </a>
-      <a routerLink="/trainer/videos" routerLinkActive="active" (click)="closeMenu()">
+      <a routerLink="/trainer/biblioteca/videos" routerLinkActive="active" (click)="closeMenu()">
         <mat-icon>videocam</mat-icon> <span>Vídeos de técnica</span>
         @if (pendingVideos() > 0) { <span class="nav-badge">{{ pendingVideos() }}</span> }
       </a>
@@ -71,10 +71,10 @@
       <span class="nav-divider"></span>
       <span class="nav-label">Programación</span>
 
-      <a routerLink="/trainer/workouts" routerLinkActive="active" (click)="closeMenu()">
+      <a routerLink="/trainer/biblioteca/rutinas" [class.active]="inWorkouts()" [attr.aria-current]="inWorkouts() ? 'page' : null" (click)="closeMenu()">
         <mat-icon>fitness_center</mat-icon> <span>Rutinas</span>
       </a>
-      <a routerLink="/trainer/diets" routerLinkActive="active" (click)="closeMenu()">
+      <a routerLink="/trainer/biblioteca/dietas" [class.active]="inDiets()" [attr.aria-current]="inDiets() ? 'page' : null" (click)="closeMenu()">
         <mat-icon>restaurant</mat-icon> <span>Dietas</span>
       </a>
       <a routerLink="/trainer/plans" routerLinkActive="active" (click)="closeMenu()">

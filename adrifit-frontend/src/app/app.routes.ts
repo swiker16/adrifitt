@@ -114,16 +114,38 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/trainer/leads/trainer-leads').then((m) => m.TrainerLeads),
       },
+      // Library (mockup 07): one child route per segment (Rutinas · Dietas · Vídeos · Cuestionarios).
       {
-        path: 'questionnaires',
-        loadComponent: () =>
-          import('./features/trainer/questionnaires/trainer-questionnaires').then((m) => m.TrainerQuestionnaires),
+        path: 'biblioteca',
+        children: [
+          { path: '', pathMatch: 'full', redirectTo: 'rutinas' },
+          {
+            path: 'rutinas',
+            loadComponent: () =>
+              import('./features/trainer/workouts/workout-list').then((m) => m.WorkoutList),
+          },
+          {
+            path: 'dietas',
+            loadComponent: () =>
+              import('./features/trainer/diets/diet-list').then((m) => m.DietList),
+          },
+          {
+            path: 'videos',
+            loadComponent: () =>
+              import('./features/trainer/videos/trainer-videos').then((m) => m.TrainerVideos),
+          },
+          {
+            path: 'cuestionarios',
+            loadComponent: () =>
+              import('./features/trainer/questionnaires/trainer-questionnaires').then((m) => m.TrainerQuestionnaires),
+          },
+        ],
       },
-      {
-        path: 'videos',
-        loadComponent: () =>
-          import('./features/trainer/videos/trainer-videos').then((m) => m.TrainerVideos),
-      },
+      // Old addresses of the lists (links, notifications, bookmarks); relative, so ?clientId= is kept.
+      { path: 'workouts', pathMatch: 'full', redirectTo: 'biblioteca/rutinas' },
+      { path: 'diets', pathMatch: 'full', redirectTo: 'biblioteca/dietas' },
+      { path: 'videos', pathMatch: 'full', redirectTo: 'biblioteca/videos' },
+      { path: 'questionnaires', pathMatch: 'full', redirectTo: 'biblioteca/cuestionarios' },
       {
         path: 'settings',
         loadComponent: () =>
@@ -152,11 +174,6 @@ export const routes: Routes = [
           import('./features/trainer/plans/plan-details').then((m) => m.PlanDetails),
       },
       {
-        path: 'diets',
-        loadComponent: () =>
-          import('./features/trainer/diets/diet-list').then((m) => m.DietList),
-      },
-      {
         path: 'diets/new',
         loadComponent: () =>
           import('./features/trainer/diets/diet-form').then((m) => m.DietForm),
@@ -170,11 +187,6 @@ export const routes: Routes = [
         path: 'diets/:id',
         loadComponent: () =>
           import('./features/trainer/diets/diet-details').then((m) => m.DietDetails),
-      },
-      {
-        path: 'workouts',
-        loadComponent: () =>
-          import('./features/trainer/workouts/workout-list').then((m) => m.WorkoutList),
       },
       {
         path: 'workouts/new',

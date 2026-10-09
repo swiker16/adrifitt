@@ -1,5 +1,6 @@
 import {
-  Component, DestroyRef, ElementRef, LOCALE_ID, computed, effect, inject, input, signal, untracked, viewChild, viewChildren,
+  Component, DestroyRef, ElementRef, Injector, LOCALE_ID, afterNextRender, computed, effect, inject, input, signal, untracked,
+  viewChild, viewChildren,
 } from '@angular/core';
 import { NgTemplateOutlet, formatNumber } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
@@ -50,6 +51,9 @@ export class DietDetails {
 
   /** Bound from the :id route param (withComponentInputBinding): "Duplicar" opens the copy in this same page. */
   readonly id = input.required<string>();
+  /** ?asignar=1 from the library: open with the client picker focused. */
+  readonly asignar = input<string | undefined>();
+  private readonly injector = inject(Injector);
 
   readonly diet = signal<Diet | null>(null);
   readonly loading = signal(true);
@@ -140,11 +144,26 @@ export class DietDetails {
     this.assignResult.set(null);
     this.requests = [
       this.dietService.findById(id).subscribe({
-        next: (d) => { this.diet.set(d); this.loading.set(false); },
+        next: (d) => {
+          this.diet.set(d);
+          this.loading.set(false);
+          if (this.asignar()) this.focusAssign();
+        },
         error: () => { this.error.set(true); this.loading.set(false); },
       }),
     ];
     this.loadFollowers(id);
+  }
+
+  /** The library's "Asignar" (?asignar=1): once the page is shown, the client picker gets the focus. */
+  private focusAssign(): void {
+    // After the page with the routine/diet is drawn (change detection runs in the next frame).
+    afterNextRender(() => {
+      const picker = document.getElementById('assign-client');
+      if (!picker) return;
+      picker.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      picker.focus({ preventScroll: true });
+    }, { injector: this.injector });
   }
 
   /** "La siguen ahora" and the active diet of each client (picker): again after assigning. */
@@ -326,7 +345,7 @@ export class DietDetails {
     this.dietService.delete(id).subscribe({
       next: () => {
         this.notify.success('Dieta eliminada.');
-        this.router.navigate(['/trainer/diets']);
+        this.router.navigate(['/trainer/biblioteca/dietas']);
       },
       error: (err) => this.notify.error(err, 'No se pudo eliminar.'),
     });

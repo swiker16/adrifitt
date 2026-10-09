@@ -1,5 +1,6 @@
 package com.adrifit.backend.workout.mapper;
 
+import com.adrifit.backend.common.library.TemplateAssignees;
 import com.adrifit.backend.workout.domain.ClientWorkout;
 import com.adrifit.backend.workout.domain.Workout;
 import com.adrifit.backend.workout.domain.WorkoutExercise;
@@ -80,6 +81,11 @@ public class WorkoutMapper {
     }
 
     public WorkoutResponse toResponse(Workout w) {
+        return toResponse(w, null);
+    }
+
+    /** With {@code assignees} (trainer's library) the response also says who has it active. */
+    public WorkoutResponse toResponse(Workout w, TemplateAssignees assignees) {
         List<WorkoutExerciseResponse> exercises = w.getExercises() == null
                 ? List.of()
                 : w.getExercises().stream().map(this::toExerciseResponse).toList();
@@ -89,8 +95,13 @@ public class WorkoutMapper {
                 w.getDescription(),
                 w.getObjective(),
                 w.getDaysPerWeek(),
+                w.getLevel(),
+                w.getDurationWeeks(),
                 w.getCreatedAt(),
-                exercises
+                w.getUpdatedAt() != null ? w.getUpdatedAt() : w.getCreatedAt(),
+                exercises,
+                assignees == null ? null : assignees.first(),
+                assignees == null ? null : assignees.count()
         );
     }
 

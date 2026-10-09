@@ -2,6 +2,7 @@
 @use '../library';
 
 .days { display: flex; flex-direction: column; gap: 20px; }
+.field input.invalid { border-color: var(--danger); }
 
 /* Day header */
 .day-head {

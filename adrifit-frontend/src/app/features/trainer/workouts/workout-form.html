@@ -1,6 +1,6 @@
 <div class="topbar">
   <div>
-    <a routerLink="/trainer/workouts" class="back-link"><mat-icon>arrow_back</mat-icon> Rutinas</a>
+    <a routerLink="/trainer/biblioteca/rutinas" class="back-link"><mat-icon>arrow_back</mat-icon> Rutinas</a>
     <div class="page-title">{{ isEdit ? 'Editar rutina' : 'Nueva rutina' }}</div>
     <div class="subtitle">{{ isEdit ? 'Modifica los días y ejercicios' : 'Define el nombre, los días y sus ejercicios' }}</div>
   </div>
@@ -19,7 +19,7 @@
         <div class="section-head">
           <div class="t">
             <span class="lib-tile"><mat-icon>info</mat-icon></span>
-            <div><h2>Información general</h2><p>Nombre, objetivo y una breve descripción.</p></div>
+            <div><h2>Información general</h2><p>Nombre, objetivo, nivel, duración y una breve descripción.</p></div>
           </div>
         </div>
         <div class="section-body">
@@ -34,6 +34,23 @@
             <div class="field">
               <label for="w-obj">Objetivo</label>
               <input id="w-obj" formControlName="objective" placeholder="Ej. Hipertrofia, Fuerza...">
+            </div>
+            <div class="field">
+              <label for="w-level">Nivel</label>
+              <select id="w-level" formControlName="level">
+                <option [ngValue]="null">Sin indicar</option>
+                <option ngValue="BEGINNER">Principiante</option>
+                <option ngValue="INTERMEDIATE">Intermedio</option>
+                <option ngValue="ADVANCED">Avanzado</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="w-weeks">Duración (semanas)</label>
+              <input id="w-weeks" type="number" inputmode="numeric" min="1" max="52" step="1" formControlName="durationWeeks" placeholder="Ej. 8"
+                [class.invalid]="form.get('durationWeeks')?.invalid">
+              @if (form.get('durationWeeks')?.invalid) {
+                <span class="err">De 1 a 52 semanas.</span>
+              }
             </div>
             <div class="field full">
               <label for="w-desc">Descripción</label>
@@ -258,7 +275,7 @@
         } @else {
           <span class="save-msg">{{ days.length }} día{{ days.length !== 1 ? 's' : '' }} de entrenamiento</span>
         }
-        <a routerLink="/trainer/workouts" class="btn btn-outline">Cancelar</a>
+        <a routerLink="/trainer/biblioteca/rutinas" class="btn btn-outline">Cancelar</a>
         <button type="submit" class="btn btn-primary" [disabled]="saving()">
           <mat-icon>check</mat-icon> {{ saving() ? 'Guardando...' : (isEdit ? 'Guardar cambios' : 'Crear rutina') }}
         </button>

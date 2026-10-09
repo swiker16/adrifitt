@@ -15,7 +15,7 @@ import {
 import { Router, RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { WorkoutService } from '../../../core/services/workout.service';
-import { BlockType, ExerciseBlock, WorkoutExercise } from '../../../shared/models/workout.model';
+import { BlockType, ExerciseBlock, WorkoutExercise, WorkoutLevel } from '../../../shared/models/workout.model';
 import {
   BLOCK_TYPE_LIST,
   BlockTypeMeta,
@@ -318,6 +318,8 @@ export class WorkoutForm {
     description: [''],
     objective: [''],
     daysPerWeek: [null],
+    level: [null as WorkoutLevel | null],
+    durationWeeks: [null as number | null, [Validators.min(1), Validators.max(52)]],
     days: this.fb.array([]),
   });
 
@@ -377,7 +379,10 @@ export class WorkoutForm {
   /** Unsaved changes from a previous visit (the form keeps saving them while you type). */
   private restoreDraft(): boolean {
     type RawDay = { dayName: string; dayNumber: number | null; exercises: (Partial<ExerciseForm> & Partial<WorkoutExercise>)[] };
-    const d = drafts.load<{ name: string; description: string; objective: string; daysPerWeek: number | null; days: RawDay[] }>(this.draftName());
+    const d = drafts.load<{
+      name: string; description: string; objective: string; daysPerWeek: number | null;
+      level?: WorkoutLevel | null; durationWeeks?: number | null; days: RawDay[];
+    }>(this.draftName());
     if (!d || !d.value.days?.length) return false;
     this.days.clear();
     for (const day of d.value.days) {
@@ -386,7 +391,10 @@ export class WorkoutForm {
       (day.exercises ?? []).forEach((e) => exArray.push(this.buildExerciseGroup(this.draftExercise(e))));
       this.days.push(dayGroup);
     }
-    this.form.patchValue({ name: d.value.name, description: d.value.description, objective: d.value.objective, daysPerWeek: d.value.daysPerWeek });
+    this.form.patchValue({
+      name: d.value.name, description: d.value.description, objective: d.value.objective, daysPerWeek: d.value.daysPerWeek,
+      level: d.value.level ?? null, durationWeeks: d.value.durationWeeks ?? null,
+    });
     this.form.markAsDirty();
     this.draftAt.set(d.savedAt);
     return true;
@@ -417,7 +425,10 @@ export class WorkoutForm {
     this.loadingEdit.set(true);
     this.workoutService.findById(id).subscribe({
       next: (w) => {
-        this.form.patchValue({ name: w.name, description: w.description, objective: w.objective, daysPerWeek: w.daysPerWeek });
+        this.form.patchValue({
+          name: w.name, description: w.description, objective: w.objective, daysPerWeek: w.daysPerWeek,
+          level: w.level ?? null, durationWeeks: w.durationWeeks ?? null,
+        });
         if (w.exercises.length > 0) {
           // Group by dayNumber
           const grouped = new Map<number, WorkoutExercise[]>();
@@ -808,7 +819,10 @@ export class WorkoutForm {
         });
       });
     });
-    const payload = { name: raw.name, description: raw.description, objective: raw.objective, daysPerWeek: raw.days.length, exercises };
+    const payload = {
+      name: raw.name, description: raw.description, objective: raw.objective, daysPerWeek: raw.days.length,
+      level: raw.level || null, durationWeeks: raw.durationWeeks || null, exercises,
+    };
     const obs = this.isEdit
       ? this.workoutService.update(Number(this.id()), payload)
       : this.workoutService.create(payload);

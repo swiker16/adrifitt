@@ -1,3 +1,5 @@
+import { AssignedClient } from './library.model';
+
 export interface DietAlternative {
   id: number;
   alternativeName: string;
@@ -86,6 +88,10 @@ export interface DietSummary {
   avgCalories?: number;
   createdAt: string;
   updatedAt: string;
+  /** The first clients following it, newest first (at most 3). */
+  assignedClients?: AssignedClient[];
+  /** How many clients follow it. */
+  assignedCount?: number;
 }
 
 export interface ClientDiet {

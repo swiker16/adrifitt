@@ -5,6 +5,8 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import org.hibernate.annotations.Filter;
 import jakarta.persistence.EntityListeners;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -21,6 +23,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 @Filter(name = com.adrifit.backend.common.space.SpaceFilterConfig.FILTER, condition = "sandbox = :sandbox")
@@ -50,9 +53,26 @@ public class Workout {
     @Column(name = "days_per_week")
     private Integer daysPerWeek;
 
+    /** Principiante / Intermedio / Avanzado (optional). */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private WorkoutLevel level;
+
+    /** How many weeks the plan lasts (optional). */
+    @Column(name = "duration_weeks")
+    private Integer durationWeeks;
+
     @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
+
+    /**
+     * Last save ("Editada hace 2 días"). Auditing sets it whenever the routine row is written; the service
+     * also sets it on every save, so a save that only changes exercises counts too.
+     */
+    @LastModifiedDate
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt;
 
     @Builder.Default
     @OneToMany(mappedBy = "workout", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)

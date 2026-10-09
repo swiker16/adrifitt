@@ -1,6 +1,1 @@
-@use '../../page';
-@use '../library';
-
-.alert .grow { flex: 1; align-self: center; }
-.alert .btn { margin: -4px 0; }
-.empty-cta { margin-top: 16px; }
+@use '../library/library-list';

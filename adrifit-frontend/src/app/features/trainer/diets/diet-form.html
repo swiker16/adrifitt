@@ -1,6 +1,6 @@
 <div class="topbar">
   <div>
-    <a routerLink="/trainer/diets" class="back-link"><mat-icon>arrow_back</mat-icon> Dietas</a>
+    <a routerLink="/trainer/biblioteca/dietas" class="back-link"><mat-icon>arrow_back</mat-icon> Dietas</a>
     <div class="page-title">{{ editId() ? 'Editar dieta' : 'Nueva dieta' }}</div>
     <div class="subtitle">{{ editId() ? 'Modifica el plan nutricional' : 'Crea un nuevo plan nutricional' }}</div>
   </div>
@@ -286,7 +286,7 @@
         } @else {
           <span class="save-msg">{{ days.length }} día{{ days.length !== 1 ? 's' : '' }} en el plan</span>
         }
-        <a routerLink="/trainer/diets" class="btn btn-outline">Cancelar</a>
+        <a routerLink="/trainer/biblioteca/dietas" class="btn btn-outline">Cancelar</a>
         <button type="button" class="btn btn-primary" [disabled]="saving()" (click)="save()">
           <mat-icon>save</mat-icon> {{ filling() ? 'Calculando macros…' : saving() ? 'Guardando...' : 'Guardar dieta' }}
         </button>

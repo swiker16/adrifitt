@@ -1,6 +1,6 @@
 <div class="content page">
   <nav class="crumb" aria-label="Ruta">
-    <a routerLink="/trainer/diets" class="crumb-back"><mat-icon aria-hidden="true">arrow_back</mat-icon>Dietas</a>
+    <a routerLink="/trainer/biblioteca/dietas" class="crumb-back"><mat-icon aria-hidden="true">arrow_back</mat-icon>Dietas</a>
     <mat-icon class="crumb-sep" aria-hidden="true">chevron_right</mat-icon>
     <span class="crumb-here" aria-current="page">{{ diet()?.name || 'Detalle' }}</span>
   </nav>
@@ -18,7 +18,7 @@
       <div class="empty">
         <mat-icon>error_outline</mat-icon>
         <p>No se encontró la dieta.</p>
-        <a routerLink="/trainer/diets" class="btn btn-outline empty-cta">Volver a dietas</a>
+        <a routerLink="/trainer/biblioteca/dietas" class="btn btn-outline empty-cta">Volver a dietas</a>
       </div>
     </div>
   } @else {
