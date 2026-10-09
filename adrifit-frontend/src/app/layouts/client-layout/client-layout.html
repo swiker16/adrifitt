@@ -6,10 +6,19 @@
       <img class="logo-img" src="brand/logo-192.png" alt="" width="40" height="40" />
       <span>Adri<span class="dot">Fitt</span></span>
     </div>
-    <button class="hamburger" (click)="toggleMenu()" [attr.aria-expanded]="menuOpen()" aria-label="Menú">
-      <mat-icon>{{ menuOpen() ? 'close' : 'menu' }}</mat-icon>
-      @if ((unreadMessages() > 0 || pendingPayments() > 0 || newVideos() > 0) && !menuOpen()) { <span class="hamburger-dot"></span> }
-    </button>
+    @if (quickNav.enabled()) {
+      <!-- With the bottom bar, the rest of the menu lives in Perfil (tap the avatar) -->
+      <a class="me-btn" routerLink="/client/profile" routerLinkActive="active"
+        [attr.aria-label]="profileNews() ? 'Perfil y más opciones (tienes avisos)' : 'Perfil y más opciones'">
+        <span class="me-av" aria-hidden="true">{{ initials() }}</span>
+        @if (profileNews()) { <span class="hamburger-dot" aria-hidden="true"></span> }
+      </a>
+    } @else {
+      <button class="hamburger" (click)="toggleMenu()" [attr.aria-expanded]="menuOpen()" aria-label="Menú">
+        <mat-icon>{{ menuOpen() ? 'close' : 'menu' }}</mat-icon>
+        @if ((unreadMessages() > 0 || pendingPayments() > 0 || newVideos() > 0) && !menuOpen()) { <span class="hamburger-dot"></span> }
+      </button>
+    }
   </header>
 
   @if (menuOpen()) {

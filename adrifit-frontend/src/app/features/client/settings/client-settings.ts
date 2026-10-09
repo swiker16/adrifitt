@@ -61,10 +61,23 @@ import { PasswordCard } from '../../../shared/components/password-card';
             </header>
           </a>
         }
+
+        <!-- Log out (on phones with the bottom bar there is no side menu: it lives here) -->
+        <button type="button" class="block link-block logout-block" (click)="logout()">
+          <header class="block-head">
+            <div class="ico"><mat-icon>logout</mat-icon></div>
+            <div><h3>Cerrar sesión</h3></div>
+          </header>
+        </button>
       </div>
     </div>
   `,
   styleUrl: '../../trainer/settings/trainer-settings.scss',
+  styles: `
+    .logout-block { width: 100%; margin: 0; font: inherit; text-align: left; cursor: pointer; padding-top: 14px; padding-bottom: 14px; }
+    .logout-block h3 { color: var(--danger-fg); }
+    .logout-block .ico { background: var(--danger-bg); color: var(--danger-fg); }
+  `,
 })
 export class ClientSettings {
   private readonly auth = inject(AuthService);
@@ -73,6 +86,10 @@ export class ClientSettings {
   readonly mustChange = this.auth.mustChangePassword;
   readonly quickNav = inject(QuickNavService);
   private readonly wasTemporary = this.auth.mustChangePassword();
+
+  logout(): void {
+    this.auth.logout();
+  }
 
   onChanged(): void {
     if (this.wasTemporary) this.router.navigateByUrl('/client/dashboard');
