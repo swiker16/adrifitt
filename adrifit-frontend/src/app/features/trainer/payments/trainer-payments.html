@@ -1,252 +1,408 @@
 <div class="topbar">
-  <div>
-    <div class="page-title">Cobros</div>
-    <div class="subtitle">Pagos de tus clientes, renovaciones y cobros manuales</div>
+  <div class="head">
+    <app-billing-tabs class="tabs" />
+    <h1 class="page-title">Cobros</h1>
+    <p class="subtitle">{{ runText() }}</p>
   </div>
   <div class="topbar-actions">
-    <button class="btn btn-outline btn-sm" type="button" [disabled]="runningJobs()" (click)="runJobs()">
-      <mat-icon>{{ runningJobs() ? 'hourglass_empty' : 'autorenew' }}</mat-icon>
-      {{ runningJobs() ? 'Ejecutando...' : 'Ejecutar renovaciones' }}
+    <button class="btn btn-outline tb-btn" type="button" [disabled]="runningJobs()" (click)="runJobs()">
+      <mat-icon [class.spin]="runningJobs()" aria-hidden="true">autorenew</mat-icon>
+      @if (runningJobs()) {
+        Ejecutando…
+      } @else {
+        <span class="long">Ejecutar renovaciones ahora</span><span class="short">Renovar ahora</span>
+      }
     </button>
-    <button class="btn btn-primary btn-sm" type="button" (click)="openCreate()">
-      <mat-icon>add</mat-icon> Nuevo cobro
+    <button class="btn btn-primary tb-btn" type="button" (click)="openCreate()">
+      <mat-icon aria-hidden="true">add</mat-icon> Nuevo cobro
     </button>
   </div>
 </div>
 
 <div class="content">
+  <!-- KPIs: also shortcuts to their filter -->
   @if (summary(); as s) {
-    <div class="stat-grid three">
-      <div class="stat-card">
-        <div class="stat-top">
-          <span class="stat-icon orange"><mat-icon>schedule</mat-icon></span>
-          <span class="kicker">Pendiente</span>
-        </div>
-        <div class="stat-value">{{ s.pendingAmount | number: '1.2-2' }} €</div>
-        <div class="stat-label">{{ s.pendingCount }} {{ s.pendingCount === 1 ? 'cobro' : 'cobros' }} pendientes</div>
-      </div>
-      <div class="stat-card" [class.alarm]="s.overdueCount > 0">
-        <div class="stat-top">
-          <span class="stat-icon red"><mat-icon>error_outline</mat-icon></span>
-          <span class="kicker">Vencido</span>
-        </div>
-        <div class="stat-value">{{ s.overdueAmount | number: '1.2-2' }} €</div>
-        <div class="stat-label">{{ s.overdueCount }} {{ s.overdueCount === 1 ? 'cobro vencido' : 'cobros vencidos' }}</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-top">
-          <span class="stat-icon green"><mat-icon>payments</mat-icon></span>
-          <span class="kicker">Cobrado este mes</span>
-        </div>
-        <div class="stat-value">{{ s.paidThisMonthAmount | number: '1.2-2' }} €</div>
-        <div class="stat-label">{{ s.paidThisMonthCount }} {{ s.paidThisMonthCount === 1 ? 'pago' : 'pagos' }}</div>
-      </div>
+    <section class="k4" aria-label="Resumen de cobros">
+      <button type="button" class="card k" [class.on]="filter() === 'PENDING'" [attr.aria-pressed]="filter() === 'PENDING'"
+              (click)="setFilter('PENDING')">
+        <span class="ic t-warning" aria-hidden="true"><mat-icon>schedule</mat-icon></span>
+        <span class="kt">
+          <span class="v">{{ money(s.pendingAmount) }}</span>
+          <span class="l">
+            @if (s.pendingCount === 0) { Nada pendiente } @else { {{ s.pendingCount }} {{ s.pendingCount === 1 ? 'cobro pendiente' : 'cobros pendientes' }} }
+          </span>
+        </span>
+      </button>
+      <button type="button" class="card k" [class.alarm]="s.overdueCount > 0" [class.on]="filter() === 'OVERDUE'"
+              [attr.aria-pressed]="filter() === 'OVERDUE'" (click)="setFilter('OVERDUE')">
+        <span class="ic t-danger" aria-hidden="true"><mat-icon>error_outline</mat-icon></span>
+        <span class="kt">
+          <span class="v">{{ money(s.overdueAmount) }}</span>
+          <span class="l">
+            @if (s.overdueCount === 0) {
+              Ningún cobro vencido
+            } @else {
+              {{ s.overdueCount }} {{ s.overdueCount === 1 ? 'cobro vencido' : 'cobros vencidos' }}
+              · {{ s.oldestOverdueDays }} {{ s.oldestOverdueDays === 1 ? 'día' : 'días' }}
+            }
+          </span>
+        </span>
+      </button>
+      <button type="button" class="card k" [class.on]="filter() === 'NOTIFIED'" [attr.aria-pressed]="filter() === 'NOTIFIED'"
+              (click)="setFilter('NOTIFIED')">
+        <span class="ic t-info" aria-hidden="true"><mat-icon>account_balance</mat-icon></span>
+        <span class="kt">
+          <span class="v">{{ s.transferNotifiedCount }}</span>
+          <span class="l">{{ s.transferNotifiedCount === 1 ? 'Transferencia por confirmar' : 'Transferencias por confirmar' }}</span>
+        </span>
+      </button>
+      <button type="button" class="card k" [class.on]="filter() === 'PAID'" [attr.aria-pressed]="filter() === 'PAID'"
+              (click)="setFilter('PAID')">
+        <span class="ic t-success" aria-hidden="true"><mat-icon>payments</mat-icon></span>
+        <span class="kt">
+          <span class="v">{{ money(s.paidThisMonthAmount) }}</span>
+          <span class="l">Cobrado en {{ monthName }} · {{ s.paidThisMonthCount }} {{ s.paidThisMonthCount === 1 ? 'pago' : 'pagos' }}</span>
+        </span>
+      </button>
+    </section>
+  } @else {
+    <div class="k4" aria-hidden="true">
+      @for (i of [1, 2, 3, 4]; track i) { <div class="skeleton sk-k"></div> }
     </div>
   }
 
-  <div class="panel">
-    <div class="filters">
-      <div class="segmented">
-        @for (o of statusOptions; track o.value) {
-          <button type="button" [class.active]="statusFilter() === o.value" (click)="setStatus(o.value)">{{ o.label }}</button>
-        }
-      </div>
-      <div class="filters-right">
-        <div class="select-wrap">
-          <mat-icon>person_search</mat-icon>
-          <select aria-label="Filtrar por cliente" [ngModel]="clientFilter() ?? ''" (ngModelChange)="setClient($event)">
-            <option value="">Todos los clientes</option>
+  <div class="lay" [class.has-pane]="selected() && wide()">
+    <section class="card list" aria-label="Cobros">
+      <div class="flt">
+        <div class="chips" role="group" aria-label="Filtrar por estado">
+          @for (c of mainChips; track c.value) {
+            <button type="button" class="chip" [class.on]="filter() === c.value" [class.danger]="c.tone === 'danger'"
+                    [class.info]="c.tone === 'info'" [attr.aria-pressed]="filter() === c.value" (click)="setFilter(c.value)">
+              {{ c.label }} <b>{{ counts()[c.value] }}</b>
+            </button>
+          }
+          <!-- Phones: every chip in the scrolling row; desktop: the rare ones under "Más" -->
+          @for (c of moreChips; track c.value) {
+            <button type="button" class="chip mob-only" [class.on]="filter() === c.value" [attr.aria-pressed]="filter() === c.value"
+                    (click)="setFilter(c.value)">
+              {{ c.label }} <b>{{ counts()[c.value] }}</b>
+            </button>
+          }
+          <span class="more desk-only">
+            <button type="button" class="chip" [class.on]="moreLabel() !== 'Más'" aria-haspopup="menu"
+                    [attr.aria-expanded]="moreOpen()" aria-controls="more-menu" (click)="moreOpen.set(!moreOpen())">
+              {{ moreLabel() }}
+              @if (moreLabel() !== 'Más') { <b>{{ counts()[filter()] }}</b> }
+              <mat-icon aria-hidden="true">expand_more</mat-icon>
+            </button>
+            @if (moreOpen()) {
+              <span class="menu more-menu" role="menu" id="more-menu" (keydown)="menuKey($event)">
+                @for (c of moreChips; track c.value) {
+                  <button type="button" role="menuitem" [class.on]="filter() === c.value" (click)="setFilter(c.value)">
+                    {{ c.label }} <b>{{ counts()[c.value] }}</b>
+                  </button>
+                }
+              </span>
+            }
+          </span>
+        </div>
+        <label class="who-sel">
+          <mat-icon aria-hidden="true">person_search</mat-icon>
+          <span class="sr-only">Filtrar por cliente</span>
+          <select [ngModel]="clientFilter() ?? ''" (ngModelChange)="setClient($event)">
+            <option value="">Todos</option>
             @for (c of sortedClients(); track c.id) {
               <option [value]="c.id">{{ fullName(c) }}</option>
             }
           </select>
-        </div>
+        </label>
       </div>
-    </div>
 
-    @if (loading()) {
-      <div class="skel-list">
-        @for (i of [1, 2, 3, 4]; track i) {
-          <div class="skel-row"><div class="skeleton sq"></div><div class="skeleton ln"></div><div class="skeleton sm"></div></div>
-        }
-      </div>
-    } @else if (error()) {
-      <div class="pad">
-        <div class="alert error">
-          <mat-icon>cloud_off</mat-icon>
-          <span class="grow">No se pudieron cargar los cobros.</span>
-          <button class="btn btn-outline btn-sm" type="button" (click)="load()">Reintentar</button>
+      @if (selection().size > 0) {
+        <div class="bulk" role="region" aria-label="Cobros seleccionados">
+          <input type="checkbox" class="cb" checked aria-label="Quitar la selección" (change)="clearSelection()" />
+          <b>{{ selection().size }} {{ selection().size === 1 ? 'seleccionado' : 'seleccionados' }}</b>
+          <span class="sum">· {{ money(selectedTotal()) }}</span>
+          <span class="bulk-act">
+            <button type="button" class="btn bb" [disabled]="reminding()" (click)="remindSelected()">
+              <mat-icon aria-hidden="true">notifications_active</mat-icon>
+              {{ reminding() ? 'Enviando…' : selection().size === 1 ? 'Recordar al cliente' : 'Recordar a los ' + selection().size }}
+            </button>
+            <button type="button" class="btn bb" aria-label="Quitar selección" (click)="clearSelection()">
+              <mat-icon aria-hidden="true">close</mat-icon><span class="long">Quitar selección</span>
+            </button>
+          </span>
         </div>
-      </div>
-    } @else if (payments().length === 0) {
-      <div class="empty">
-        <mat-icon>receipt_long</mat-icon>
-        <p>No hay cobros con estos filtros.</p>
-        <button class="btn btn-primary empty-cta" type="button" (click)="openCreate()"><mat-icon>add</mat-icon> Nuevo cobro</button>
-      </div>
-    } @else {
-      <!-- Desktop table -->
-      <div class="table-wrap desktop-only">
-        <table class="table">
-          <thead>
-            <tr>
-              <th>Cliente</th>
-              <th>Concepto</th>
-              <th class="num">Importe</th>
-              <th>Vencimiento</th>
-              <th>Estado</th>
-              <th>Método</th>
-              <th>Pagado</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (p of payments(); track p.id) {
-              <tr>
-                <td>
-                  <a class="cell-user" [routerLink]="['/trainer/clients', p.clientId]">
-                    <span class="avatar">{{ initials(p.clientName) }}</span>
-                    <span class="name">{{ p.clientName ?? 'Cliente #' + p.clientId }}</span>
-                  </a>
-                </td>
-                <td>
-                  <div class="concept">{{ p.concept }}</div>
-                  @if (p.lastFailureReason && p.status === 'PENDING') {
-                    <div class="sub fail"><mat-icon>warning_amber</mat-icon>{{ p.failedAttempts }} intento(s) fallido(s): {{ p.lastFailureReason }}</div>
+      }
+
+      @if (loading()) {
+        <div class="skel-list" aria-hidden="true">
+          @for (i of [1, 2, 3, 4, 5]; track i) {
+            <div class="skel-row"><div class="skeleton sq"></div><div class="skeleton ln"></div><div class="skeleton sm"></div></div>
+          }
+        </div>
+      } @else if (error()) {
+        <div class="pad">
+          <div class="alert error" role="alert">
+            <mat-icon aria-hidden="true">cloud_off</mat-icon>
+            <span class="grow">No se pudieron cargar los cobros.</span>
+            <button class="btn btn-outline btn-sm" type="button" (click)="load()">Reintentar</button>
+          </div>
+        </div>
+      } @else if (visible().length === 0) {
+        <div class="empty">
+          <mat-icon aria-hidden="true">receipt_long</mat-icon>
+          <p>
+            @if (payments().length === 0) { Todavía no hay cobros{{ clientFilter() ? ' de este cliente' : '' }}. } @else { No hay cobros con este filtro. }
+          </p>
+          @if (filter() !== 'ALL') {
+            <button class="btn btn-outline btn-sm empty-cta" type="button" (click)="setFilter('ALL')">Ver todos</button>
+          } @else {
+            <button class="btn btn-primary empty-cta" type="button" (click)="openCreate()"><mat-icon aria-hidden="true">add</mat-icon> Nuevo cobro</button>
+          }
+        </div>
+      } @else {
+        <div class="th">
+          <span class="c-cb">
+            @if (selectable().length) {
+              <input type="checkbox" class="cb" [checked]="allSelected()" [indeterminate]="selection().size > 0 && !allSelected()"
+                     aria-label="Seleccionar todos los cobros que se pueden recordar" (change)="toggleAll()" />
+            }
+          </span>
+          <span>Cliente · concepto</span>
+          <span class="r">Importe</span>
+          <span>Vence</span>
+          <span>Estado</span>
+          <span></span>
+        </div>
+        <ul class="rows" [class.has-cb]="selectable().length > 0">
+          @for (p of visible(); track p.id) {
+            <li class="tr" [class.sel]="openId() === p.id" [class.dim]="p.status === 'REFUNDED' || p.status === 'CANCELLED'"
+                [class.menu-open]="menuFor() === p.id" (click)="rowClick($event, p)">
+              <span class="c-cb">
+                @if (canSelect(p)) {
+                  <label class="cb-hit">
+                    <input type="checkbox" class="cb" [checked]="isSelected(p)" (change)="toggleSelect(p)"
+                           [attr.aria-label]="'Seleccionar el cobro de ' + name(p)" />
+                  </label>
+                }
+              </span>
+              <button type="button" class="who" [attr.aria-expanded]="openId() === p.id" (click)="open(p)">
+                <span class="avatar" [class]="'t-' + avatarTone(p.clientId)" aria-hidden="true">{{ initials(p.clientName) }}</span>
+                <span class="who-t">
+                  <b>{{ name(p) }}</b>
+                  <small>{{ conceptLabel(p) }}</small>
+                </span>
+              </button>
+              <span class="amt" [class.strike]="p.status === 'REFUNDED' || p.status === 'CANCELLED'">{{ money(p.amount) }}</span>
+              <span class="due">
+                <span class="m-only">Vence </span>{{ dueShort(p) }}
+                <small [class.red]="dueNote(p).danger">{{ dueNote(p).text }}</small>
+              </span>
+              <span class="stc">
+                <span class="pill" [class]="'t-' + pill(p).tone">
+                  @if (pill(p).icon) { <mat-icon aria-hidden="true">{{ pill(p).icon }}</mat-icon> }{{ pill(p).text }}
+                </span>
+                @if (statusNote(p); as n) {
+                  <small [class.red]="n.danger" [attr.title]="n.danger ? p.lastFailureReason : null">
+                    @if (n.icon) { <mat-icon aria-hidden="true">{{ n.icon }}</mat-icon> }<span class="tx">{{ n.text }}</span>
+                  </small>
+                }
+              </span>
+              <span class="act">
+                @switch (primary(p)) {
+                  @case ('CONFIRM') {
+                    <button type="button" class="btn rb ok" [disabled]="busyId() === p.id" (click)="runPrimary(p)"
+                            [attr.aria-label]="'Confirmar la transferencia de ' + name(p)">
+                      <mat-icon aria-hidden="true">check</mat-icon>Confirmar
+                    </button>
                   }
-                  @if (p.trainerNotes) { <div class="sub">{{ p.trainerNotes }}</div> }
-                </td>
-                <td class="num"><span class="amount">{{ p.amount | number: '1.2-2' }} €</span></td>
-                <td>
-                  <div class="nowrap">{{ p.dueDate | date: 'dd/MM/yyyy' }}</div>
-                  @if (p.overdue) { <span class="badge red">Vencido</span> }
-                  @if (p.transferNotifiedAt && p.status === 'PENDING') { <span class="badge blue">Transferencia avisada</span> }
-                </td>
-                <td><span class="badge" [class]="statusClass(p.status)">{{ statusLabel[p.status] }}</span></td>
-                <td>
-                  @if (p.method) {
-                    <div>{{ methodLabel[p.method] }}</div>
-                    @if (methodDetail(p)) { <div class="sub">{{ methodDetail(p) }}</div> }
-                  } @else { <span class="na">—</span> }
-                </td>
-                <td class="nowrap">
-                  @if (p.paidAt) { {{ p.paidAt | date: 'dd/MM/yyyy' }} } @else { <span class="na">—</span> }
-                </td>
-                <td class="actions">
-                  <div class="row-actions">
-                    <ng-container *ngTemplateOutlet="rowActions; context: { $implicit: p }" />
-                  </div>
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
+                  @case ('REMIND') {
+                    <button type="button" class="btn rb s" [disabled]="busyId() === p.id || p.remindedToday" (click)="runPrimary(p)"
+                            [attr.aria-label]="p.remindedToday ? 'Ya se lo has recordado hoy a ' + name(p) : 'Recordar el pago a ' + name(p)">
+                      @if (p.remindedToday) { <mat-icon aria-hidden="true">done</mat-icon>Recordado } @else { Recordar }
+                    </button>
+                  }
+                  @case ('MARK_PAID') {
+                    <button type="button" class="btn rb s" [disabled]="busyId() === p.id" (click)="runPrimary(p)"
+                            [attr.aria-label]="'Marcar pagado el cobro de ' + name(p)">Marcar pagado</button>
+                  }
+                  @case ('REFUND') {
+                    <button type="button" class="btn rb g" [disabled]="busyId() === p.id" (click)="runPrimary(p)"
+                            [attr.aria-label]="'Reembolsar el pago de ' + name(p)">
+                      <mat-icon aria-hidden="true">undo</mat-icon>Reembolsar
+                    </button>
+                  }
+                }
+                @if (p.status === 'PENDING') {
+                  <span class="menu-wrap">
+                    <button type="button" class="ib" [attr.data-menu-trigger]="p.id" aria-haspopup="menu"
+                            [attr.aria-expanded]="menuFor() === p.id" [attr.aria-controls]="'menu-' + p.id"
+                            [attr.aria-label]="'Más acciones del cobro de ' + name(p)" (click)="toggleMenu(p)">
+                      <mat-icon aria-hidden="true">more_horiz</mat-icon>
+                    </button>
+                    @if (menuFor() === p.id) {
+                      <span class="menu" role="menu" [id]="'menu-' + p.id" (keydown)="menuKey($event)">
+                        @if (primary(p) !== 'REMIND' && canSelect(p)) {
+                          <button type="button" role="menuitem" [disabled]="p.remindedToday" (click)="remind(p)">
+                            <mat-icon aria-hidden="true">notifications_active</mat-icon>{{ p.remindedToday ? 'Recordado hoy' : 'Recordar' }}
+                          </button>
+                        }
+                        @if (primary(p) !== 'MARK_PAID') {
+                          <button type="button" role="menuitem" (click)="open(p, true)">
+                            <mat-icon aria-hidden="true">payments</mat-icon>Marcar pagado
+                          </button>
+                        }
+                        <button type="button" role="menuitem" (click)="cancel(p)">
+                          <mat-icon aria-hidden="true">block</mat-icon>Anular
+                        </button>
+                        <a role="menuitem" [routerLink]="['/trainer/clients', p.clientId]">
+                          <mat-icon aria-hidden="true">person</mat-icon>Ver cliente
+                        </a>
+                        <button type="button" role="menuitem" (click)="copyLink()">
+                          <mat-icon aria-hidden="true">link</mat-icon>Copiar enlace de pago
+                        </button>
+                      </span>
+                    }
+                  </span>
+                }
+              </span>
+            </li>
+          }
+        </ul>
+      }
+    </section>
 
-      <!-- Mobile cards -->
-      <div class="card-list mobile-only">
-        @for (p of payments(); track p.id) {
-          <div class="pay-card">
-            <div class="pay-card-top">
-              <a class="cell-user" [routerLink]="['/trainer/clients', p.clientId]">
-                <span class="avatar">{{ initials(p.clientName) }}</span>
-                <div class="min0">
-                  <div class="name">{{ p.clientName ?? 'Cliente #' + p.clientId }}</div>
-                  <div class="sub">{{ p.concept }}</div>
-                </div>
-              </a>
-              <span class="amount">{{ p.amount | number: '1.2-2' }} €</span>
-            </div>
-            <div class="pay-card-meta">
-              <span class="badge" [class]="statusClass(p.status)">{{ statusLabel[p.status] }}</span>
-              @if (p.overdue) { <span class="badge red">Vencido</span> }
-              @if (p.transferNotifiedAt && p.status === 'PENDING') { <span class="badge blue">Transferencia avisada {{ p.transferNotifiedAt | date: 'dd/MM' }}</span> }
-              <span class="meta"><mat-icon>event</mat-icon>Vence {{ p.dueDate | date: 'dd/MM/yyyy' }}</span>
-              @if (p.method) {
-                <span class="meta"><mat-icon>credit_card</mat-icon>{{ methodLabel[p.method] }} @if (methodDetail(p)) { · {{ methodDetail(p) }} }</span>
-              }
-              @if (p.paidAt) { <span class="meta"><mat-icon>check_circle</mat-icon>Pagado {{ p.paidAt | date: 'dd/MM/yyyy' }}</span> }
-            </div>
-            @if (p.lastFailureReason && p.status === 'PENDING') {
-              <div class="sub fail"><mat-icon>warning_amber</mat-icon>{{ p.failedAttempts }} intento(s) fallido(s): {{ p.lastFailureReason }}</div>
-            }
-            @if (p.status === 'PENDING' || p.status === 'PAID') {
-              <div class="pay-card-actions">
-                <ng-container *ngTemplateOutlet="rowActions; context: { $implicit: p }" />
-              </div>
-            }
+    <!-- Panel of the open charge: next to the list on wide screens, a dialog (bottom sheet on phones) below -->
+    @if (selected(); as p) {
+      @if (!wide()) {
+        <div class="pane-backdrop" (click)="closePane()"></div>
+      }
+      <aside #pane class="card pane" tabindex="-1" aria-labelledby="pane-title"
+             [attr.role]="wide() ? 'region' : 'dialog'" [attr.aria-modal]="wide() ? null : 'true'" (keydown)="trapFocus($event)">
+        <div class="p-top">
+          <span class="avatar lg" [class]="'t-' + avatarTone(p.clientId)" aria-hidden="true">{{ initials(p.clientName) }}</span>
+          <div class="p-who">
+            <h2 id="pane-title" class="p-name"><a [routerLink]="['/trainer/clients', p.clientId]">{{ name(p) }}</a></h2>
+            <div class="p-sub">{{ paneSubtitle(p) }}</div>
+          </div>
+          <button type="button" class="ib close" aria-label="Cerrar el cobro" (click)="closePane()">
+            <mat-icon aria-hidden="true">close</mat-icon>
+          </button>
+        </div>
+
+        <div class="p-amt">
+          <span class="big" [class.strike]="p.status === 'REFUNDED' || p.status === 'CANCELLED'">{{ money2(p.amount) }}</span>
+          <span class="pill" [class]="'t-' + paneStatus(p).tone">{{ paneStatus(p).text }}</span>
+        </div>
+
+        <dl class="kv">
+          @if (p.periodStart) {
+            <dt>Periodo</dt><dd>{{ periodRange(p, true) }}</dd>
+          }
+          @if (!p.planName) {
+            <dt>Concepto</dt><dd>{{ p.concept }}</dd>
+          }
+          <dt>Vence</dt><dd>{{ dueLong(p) }}</dd>
+          @if (p.paidAt) {
+            <dt>Pagado</dt><dd>{{ dayTime(p.paidAt) }}@if (methodText(p); as m) { · {{ m }} }</dd>
+          }
+          @if (p.refundedAt) {
+            <dt>Devuelto</dt><dd>{{ dayTime(p.refundedAt) }}</dd>
+          }
+          @if (p.trainerNotes) {
+            <dt>Notas</dt><dd class="note">{{ p.trainerNotes }}</dd>
+          }
+        </dl>
+
+        @if (p.status === 'PENDING' && p.failedAttempts > 0) {
+          <div class="notice danger">
+            <mat-icon aria-hidden="true">credit_card_off</mat-icon>
+            <span>
+              {{ p.failedAttempts === 1 ? 'Un intento de pago fallido' : p.failedAttempts + ' intentos de pago fallidos' }}@if (p.lastFailureReason) {: {{ p.lastFailureReason }}}.
+            </span>
           </div>
         }
-      </div>
+
+        @if (notified(p)) {
+          <div class="notice">
+            <mat-icon aria-hidden="true">account_balance</mat-icon>
+            <span>
+              {{ firstName(p) }} avisó de la transferencia <b>{{ notifiedWhen(p) }}</b>. Confírmala cuando la veas en tu cuenta@if (maskedIban(); as iban) { ({{ iban }})}.
+            </span>
+          </div>
+        }
+
+        @if (p.status === 'PENDING') {
+          @if (!notified(p)) {
+            <div class="rem">
+              <mat-icon aria-hidden="true">notifications</mat-icon>
+              <span class="grow">{{ reminderLine(p) }}</span>
+              <button type="button" class="btn s sm" [disabled]="p.remindedToday || busyId() === p.id" (click)="remind(p)">
+                {{ p.remindedToday ? 'Recordado hoy' : 'Recordar' }}
+              </button>
+            </div>
+          }
+          <fieldset class="fp">
+            <legend class="lbl">Forma de pago</legend>
+            <div class="seg2">
+              <label [class.on]="payMethod() === 'TRANSFER'">
+                <input type="radio" name="pay-method" value="TRANSFER" [checked]="payMethod() === 'TRANSFER'" (change)="payMethod.set('TRANSFER')" />
+                <mat-icon aria-hidden="true">account_balance</mat-icon>Transferencia
+              </label>
+              <label [class.on]="payMethod() === 'CASH'">
+                <input type="radio" name="pay-method" value="CASH" [checked]="payMethod() === 'CASH'" (change)="payMethod.set('CASH')" />
+                <mat-icon aria-hidden="true">payments</mat-icon>Efectivo
+              </label>
+            </div>
+          </fieldset>
+          <div class="fld">
+            <label class="lbl" for="pay-notes">Notas (opcional)</label>
+            <textarea id="pay-notes" rows="2" maxlength="500"
+                      [placeholder]="payMethod() === 'TRANSFER' ? 'Ej.: recibida el lunes' : 'Ej.: entregado en mano en la sesión del lunes'"
+                      [ngModel]="payNotes()" (ngModelChange)="payNotes.set($event)"></textarea>
+          </div>
+          <div class="p-actions">
+            <button type="button" class="btn ok grow" [disabled]="busyId() === p.id" (click)="confirmFromPane(p)">
+              <mat-icon aria-hidden="true">check</mat-icon>
+              {{ busyId() === p.id ? 'Guardando…' : payMethod() === 'TRANSFER' ? 'Confirmar transferencia' : 'Registrar efectivo' }}
+            </button>
+            <button type="button" class="btn s" [disabled]="busyId() === p.id" (click)="cancel(p)">Anular</button>
+          </div>
+        } @else if (p.status === 'PAID') {
+          <div class="p-actions">
+            <button type="button" class="btn s refund" [disabled]="busyId() === p.id" (click)="refund(p)">
+              <mat-icon aria-hidden="true">undo</mat-icon>Reembolsar
+            </button>
+          </div>
+        }
+
+        <div class="tl">
+          <h3 class="lbl">Historial</h3>
+          <ol>
+            @for (h of history(p); track $index) {
+              <li class="it">
+                <span class="d" [class]="'t-' + h.tone" aria-hidden="true"></span>
+                <span class="tx">{{ h.text }}</span>
+                <span class="w">{{ historyWhen(h.at) }}</span>
+              </li>
+            }
+            @if (reminders() === null) {
+              <li class="it wait"><span class="d t-neutral" aria-hidden="true"></span><span class="tx">Cargando avisos…</span><span></span></li>
+            }
+          </ol>
+        </div>
+      </aside>
     }
   </div>
 </div>
 
-<ng-template #rowActions let-p>
-  @if (p.status === 'PENDING') {
-    <button class="btn btn-success btn-sm" type="button" [disabled]="busyId() === p.id" (click)="openCash(p)">
-      <mat-icon>{{ p.transferNotifiedAt ? 'account_balance' : 'payments' }}</mat-icon>
-      {{ p.transferNotifiedAt ? 'Confirmar transferencia' : 'Registrar cobro' }}
-    </button>
-    <button class="btn btn-outline btn-sm" type="button" [disabled]="busyId() === p.id" (click)="cancel(p)">
-      Anular
-    </button>
-  } @else if (p.status === 'PAID') {
-    <button class="btn btn-outline btn-sm danger-outline" type="button" [disabled]="busyId() === p.id" (click)="refund(p)">
-      <mat-icon>undo</mat-icon> Devolver
-    </button>
-  }
-</ng-template>
-
-<!-- Cash modal -->
-@if (cashTarget(); as p) {
-  <div class="modal-backdrop" (click)="cashTarget.set(null)">
-    <div class="modal" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
-      <div class="modal-head">
-        <h2>Registrar cobro</h2>
-        <button class="modal-close" type="button" aria-label="Cerrar" (click)="cashTarget.set(null)"><mat-icon>close</mat-icon></button>
-      </div>
-      <div class="modal-body">
-        <div class="modal-summary">
-          <span class="ms-icon"><mat-icon>payments</mat-icon></span>
-          <div class="min0">
-            <div class="ms-name">{{ p.clientName }}</div>
-            <div class="sub">{{ p.concept }}</div>
-          </div>
-          <span class="amount">{{ p.amount | number: '1.2-2' }} €</span>
-        </div>
-        @if (p.transferNotifiedAt) {
-          <div class="alert info"><mat-icon>account_balance</mat-icon><span>El cliente avisó de la transferencia el {{ p.transferNotifiedAt | date: 'dd/MM/yyyy HH:mm' }}. Confírmala cuando la veas en tu cuenta.</span></div>
-        }
-        <div class="field">
-          <label>Forma de pago</label>
-          <div class="segmented">
-            <button type="button" [class.active]="cashMethod() === 'TRANSFER'" (click)="cashMethod.set('TRANSFER')"><mat-icon>account_balance</mat-icon> Transferencia</button>
-            <button type="button" [class.active]="cashMethod() === 'CASH'" (click)="cashMethod.set('CASH')"><mat-icon>payments</mat-icon> Efectivo</button>
-          </div>
-        </div>
-        <div class="field">
-          <label for="cash-notes">Notas (opcional)</label>
-          <textarea id="cash-notes" rows="3" [placeholder]="cashMethod() === 'TRANSFER' ? 'Ej.: recibida el lunes' : 'Ej.: entregado en mano en la sesión del lunes'"
-                    [ngModel]="cashNotes()" (ngModelChange)="cashNotes.set($event)"></textarea>
-        </div>
-      </div>
-      <div class="modal-foot">
-        <button class="btn btn-outline" type="button" (click)="cashTarget.set(null)">Cancelar</button>
-        <button class="btn btn-success" type="button" [disabled]="busyId() === p.id" (click)="confirmCash()">
-          <mat-icon>check</mat-icon> {{ busyId() === p.id ? 'Registrando...' : 'Registrar cobro' }}
-        </button>
-      </div>
-    </div>
-  </div>
-}
-
 <!-- New payment modal -->
 @if (showCreate()) {
   <div class="modal-backdrop" (click)="showCreate.set(false)">
-    <form class="modal" role="dialog" aria-modal="true" (click)="$event.stopPropagation()" (ngSubmit)="create()">
+    <form class="modal" role="dialog" aria-modal="true" aria-labelledby="np-title" (click)="$event.stopPropagation()" (ngSubmit)="create()">
       <div class="modal-head">
-        <h2>Nuevo cobro</h2>
+        <h2 id="np-title">Nuevo cobro</h2>
         <button class="modal-close" type="button" aria-label="Cerrar" (click)="showCreate.set(false)"><mat-icon>close</mat-icon></button>
       </div>
       <div class="modal-body">
@@ -275,7 +431,7 @@
                    placeholder="Ej.: Sesión presencial extra" [(ngModel)]="newConcept" required />
           </div>
         </div>
-        @if (createError()) { <div class="alert error mt"><mat-icon>error_outline</mat-icon>{{ createError() }}</div> }
+        @if (createError()) { <div class="alert error mt" role="alert"><mat-icon>error_outline</mat-icon>{{ createError() }}</div> }
       </div>
       <div class="modal-foot">
         <button class="btn btn-outline" type="button" (click)="showCreate.set(false)">Cancelar</button>

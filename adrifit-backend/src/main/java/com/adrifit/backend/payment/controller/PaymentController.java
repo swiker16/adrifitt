@@ -7,6 +7,9 @@ import com.adrifit.backend.payment.dto.PaymentDtos.CreatePaymentRequest;
 import com.adrifit.backend.payment.dto.PaymentDtos.PaymentMethodsResponse;
 import com.adrifit.backend.payment.dto.PaymentDtos.PaymentResponse;
 import com.adrifit.backend.payment.dto.PaymentDtos.PaymentSummaryResponse;
+import com.adrifit.backend.payment.dto.PaymentDtos.ReminderResponse;
+import com.adrifit.backend.payment.dto.PaymentDtos.RemindRequest;
+import com.adrifit.backend.payment.dto.PaymentDtos.RemindResponse;
 import com.adrifit.backend.payment.dto.PaymentDtos.TrainerNoteRequest;
 import com.adrifit.backend.payment.service.PaymentService;
 import jakarta.validation.Valid;
@@ -95,6 +98,27 @@ public class PaymentController {
     public ResponseEntity<PaymentResponse> markCashPaid(@PathVariable Long id,
                                                         @Valid @RequestBody(required = false) TrainerNoteRequest request) {
         return ResponseEntity.ok(paymentService.markCashPaid(id, request != null ? request.notes() : null));
+    }
+
+    /** Reminds the client of a pending charge now (push and e-mail); once per charge and day. */
+    @PostMapping("/api/payments/{id}/remind")
+    @PreAuthorize("hasRole('TRAINER')")
+    public ResponseEntity<PaymentResponse> remind(@PathVariable Long id) {
+        return ResponseEntity.ok(paymentService.remind(id));
+    }
+
+    /** "Recordar a los N": the ones that can't be reminded now come back in {@code skipped}. */
+    @PostMapping("/api/payments/remind")
+    @PreAuthorize("hasRole('TRAINER')")
+    public ResponseEntity<RemindResponse> remindMany(@Valid @RequestBody RemindRequest request) {
+        return ResponseEntity.ok(paymentService.remindMany(request.ids()));
+    }
+
+    /** Reminders the client got about a charge (automatic and manual), newest first. */
+    @GetMapping("/api/payments/{id}/reminders")
+    @PreAuthorize("hasRole('TRAINER')")
+    public ResponseEntity<List<ReminderResponse>> reminders(@PathVariable Long id) {
+        return ResponseEntity.ok(paymentService.reminders(id));
     }
 
     @PostMapping("/api/payments/{id}/cancel")

@@ -5,10 +5,11 @@ import { MatIconModule } from '@angular/material/icon';
 import { PlanService } from '../../../core/services/plan.service';
 import { NotifyService } from '../../../core/services/notify.service';
 import { BILLING_PERIOD_LABEL, Plan, PlanPeriodPrice, splitFeature } from '../../../shared/models/plan.model';
+import { BillingTabs } from '../payments/billing-tabs';
 
 @Component({
   selector: 'app-plan-list',
-  imports: [RouterLink, DecimalPipe, MatIconModule],
+  imports: [RouterLink, DecimalPipe, MatIconModule, BillingTabs],
   templateUrl: './plan-list.html',
   styleUrl: './plan-list.scss',
 })

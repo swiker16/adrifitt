@@ -32,21 +32,23 @@ public class DailyJobs {
     private final TaskService taskService;
     private final PaymentService paymentService;
     private final JobLock lock;
+    private final DailyJobRuns runs;
     private final Clock clock;
 
     public DailyJobs(SubscriptionService subscriptionService, TaskService taskService, PaymentService paymentService,
-                     JobLock lock, Clock clock) {
+                     JobLock lock, DailyJobRuns runs, Clock clock) {
         this.subscriptionService = subscriptionService;
         this.taskService = taskService;
         this.paymentService = paymentService;
         this.lock = lock;
+        this.runs = runs;
         this.clock = clock;
     }
 
     @Scheduled(cron = "${adrifit.jobs.daily-cron:0 0 6 * * *}", zone = ClockConfig.ZONE)
     public void scheduledRun() {
         try {
-            if (lock.runExclusively(() -> runSteps(LocalDate.now(clock))).isEmpty()) {
+            if (lock.runExclusively(() -> runSteps(LocalDate.now(clock), false)).isEmpty()) {
                 log.warn("Daily jobs skipped: another run is still in progress");
             }
         } catch (RuntimeException ex) {
@@ -56,11 +58,12 @@ public class DailyJobs {
 
     /** Runs the daily jobs for {@code today}; refused (409) while another run is in progress. */
     public DailyJobResult run(LocalDate today) {
-        return lock.runExclusively(() -> runSteps(today)).orElseThrow(() -> new BusinessException(
+        return lock.runExclusively(() -> runSteps(today, true)).orElseThrow(() -> new BusinessException(
                 "Las tareas diarias ya se están ejecutando. Espera un momento y vuelve a intentarlo."));
     }
 
-    private DailyJobResult runSteps(LocalDate today) {
+    private DailyJobResult runSteps(LocalDate today, boolean manual) {
+        DailyJobRuns.Start start = runs.start();
         int[] failedSteps = {0};
         RenewalRun renewals = step("renewals", failedSteps, () -> subscriptionService.processRenewals(today), new RenewalRun(0, 0));
         int reviewReminders = step("review reminders", failedSteps, () -> taskService.remindUpcomingReviews(today), 0);
@@ -69,6 +72,8 @@ public class DailyJobs {
         int errors = renewals.failed() + failedSteps[0];
         log.info("Daily jobs done: {} renewals, {} review tasks, {} review reminders, {} payment reminders, {} errors",
                 renewals.processed(), reviews, reviewReminders, reminders, errors);
+        // A run launched by a trainer only touched his space (see SubscriptionService.processRenewals).
+        runs.record(start, manual, manual ? runs.currentSpace() : java.util.Optional.empty(), errors);
         return new DailyJobResult(renewals.processed(), reviews, reminders, reviewReminders, errors);
     }
 

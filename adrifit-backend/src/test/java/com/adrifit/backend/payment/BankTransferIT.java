@@ -70,20 +70,21 @@ class BankTransferIT extends AbstractIntegrationTest {
     }
 
     @Test
-    void paymentReminders_twoDaysBefore_onTheDay_notAfterTheTransferWasNotified() {
-        LocalDate today = LocalDate.now();
-        jdbc.update("UPDATE payments SET due_date = ? WHERE id = ?", today.plusDays(2), paymentId);
-        assertThat(dailyJobs.run(today).paymentRemindersSent()).isEqualTo(1);
+    void paymentReminders_twoDaysBefore_onTheDay_onceADay_notAfterTheTransferWasNotified() {
+        // Due in 10 days (the next renewal is a month away: the runs below don't create charges).
+        LocalDate due = LocalDate.now().plusDays(10);
+        jdbc.update("UPDATE payments SET due_date = ? WHERE id = ?", due, paymentId);
 
-        jdbc.update("UPDATE payments SET due_date = ? WHERE id = ?", today, paymentId);
-        assertThat(dailyJobs.run(today).paymentRemindersSent()).isEqualTo(1);
+        assertThat(dailyJobs.run(due.minusDays(2)).paymentRemindersSent()).isEqualTo(1);
+        assertThat(dailyJobs.run(due).paymentRemindersSent()).isEqualTo(1);
+        // A second run the same day doesn't send it again.
+        assertThat(dailyJobs.run(due).paymentRemindersSent()).isZero();
+        assertThat(dailyJobs.run(due.minusDays(5)).paymentRemindersSent()).isZero();
+        assertThat(count("SELECT COUNT(*) FROM payment_reminders WHERE payment_id = ? AND automatic = TRUE", paymentId))
+                .isEqualTo(2);
 
-        jdbc.update("UPDATE payments SET due_date = ? WHERE id = ?", today.plusDays(5), paymentId);
-        assertThat(dailyJobs.run(today).paymentRemindersSent()).isZero();
-
-        jdbc.update("UPDATE payments SET due_date = ? WHERE id = ?", today, paymentId);
         post("/api/payments/me/" + paymentId + "/transfer-sent", Map.of(), client);
-        assertThat(dailyJobs.run(today).paymentRemindersSent()).isZero();
+        assertThat(dailyJobs.run(due.plusDays(1)).paymentRemindersSent()).isZero();
     }
 
     @Test
