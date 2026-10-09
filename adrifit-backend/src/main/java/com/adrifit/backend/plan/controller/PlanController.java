@@ -3,6 +3,7 @@ package com.adrifit.backend.plan.controller;
 import com.adrifit.backend.plan.dto.CreatePlanRequest;
 import com.adrifit.backend.plan.dto.PlanImpactResponse;
 import com.adrifit.backend.plan.dto.PlanResponse;
+import com.adrifit.backend.plan.dto.PlanSubscriberResponse;
 import com.adrifit.backend.plan.dto.UpdatePlanRequest;
 import com.adrifit.backend.plan.service.PlanService;
 import jakarta.validation.Valid;
@@ -63,6 +64,16 @@ public class PlanController {
     @PreAuthorize("hasRole('TRAINER')")
     public ResponseEntity<List<PlanImpactResponse>> impact(@PathVariable Long id) {
         return ResponseEntity.ok(planService.impact(id));
+    }
+
+    /**
+     * Clients with a current subscription (active or paused) to the plan, in the trainer's space
+     * (screen 34, "Clientes con este plan").
+     */
+    @GetMapping("/{id}/subscribers")
+    @PreAuthorize("hasRole('TRAINER')")
+    public ResponseEntity<List<PlanSubscriberResponse>> subscribers(@PathVariable Long id) {
+        return ResponseEntity.ok(planService.subscribers(id));
     }
 
     @PutMapping("/{id}/deactivate")

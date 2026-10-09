@@ -50,6 +50,16 @@ public interface PlanRepository extends JpaRepository<Plan, Long> {
     List<Object[]> countRenewalsByPeriod(@Param("planId") Long planId,
                                          @Param("statuses") Collection<SubscriptionStatus> statuses);
 
+    /**
+     * Those clients that have a charge in that state due before that day (overdue when PENDING), in one
+     * query. Payments go through the "space" filter.
+     */
+    @Query("SELECT DISTINCT p.clientId FROM com.adrifit.backend.payment.domain.Payment p "
+            + "WHERE p.clientId IN :clientIds AND p.status = :status AND p.dueDate < :before")
+    List<Long> findClientsWithPaymentsDueBefore(@Param("clientIds") Collection<Long> clientIds,
+                                                @Param("status") com.adrifit.backend.payment.domain.PaymentStatus status,
+                                                @Param("before") java.time.LocalDate before);
+
     /** [id, first name, last name] of those clients (not the whole client: no photo). */
     @Query("SELECT c.id, c.firstName, c.lastName FROM com.adrifit.backend.client.domain.Client c WHERE c.id IN :ids")
     List<Object[]> findClientNames(@Param("ids") Collection<Long> ids);

@@ -2,6 +2,7 @@ package com.adrifit.backend.plan.service;
 
 import com.adrifit.backend.common.exception.BusinessException;
 import com.adrifit.backend.common.exception.ResourceNotFoundException;
+import com.adrifit.backend.payment.domain.PaymentStatus;
 import com.adrifit.backend.plan.domain.BillingPeriod;
 import com.adrifit.backend.plan.domain.Plan;
 import com.adrifit.backend.plan.dto.CreatePlanRequest;
@@ -9,12 +10,15 @@ import com.adrifit.backend.plan.dto.PlanImpactResponse;
 import com.adrifit.backend.plan.dto.PlanResponse;
 import com.adrifit.backend.plan.dto.PlanResponse.PlanStats;
 import com.adrifit.backend.plan.dto.PlanResponse.SampleClient;
+import com.adrifit.backend.plan.dto.PlanSubscriberResponse;
 import com.adrifit.backend.plan.dto.UpdatePlanRequest;
 import com.adrifit.backend.plan.mapper.PlanMapper;
 import com.adrifit.backend.plan.repository.PlanRepository;
 import com.adrifit.backend.subscription.domain.Subscription;
 import com.adrifit.backend.subscription.domain.SubscriptionStatus;
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
@@ -42,12 +46,14 @@ public class PlanService {
 
     private final PlanRepository planRepository;
     private final PlanMapper planMapper;
+    private final Clock clock;
 
     public PlanService(PlanRepository planRepository, PlanMapper planMapper,
-            com.adrifit.backend.common.space.SpaceContext space) {
+            com.adrifit.backend.common.space.SpaceContext space, Clock clock) {
         this.space = space;
         this.planRepository = planRepository;
         this.planMapper = planMapper;
+        this.clock = clock;
     }
 
     @Transactional
@@ -181,6 +187,45 @@ public class PlanService {
         }
         return Arrays.stream(BillingPeriod.values())
                 .map(p -> byPeriod.getOrDefault(p, new PlanImpactResponse(p, 0, 0, 0)))
+                .toList();
+    }
+
+    /**
+     * Clients with a current subscription (active or paused) to the plan in the trainer's space, for
+     * "Clientes con este plan" (screen 34): period, what they pay, next renewal, whether they leave at
+     * it and whether they have an overdue charge. Active ones first, then by name. Three queries for any
+     * number of clients.
+     */
+    public List<PlanSubscriberResponse> subscribers(Long id) {
+        getPlanOrThrow(id);
+        List<Subscription> subs = planRepository.findSubscriptionsOfPlans(List.of(id),
+                List.of(SubscriptionStatus.ACTIVE, SubscriptionStatus.PAUSED));
+        if (subs.isEmpty()) {
+            return List.of();
+        }
+        Set<Long> clientIds = subs.stream().map(Subscription::getClientId).collect(Collectors.toSet());
+        Map<Long, String[]> names = new HashMap<>();
+        for (Object[] row : planRepository.findClientNames(clientIds)) {
+            names.put(((Number) row[0]).longValue(), new String[] {(String) row[1], (String) row[2]});
+        }
+        Set<Long> overdue = new HashSet<>(planRepository.findClientsWithPaymentsDueBefore(clientIds,
+                PaymentStatus.PENDING, LocalDate.now(clock)));
+        Comparator<PlanSubscriberResponse> order = Comparator
+                .comparing((PlanSubscriberResponse r) -> r.status() != SubscriptionStatus.ACTIVE)
+                .thenComparing(r -> Objects.toString(r.firstName(), "").toLowerCase(Locale.ROOT))
+                .thenComparing(r -> Objects.toString(r.lastName(), "").toLowerCase(Locale.ROOT))
+                .thenComparing(PlanSubscriberResponse::clientId);
+        return subs.stream()
+                // A client of the other space can't show up (the filter), nor one whose row is gone.
+                .filter(s -> names.containsKey(s.getClientId()))
+                .map(s -> {
+                    String[] name = names.get(s.getClientId());
+                    return new PlanSubscriberResponse(s.getClientId(), name[0], name[1], s.getStatus(),
+                            s.getBillingPeriod(), s.effectivePrice(), s.monthlyEquivalent(), s.getCustomPrice(),
+                            s.getRenewalDate(), s.isCancelAtPeriodEnd(), s.getStartDate(),
+                            overdue.contains(s.getClientId()));
+                })
+                .sorted(order)
                 .toList();
     }
 

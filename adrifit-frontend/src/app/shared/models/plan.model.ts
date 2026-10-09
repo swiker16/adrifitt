@@ -107,6 +107,28 @@ export interface PlanImpact {
   cancelling: number;
 }
 
+/** A client with a current subscription to the plan (GET /api/plans/{id}/subscribers, trainer only). */
+export interface PlanSubscriber {
+  clientId: number;
+  firstName: string;
+  lastName: string | null;
+  status: 'ACTIVE' | 'PAUSED';
+  billingPeriod: BillingPeriod;
+  /** What the client pays every period (special price if any, else the plan's). */
+  effectivePrice: number;
+  /** That price per month. */
+  monthlyEquivalent: number;
+  /** Special price agreed with the client; null = the plan's price. */
+  customPrice: number | null;
+  /** Next renewal; the last day of access when cancelAtPeriodEnd. */
+  renewalDate: string;
+  /** The client cancelled: it ends at the renewal date without charging. */
+  cancelAtPeriodEnd: boolean;
+  startDate: string;
+  /** The client has a pending charge past its due date. */
+  hasOverduePayment: boolean;
+}
+
 export type PlanFunctionKey = 'messagingEnabled' | 'analyticsEnabled' | 'pdfExportEnabled' | 'prioritySupport' | 'bodyMeasurements';
 
 /** What a plan unlocks in the app: switches of the plan editor and labels of the client's plan card. */
