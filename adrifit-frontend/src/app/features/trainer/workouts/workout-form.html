@@ -4,19 +4,8 @@
     <nav class="crumb" aria-label="Ruta">
       <a routerLink="/trainer/biblioteca/rutinas" class="crumb-back"><mat-icon class="crumb-arrow" aria-hidden="true">arrow_back</mat-icon>Rutinas</a>
       <mat-icon class="crumb-sep" aria-hidden="true">chevron_right</mat-icon>
-      <span class="sr-only" aria-current="page">{{ isEdit ? 'Editar rutina' : 'Nueva rutina' }}</span>
+      <span class="crumb-cur" aria-current="page">{{ isEdit ? 'Editar rutina' : 'Nueva rutina' }}</span>
     </nav>
-    <div class="tin-wrap">
-      <!-- Same text, hidden: gives the input the width of the name -->
-      <span class="tin tin-sizer" aria-hidden="true">{{ form.value.name || (isEdit ? 'Nombre de la rutina' : 'Nueva rutina: ponle nombre') }}</span>
-      <input id="w-name" class="tin in" formControlName="name" maxlength="120" autocomplete="off" enterkeyhint="done"
-             [placeholder]="isEdit ? 'Nombre de la rutina' : 'Nueva rutina: ponle nombre'" aria-label="Nombre de la rutina"
-             [class.invalid]="shown(form.get('name'))" [attr.aria-invalid]="shown(form.get('name'))"
-             [attr.aria-describedby]="shown(form.get('name')) ? 'w-name-err' : null">
-      @if (shown(form.get('name'))) {
-        <span class="err tin-err" id="w-name-err">{{ form.get('name')?.hasError('maxlength') ? 'Máximo 120 caracteres.' : 'Ponle un nombre a la rutina.' }}</span>
-      }
-    </div>
     @let ds = draftStatus();
     <span class="draft" [class.ok]="ds.tone === 'ok'" [class.warn]="ds.tone === 'warn'" [title]="ds.title ?? ''">
       <mat-icon aria-hidden="true">{{ ds.icon }}</mat-icon>
@@ -30,55 +19,15 @@
     </div>
   </header>
 
-  <!-- Objetivo, días, nivel y descripción (se editan en el panel de debajo) -->
-  @let v = form.value;
-  <button type="button" class="meta-row" (click)="toggleInfo()" [attr.aria-expanded]="infoOpen()" aria-controls="w-info">
-    @if (v.objective) {
-      <span class="pill brand"><mat-icon aria-hidden="true">flag</mat-icon>{{ v.objective }}</span>
-    } @else {
-      <span class="pill dashed"><mat-icon aria-hidden="true">flag</mat-icon>Objetivo</span>
+  <div class="name-field">
+    <label for="w-name">Nombre de la rutina</label>
+    <input id="w-name" class="name-in" formControlName="name" maxlength="120" autocomplete="off" enterkeyhint="done"
+           placeholder="Ej. Torso / Pierna 4 días" [class.invalid]="shown(form.get('name'))" [attr.aria-invalid]="shown(form.get('name'))"
+           [attr.aria-describedby]="shown(form.get('name')) ? 'w-name-err' : null">
+    @if (shown(form.get('name'))) {
+      <span class="err" id="w-name-err">{{ form.get('name')?.hasError('maxlength') ? 'Máximo 120 caracteres.' : 'Ponle un nombre a la rutina.' }}</span>
     }
-    <span class="pill"><mat-icon aria-hidden="true">event_repeat</mat-icon>{{ days.length }} {{ days.length === 1 ? 'día' : 'días' }}</span>
-    @if (levelText()) {
-      <span class="pill"><mat-icon aria-hidden="true">signal_cellular_alt</mat-icon>{{ levelText() }}</span>
-    }
-    <span class="desc" [class.empty]="!v.description">
-      <mat-icon aria-hidden="true">notes</mat-icon><span class="desc-t">{{ v.description || 'Añade nivel, duración y una descripción' }}</span>
-    </span>
-    <mat-icon class="meta-edit" aria-hidden="true">{{ infoOpen() ? 'expand_less' : 'edit' }}</mat-icon>
-    <span class="sr-only">· Editar objetivo, nivel, duración y descripción</span>
-  </button>
-
-  @if (infoOpen()) {
-    <section id="w-info" class="info" aria-label="Datos de la rutina">
-      <div class="info-grid">
-        <div class="field">
-          <label for="w-obj">Objetivo</label>
-          <input id="w-obj" formControlName="objective" maxlength="500" placeholder="Ej. Hipertrofia, Fuerza…">
-        </div>
-        <div class="field">
-          <label for="w-level">Nivel</label>
-          <select id="w-level" formControlName="level">
-            <option [ngValue]="null">Sin indicar</option>
-            <option ngValue="BEGINNER">Principiante</option>
-            <option ngValue="INTERMEDIATE">Intermedio</option>
-            <option ngValue="ADVANCED">Avanzado</option>
-          </select>
-        </div>
-        <div class="field">
-          <label for="w-weeks">Duración (semanas)</label>
-          <input id="w-weeks" type="number" inputmode="numeric" min="1" max="52" step="1" formControlName="durationWeeks" placeholder="Ej. 8"
-                 [class.invalid]="form.get('durationWeeks')?.invalid">
-          @if (form.get('durationWeeks')?.invalid) { <span class="err">De 1 a 52 semanas.</span> }
-        </div>
-        <div class="field full">
-          <label for="w-desc">Descripción</label>
-          <textarea id="w-desc" formControlName="description" rows="2" maxlength="2000" placeholder="Para qué es, cómo progresar, técnicas…"></textarea>
-        </div>
-      </div>
-      <button type="button" class="btn btn-light btn-sm info-done" (click)="toggleInfo()">Hecho</button>
-    </section>
-  }
+  </div>
 
   <app-draft-notice [savedAt]="draftAt()" (discard)="discardDraft()" />
   @if (serverError()) {
@@ -220,10 +169,10 @@
                           <section class="bk" [class]="m.cls" [formGroupName]="bi" [attr.aria-label]="'Bloque ' + (bi + 1) + ': ' + m.label">
                             <div class="bk-h">
                               <span class="bnum" aria-hidden="true">{{ bi + 1 }}</span>
-                              <input class="bt bk-title" formControlName="title" maxlength="60" [placeholder]="m.label" autocomplete="off"
-                                     [attr.aria-label]="'Título del bloque ' + (bi + 1)">
-                              <input class="bt bk-sub" formControlName="subtitle" maxlength="120" [placeholder]="defaultSubtitle(bg)" autocomplete="off"
-                                     [attr.aria-label]="'Subtítulo del bloque ' + (bi + 1)">
+                              @if (m.type === 'OTHER') {
+                                <input class="bt bk-title" formControlName="title" maxlength="60" placeholder="Nombre del bloque" autocomplete="off"
+                                       [attr.aria-label]="'Nombre del bloque ' + (bi + 1)">
+                              }
                               <div class="ts-wrap">
                                 <label class="lbl ts-lbl" [for]="fid(bg, 'type')">Tipo de serie</label>
                                 <div class="ts">

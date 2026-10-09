@@ -330,7 +330,6 @@ interface DayView {
 
 const CHECK_FIELDS = 'Revisa los campos marcados en rojo.';
 
-const LEVELS: Record<WorkoutLevel, string> = { BEGINNER: 'Principiante', INTERMEDIATE: 'Intermedio', ADVANCED: 'Avanzado' };
 
 @Component({
   selector: 'app-workout-form',
@@ -380,8 +379,6 @@ export class WorkoutForm {
   /** Block whose "⋮" menu is open, and whether it opens upwards (no room below). */
   readonly openMenu = signal<AbstractControl | null>(null);
   readonly menuUp = signal(false);
-  /** Objective, level, duration and description (folded under the title). */
-  readonly infoOpen = signal(false);
   /** Two columns: the type picker is a side panel instead of a dialog. */
   readonly wide = signal(false);
   private readonly draftName = () => `workout-${this.id() ?? 'new'}`;
@@ -439,11 +436,6 @@ export class WorkoutForm {
   readonly dayLabel = computed(() => {
     const d = this.dayView();
     return `Día ${this.sel() + 1}${d?.name ? ' · ' + d.name : ''}`;
-  });
-  readonly levelText = computed(() => {
-    const v = this.value();
-    const parts = [v.level ? LEVELS[v.level] : null, v.durationWeeks ? `${v.durationWeeks} ${Number(v.durationWeeks) === 1 ? 'semana' : 'semanas'}` : null];
-    return parts.filter(Boolean).join(' · ');
   });
   /** Header indicator: the draft kept on this device while editing. */
   readonly draftStatus = computed(() => {
@@ -998,7 +990,7 @@ export class WorkoutForm {
       const cards = this.host.nativeElement.querySelectorAll<HTMLElement>(`[data-ex="${this.exId(ex)}"] .bk`);
       const last = cards[cards.length - 1];
       this.reveal(last, 'nearest');
-      last?.querySelector<HTMLElement>('.bk-title')?.focus({ preventScroll: true });
+      last?.querySelector<HTMLElement>('.bk-title, .ts select')?.focus({ preventScroll: true });
     });
   }
 
@@ -1140,12 +1132,6 @@ export class WorkoutForm {
     return !!ctrl && ctrl.invalid && (ctrl.touched || this.attempted());
   }
 
-  toggleInfo(): void {
-    this.infoOpen.update((v) => !v);
-    const target = this.infoOpen() ? '#w-obj' : '.meta-row';
-    this.afterRender(() => this.host.nativeElement.querySelector<HTMLElement>(target)?.focus());
-  }
-
   saveLabel(): string {
     return this.saving() ? 'Guardando…' : this.isEdit ? 'Guardar cambios' : 'Crear rutina';
   }
@@ -1197,18 +1183,16 @@ export class WorkoutForm {
 
   // ── Save ────────────────────────────────────────────────────────────────
 
-  /** Shows the first error: opens the info panel, the day and the exercise where it is. */
+  /** Shows the first error: the name, or the day and the exercise where it is. */
   private revealFirstError(): void {
-    const infoBad = ['durationWeeks', 'objective', 'description'].some((k) => this.form.get(k)?.invalid);
-    if (infoBad) this.infoOpen.set(true);
     const di = this.days.controls.findIndex((d) => d.invalid);
-    if (di >= 0 && this.form.get('name')!.valid && !infoBad) {
+    if (di >= 0 && this.form.get('name')!.valid) {
       this.selectDay(di);
       const bad = this.dayExercises(di).controls.find((e) => e.invalid);
       if (bad && this.days.at(di).get('dayName')!.valid) this.openEx.set(bad);
     }
     this.afterRender(() => {
-      const el = this.host.nativeElement.querySelector<HTMLElement>('.hdr .invalid, .info .invalid, .ed2 .invalid, .ed2 .err');
+      const el = this.host.nativeElement.querySelector<HTMLElement>('.name-field .invalid, .ed2 .invalid, .ed2 .err');
       this.reveal(el, 'center');
     });
   }
