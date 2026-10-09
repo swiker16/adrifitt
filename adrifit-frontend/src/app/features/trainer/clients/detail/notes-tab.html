@@ -1,0 +1,36 @@
+<!-- ════════════════════════════════════════
+     TAB: NOTAS
+════════════════════════════════════════ -->
+@if (s.activeTab() === 'cuestionario' && s.questionnaire()) {
+  <div class="panel questionnaire-panel">
+    <div class="panel-head"><h2>Cuestionario inicial</h2></div>
+    <div class="q-body"><app-questionnaire-view [q]="s.questionnaire()" /></div>
+  </div>
+}
+
+@if (s.activeTab() === 'notas') {
+  <div class="panel">
+    <div class="panel-head">
+      <h2>Notas del entrenador</h2>
+      @if (s.notesSaved()) {
+        <span class="save-feedback"><mat-icon>check_circle</mat-icon> Guardado</span>
+      }
+    </div>
+    <div class="panel-body notes-body">
+      <p class="notes-hint">Estas notas son privadas y solo visibles para ti como entrenador.</p>
+      <textarea
+        class="notes-textarea"
+        placeholder="Escribe tus observaciones, recordatorios o notas sobre el cliente..."
+        [ngModel]="s.notes()"
+        (ngModelChange)="s.notes.set($event)"
+        rows="12"
+      ></textarea>
+      <div class="notes-actions">
+        <button class="btn btn-primary" [disabled]="s.savingNotes() || s.notes() === (s.client()!.notes ?? '')" (click)="saveNotes()">
+          <mat-icon>save</mat-icon> {{ s.savingNotes() ? 'Guardando...' : 'Guardar notas' }}
+        </button>
+        <span class="notes-tip">Se guardan en la ficha del cliente. El cliente no las ve.</span>
+      </div>
+    </div>
+  </div>
+}

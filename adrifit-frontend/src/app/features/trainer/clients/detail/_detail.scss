@@ -1,4 +1,4 @@
-@use '../../page';
+// Styles of the client's file (container and tabs). Each component uses this partial after _page.scss.
 
 .detail { display: flex; flex-direction: column; gap: 16px; padding-top: 18px; }
 .mt { margin-top: 14px; }

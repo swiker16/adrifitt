@@ -1,0 +1,303 @@
+<div class="content detail">
+  <nav class="breadcrumb" aria-label="Ruta">
+    <a routerLink="/trainer/clients"><mat-icon>arrow_back</mat-icon> Clientes</a>
+    <mat-icon class="sep">chevron_right</mat-icon>
+    <span>{{ s.client()?.firstName }} {{ s.client()?.lastName }}</span>
+  </nav>
+
+  @if (s.loading()) {
+    <div class="profile">
+      <div class="profile-main">
+        <div class="skeleton sk-avatar"></div>
+        <div class="profile-id"><div class="skeleton sk-line w40"></div><div class="skeleton sk-line w25"></div></div>
+      </div>
+      <div class="profile-facts">
+        @for (i of [1,2,3,4]; track i) { <div class="skeleton sk-chip"></div> }
+      </div>
+    </div>
+    <div class="skeleton sk-tabs"></div>
+    <div class="skeleton sk-block"></div>
+  } @else if (s.error() || !s.client()) {
+    <div class="panel"><div class="empty"><mat-icon>person_off</mat-icon><p>No se encontró el cliente.</p>
+      <a class="btn btn-outline" routerLink="/trainer/clients"><mat-icon>arrow_back</mat-icon> Volver a clientes</a></div></div>
+  } @else {
+
+    <!-- ── Profile header ── -->
+    <section class="profile">
+      <div class="profile-main">
+        @if (s.client()!.photoBase64) {
+          <img class="avatar-lg" [src]="s.client()!.photoBase64" alt="Foto de perfil" />
+        } @else {
+          <div class="avatar-lg initials">{{ s.initials() }}</div>
+        }
+        <div class="profile-id">
+          <div class="name-row">
+            <h1>{{ s.client()!.firstName }} {{ s.client()!.lastName }}</h1>
+            @if (s.subscription(); as sub) {
+              <span class="badge" [class]="s.subStatusBadge(sub.status)">{{ s.subStatusLabel[sub.status] }}</span>
+              @if (sub.cancelAtPeriodEnd) { <span class="badge red">Cancelación programada</span> }
+            } @else {
+              <span class="badge gray">Sin plan</span>
+            }
+          </div>
+          <div class="profile-meta">
+            @if (s.subscription()) { <span class="plan-chip"><mat-icon>workspace_premium</mat-icon>{{ s.subscription()!.planName }}</span> }
+            <span>Cliente desde {{ s.client()!.createdAt | date: 'dd/MM/yyyy' }}</span>
+            <span class="dot">·</span>
+            <span>ID #{{ s.client()!.id }}</span>
+          </div>
+        </div>
+        <div class="profile-actions">
+          <a class="btn btn-primary btn-sm" routerLink="/trainer/messages" [queryParams]="{ clientId: s.client()!.id }">
+            <mat-icon>chat</mat-icon> Mensaje
+          </a>
+          <button class="btn btn-outline btn-sm" (click)="openEdit()">
+            <mat-icon>edit</mat-icon> Editar
+          </button>
+          <button class="btn btn-outline btn-sm" [disabled]="resettingPassword()" (click)="resetPassword()">
+            <mat-icon>lock_reset</mat-icon> {{ resettingPassword() ? 'Restableciendo...' : 'Restablecer contraseña' }}
+          </button>
+        </div>
+      </div>
+
+      <div class="profile-facts">
+        @if (s.client()!.phone) {
+          <div class="fact"><span class="fact-icon"><mat-icon>call</mat-icon></span><div><span>Teléfono</span><strong>{{ s.client()!.phone }}</strong></div></div>
+        }
+        <div class="fact"><span class="fact-icon"><mat-icon>flag</mat-icon></span><div><span>Objetivo</span><strong>{{ s.client()!.objective || '—' }}</strong></div></div>
+        <div class="fact"><span class="fact-icon"><mat-icon>assessment</mat-icon></span><div><span>Seguimientos</span><strong>{{ s.reports().length }}</strong></div></div>
+        @if (s.latestReport()) {
+          <div class="fact"><span class="fact-icon"><mat-icon>monitor_weight</mat-icon></span><div><span>Último peso</span><strong>{{ s.latestReport()!.weight }} kg</strong></div></div>
+        }
+      </div>
+
+      <div class="quick">
+        <button class="quick-btn" (click)="s.activeTab.set('suscripciones'); s.openAssignPlan()">
+          <mat-icon>swap_horiz</mat-icon> Cambiar plan
+        </button>
+        <button class="quick-btn" (click)="s.activeTab.set('rutinas'); s.showAssignWorkout.set(true)">
+          <mat-icon>fitness_center</mat-icon> Asignar rutina
+        </button>
+        <button class="quick-btn" (click)="s.activeTab.set('dietas')">
+          <mat-icon>restaurant</mat-icon> Ver dieta
+        </button>
+        <button class="quick-btn" (click)="s.activeTab.set('reportes')">
+          <mat-icon>assignment</mat-icon> Ver seguimientos
+        </button>
+        <button class="quick-btn" (click)="s.activeTab.set('pagos')">
+          <mat-icon>payments</mat-icon> Cobros
+          @if (s.pendingPaymentsCount() > 0) { <span class="quick-count">{{ s.pendingPaymentsCount() }}</span> }
+        </button>
+        @if (s.clientWorkout()) {
+          <button class="quick-btn accent" (click)="s.exportPdf()">
+            <mat-icon>picture_as_pdf</mat-icon> Exportar PDF
+          </button>
+        }
+      </div>
+    </section>
+
+    <!-- ── Tabs ── -->
+    <div class="tabs-scroll">
+      <div class="tabs-bar" role="tablist">
+        <button class="tab-btn" [class.active]="s.activeTab() === 'resumen'" (click)="s.activeTab.set('resumen')">
+          <mat-icon>dashboard</mat-icon> Resumen
+        </button>
+        <button class="tab-btn" [class.active]="s.activeTab() === 'suscripciones'" (click)="s.activeTab.set('suscripciones')">
+          <mat-icon>card_membership</mat-icon> Suscripciones
+        </button>
+        <button class="tab-btn" [class.active]="s.activeTab() === 'pagos'" (click)="s.activeTab.set('pagos')">
+          <mat-icon>payments</mat-icon> Pagos
+        </button>
+        <button class="tab-btn" [class.active]="s.activeTab() === 'rutinas'" (click)="s.activeTab.set('rutinas')">
+          <mat-icon>fitness_center</mat-icon> Rutinas
+        </button>
+        <button class="tab-btn" [class.active]="s.activeTab() === 'entrenos'" (click)="s.activeTab.set('entrenos')">
+          <mat-icon>sports_gymnastics</mat-icon> Entrenos
+        </button>
+        <button class="tab-btn" [class.active]="s.activeTab() === 'dietas'" (click)="s.activeTab.set('dietas')">
+          <mat-icon>restaurant</mat-icon> Dietas
+        </button>
+        <button class="tab-btn" [class.active]="s.activeTab() === 'reportes'" (click)="s.activeTab.set('reportes')">
+          <mat-icon>assignment</mat-icon> Seguimientos
+        </button>
+        <button class="tab-btn" [class.active]="s.activeTab() === 'progreso'" (click)="s.activeTab.set('progreso')">
+          <mat-icon>show_chart</mat-icon> Progreso
+        </button>
+        <button class="tab-btn" [class.active]="s.activeTab() === 'fotos'" (click)="s.activeTab.set('fotos')">
+          <mat-icon>photo_library</mat-icon> Fotos
+        </button>
+        <button class="tab-btn" [class.active]="s.activeTab() === 'analiticas'" (click)="s.activeTab.set('analiticas')">
+          <mat-icon>analytics</mat-icon> Analíticas
+        </button>
+        @if (s.questionnaire()) {
+          <button class="tab-btn" [class.active]="s.activeTab() === 'cuestionario'" (click)="s.activeTab.set('cuestionario')">
+            <mat-icon>assignment_ind</mat-icon> Cuestionario
+          </button>
+        }
+        <button class="tab-btn" [class.active]="s.activeTab() === 'notas'" (click)="s.activeTab.set('notas')">
+          <mat-icon>sticky_note_2</mat-icon> Notas
+        </button>
+      </div>
+    </div>
+
+    @switch (s.tabGroup()) {
+      @case ('summary') { <app-client-summary-tab /> }
+      @case ('plan') { <app-client-plan-tab /> }
+      @case ('progress') { <app-client-progress-tab /> }
+      @case ('payments') { <app-client-payments-tab /> }
+      @case ('notes') { <app-client-notes-tab /> }
+    }
+
+
+  }
+</div>
+
+<!-- ── Modal: editar cliente ── -->
+@if (editOpen()) {
+  <div class="modal-backdrop" (click)="savingEdit() || editOpen.set(false)">
+    <div class="modal" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <h2>Editar datos del cliente</h2>
+        <button class="modal-close" (click)="editOpen.set(false)" aria-label="Cerrar"><mat-icon>close</mat-icon></button>
+      </div>
+      <form (ngSubmit)="saveEdit()">
+        <div class="modal-body">
+          <div class="form-grid">
+            <div class="field">
+              <label for="e-first">Nombre *</label>
+              <input id="e-first" name="firstName" type="text" autocomplete="off" required [(ngModel)]="editForm.firstName" />
+            </div>
+            <div class="field">
+              <label for="e-last">Apellidos *</label>
+              <input id="e-last" name="lastName" type="text" autocomplete="off" required [(ngModel)]="editForm.lastName" />
+            </div>
+            <div class="field">
+              <label for="e-phone">Teléfono</label>
+              <input id="e-phone" name="phone" type="tel" inputmode="tel" autocomplete="off" [(ngModel)]="editForm.phone" />
+            </div>
+            <div class="field">
+              <label for="e-birth">Fecha de nacimiento</label>
+              <input id="e-birth" name="birthDate" type="date" [(ngModel)]="editForm.birthDate" />
+            </div>
+            <div class="field">
+              <label for="e-sex">Sexo</label>
+              <select id="e-sex" name="sex" [(ngModel)]="editForm.sex">
+                <option value="">Sin indicar</option>
+                <option value="MUJER">Mujer</option>
+                <option value="HOMBRE">Hombre</option>
+                <option value="OTRO">Otro</option>
+              </select>
+              <span class="hint">Decide qué medidas se piden en los seguimientos (plan con medidas).</span>
+            </div>
+            <div class="field full">
+              <label for="e-obj">Objetivo</label>
+              <input id="e-obj" name="objective" type="text" autocomplete="off" [(ngModel)]="editForm.objective" />
+            </div>
+          </div>
+          <div class="danger-zone">
+            <div>
+              <strong>Eliminar cliente</strong>
+              <span>Borra su cuenta y todo su historial. No se puede deshacer.</span>
+            </div>
+            <button type="button" class="btn btn-outline btn-sm danger-btn" (click)="openDelete()">
+              <mat-icon>delete_forever</mat-icon> Eliminar…
+            </button>
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-outline" (click)="editOpen.set(false)">Cancelar</button>
+          <button type="submit" class="btn btn-primary" [disabled]="savingEdit()">{{ savingEdit() ? 'Guardando...' : 'Guardar cambios' }}</button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- ── Modal: eliminar cliente ── -->
+@if (deleteOpen() && s.client(); as c) {
+  <div class="modal-backdrop" (click)="deleting() || deleteOpen.set(false)">
+    <div class="modal" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-labelledby="del-title">
+      <div class="modal-head">
+        <h2 id="del-title">Eliminar a {{ c.firstName }} {{ c.lastName }}</h2>
+        <button class="modal-close" (click)="deleteOpen.set(false)" aria-label="Cerrar"><mat-icon>close</mat-icon></button>
+      </div>
+      <form (ngSubmit)="deleteClient()">
+        <div class="modal-body del-body">
+          <div class="alert error">
+            <mat-icon>warning</mat-icon>
+            <span>Se borrará <strong>para siempre</strong>: su cuenta (ya no podrá entrar), seguimientos y fotos, entrenos registrados,
+              medidas, mensajes, pagos y su historial, analíticas, vídeos, rutina y dieta asignadas y su reseña.</span>
+          </div>
+          <p class="muted">Si solo deja de entrenar contigo, mejor <strong>cancela su suscripción</strong> (pestaña Suscripciones):
+            así conservas su historial por si vuelve.</p>
+          <div class="field">
+            <label for="del-confirm">Para confirmar, escribe su nombre: <strong>{{ c.firstName }} {{ c.lastName }}</strong></label>
+            <input id="del-confirm" name="confirm" autocomplete="off" [(ngModel)]="deleteConfirm" [placeholder]="c.firstName + ' ' + c.lastName" />
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-outline" (click)="deleteOpen.set(false)" [disabled]="deleting()">Cancelar</button>
+          <button type="submit" class="btn btn-danger" [disabled]="!deleteConfirmed() || deleting()">
+            <mat-icon>delete_forever</mat-icon> {{ deleting() ? 'Eliminando…' : 'Eliminar definitivamente' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- ── Modal: contraseña temporal ── -->
+@if (tempPassword()) {
+  <div class="modal-backdrop">
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <h2>Contraseña restablecida</h2>
+        <button class="modal-close" (click)="tempPassword.set(null)" aria-label="Cerrar"><mat-icon>close</mat-icon></button>
+      </div>
+      <div class="modal-body">
+        <p>Nueva contraseña temporal de <strong>{{ s.client()?.firstName }} {{ s.client()?.lastName }}</strong>
+          @if (s.client()?.username) { (usuario <strong>{{ s.client()!.username }}</strong>) }:</p>
+        <div class="temp-pwd">
+          <code>{{ tempPassword() }}</code>
+          <button class="btn btn-outline btn-sm" (click)="copyTempPassword()"><mat-icon>content_copy</mat-icon> Copiar</button>
+        </div>
+        <div class="alert info mt">
+          <mat-icon>mail</mat-icon>
+          <span>Se ha generado un email al cliente con la nueva contraseña (modo prueba: queda en la bandeja de Emails, no se envía). Deberá cambiarla al iniciar sesión.</span>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-primary" (click)="tempPassword.set(null)">Entendido</button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- ── Lightbox: fotos del seguimiento ── -->
+@if (s.lightbox(); as lb) {
+  <div class="modal-backdrop" (click)="s.lightbox.set(null)">
+    <div class="modal wide photo-modal" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-labelledby="lb-title"
+         (keydown.arrowLeft)="s.moveLightbox(-1)" (keydown.arrowRight)="s.moveLightbox(1)" (keydown.escape)="s.lightbox.set(null)" tabindex="-1">
+      <div class="modal-head">
+        <h2 id="lb-title">Seguimiento · {{ lb.date | date:'dd/MM/yyyy' }} <span class="lb-count">{{ lb.index + 1 }} / {{ lb.photos.length }}</span></h2>
+        <button class="modal-close" (click)="s.lightbox.set(null)" aria-label="Cerrar"><mat-icon>close</mat-icon></button>
+      </div>
+      <div class="modal-body lb-body">
+        <app-secure-img [src]="lb.photos[lb.index].contentUrl" imgClass="photo-large" alt="Foto de seguimiento" />
+        @if (lb.photos.length > 1) {
+          <button type="button" class="lb-nav prev" (click)="s.moveLightbox(-1)" aria-label="Foto anterior"><mat-icon>chevron_left</mat-icon></button>
+          <button type="button" class="lb-nav next" (click)="s.moveLightbox(1)" aria-label="Foto siguiente"><mat-icon>chevron_right</mat-icon></button>
+        }
+      </div>
+      @if (lb.photos.length > 1) {
+        <div class="lb-strip">
+          @for (ph of lb.photos; track ph.id; let i = $index) {
+            <button type="button" class="thumb" [class.active]="i === lb.index" (click)="s.lightbox.set({ photos: lb.photos, index: i, date: lb.date })" [attr.aria-label]="'Foto ' + (i + 1)">
+              <app-secure-img [src]="ph.contentUrl" imgClass="thumb-img" alt="" />
+            </button>
+          }
+        </div>
+      }
+    </div>
+  </div>
+}

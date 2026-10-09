@@ -1,0 +1,357 @@
+<!-- ════════════════════════════════════════
+     TAB: REPORTES
+════════════════════════════════════════ -->
+@if (s.activeTab() === 'reportes') {
+  <div class="panel">
+    <div class="panel-head">
+      <h2>Seguimientos (check-ins)</h2>
+      <span class="panel-count">{{ s.reports().length }} total</span>
+    </div>
+    <div class="panel-body">
+      @if (s.reports().length === 0) {
+        <div class="empty"><mat-icon>assignment_late</mat-icon><p>Este cliente aún no ha enviado seguimientos.</p></div>
+      } @else {
+        @for (r of s.reports(); track r.id) {
+          <div class="report-card">
+            <div class="rc-date">
+              <mat-icon>calendar_month</mat-icon>
+              <span>{{ r.createdAt | date:'EEEE dd MMM yyyy' }}</span>
+              @if (!r.coachFeedback) { <span class="badge orange">Sin feedback</span> }
+            </div>
+            <div class="rc-metrics">
+              <div class="metric-item"><span>Peso</span><strong>{{ r.weight }} kg</strong></div>
+              <div class="metric-item"><span>Fotos</span><strong>{{ r.photos.length }}</strong></div>
+              @if (r.waist != null) { <div class="metric-item"><span>Cintura</span><strong>{{ r.waist }} cm</strong></div> }
+              @if (r.bodyFat != null) { <div class="metric-item"><span>% Grasa</span><strong>{{ r.bodyFat }}%</strong></div> }
+              @if (r.energyLevel != null) { <div class="metric-item"><span>Energía</span><strong>{{ r.energyLevel }}/10</strong></div> }
+              @if (r.dietAdherence != null) { <div class="metric-item"><span>Dieta</span><strong>{{ r.dietAdherence }}%</strong></div> }
+              @if (r.trainingAdherence != null) { <div class="metric-item"><span>Entreno</span><strong>{{ r.trainingAdherence }}%</strong></div> }
+            </div>
+            @if (r.measurements?.length) {
+            <div class="r-measures" aria-label="Medidas corporales">
+              @for (m of r.measurements!; track m.key) {
+                <span>{{ m.label }} <strong>{{ m.value }}</strong> cm
+                  @if (s.mDeltas().get(r.id)?.[m.key]; as d) { <em [class.down]="d < 0" [class.up]="d > 0">{{ d > 0 ? '+' : '' }}{{ d }}</em> }
+                </span>
+              }
+            </div>
+          }
+            @if (r.photos.length) {
+              <div class="rc-photos">
+                @for (ph of r.photos; track ph.id; let i = $index) {
+                  <button type="button" class="thumb" (click)="s.openLightbox(r, i)" [attr.aria-label]="'Ampliar foto ' + (i + 1) + ' de ' + r.photos.length">
+                    <app-secure-img [src]="ph.contentUrl" imgClass="thumb-img" alt="Foto de seguimiento" />
+                  </button>
+                }
+              </div>
+            }
+            @if (r.comments) {
+              <div class="rc-comment"><mat-icon>chat_bubble_outline</mat-icon> <em>{{ r.comments }}</em></div>
+            }
+            @if (r.coachFeedback) {
+              <div class="rc-feedback"><mat-icon>rate_review</mat-icon> <span>{{ r.coachFeedback }}</span></div>
+            } @else {
+              <a routerLink="/trainer/reports" class="btn btn-outline btn-sm rc-review"><mat-icon>rate_review</mat-icon> Dar feedback</a>
+            }
+          </div>
+        }
+      }
+    </div>
+  </div>
+}
+
+<!-- ════════════════════════════════════════
+     TAB: PROGRESO
+════════════════════════════════════════ -->
+@if (s.activeTab() === 'progreso') {
+  <!-- Panel de cargas: sessions, weekly volume, records and the trend of every exercise -->
+  @if (!s.logsLoading() && s.workoutLogs().length > 0) {
+    <section class="panel">
+      <div class="panel-head">
+        <h2><mat-icon>monitoring</mat-icon> Panel de cargas</h2>
+      </div>
+      <div class="panel-body">
+        <app-loads-dashboard [logs]="s.workoutLogs()" [progress]="s.exerciseProgress()" (pick)="s.showExercise($event)" />
+      </div>
+    </section>
+  }
+
+  <!-- Cargas: last session of every exercise -->
+  <section class="panel loads">
+    <div class="panel-head">
+      <h2><mat-icon>fitness_center</mat-icon> Cargas por ejercicio</h2>
+      <span class="panel-count">Última sesión de cada ejercicio</span>
+    </div>
+    <div class="panel-body">
+      @if (s.logsLoading()) {
+        <div class="sk-rows"><div class="skeleton"></div><div class="skeleton"></div></div>
+      } @else if (s.exerciseLoads().length === 0) {
+        <div class="empty-sm"><mat-icon>insights</mat-icon><p>Aún no ha registrado entrenos: aquí verás el peso, las repeticiones y el RIR de cada serie.</p></div>
+      } @else {
+        @for (e of s.exerciseLoads(); track e.name) {
+          <div class="load-row">
+            <div class="load-head">
+              <strong>{{ e.name }}</strong>
+              <span class="load-meta">{{ e.date | date:'d MMM' }} · {{ e.sessions }} {{ e.sessions === 1 ? 'sesión' : 'sesiones' }} · mejor {{ e.best | number:'1.0-2' }} kg</span>
+              @if (e.delta !== null && e.delta !== 0) {
+                <em class="load-delta" [class.up]="e.delta > 0" [class.down]="e.delta < 0">{{ e.delta > 0 ? '+' : '' }}{{ e.delta | number:'1.0-2' }} kg</em>
+              }
+            </div>
+            <div class="load-sets">
+              @for (st of e.sets; track st.setNumber) {
+                <span class="load-set"><b>{{ st.weightKg | number:'1.0-2' }} kg</b> × {{ st.reps ?? '–' }} <i>RIR {{ st.rir }}</i></span>
+              }
+            </div>
+          </div>
+        }
+        <button type="button" class="btn btn-outline btn-sm loads-more" (click)="s.activeTab.set('entrenos')">
+          <mat-icon>show_chart</mat-icon> Ver todas las sesiones y gráficas
+        </button>
+      }
+    </div>
+  </section>
+
+  @if (s.reports().length === 0) {
+    <div class="panel">
+      <div class="empty"><mat-icon>show_chart</mat-icon><p>Sin seguimientos para mostrar progreso.</p></div>
+    </div>
+  } @else {
+    <!-- Evolución -->
+    <div class="evo-banner">
+      <div class="evo-title">Evolución desde {{ s.firstReport()!.createdAt | date:'dd MMM yyyy' }}</div>
+      <div class="evo-metrics">
+        <div class="evo-metric" [class]="s.deltaClass(s.weightDelta())">
+          <div class="evo-label">Peso inicial</div>
+          <div class="evo-now">{{ s.firstReport()!.weight }} kg</div>
+          <div class="evo-delta">Actual: {{ s.latestReport()!.weight }} kg</div>
+        </div>
+        <div class="evo-metric" [class]="s.deltaClass(s.weightDelta())">
+          <div class="evo-label">Variación peso</div>
+          <div class="evo-now">{{ s.deltaSign(s.weightDelta()) }}{{ s.weightDelta() | number:'1.1-1' }} kg</div>
+          <div class="evo-delta">en {{ s.reports().length }} seguimientos</div>
+        </div>
+        @if (s.waistDelta() !== null) {
+          <div class="evo-metric" [class]="s.deltaClass(s.waistDelta())">
+            <div class="evo-label">Variación cintura</div>
+            <div class="evo-now">{{ s.deltaSign(s.waistDelta()) }}{{ s.waistDelta() | number:'1.1-1' }} cm</div>
+            <div class="evo-delta">{{ s.firstReport()!.waist }} → {{ s.latestReport()!.waist }} cm</div>
+          </div>
+        }
+        @if (s.bodyFatDelta() !== null) {
+          <div class="evo-metric" [class]="s.deltaClass(s.bodyFatDelta())">
+            <div class="evo-label">Variación grasa</div>
+            <div class="evo-now">{{ s.deltaSign(s.bodyFatDelta()) }}{{ s.bodyFatDelta() | number:'1.1-1' }}%</div>
+            <div class="evo-delta">{{ s.firstReport()!.bodyFat }} → {{ s.latestReport()!.bodyFat }}%</div>
+          </div>
+        }
+      </div>
+    </div>
+
+    <!-- Gráficas -->
+    <div class="charts-grid" [class.three]="s.hasMetric().waist && s.hasMetric().bodyFat" [class.one]="!s.hasMetric().waist && !s.hasMetric().bodyFat">
+      <div class="panel chart-panel">
+        <div class="panel-head"><h2>Peso (kg)</h2></div>
+        <div class="panel-body chart-body"><app-line-chart [points]="s.weightPoints()" unit="kg" color="#FF7A1A" /></div>
+      </div>
+      @if (s.hasMetric().waist) {
+        <div class="panel chart-panel">
+          <div class="panel-head"><h2>Cintura (cm)</h2></div>
+          <div class="panel-body chart-body"><app-line-chart [points]="s.waistPoints()" unit="cm" color="#3b82f6" /></div>
+        </div>
+      }
+      @if (s.hasMetric().bodyFat) {
+        <div class="panel chart-panel">
+          <div class="panel-head"><h2>% Grasa corporal</h2></div>
+          <div class="panel-body chart-body"><app-line-chart [points]="s.bodyFatPoints()" unit="%" color="#8b5cf6" /></div>
+        </div>
+      }
+    </div>
+
+    <!-- Tabla histórica -->
+    <div class="panel">
+      <div class="panel-head"><h2>Tabla de progreso</h2></div>
+      <div class="panel-body p0 table-wrap">
+        <table class="history-table full">
+          <thead>
+            <tr>
+              <th>Fecha</th><th>Peso (kg)</th><th>Fotos</th>
+              @if (s.hasMetric().waist) { <th>Cintura (cm)</th> }
+              @if (s.hasMetric().bodyFat) { <th>% Grasa</th> }
+              @if (s.hasMetric().energy) { <th>Energía</th> }
+              @if (s.hasMetric().diet) { <th>Dieta</th> }
+              @if (s.hasMetric().training) { <th>Entreno</th> }
+              <th>Feedback</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of s.progressChartData(); track $index) {
+              <tr>
+                <td>{{ r.date | date:'dd MMM yyyy' }}</td>
+                <td>{{ r.weight }}</td>
+                <td>{{ r.photoCount || '—' }}</td>
+                @if (s.hasMetric().waist) { <td>{{ r.waist ?? '—' }}</td> }
+                @if (s.hasMetric().bodyFat) { <td>{{ r.bodyFat ?? '—' }}</td> }
+                @if (s.hasMetric().energy) { <td>{{ r.energyLevel !== null ? r.energyLevel + '/10' : '—' }}</td> }
+                @if (s.hasMetric().diet) { <td>{{ r.dietAdherence !== null ? r.dietAdherence + '%' : '—' }}</td> }
+                @if (s.hasMetric().training) { <td>{{ r.trainingAdherence !== null ? r.trainingAdherence + '%' : '—' }}</td> }
+                <td>
+                  @if (r.hasFeedback) { <span class="badge green">Sí</span> } @else { <span class="badge orange">Pendiente</span> }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  }
+}
+
+<!-- ════════════════════════════════════════
+     TAB: ANALÍTICAS
+════════════════════════════════════════ -->
+@if (s.activeTab() === 'analiticas') {
+  <div class="panel">
+    <div class="panel-head">
+      <h2>Analíticas del cliente</h2>
+      <span class="panel-count">{{ s.clientAnalyses().length }} documentos</span>
+    </div>
+    <div class="panel-body">
+      @if (s.analysesLoading()) {
+        <div class="sk-rows"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
+      } @else if (s.clientAnalyses().length === 0) {
+        <div class="empty"><mat-icon>description</mat-icon><p>El cliente no ha subido analíticas todavía.</p></div>
+      } @else {
+        <div class="analyses-list">
+          @for (a of s.clientAnalyses(); track a.id) {
+            <div class="analysis-row">
+              <span class="tile red"><mat-icon>picture_as_pdf</mat-icon></span>
+              <div class="analysis-info">
+                <div class="analysis-title">{{ a.title }}</div>
+                <div class="analysis-meta">
+                  <span><mat-icon>event</mat-icon> {{ a.analysisDate | date:'dd/MM/yyyy' }}</span>
+                  <span><mat-icon>schedule</mat-icon> {{ a.uploadedAt | date:'dd/MM/yyyy HH:mm' }}</span>
+                </div>
+                @if (a.clientComment) {
+                  <div class="analysis-comment">"{{ a.clientComment }}"</div>
+                }
+                @if (a.trainerInternalNote) {
+                  <div class="trainer-note-inline"><mat-icon>edit_note</mat-icon> {{ a.trainerInternalNote }}</div>
+                }
+              </div>
+              <div class="analysis-status">
+                <span class="badge" [class.green]="a.status === 'REVIEWED'" [class.orange]="a.status !== 'REVIEWED'">
+                  {{ a.status === 'REVIEWED' ? 'Revisada' : 'Pendiente' }}
+                </span>
+              </div>
+              <div class="analysis-actions">
+                <button class="icon-btn" title="Ver PDF" (click)="openAnalysis(a)">
+                  <mat-icon>visibility</mat-icon>
+                </button>
+                <button class="icon-btn" title="Descargar" (click)="downloadAnalysis(a)">
+                  <mat-icon>download</mat-icon>
+                </button>
+                @if (a.status !== 'REVIEWED') {
+                  <button class="btn btn-light btn-sm" (click)="s.reviewingAnalysis.set(a)">
+                    <mat-icon>check_circle</mat-icon> Revisar
+                  </button>
+                }
+              </div>
+            </div>
+          }
+        </div>
+      }
+
+      @if (s.reviewingAnalysis(); as ra) {
+        <div class="review-box">
+          <h4>Marcar como revisada: {{ ra.title }}</h4>
+          <textarea rows="3" [value]="s.reviewNote()" (input)="s.reviewNote.set($any($event.target).value)"
+            placeholder="Nota interna opcional..."></textarea>
+          <div class="review-actions">
+            <button class="btn btn-light btn-sm" (click)="s.reviewingAnalysis.set(null); s.reviewNote.set('')">Cancelar</button>
+            <button class="btn btn-primary btn-sm" [disabled]="s.savingReview()" (click)="submitReview(ra.id)">
+              {{ s.savingReview() ? 'Guardando...' : 'Confirmar revisión' }}
+            </button>
+          </div>
+        </div>
+      }
+    </div>
+  </div>
+}
+
+<!-- ════════════════════════════════════════
+     TAB: FOTOS
+════════════════════════════════════════ -->
+@if (s.activeTab() === 'fotos') {
+  <div class="panel">
+    <div class="panel-head">
+      <h2>Fotos de progreso</h2>
+      <span class="panel-count">{{ s.photos().length }} fotos</span>
+    </div>
+    <div class="panel-body sub-body">
+      @if (s.photosLoading()) {
+        <div class="photo-grid">@for (i of [1,2,3,4]; track i) { <div class="skeleton sk-photo"></div> }</div>
+      } @else if (s.photosError()) {
+        <div class="empty">
+          <mat-icon>cloud_off</mat-icon><p>No se pudieron cargar las fotos.</p>
+          <button class="btn btn-outline btn-sm" (click)="s.loadPhotos()">Reintentar</button>
+        </div>
+      } @else if (s.photos().length === 0) {
+        <div class="empty"><mat-icon>photo_library</mat-icon><p>El cliente aún no ha subido fotos de progreso.</p></div>
+      } @else {
+        @for (g of photoGroups(); track g.date) {
+          <div class="photo-group">
+            <h4 class="photo-date"><mat-icon>event</mat-icon> {{ g.date | date:'EEEE d MMMM yyyy' }}</h4>
+            <div class="photo-grid">
+              @for (ph of g.photos; track ph.id) {
+                <div class="photo-card">
+                  <button class="photo-thumb" (click)="s.viewingPhoto.set(ph)" [attr.aria-label]="'Ampliar foto ' + poseLabel[ph.pose]">
+                    <app-secure-img [src]="ph.contentUrl" imgClass="photo-img" [alt]="poseLabel[ph.pose]" />
+                    <span class="pose-chip">{{ poseLabel[ph.pose] }}</span>
+                  </button>
+                  <div class="photo-info">
+                    @if (ph.notes) { <div class="photo-notes">“{{ ph.notes }}”</div> }
+                    <textarea rows="2" placeholder="Comentario para el cliente..." maxlength="1000"
+                              [ngModel]="commentDraft(ph.id)" (ngModelChange)="setCommentDraft(ph.id, $event)"
+                              [attr.aria-label]="'Comentario foto ' + ph.id"></textarea>
+                    @if (commentChanged(ph)) {
+                      <button class="btn btn-primary btn-sm" [disabled]="s.savingCommentId() === ph.id" (click)="saveComment(ph)">
+                        {{ s.savingCommentId() === ph.id ? 'Guardando...' : 'Guardar comentario' }}
+                      </button>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+          </div>
+        }
+      }
+    </div>
+  </div>
+}
+
+<!-- ── Modal: foto ampliada ── -->
+@if (s.viewingPhoto(); as vp) {
+  <div class="modal-backdrop" (click)="s.viewingPhoto.set(null)">
+    <div class="modal wide photo-modal" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <h2>{{ poseLabel[vp.pose] }} · {{ vp.takenOn | date:'dd/MM/yyyy' }}</h2>
+        <button class="modal-close" (click)="s.viewingPhoto.set(null)" aria-label="Cerrar"><mat-icon>close</mat-icon></button>
+      </div>
+      <div class="modal-body">
+        <app-secure-img [src]="vp.contentUrl" imgClass="photo-large" [alt]="poseLabel[vp.pose]" />
+        @if (vp.notes) { <p class="photo-notes">Nota del cliente: “{{ vp.notes }}”</p> }
+        <div class="field mt">
+          <label for="vp-comment">Tu comentario</label>
+          <textarea id="vp-comment" rows="3" maxlength="1000" [ngModel]="commentDraft(vp.id)"
+                    (ngModelChange)="setCommentDraft(vp.id, $event)"></textarea>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-outline" (click)="s.viewingPhoto.set(null)">Cerrar</button>
+        <button class="btn btn-primary" [disabled]="!commentChanged(vp) || s.savingCommentId() === vp.id" (click)="saveComment(vp)">
+          {{ s.savingCommentId() === vp.id ? 'Guardando...' : 'Guardar comentario' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

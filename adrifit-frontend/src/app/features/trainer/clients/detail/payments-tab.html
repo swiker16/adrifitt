@@ -1,0 +1,292 @@
+<!-- ════════════════════════════════════════
+     TAB: SUSCRIPCIONES
+════════════════════════════════════════ -->
+@if (s.activeTab() === 'suscripciones') {
+  <div class="panel">
+    <div class="panel-head">
+      <h2>Plan y suscripción</h2>
+      <div class="panel-head-actions">
+        @if (s.subscription()) {
+          <button class="btn btn-outline btn-sm" (click)="openPricing()">
+            <mat-icon>sell</mat-icon> Editar precio especial
+          </button>
+        }
+        <button class="btn btn-primary btn-sm" (click)="s.openAssignPlan()">
+          <mat-icon>swap_horiz</mat-icon> {{ s.subscription() ? 'Cambiar plan' : 'Asignar plan' }}
+        </button>
+      </div>
+    </div>
+    <div class="panel-body sub-body">
+      @if (s.subscription(); as sub) {
+        <div class="active-row">
+          <div class="active-info">
+            <span class="active-name">{{ sub.planName }}</span>
+            <span class="tag-pill">{{ s.periodLabel[sub.billingPeriod] }}</span>
+            <span class="tag-pill">Revisión cada {{ sub.plan.reviewFrequencyDays }} días</span>
+          </div>
+          <div class="active-meta">
+            <div class="meta-item">
+              <span>Precio</span>
+              <strong>
+                {{ sub.effectivePrice | number:'1.0-2' }}€{{ s.periodSuffix[sub.billingPeriod] }}
+                @if (sub.customPrice !== null && planPriceOf(sub) !== null) { <s class="old-price">{{ planPriceOf(sub) | number:'1.0-2' }}€</s> }
+              </strong>
+            </div>
+            @if (sub.billingPeriod !== 'MONTHLY') {
+              <div class="meta-item"><span>Equivale a</span><strong>{{ sub.monthlyEquivalent | number:'1.0-2' }}€/mes</strong></div>
+            }
+            <div class="meta-item"><span>Inicio</span><strong>{{ sub.startDate | date:'dd/MM/yyyy' }}</strong></div>
+            <div class="meta-item"><span>Próximo cobro</span><strong>{{ sub.renewalDate | date:'dd/MM/yyyy' }}</strong></div>
+            @if (sub.plan.analyticsEnabled) { <div class="meta-item"><span>Analíticas</span><strong>Incluidas</strong></div> }
+            @if (sub.plan.messagingEnabled) { <div class="meta-item"><span>Mensajería</span><strong>Incluida</strong></div> }
+          </div>
+          <div class="sub-badges">
+            <span class="badge" [class]="s.subStatusBadge(sub.status)">{{ s.subStatusLabel[sub.status] }}</span>
+            @if (sub.cancelAtPeriodEnd) { <span class="badge red">Cancelación programada</span> }
+          </div>
+        </div>
+        @if (sub.customPrice !== null) {
+          <div class="special-row">
+            <span class="special-tile"><mat-icon>sell</mat-icon></span>
+            <div class="special-text">
+              <strong>Condiciones especiales</strong>
+              <span>
+                {{ sub.effectivePrice | number:'1.0-2' }}€{{ s.periodSuffix[sub.billingPeriod] }}
+                @if (planPriceOf(sub) !== null) { (precio de plan {{ planPriceOf(sub) | number:'1.0-2' }}€) }
+                @if (sub.customPriceNote) { · {{ sub.customPriceNote }} }
+              </span>
+            </div>
+            <button class="btn btn-light btn-sm" (click)="openPricing()">Editar</button>
+          </div>
+        }
+        @if (sub.cancelAtPeriodEnd) {
+          <div class="alert warn">
+            <mat-icon>event_busy</mat-icon>
+            <span>El cliente ha solicitado la cancelación. La suscripción finalizará el {{ sub.renewalDate | date:'dd/MM/yyyy' }} y no se renovará.</span>
+          </div>
+        }
+        @if (sub.status === 'PAUSED') {
+          <div class="alert info">
+            <mat-icon>pause_circle</mat-icon>
+            <span>Suscripción pausada: no se generan cobros ni recordatorios de revisión hasta que la reactives.</span>
+          </div>
+        }
+        <div class="sub-status-actions">
+          @if (sub.status === 'ACTIVE') {
+            <button class="btn btn-outline btn-sm" [disabled]="s.updatingStatus()" (click)="changeSubscriptionStatus('PAUSED')">
+              <mat-icon>pause</mat-icon> Pausar
+            </button>
+          }
+          @if (sub.status === 'PAUSED') {
+            <button class="btn btn-success btn-sm" [disabled]="s.updatingStatus()" (click)="changeSubscriptionStatus('ACTIVE')">
+              <mat-icon>play_arrow</mat-icon> Reactivar
+            </button>
+          }
+          @if (sub.status !== 'CANCELLED') {
+            <button class="btn btn-danger btn-sm" [disabled]="s.updatingStatus()" (click)="changeSubscriptionStatus('CANCELLED')">
+              <mat-icon>cancel</mat-icon> Cancelar suscripción
+            </button>
+          }
+        </div>
+      } @else {
+        <div class="empty"><mat-icon>card_membership</mat-icon><p>Sin plan activo.</p></div>
+      }
+      @if (s.subscriptionHistory().length > 0) {
+        <div class="history-section">
+          <h4>Historial de suscripciones</h4>
+          <div class="table-wrap">
+          <table class="history-table">
+            <thead><tr><th>Plan</th><th>Periodo</th><th>Precio</th><th>Estado</th><th>Desde</th><th>Hasta</th></tr></thead>
+            <tbody>
+              @for (h of s.subscriptionHistory(); track h.id) {
+                <tr>
+                  <td>{{ h.planName }}</td>
+                  <td>{{ s.periodLabel[h.billingPeriod] }}</td>
+                  <td>
+                    {{ h.effectivePrice | number:'1.0-2' }}€{{ s.periodSuffix[h.billingPeriod] }}
+                    @if (h.customPrice !== null) { <span class="special-inline">especial</span> }
+                  </td>
+                  <td>
+                    @if (h.active) {
+                      <span class="badge" [class]="s.subStatusBadge(h.status)">{{ s.subStatusLabel[h.status] }}</span>
+                    } @else {
+                      <span class="badge gray">{{ h.status === 'CANCELLED' ? 'Cancelada' : 'Finalizada' }}</span>
+                    }
+                  </td>
+                  <td>{{ h.startDate | date:'dd/MM/yyyy' }}</td>
+                  <td>{{ h.endDate ? (h.endDate | date:'dd/MM/yyyy') : '—' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+          </div>
+        </div>
+      }
+    </div>
+  </div>
+}
+
+<!-- ════════════════════════════════════════
+     TAB: PAGOS
+════════════════════════════════════════ -->
+@if (s.activeTab() === 'pagos') {
+  <div class="panel">
+    <div class="panel-head">
+      <h2>Pagos del cliente</h2>
+      <a class="btn btn-outline btn-sm" routerLink="/trainer/payments" [queryParams]="{ clientId: s.client()!.id }">
+        <mat-icon>open_in_new</mat-icon> Ver en Cobros
+      </a>
+    </div>
+    <div class="panel-body">
+      @if (s.paymentsLoading()) {
+        <div class="sk-rows"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
+      } @else if (s.paymentsError()) {
+        <div class="empty">
+          <mat-icon>cloud_off</mat-icon><p>No se pudieron cargar los pagos.</p>
+          <button class="btn btn-outline btn-sm" (click)="s.loadPayments()">Reintentar</button>
+        </div>
+      } @else if (s.payments().length === 0) {
+        <div class="empty"><mat-icon>payments</mat-icon><p>Este cliente no tiene cobros registrados.</p></div>
+      } @else {
+        <div class="pay-list">
+          @for (p of s.payments(); track p.id) {
+            <div class="pay-row">
+              <div class="pay-main">
+                <div class="pay-concept">{{ p.concept }}</div>
+                <div class="pay-meta">
+                  <span>Vence {{ p.dueDate | date:'dd/MM/yyyy' }}</span>
+                  @if (p.periodStart && p.periodEnd) {
+                    <span>Periodo {{ p.periodStart | date:'dd/MM' }} – {{ p.periodEnd | date:'dd/MM/yyyy' }}</span>
+                  }
+                  @if (p.paidAt) { <span>Pagado {{ p.paidAt | date:'dd/MM/yyyy HH:mm' }}</span> }
+                  @if (p.method) {
+                    <span>
+                      {{ paymentMethodLabel[p.method] }}
+                      @if (p.cardLast4) { · {{ p.cardBrand }} ····{{ p.cardLast4 }} }
+                      @if (p.bizumPhone) { · {{ p.bizumPhone }} }
+                    </span>
+                  }
+                </div>
+                @if (p.status === 'PENDING' && p.lastFailureReason) {
+                  <div class="pay-fail"><mat-icon>error_outline</mat-icon> Último intento fallido: {{ p.lastFailureReason }}</div>
+                }
+              </div>
+              <div class="pay-amount">{{ p.amount | number:'1.2-2' }} €</div>
+              <span class="badge" [class]="paymentBadge(p.status, p.overdue)">
+                {{ paymentStatusLabel[p.status] }}@if (p.status === 'PENDING' && p.overdue) { · vencido }
+              </span>
+              <div class="pay-actions">
+                @if (p.status === 'PENDING') {
+                  <button class="btn btn-success btn-sm" [disabled]="s.paymentBusyId() === p.id" (click)="markCash(p)">
+                    <mat-icon>payments</mat-icon> Efectivo
+                  </button>
+                  <button class="btn btn-outline btn-sm" [disabled]="s.paymentBusyId() === p.id" (click)="cancelPayment(p)">
+                    <mat-icon>block</mat-icon> Anular
+                  </button>
+                }
+                @if (p.status === 'PAID') {
+                  <button class="btn btn-outline btn-sm" [disabled]="s.paymentBusyId() === p.id" (click)="refundPayment(p)">
+                    <mat-icon>undo</mat-icon> Devolver
+                  </button>
+                }
+              </div>
+            </div>
+          }
+        </div>
+      }
+    </div>
+  </div>
+}
+
+<!-- ── Modal: cambiar plan ── -->
+@if (s.showAssignPlan()) {
+  <div class="modal-backdrop" (click)="closeAssignPlan()">
+    <div class="modal wide" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-labelledby="assign-title">
+      <div class="modal-head">
+        <h2 id="assign-title">{{ s.subscription() ? 'Cambiar plan' : 'Asignar plan' }}</h2>
+        <button class="modal-close" (click)="closeAssignPlan()" aria-label="Cerrar"><mat-icon>close</mat-icon></button>
+      </div>
+      <div class="modal-body">
+        @if (s.plans().length === 0) {
+          <div class="alert warn"><mat-icon>info</mat-icon> No hay planes activos. Crea uno en la sección Planes.</div>
+        } @else {
+          <app-plan-pricing-picker
+            [plans]="s.plans()"
+            [currentPlanId]="s.subscription()?.planId ?? null"
+            [showErrors]="s.assignSubmitted()"
+            [(planId)]="s.selectedPlanId"
+            [(period)]="s.assignPeriod"
+            [(special)]="s.assignSpecial"
+            [(customPrice)]="s.assignCustomPrice"
+            [(customNote)]="s.assignNote" />
+          @if (s.subscription()) {
+            <div class="alert info assign-note">
+              <mat-icon>info</mat-icon>
+              <div>
+                El nuevo plan empieza hoy y se genera su primer cobro; los cobros pendientes del plan actual se anulan.
+                @if (s.subscription()!.customPrice !== null && !s.assignSpecial()) { Las condiciones especiales actuales no se mantienen. }
+              </div>
+            </div>
+          }
+        }
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-outline" (click)="closeAssignPlan()" [disabled]="s.savingPlan()">Cancelar</button>
+        <button class="btn btn-primary" [disabled]="s.savingPlan() || !s.selectedPlanId()" (click)="assignPlan()">
+          {{ s.savingPlan() ? 'Guardando...' : (s.subscription() ? 'Cambiar plan' : 'Asignar plan') }}
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- ── Modal: precio especial ── -->
+@if (s.pricingOpen() && s.subscription(); as sub) {
+  <div class="modal-backdrop" (click)="closePricing()">
+    <div class="modal" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-labelledby="pricing-title">
+      <div class="modal-head">
+        <h2 id="pricing-title">Precio especial</h2>
+        <button class="modal-close" (click)="closePricing()" aria-label="Cerrar"><mat-icon>close</mat-icon></button>
+      </div>
+      <div class="modal-body">
+        <div class="pricing-plan">
+          <div>
+            <strong>{{ sub.planName }} · {{ s.periodLabel[sub.billingPeriod] }}</strong>
+            <span>Precio de plan: {{ planPriceOf(sub) !== null ? (planPriceOf(sub) | number:'1.0-2') + '€' + s.periodSuffix[sub.billingPeriod] : '—' }}</span>
+          </div>
+          @if (sub.customPrice !== null) { <span class="badge violet">Especial activo</span> }
+        </div>
+        <div class="form-grid pricing-grid">
+          <div class="field">
+            <label for="pr-price">Precio especial *</label>
+            <div class="affix">
+              <input id="pr-price" type="number" min="0" step="0.01" inputmode="decimal" placeholder="85"
+                     [value]="s.pricingPrice() ?? ''" (input)="onPricingInput($event)" />
+              <span>€{{ s.periodSuffix[sub.billingPeriod] }}</span>
+            </div>
+            @if (sub.billingPeriod !== 'MONTHLY' && pricingMonthly() !== null) {
+              <small class="hint">Equivale a {{ pricingMonthly() | number:'1.0-2' }} €/mes.</small>
+            }
+          </div>
+          <div class="field">
+            <label for="pr-note">Nota (opcional)</label>
+            <input id="pr-note" maxlength="255" placeholder="Ej. Precio amigo" [ngModel]="s.pricingNote()" (ngModelChange)="s.pricingNote.set($event)" />
+          </div>
+        </div>
+        <p class="pricing-help">Los cobros pendientes del periodo actual se actualizan al nuevo precio.</p>
+      </div>
+      <div class="modal-foot">
+        @if (sub.customPrice !== null) {
+          <button class="btn btn-light remove-special" (click)="savePricing(true)" [disabled]="s.savingPricing()">
+            <mat-icon>undo</mat-icon> Quitar precio especial
+          </button>
+        }
+        <button class="btn btn-outline" (click)="closePricing()" [disabled]="s.savingPricing()">Cancelar</button>
+        <button class="btn btn-primary" (click)="savePricing()"
+                [disabled]="s.savingPricing() || s.pricingPrice() === null || s.pricingPrice()! < 0">
+          {{ s.savingPricing() ? 'Guardando...' : 'Guardar' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}
