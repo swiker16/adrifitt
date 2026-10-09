@@ -19,13 +19,17 @@ import com.adrifit.backend.workoutlog.dto.WorkoutLogDtos.LoggedExercise;
 import com.adrifit.backend.workoutlog.dto.WorkoutLogDtos.SaveWorkoutLogRequest;
 import com.adrifit.backend.workoutlog.dto.WorkoutLogDtos.SetValue;
 import com.adrifit.backend.workoutlog.dto.WorkoutLogDtos.TemplateExercise;
+import com.adrifit.backend.workoutlog.dto.WorkoutLogDtos.WeekDayResponse;
+import com.adrifit.backend.workoutlog.dto.WorkoutLogDtos.WeekProgress;
 import com.adrifit.backend.workoutlog.dto.WorkoutLogDtos.WorkoutDayResponse;
 import com.adrifit.backend.workoutlog.dto.WorkoutLogDtos.WorkoutLogResponse;
 import com.adrifit.backend.workoutlog.repository.WorkoutLogRepository;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -72,12 +76,64 @@ public class WorkoutLogService {
     // ── Client ──────────────────────────────────────────────────────────────
 
     public List<WorkoutDayResponse> getMyDays() {
-        Workout workout = activeWorkout(clientService.getCurrentClientId());
+        return daysOf(activeWorkout(clientService.getCurrentClientId()));
+    }
+
+    /** The days of a routine in order (exercises without a day go to day 1). */
+    public List<WorkoutDayResponse> daysOf(Workout workout) {
         Map<Integer, List<WorkoutExercise>> byDay = groupByDay(workout);
         return byDay.entrySet().stream()
                 .map(e -> new WorkoutDayResponse(e.getKey(), dayName(e.getValue(), e.getKey()), e.getValue().size(),
                         e.getValue().stream().mapToInt(WorkoutExercise::getSets).sum()))
                 .toList();
+    }
+
+    /**
+     * The client's training this week (Monday to Sunday of {@code today}) for the panel. {@code active} is the
+     * routine assigned now, or null: then there is no target and no day left.
+     */
+    public WeekProgress weekProgress(Long clientId, Workout active, LocalDate today) {
+        LocalDate monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+        List<WorkoutLogRepository.LoggedDay> logged = repository.findLoggedDays(clientId, monday, monday.plusDays(6));
+        Set<LocalDate> trained = logged.stream().map(WorkoutLogRepository.LoggedDay::getPerformedOn).collect(Collectors.toSet());
+        List<WeekDayResponse> days = new ArrayList<>(7);
+        for (int i = 0; i < 7; i++) {
+            LocalDate date = monday.plusDays(i);
+            days.add(new WeekDayResponse(date, trained.contains(date)));
+        }
+        if (active == null) {
+            return new WeekProgress(days, logged.size(), null, List.of());
+        }
+        List<WorkoutDayResponse> routineDays = daysOf(active);
+        Integer perWeek = active.getDaysPerWeek();
+        Integer target = perWeek != null && perWeek > 0 ? perWeek : routineDays.isEmpty() ? null : routineDays.size();
+        if (routineDays.isEmpty()) {
+            return new WeekProgress(days, logged.size(), target, List.of());
+        }
+        // Only this routine's sessions close its days (another routine's day 1 is not this one's).
+        Set<Integer> done = logged.stream()
+                .filter(l -> active.getId().equals(l.getWorkoutId()))
+                .map(WorkoutLogRepository.LoggedDay::getDayNumber)
+                .collect(Collectors.toSet());
+        // Due first: the day after the last one logged of this routine (the first day if none), as "Mi rutina".
+        int start = repository.findFirstByClientIdAndWorkoutIdOrderByPerformedOnDescIdDesc(clientId, active.getId())
+                .map(last -> {
+                    for (int i = 0; i < routineDays.size(); i++) {
+                        if (routineDays.get(i).dayNumber() > last.getDayNumber()) {
+                            return i;
+                        }
+                    }
+                    return 0;
+                })
+                .orElse(0);
+        List<WorkoutDayResponse> remaining = new ArrayList<>();
+        for (int k = 0; k < routineDays.size(); k++) {
+            WorkoutDayResponse day = routineDays.get((start + k) % routineDays.size());
+            if (!done.contains(day.dayNumber())) {
+                remaining.add(day);
+            }
+        }
+        return new WeekProgress(days, logged.size(), target, remaining);
     }
 
     public LogTemplateResponse getMyTemplate(Integer dayNumber) {

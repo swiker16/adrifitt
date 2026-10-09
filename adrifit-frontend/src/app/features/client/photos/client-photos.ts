@@ -1,6 +1,7 @@
 import { Component, OnDestroy, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
+import { ActivatedRoute, Router } from '@angular/router';
 import { PhotoService } from '../../../core/services/photo.service';
 import { NotifyService } from '../../../core/services/notify.service';
 import { SecureImg } from '../../../shared/components/secure-img';
@@ -26,6 +27,8 @@ interface PhotoGroup {
 export class ClientPhotos implements OnDestroy {
   private readonly photoService = inject(PhotoService);
   private readonly notify = inject(NotifyService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
 
   readonly today = isoDate();
   readonly poseLabel = POSE_LABEL;
@@ -88,6 +91,12 @@ export class ClientPhotos implements OnDestroy {
 
   constructor() {
     this.load();
+    // "Subir foto" from the panel opens the form straight away (the parameter is dropped so going back
+    // or reloading doesn't open it again).
+    if (this.route.snapshot.queryParamMap.has('subir')) {
+      this.openForm();
+      void this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
+    }
   }
 
   ngOnDestroy(): void {

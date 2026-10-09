@@ -12,12 +12,13 @@ import {
   viewChild,
 } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MatIconModule } from '@angular/material/icon';
 import { AuthService } from '../../../core/auth/auth.service';
 import { WorkoutLogService } from '../../../core/services/workout-log.service';
 import { NotifyService } from '../../../core/services/notify.service';
+import { WorkoutCelebration } from '../../../core/services/workout-celebration.service';
 import { apiErrorMessage, isoDate } from '../../../shared/utils/download';
 import {
   ExerciseProgress,
@@ -138,6 +139,8 @@ export class ClientWorkoutLog {
   private readonly logService = inject(WorkoutLogService);
   private readonly notify = inject(NotifyService);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly celebration = inject(WorkoutCelebration);
   private readonly auth = inject(AuthService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
@@ -904,6 +907,13 @@ export class ClientWorkoutLog {
     call.subscribe({
       next: (log) => {
         this.saving.set(false);
+        // A new session of this week: back to the panel, which celebrates it with the week's count.
+        if (!editing && log.performedOn >= this.weekStart()) {
+          this.resetForm();
+          this.celebration.mark();
+          void this.router.navigate(['/client/dashboard']);
+          return;
+        }
         this.notify.success(editing ? 'Entreno actualizado' : '¡Entreno registrado!');
         this.history.update((h) => this.sortLogs([log, ...h.filter((x) => x.id !== log.id)]));
         this.resetForm();
@@ -926,6 +936,13 @@ export class ClientWorkoutLog {
         this.scrollTop();
       },
     });
+  }
+
+  /** Monday of the current week (local time), as yyyy-mm-dd. */
+  private weekStart(): string {
+    const d = new Date();
+    d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+    return isoDate(d);
   }
 
   // ── History actions ─────────────────────────────────────────────────────

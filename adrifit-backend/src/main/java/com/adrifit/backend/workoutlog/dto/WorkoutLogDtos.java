@@ -24,6 +24,19 @@ public final class WorkoutLogDtos {
     public record WorkoutDayResponse(Integer dayNumber, String dayName, int exerciseCount, int totalSets) {
     }
 
+    /** A day of the current week (Monday to Sunday) and whether the client logged a session on it. */
+    public record WeekDayResponse(LocalDate date, boolean trained) {
+    }
+
+    /**
+     * This week's training for the client panel: the seven days, the sessions logged, the target (the
+     * routine's days per week, or its number of days) and the days of the active routine not logged yet,
+     * starting with the one that is due (the day after the last one logged, as in "Mi rutina").
+     */
+    public record WeekProgress(List<WeekDayResponse> days, long sessions, Integer target,
+                               List<WorkoutDayResponse> remaining) {
+    }
+
     /** Pre-filled form for logging a day: one row per set of every exercise of that day. */
     public record LogTemplateResponse(
             Long workoutId,

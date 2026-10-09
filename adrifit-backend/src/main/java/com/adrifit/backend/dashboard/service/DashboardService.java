@@ -14,6 +14,8 @@ import com.adrifit.backend.dashboard.dto.BusinessOverviewResponse.MonthCount;
 import com.adrifit.backend.dashboard.dto.BusinessOverviewResponse.PlanBreakdown;
 import com.adrifit.backend.dashboard.dto.ClientDashboardResponse;
 import com.adrifit.backend.dashboard.dto.TrainerDashboardResponse;
+import com.adrifit.backend.diet.domain.ClientDiet;
+import com.adrifit.backend.diet.dto.DietDayTotals;
 import com.adrifit.backend.diet.repository.ClientDietRepository;
 import com.adrifit.backend.message.service.MessageService;
 import com.adrifit.backend.payment.domain.Payment;
@@ -35,6 +37,7 @@ import com.adrifit.backend.task.service.TaskService;
 import com.adrifit.backend.testimonial.repository.TestimonialRepository;
 import com.adrifit.backend.workout.domain.ClientWorkout;
 import com.adrifit.backend.workout.repository.ClientWorkoutRepository;
+import com.adrifit.backend.workoutlog.dto.WorkoutLogDtos.WeekProgress;
 import com.adrifit.backend.workoutlog.repository.WorkoutLogRepository;
 import com.adrifit.backend.workoutlog.service.WorkoutLogService;
 import java.math.BigDecimal;
@@ -381,7 +384,10 @@ public class DashboardService {
                 .map(ReviewScheduleItem::nextReviewDate)
                 .findFirst().orElse(null);
 
-        LocalDate weekStart = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+        Optional<ClientWorkout> activeWorkout = clientWorkoutRepository.findByClientIdAndActiveTrue(clientId);
+        Optional<ClientDiet> activeDiet = clientDietRepository.findByClient_IdAndActiveTrue(clientId);
+        WeekProgress week = workoutLogService.weekProgress(clientId,
+                activeWorkout.map(ClientWorkout::getWorkout).orElse(null), today);
 
         return new ClientDashboardResponse(
                 clientMapper.toResponse(client),
@@ -395,16 +401,38 @@ public class DashboardService {
                 messageService.countMyUnread(),
                 activePlan.map(Plan::isMessagingEnabled).orElse(false),
                 activePlan.map(Plan::isPdfExportEnabled).orElse(false),
-                workoutLogService.countInRange(clientId, weekStart, weekStart.plusDays(6)),
+                week.sessions(),
                 workoutLogRepository.countByClientId(clientId),
                 photoService.countForClient(clientId),
-                clientWorkoutRepository.findByClientIdAndActiveTrue(clientId).map(cw -> cw.getWorkout().getName()).orElse(null),
-                clientDietRepository.findByClient_IdAndActiveTrue(clientId).map(cd -> cd.getDiet().getName()).orElse(null),
+                activeWorkout.map(cw -> cw.getWorkout().getName()).orElse(null),
+                activeDiet.map(cd -> cd.getDiet().getName()).orElse(null),
                 testimonialRepository.existsByClientId(clientId),
                 first != null ? first.weight() : null,
                 latest != null ? latest.weight() : null,
-                videoService.countUnseenByClient(clientId)
+                videoService.countUnseenByClient(clientId),
+                week.days(),
+                week.target(),
+                week.remaining(),
+                activeDiet.map(cd -> dietToday(cd, today)).orElse(null)
         );
+    }
+
+    private ClientDashboardResponse.DietToday dietToday(ClientDiet assignment, LocalDate today) {
+        List<DietDayTotals> days = clientDietRepository.dayTotals(assignment.getDiet().getId());
+        if (days.isEmpty()) {
+            return null;
+        }
+        LocalDate start = assignment.getStartDate() != null ? assignment.getStartDate()
+                : assignment.getAssignedAt() != null ? LocalDate.ofInstant(assignment.getAssignedAt(), clock.getZone())
+                : today;
+        long elapsed = ChronoUnit.DAYS.between(start, today);
+        int index = elapsed <= 0 ? 0 : (int) (elapsed % days.size());
+        DietDayTotals day = days.get(index);
+        Integer number = day.dayNumber() != null ? day.dayNumber() : index + 1;
+        String name = day.name() != null && !day.name().isBlank() ? day.name() : "Día " + number;
+        return new ClientDashboardResponse.DietToday(number, name, days.size(),
+                day.mealCount() != null ? day.mealCount() : 0,
+                day.calories(), day.protein(), day.carbs(), day.fat());
     }
 
     private static BigDecimal monthRevenue(Map<YearMonth, List<Payment>> byMonth, YearMonth month) {
