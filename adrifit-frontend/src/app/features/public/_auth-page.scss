@@ -14,7 +14,8 @@
 }
 
 h1 { margin: 18px 0 0; font: 800 27px/1.12 'Sora', sans-serif; letter-spacing: -.035em; color: var(--text); }
-h1:focus { outline: none; }
+/* Titles get the focus by code (tabindex="-1") so screen readers read them: no ring around them */
+h1:focus, h1:focus-visible { outline: none; box-shadow: none; }
 .lead { margin: 8px 0 0; font-size: 14.5px; line-height: 1.5; color: var(--text-muted); }
 .lead b { color: var(--text); overflow-wrap: anywhere; }
 

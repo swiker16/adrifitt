@@ -37,7 +37,8 @@ public class PasswordResetService {
     /** IPs / accounts remembered at most by the limits (memory bound). */
     private static final int MAX_KEYS = 10_000;
 
-    public record ResetInfo(String firstName, String username) {
+    /** Who the link is for and when it stops working (the page counts down the minutes left). */
+    public record ResetInfo(String firstName, String username, Instant expiresAt) {
     }
 
     private final UserRepository users;
@@ -95,7 +96,7 @@ public class PasswordResetService {
     public ResetInfo info(String token) {
         User user = valid(token);
         String firstName = clients.findByUserId(user.getId()).map(Client::getFirstName).orElse(user.getUsername());
-        return new ResetInfo(firstName, user.getUsername());
+        return new ResetInfo(firstName, user.getUsername(), user.getResetExpiresAt());
     }
 
     /** Sets the new password, uses up the link, ends every other session and signs the user in. */

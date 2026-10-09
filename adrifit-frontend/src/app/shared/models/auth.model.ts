@@ -28,6 +28,14 @@ export interface MeResponse {
   passkeys: number;
 }
 
+/** GET /api/public/password-reset/{token}: who the link is for and when it stops working. */
+export interface PasswordResetInfo {
+  firstName: string;
+  username: string;
+  /** ISO-8601 instant (one hour after the link was asked for). */
+  expiresAt: string | null;
+}
+
 export interface ChangePasswordRequest {
   currentPassword: string;
   newPassword: string;

@@ -9,6 +9,7 @@ import {
   ChangePasswordRequest,
   LoginRequest,
   MeResponse,
+  PasswordResetInfo,
   Role,
 } from '../../shared/models/auth.model';
 
@@ -54,8 +55,8 @@ export class AuthService {
     return this.http.post<void>(`${API_BASE_URL}/public/password-reset`, { emailOrUsername });
   }
 
-  passwordResetInfo(token: string): Observable<{ firstName: string; username: string }> {
-    return this.http.get<{ firstName: string; username: string }>(`${API_BASE_URL}/public/password-reset/${encodeURIComponent(token)}`);
+  passwordResetInfo(token: string): Observable<PasswordResetInfo> {
+    return this.http.get<PasswordResetInfo>(`${API_BASE_URL}/public/password-reset/${encodeURIComponent(token)}`);
   }
 
   /** Sets the new password; the answer signs the user in (see completeLogin). */
