@@ -1,0 +1,168 @@
+<div class="topbar">
+  <div class="head-t">
+    <div class="eyebrow">Tu cuenta</div>
+    <h1 class="page-title">Ajustes</h1>
+    <div class="subtitle">Tu cuenta para cobrar, la seguridad de tu acceso y este dispositivo</div>
+  </div>
+  <div class="topbar-actions">
+    <button type="button" class="btn btn-outline head-btn" (click)="logout()" title="Cerrar sesión">
+      <mat-icon aria-hidden="true">logout</mat-icon> <span class="lbl">Cerrar sesión</span>
+    </button>
+  </div>
+</div>
+
+<div class="content">
+  @if (mustChange()) {
+    <div class="first">
+      <div class="alert warn" role="alert">
+        <mat-icon>key</mat-icon>
+        <div>
+          <strong>Estás usando la contraseña inicial de la cuenta. Cámbiala para continuar.</strong>
+          <div>Hasta que la cambies no podrás entrar al resto de la app.</div>
+        </div>
+      </div>
+      <h2 class="st">Seguridad</h2>
+      <app-password-card [temporary]="true" [compact]="true" (changed)="onPasswordChanged()" />
+    </div>
+  } @else {
+    <!-- ── Account ─────────────────────────────────────────────────────── -->
+    <section class="card acc" aria-label="Tu cuenta">
+      <div class="who">
+        <div class="av" aria-hidden="true">{{ initials() }}</div>
+        <div class="min0">
+          <div class="nm">{{ displayName() }}</div>
+          @if (me(); as m) {
+            <div class="em">{{ m.email || 'Sin email' }}</div>
+          } @else {
+            <div class="em sk-line skeleton" aria-hidden="true"></div>
+          }
+        </div>
+      </div>
+      <dl class="kv">
+        <div><dt>Usuario</dt><dd>{{ username() }}</dd></div>
+        <div><dt>Rol</dt><dd>Entrenador</dd></div>
+        <div>
+          <dt>Espacio</dt>
+          <dd class="space">
+            @if (isTest()) {
+              <span class="dot test" aria-hidden="true"></span><span>Cuenta de pruebas · <span class="soft">solo ves clientes de prueba</span></span>
+            } @else {
+              <span class="dot real" aria-hidden="true"></span>
+              <span>Real@if (activeClients() !== null) { · {{ activeClients() }} {{ activeClients() === 1 ? 'cliente' : 'clientes' }}}</span>
+            }
+          </dd>
+        </div>
+        <div><dt>Acceso</dt><dd>{{ accessLabel() }}</dd></div>
+      </dl>
+    </section>
+
+    <div class="cols">
+      <!-- ── Cobros ──────────────────────────────────────────────────────── -->
+      <div class="col">
+        <h2 class="st">Cobros</h2>
+        <form class="card bk" (submit)="$event.preventDefault(); saveBank()" novalidate aria-labelledby="bank-title">
+          <header class="bh">
+            <span class="ic" aria-hidden="true"><mat-icon>account_balance</mat-icon></span>
+            <div>
+              <h3 id="bank-title">Cuenta para transferencias</h3>
+              <p>Tus clientes ven estos datos en «Suscripción» para pagarte.</p>
+            </div>
+          </header>
+
+          @if (isTest()) {
+            <div class="alert info"><mat-icon>lock</mat-icon><span>La cuenta de cobro solo la cambia la cuenta real.</span></div>
+          } @else if (bankExample()) {
+            <div class="alert warn"><mat-icon>info</mat-icon><span>Ahora mismo tus clientes ven una cuenta de ejemplo. Pon la tuya y guarda.</span></div>
+          }
+
+          @if (bankLoading()) {
+            <div class="sk-fields" aria-busy="true" aria-label="Cargando la cuenta">
+              @for (i of [1, 2, 3]; track i) { <div class="skeleton"></div> }
+            </div>
+          } @else {
+            <div class="field">
+              <label for="bank-holder">Titular</label>
+              <input id="bank-holder" name="holder" maxlength="120" autocomplete="name" [readonly]="isTest()"
+                     [value]="bankHolder()" (input)="bankHolder.set($any($event.target).value); bankError.set(null)" />
+            </div>
+            <div class="field">
+              <label for="bank-name">Banco (opcional)</label>
+              <input id="bank-name" name="bankName" maxlength="80" [readonly]="isTest()"
+                     [value]="bankName()" (input)="bankName.set($any($event.target).value)" />
+            </div>
+            <div class="field">
+              <label for="bank-iban">IBAN</label>
+              <div class="iban" [class.ok]="ibanStatus() === 'valid'">
+                <input #iban id="bank-iban" name="iban" maxlength="42" placeholder="ES00 0000 0000 0000 0000 0000" spellcheck="false"
+                       autocapitalize="characters" autocomplete="off" inputmode="text" [readonly]="isTest()"
+                       [attr.aria-invalid]="ibanTouched() && (ibanStatus() === 'invalid' || ibanStatus() === 'incomplete')"
+                       aria-describedby="bank-iban-msg"
+                       [value]="bankIban()" (input)="onIbanInput(iban)" (blur)="onIbanBlur()" />
+                @if (ibanStatus() === 'valid') {
+                  <mat-icon class="chk" aria-hidden="true">check_circle</mat-icon>
+                }
+              </div>
+              @if (ibanStatus() === 'valid') {
+                <span class="sr-only" id="bank-iban-msg">IBAN válido</span>
+              } @else if (ibanStatus() === 'invalid' || (ibanTouched() && ibanStatus() === 'incomplete')) {
+                <span class="err" id="bank-iban-msg">El IBAN no es válido. Revisa que esté completo (ES + 22 cifras en España).</span>
+              } @else {
+                <span class="hint" id="bank-iban-msg">ES + 22 cifras. Se comprueba al escribir.</span>
+              }
+            </div>
+
+            <div class="client-view" role="group" aria-labelledby="cv-t">
+              <div class="cv-t" id="cv-t">Así lo ve tu cliente</div>
+              Transfiere a <b class="mono">{{ preview().iban }}</b><br />
+              Titular: {{ preview().holder }}@if (preview().bankName) { · {{ preview().bankName }}}
+            </div>
+          }
+
+          @if (bankError()) {
+            <div class="alert error" role="alert"><mat-icon>error</mat-icon><span>{{ bankError() }}</span></div>
+          }
+
+          @if (!isTest() && !bankLoading()) {
+            <div class="foot">
+              @if (dirty()) {
+                <span class="state pending"><mat-icon>edit</mat-icon>Cambios sin guardar</span>
+              } @else if (!bankExample()) {
+                <span class="state ok"><mat-icon>check_circle</mat-icon>Guardada · tus clientes ya la ven</span>
+              } @else {
+                <span></span>
+              }
+              <button type="submit" class="btn btn-primary save" [disabled]="bankSaving()">
+                <mat-icon>save</mat-icon> {{ bankSaving() ? 'Guardando…' : 'Guardar' }}
+              </button>
+            </div>
+          }
+        </form>
+
+        <h2 class="st">Web pública</h2>
+        <app-landing-spots />
+
+        <a routerLink="/datos-alimentos" class="card link-row">
+          <span class="ic soft" aria-hidden="true"><mat-icon>restaurant</mat-icon></span>
+          <span class="min0 grow">
+            <span class="lr-t">Datos de alimentos</span>
+            <span class="lr-s">Open Food Facts (ODbL): origen y descarga</span>
+          </span>
+          <mat-icon class="chev" aria-hidden="true">chevron_right</mat-icon>
+        </a>
+      </div>
+
+      <!-- ── Seguridad ───────────────────────────────────────────────────── -->
+      <div class="col">
+        <h2 class="st">Seguridad</h2>
+        <app-password-card [compact]="true" />
+        <app-device-settings [parts]="['passkeys']" (passkeysChange)="passkeyCount.set($event)" />
+      </div>
+
+      <!-- ── App y dispositivo ───────────────────────────────────────────── -->
+      <div class="col app">
+        <h2 class="st">App y dispositivo</h2>
+        <app-device-settings [parts]="['theme', 'push', 'app']" [shareLink]="true" />
+      </div>
+    </div>
+  }
+</div>
