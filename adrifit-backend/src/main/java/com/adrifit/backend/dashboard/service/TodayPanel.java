@@ -396,15 +396,22 @@ public class TodayPanel {
         return days;
     }
 
+    /**
+     * Reviews and payments of the current month and of this week (it may start or end in another month):
+     * the panel shows them in a month calendar.
+     */
     private List<AgendaItem> agenda(LocalDate today, LocalDate monday, Map<Long, Client> clients, List<Subscription> activeSubs,
                                     List<ReviewScheduleItem> schedule, List<Payment> pending) {
         ZoneId zone = clock.getZone();
-        LocalDate sunday = monday.plusDays(6);
-        Instant weekStart = monday.atStartOfDay(zone).toInstant();
+        LocalDate first = today.withDayOfMonth(1);
+        LocalDate from = monday.isBefore(first) ? monday : first;
+        LocalDate lastOfMonth = today.withDayOfMonth(today.lengthOfMonth());
+        LocalDate sunday = monday.plusDays(6).isAfter(lastOfMonth) ? monday.plusDays(6) : lastOfMonth;
+        Instant weekStart = from.atStartOfDay(zone).toInstant();
         Instant tomorrow = today.plusDays(1).atStartOfDay(zone).toInstant();
         List<AgendaItem> items = new ArrayList<>();
 
-        // Done from Monday to today.
+        // Done from the start of the range to today.
         for (Object[] r : reports.reviewedBetween(weekStart, tomorrow)) {
             Client c = clients.get((Long) r[0]);
             if (c != null) {
@@ -420,7 +427,7 @@ public class TodayPanel {
             }
         }
 
-        // Due from today to Sunday (the overdue ones are in the pending list, not here).
+        // Due from today to the end of the range (the overdue ones are in the pending list, not here).
         for (ReviewScheduleItem item : schedule) {
             LocalDate date = item.nextReviewDate();
             Client c = clients.get(item.clientId());

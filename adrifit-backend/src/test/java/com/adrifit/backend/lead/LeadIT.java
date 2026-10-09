@@ -329,7 +329,61 @@ class LeadIT extends AbstractIntegrationTest {
         assertThat(post("/api/leads/" + id + "/questionnaire", Map.of("template", "BASICO"), trainer).getBody())
                 .containsEntry("questionnaireTemplate", "BASICO");
         assertThat(post("/api/leads/" + id + "/questionnaire", Map.of("template", "OTRO"), trainer).getStatusCode())
+                .isEqualTo(HttpStatus.CONFLICT);
+        assertThat(post("/api/leads/" + id + "/questionnaire", Map.of("template", "no válido"), trainer).getStatusCode())
                 .isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void trainerCreatesMoreQuestionnaires_sendsOne_andDeletesIt() {
+        // A copy of the women's Premium with its own title.
+        ResponseEntity<Map<String, Object>> created = post("/api/questionnaires",
+                Map.of("title", "Recomposición · mujer", "copyOf", "PREMIUM_MUJER"), trainer);
+        assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(created.getBody()).containsEntry("builtIn", false).containsEntry("customized", true);
+        Map<String, Object> template = (Map<String, Object>) created.getBody().get("template");
+        String id = (String) template.get("id");
+        assertThat(id).startsWith("C_");
+        assertThat(template).containsEntry("title", "Recomposición · mujer").containsEntry("sex", "MUJER");
+        assertThat(post("/api/questionnaires", Map.of("title", " "), trainer).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+
+        // Listed after the three originals, and editable.
+        List<Map<String, Object>> all = getList("/api/questionnaires", trainer).getBody();
+        assertThat(all).hasSize(4);
+        assertThat(all.subList(0, 3)).allSatisfy(t -> assertThat(t).containsEntry("builtIn", true));
+        Map<String, Object> request = new HashMap<>(template);
+        request.put("title", "Recomposición");
+        request.put("measurements", List.of("cintura"));
+        assertThat(((Map<String, Object>) put("/api/questionnaires/" + id, request, trainer).getBody().get("template")))
+                .containsEntry("title", "Recomposición");
+        assertThat(rest.exchange("/api/questionnaires/" + id + "/custom", HttpMethod.DELETE, auth(trainer), String.class)
+                .getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+
+        // Sent to a request: the prospect answers it.
+        postWithIp("/api/public/leads", contactBody("Irene", "irene@mail.com", "Quiero perder grasa"));
+        Long lead = leadId("irene@mail.com");
+        assertThat(post("/api/leads/" + lead + "/questionnaire", Map.of("template", id), trainer).getBody())
+                .containsEntry("questionnaireTemplate", id);
+        // Personal subject (the old one went to Gmail's Promotions) and a plain-text version is built from it.
+        assertThat(emails("irene@mail.com")).extracting(e -> (String) e.get("subject"))
+                .contains("Irene, tu cuestionario para empezar con Adri");
+        String token = extract(lastEmailBody("irene@mail.com"), "/cuestionario/([A-Za-z0-9_-]+)");
+        assertThat(((Map<String, Object>) get("/api/public/questionnaire/" + token, null).getBody().get("template")))
+                .containsEntry("title", "Recomposición");
+
+        // While it is pending it can't be deleted; once answered it can, and the answers keep their form.
+        assertThat(rest.exchange("/api/questionnaires/" + id, HttpMethod.DELETE, auth(trainer), String.class).getStatusCode())
+                .isEqualTo(HttpStatus.CONFLICT);
+        assertThat(post("/api/public/questionnaire/" + token, questionnaire(), null).getStatusCode().is2xxSuccessful()).isTrue();
+        assertThat(rest.exchange("/api/questionnaires/" + id, HttpMethod.DELETE, auth(trainer), String.class).getStatusCode())
+                .isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(getList("/api/questionnaires", trainer).getBody()).hasSize(3);
+        assertThat(get("/api/leads/" + lead, trainer).getBody().toString()).contains("Recomposición");
+
+        // The originals can't be deleted.
+        assertThat(rest.exchange("/api/questionnaires/BASICO", HttpMethod.DELETE, auth(trainer), String.class).getStatusCode())
+                .isEqualTo(HttpStatus.CONFLICT);
     }
 
     @Test

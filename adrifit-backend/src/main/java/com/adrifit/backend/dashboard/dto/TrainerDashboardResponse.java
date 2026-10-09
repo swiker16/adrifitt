@@ -62,7 +62,10 @@ public record TrainerDashboardResponse(
         List<LeadToReview> leadsToReview,
         /** Traffic light of clients that may drop out (see TodayPanel), most worrying first. */
         List<AtRiskClient> atRiskClients,
-        /** This week (Monday to Sunday): reviews and payments done so far and due from today on. */
+        /**
+         * This month (plus the days of this week in the next or previous month): reviews and payments done
+         * so far and due from today on.
+         */
         List<AgendaItem> weekAgenda
 ) {
 

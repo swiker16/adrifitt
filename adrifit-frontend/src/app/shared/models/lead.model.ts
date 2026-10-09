@@ -27,12 +27,19 @@ export interface ContactRequest {
 export type Sex = 'MUJER' | 'HOMBRE' | 'OTRO';
 export const SEX_LABEL: Record<Sex, string> = { MUJER: 'Mujer', HOMBRE: 'Hombre', OTRO: 'Otro / prefiero no decirlo' };
 
-export type QuestionnaireTemplateId = 'BASICO' | 'PREMIUM_MUJER' | 'PREMIUM_HOMBRE';
-export const QUESTIONNAIRE_TEMPLATE_LABEL: Record<QuestionnaireTemplateId, string> = {
+/** The three original questionnaires, or one the trainer created ("C_…"). */
+export type QuestionnaireTemplateId = 'BASICO' | 'PREMIUM_MUJER' | 'PREMIUM_HOMBRE' | (string & {});
+export const QUESTIONNAIRE_TEMPLATE_LABEL: Record<string, string> = {
   BASICO: 'Básico (T.A)',
   PREMIUM_MUJER: 'Premium · mujer',
   PREMIUM_HOMBRE: 'Premium · hombre',
 };
+
+/** Name of a questionnaire in lists: the short label of the originals, the title of the trainer's own ones. */
+export function questionnaireLabel(id: string | null | undefined, all: { template: { id: string; title: string } }[] = []): string {
+  if (!id) return '';
+  return QUESTIONNAIRE_TEMPLATE_LABEL[id] ?? all.find((a) => a.template.id === id)?.template.title ?? 'Cuestionario propio';
+}
 
 /** One body circumference (cm) and how to take it. */
 export interface BodyMeasure { key: string; label: string; howTo: string | null; }
@@ -68,6 +75,8 @@ export interface QuestionnaireTemplateAdmin {
   template: QuestionnaireTemplate;
   /** The trainer has edited it (false = the original one). */
   customized: boolean;
+  /** One of the three originals (false = created by the trainer: it can be deleted). */
+  builtIn: boolean;
   /** Body zones this questionnaire can ask for (by its sex). */
   availableMeasurements: BodyMeasure[];
 }

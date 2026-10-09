@@ -419,3 +419,12 @@ textarea.inp { resize: vertical; min-height: 60px; }
   .lib-tabs { display: flex; width: 100%; }
   .lib-tabs a { flex: 1 1 auto; min-height: 44px; padding: 7px 8px; font-size: 12.5px; }
 }
+
+/* "Nuevo cuestionario" card and dialog */
+.tp-new { border-style: dashed; color: var(--text-muted); }
+.tp-new b { color: var(--text); }
+.tico.t-neutral { background: var(--surface-2); color: var(--text-muted); }
+.tico.t-success { background: var(--success-bg); color: var(--success-fg); }
+.pill.t-success { background: var(--success-bg); color: var(--success-fg); }
+.new-q { display: grid; gap: 14px; }
+.bt.danger { color: var(--danger-fg); }

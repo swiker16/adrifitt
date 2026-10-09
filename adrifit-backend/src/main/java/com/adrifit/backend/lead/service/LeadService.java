@@ -256,6 +256,9 @@ public class LeadService {
         if (lead.getStatus() != LeadStatus.NEW && lead.getStatus() != LeadStatus.QUESTIONNAIRE_SENT) {
             throw new BusinessException("Solo se envía el cuestionario a solicitudes nuevas o pendientes de responder");
         }
+        if (template != null && questionnaireTemplates.byId(template).isEmpty()) {
+            throw new BusinessException("Ese cuestionario no existe");
+        }
         String token = SecureTokens.generate();
         Instant expires = Instant.now(clock).plus(QUESTIONNAIRE_VALIDITY);
         lead.setQuestionnaireTokenHash(SecureTokens.hash(token));
@@ -266,7 +269,8 @@ public class LeadService {
         lead.setDecisionMessage(blankToNull(message));
         repository.save(lead);
         emailService.queue(null, lead.getEmail(), lead.fullName(), EmailType.QUESTIONNAIRE_INVITE,
-                "Cuéntanos más sobre ti · AdriFitt",
+                // Personal, transactional subject: "Cuéntanos más sobre ti · AdriFitt" went to Gmail's Promotions.
+                lead.getFirstName() + ", tu cuestionario para empezar con Adri",
                 templates.questionnaireInvite(lead.getFirstName(), templates.link("/cuestionario/" + token),
                         LocalDate.ofInstant(expires, clock.getZone()), message));
         return toDetail(lead);

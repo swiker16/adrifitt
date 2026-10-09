@@ -9,6 +9,9 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface LeadRepository extends JpaRepository<Lead, Long> {
 
+    /** Requests waiting to answer that questionnaire (a template in use can't be deleted). */
+    boolean existsByQuestionnaireTemplateAndStatus(String template, com.adrifit.backend.lead.domain.LeadStatus status);
+
     List<Lead> findAllByOrderByCreatedAtDesc();
 
     List<Lead> findByStatusOrderByCreatedAtDesc(LeadStatus status);

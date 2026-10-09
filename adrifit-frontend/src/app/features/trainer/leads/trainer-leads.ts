@@ -17,7 +17,9 @@ import {
   LeadStatus,
   LeadSummary,
   QUESTIONNAIRE_TEMPLATE_LABEL,
+  QuestionnaireTemplateAdmin,
   QuestionnaireTemplateId,
+  questionnaireLabel,
   QvItem,
   SEX_LABEL,
 } from '../../../shared/models/lead.model';
@@ -77,7 +79,14 @@ export class TrainerLeads implements OnInit {
   readonly statusLabel = LEAD_STATUS_LABEL;
   readonly rowStatus = ROW_STATUS;
   readonly leads = signal<LeadSummary[]>([]);
-  readonly templateOptions = Object.entries(QUESTIONNAIRE_TEMPLATE_LABEL) as [QuestionnaireTemplateId, string][];
+  /** Questionnaires to choose when sending (the originals and the trainer's own). */
+  readonly questionnaires = signal<QuestionnaireTemplateAdmin[]>([]);
+  readonly templateOptions = computed<[QuestionnaireTemplateId, string][]>(() => {
+    const list = this.questionnaires();
+    return list.length
+      ? list.map((a) => [a.template.id, questionnaireLabel(a.template.id, list)] as [QuestionnaireTemplateId, string])
+      : (Object.entries(QUESTIONNAIRE_TEMPLATE_LABEL) as [QuestionnaireTemplateId, string][]);
+  });
   readonly templateLabel = QUESTIONNAIRE_TEMPLATE_LABEL;
   readonly sexLabel = SEX_LABEL;
   /** Public "Quiero empezar" form, to share on social media or WhatsApp. */
@@ -171,7 +180,7 @@ export class TrainerLeads implements OnInit {
     if (!d) return [];
     const l = d.lead;
     const s = l.status;
-    const tpl = d.questionnaireTemplate ? QUESTIONNAIRE_TEMPLATE_LABEL[d.questionnaireTemplate] : null;
+    const tpl = d.questionnaireTemplate ? questionnaireLabel(d.questionnaireTemplate, this.questionnaires()) : null;
     const sent: Step = l.questionnaireSentAt
       ? { label: 'Cuestionario enviado', sub: [this.stamp(l.questionnaireSentAt, false), tpl].filter(Boolean).join(' · '), state: 'done', icon: 'check' }
       : s === 'NEW'
@@ -268,6 +277,7 @@ export class TrainerLeads implements OnInit {
 
   ngOnInit(): void {
     this.load();
+    this.leadService.questionnaires().subscribe({ next: (q) => this.questionnaires.set(q), error: () => undefined });
     this.planService.findAll(true).subscribe({
       next: (p) => this.plans.set(p),
       error: (err) => this.notify.error(err, 'No se pudieron cargar los planes.'),

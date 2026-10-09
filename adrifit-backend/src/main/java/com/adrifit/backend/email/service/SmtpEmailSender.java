@@ -28,7 +28,8 @@ public class SmtpEmailSender implements EmailSender {
             helper.setFrom(from);
             helper.setTo(to);
             helper.setSubject(subject);
-            helper.setText(htmlBody, true);
+            // Text + HTML: an HTML-only mail looks like a newsletter to Gmail (Promotions tab).
+            helper.setText(PlainText.of(htmlBody), htmlBody);
             mailSender.send(message);
         } catch (MessagingException e) {
             throw new IllegalStateException("Could not build email: " + e.getMessage(), e);

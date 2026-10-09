@@ -36,6 +36,16 @@ export class LeadService {
     return this.http.put<QuestionnaireTemplateAdmin>(`${this.base}/questionnaires/${id}`, request);
   }
 
+  /** A new questionnaire, copied from another one (the basic one by default). */
+  createQuestionnaire(title: string, copyOf: QuestionnaireTemplateId | null): Observable<QuestionnaireTemplateAdmin> {
+    return this.http.post<QuestionnaireTemplateAdmin>(`${this.base}/questionnaires`, { title, copyOf });
+  }
+
+  /** Deletes one the trainer created. */
+  deleteQuestionnaire(id: QuestionnaireTemplateId): Observable<void> {
+    return this.http.delete<void>(`${this.base}/questionnaires/${id}`);
+  }
+
   /** Back to the original questionnaire. */
   resetQuestionnaire(id: QuestionnaireTemplateId): Observable<QuestionnaireTemplateAdmin> {
     return this.http.delete<QuestionnaireTemplateAdmin>(`${this.base}/questionnaires/${id}/custom`);

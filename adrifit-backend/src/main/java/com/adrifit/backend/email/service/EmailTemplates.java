@@ -118,10 +118,10 @@ public class EmailTemplates {
 
     /** To the prospect: the trainer wants to know more (questionnaire link). */
     public String questionnaireInvite(String firstName, String link, LocalDate expiresOn, String message) {
-        return layout("Cuéntanos más sobre ti",
+        return layout("Tu cuestionario inicial",
                 p("Hola " + esc(firstName) + ",")
-                        + p("¡Buenas noticias! Adri ha revisado tu solicitud y quiere conocerte mejor. "
-                        + "Rellena este cuestionario (unos 5 minutos): tu salud, tu experiencia, tus horarios y tu alimentación.")
+                        + p("He revisado tu solicitud y, antes de prepararte el plan, necesito conocerte un poco mejor. "
+                        + "Te llevará unos 5 minutos: salud, experiencia, horarios y alimentación.")
                         + personalMessage(message)
                         + button("Rellenar el cuestionario", link)
                         + p("<span style=\"color:#6B7280;font-size:13px\">El enlace es personal y caduca el " + date(expiresOn) + ".</span>"));

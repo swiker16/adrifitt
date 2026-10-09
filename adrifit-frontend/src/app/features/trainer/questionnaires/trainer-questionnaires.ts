@@ -36,7 +36,7 @@ const TYPES: { id: QType; short: string; long: string }[] = [
 ];
 
 /** Who gets each questionnaire and how its card looks. */
-const CARDS: Record<QuestionnaireTemplateId, { icon: string; tone: string; who: string; usage: string }> = {
+const CARDS: Record<string, { icon: string; tone: string; who: string; usage: string }> = {
   BASICO: {
     icon: 'assignment',
     tone: 'info',
@@ -111,6 +111,19 @@ export class TrainerQuestionnaires implements DoCheck {
 
   readonly types = TYPES;
   readonly cards = CARDS;
+  /** Card of a questionnaire created by the trainer. */
+  private readonly ownCard = {
+    icon: 'post_add',
+    tone: 'success',
+    who: 'Creado por ti',
+    usage: 'Lo eliges al enviar el cuestionario a una solicitud.',
+  };
+  /** "Nuevo cuestionario" dialog. */
+  readonly creating = signal(false);
+  readonly createBusy = signal(false);
+  readonly createError = signal<string | null>(null);
+  newTitle = '';
+  newCopyOf: QuestionnaireTemplateId = 'BASICO';
   readonly library = LIBRARY;
   readonly labels = QUESTIONNAIRE_TEMPLATE_LABEL;
   readonly scale = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
@@ -183,6 +196,71 @@ export class TrainerQuestionnaires implements DoCheck {
 
   get questionCount(): number {
     return this.draft?.sections.reduce((n, s) => n + s.questions.length, 0) ?? 0;
+  }
+
+  card(a: QuestionnaireTemplateAdmin) {
+    return CARDS[a.template.id] ?? this.ownCard;
+  }
+
+  label(a: QuestionnaireTemplateAdmin): string {
+    return this.labels[a.template.id] ?? a.template.title;
+  }
+
+  get selectedBuiltIn(): boolean {
+    return this.all().find((a) => a.template.id === this.selectedId())?.builtIn ?? true;
+  }
+
+  openCreate(): void {
+    if (this.dirty && !confirm('Tienes cambios sin guardar en este cuestionario. ¿Descartarlos?')) return;
+    this.newTitle = '';
+    this.newCopyOf = this.selectedId();
+    this.createError.set(null);
+    this.creating.set(true);
+  }
+
+  create(): void {
+    const title = this.newTitle.trim();
+    if (!title) {
+      this.createError.set('Ponle un título.');
+      return;
+    }
+    this.createBusy.set(true);
+    this.leads.createQuestionnaire(title, this.newCopyOf).subscribe({
+      next: (admin) => {
+        this.createBusy.set(false);
+        this.creating.set(false);
+        if (this.dirty) draftStore.clear(this.draftName());
+        this.all.update((list) => [...list, admin]);
+        this.open(admin.template.id);
+        this.notify.success('Cuestionario creado: edítalo y guárdalo');
+      },
+      error: (err) => {
+        this.createBusy.set(false);
+        this.createError.set(apiErrorMessage(err, 'No se pudo crear el cuestionario.'));
+      },
+    });
+  }
+
+  remove(): void {
+    const id = this.selectedId();
+    const admin = this.all().find((a) => a.template.id === id);
+    if (!admin || admin.builtIn) return;
+    if (!confirm(`¿Eliminar «${admin.template.title}»? Las respuestas que ya te enviaron con él no se pierden.`)) return;
+    this.saving.set(true);
+    this.leads.deleteQuestionnaire(id).subscribe({
+      next: () => {
+        this.saving.set(false);
+        draftStore.clear(this.draftName());
+        this.all.update((list) => list.filter((a) => a.template.id !== id));
+        const first = this.all()[0];
+        if (first) this.open(first.template.id);
+        this.notify.success('Cuestionario eliminado');
+      },
+      error: (err) => {
+        this.saving.set(false);
+        this.error.set(apiErrorMessage(err, 'No se pudo eliminar el cuestionario.'));
+      },
+    });
   }
 
   /** Questions of a template card (the one being edited counts the edits). */

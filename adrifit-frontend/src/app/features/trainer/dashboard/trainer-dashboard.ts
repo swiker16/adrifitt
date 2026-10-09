@@ -25,6 +25,7 @@ import {
   initials,
   longDate,
   weekCells,
+  monthCells,
 } from './today-inbox';
 
 type Filter = 'all' | Exclude<InboxGroup, 'other'>;
@@ -134,9 +135,29 @@ export class TrainerDashboard {
   readonly riskShown = computed(() => (this.riskAll() ? this.atRisk() : this.atRisk().slice(0, RISK_ROWS)));
   readonly reachable = computed(() => this.atRisk().filter((c) => c.messagingEnabled));
 
-  // ── This week ──
+  // ── Month calendar ──
   readonly week = computed(() => weekCells(this.data()?.weekAgenda ?? [], this.now()));
   readonly weekNote = computed(() => busiestDay(this.week()));
+  readonly month = computed(() => monthCells(this.data()?.weekAgenda ?? [], this.now()));
+  readonly monthTitle = computed(() => this.now().toLocaleDateString('es-ES', { month: 'long', year: 'numeric' }));
+  readonly letters = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+  /** Due from today to the end of the month. */
+  readonly monthDue = computed(() => {
+    const cells = this.month().filter((c): c is WeekCell => !!c && c.state !== 'past');
+    return {
+      reviews: cells.reduce((s, c) => s + c.dueReviews, 0),
+      payments: cells.reduce((s, c) => s + c.duePayments, 0),
+    };
+  });
+
+  // ── Income of the month ──
+  readonly income = computed(() => {
+    const d = this.data();
+    if (!d) return null;
+    const collected = d.revenueThisMonth ?? 0;
+    const pending = d.pendingThisMonthAmount ?? 0;
+    return { collected, pending, expected: collected + pending, overdue: d.overduePaymentsCount ?? 0, mrr: d.monthlyRecurringRevenue ?? 0 };
+  });
   readonly dayOpen = signal<WeekCell | null>(null);
 
   // ── Message to the clients at risk ──

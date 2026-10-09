@@ -25,7 +25,8 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * The questionnaires as the trainer has them: his own edited version (stored as JSON in
  * {@code app_settings}) or, until he edits one, the default from his PDFs
- * ({@link QuestionnaireTemplates}).
+ * ({@link QuestionnaireTemplates}), plus the extra ones he creates (only in {@code app_settings},
+ * ids starting with {@code C_}).
  *
  * <p>Answers keep the question ids, and every answered questionnaire stores a copy of the form it
  * was answered with, so editing a template never breaks questionnaires already sent back.
@@ -37,10 +38,22 @@ public class QuestionnaireTemplateService {
     private final com.adrifit.backend.common.space.SpaceContext space;
 
     private static final String KEY = "questionnaire.template.";
+    /** Extra questionnaires created by the trainer (whole template as JSON). */
+    private static final String CUSTOM_KEY = "questionnaire.custom.";
+    private static final String CUSTOM_PREFIX = "C_";
+    private static final int MAX_CUSTOM = 30;
     private static final SecureRandom RANDOM = new SecureRandom();
 
-    /** Template for the trainer's editor: is it his own version, and which zones can it ask for. */
-    public record TemplateAdmin(Template template, boolean customized, List<BodyMeasures.Measure> availableMeasurements) {
+    /**
+     * Template for the trainer's editor: is it his own version, which zones can it ask for, and is it
+     * one of the three original ones (false = created by the trainer, it can be deleted).
+     */
+    public record TemplateAdmin(Template template, boolean customized, List<BodyMeasures.Measure> availableMeasurements,
+                                boolean builtIn) {
+    }
+
+    /** New questionnaire: a copy of {@code copyOf} (or of the basic one) with its own title. */
+    public record CreateRequest(String title, String copyOf) {
     }
 
     /** Edited template sent by the trainer (id and sex are fixed per template). */
@@ -58,57 +71,117 @@ public class QuestionnaireTemplateService {
     private final AppSettingRepository settings;
     private final ObjectMapper json;
     private final Clock clock;
+    private final com.adrifit.backend.lead.repository.LeadRepository leads;
 
     public QuestionnaireTemplateService(AppSettingRepository settings, ObjectMapper json,
-            com.adrifit.backend.common.space.SpaceContext space, Clock clock) {
+            com.adrifit.backend.common.space.SpaceContext space, Clock clock,
+            com.adrifit.backend.lead.repository.LeadRepository leads) {
+        this.leads = leads;
         this.clock = clock;
         this.space = space;
         this.settings = settings;
         this.json = json;
     }
 
+    /** The three original questionnaires first, then the ones the trainer created (by title). */
     public List<Template> all() {
-        return QuestionnaireTemplates.all().stream().map(t -> byId(t.id()).orElse(t)).toList();
+        List<Template> list = new ArrayList<>(QuestionnaireTemplates.all().stream().map(t -> byId(t.id()).orElse(t)).toList());
+        list.addAll(customs());
+        return list;
     }
 
     public Optional<Template> byId(String id) {
+        if (id == null) {
+            return Optional.empty();
+        }
         Optional<Template> base = QuestionnaireTemplates.byId(id);
         if (base.isEmpty()) {
-            return Optional.empty();
+            return id.startsWith(CUSTOM_PREFIX)
+                    ? settings.findById(CUSTOM_KEY + id).map(s -> parse(s.getValue()))
+                    : Optional.empty();
         }
         return Optional.of(settings.findById(KEY + id).map(s -> parse(s.getValue())).orElse(base.get()));
     }
 
     public List<TemplateAdmin> admin() {
-        return QuestionnaireTemplates.all().stream().map(t -> admin(t.id())).toList();
+        return all().stream().map(t -> admin(t.id())).toList();
     }
 
     public TemplateAdmin admin(String id) {
         Template template = byId(id).orElseThrow(() -> new ResourceNotFoundException("Cuestionario no encontrado"));
-        return new TemplateAdmin(template, settings.existsById(KEY + id), available(template));
+        boolean builtIn = QuestionnaireTemplates.byId(id).isPresent();
+        return new TemplateAdmin(template, builtIn ? settings.existsById(KEY + id) : true, available(template), builtIn);
     }
 
     @Transactional
     public TemplateAdmin update(String id, TemplateRequest request) {
         space.requireRealTrainer();
-        Template base = QuestionnaireTemplates.byId(id).orElseThrow(() -> new ResourceNotFoundException("Cuestionario no encontrado"));
-        Template current = byId(id).orElse(base);
-        Template edited = build(base, current, request);
-        try {
-            settings.save(new AppSetting(KEY + id, json.writeValueAsString(edited), Instant.now(clock)));
-        } catch (Exception e) {
-            throw new IllegalStateException(e);
-        }
+        Optional<Template> builtIn = QuestionnaireTemplates.byId(id);
+        Template current = byId(id).orElseThrow(() -> new ResourceNotFoundException("Cuestionario no encontrado"));
+        Template edited = build(builtIn.orElse(current), current, request);
+        save((builtIn.isPresent() ? KEY : CUSTOM_KEY) + id, edited);
         return admin(id);
+    }
+
+    /** A new questionnaire, copied from another one (the basic one by default) so it starts filled in. */
+    @Transactional
+    public TemplateAdmin create(CreateRequest request) {
+        space.requireRealTrainer();
+        String title = required(request == null ? null : request.title(), 120, "Ponle un título al cuestionario");
+        if (customs().size() >= MAX_CUSTOM) {
+            throw new BusinessException("Máximo " + MAX_CUSTOM + " cuestionarios propios");
+        }
+        String from = request.copyOf() == null || request.copyOf().isBlank() ? QuestionnaireTemplates.BASICO : request.copyOf();
+        Template source = byId(from).orElseThrow(() -> new ResourceNotFoundException("Cuestionario no encontrado"));
+        String id;
+        do {
+            id = CUSTOM_PREFIX + Integer.toString(RANDOM.nextInt(Integer.MAX_VALUE), 36).toUpperCase();
+        } while (settings.existsById(CUSTOM_KEY + id));
+        save(CUSTOM_KEY + id, new Template(id, title, source.subtitle(), source.sex(), source.sections(), source.measurements(),
+                source.measurementsHint(), source.photos(), source.photosHint(), source.closing()));
+        return admin(id);
+    }
+
+    /** Deletes a questionnaire the trainer created (answered ones keep their own copy of the form). */
+    @Transactional
+    public void delete(String id) {
+        space.requireRealTrainer();
+        if (QuestionnaireTemplates.byId(id).isPresent()) {
+            throw new BusinessException("Los tres cuestionarios originales no se pueden eliminar; puedes editarlos o restaurarlos.");
+        }
+        AppSetting stored = settings.findById(CUSTOM_KEY + id)
+                .orElseThrow(() -> new ResourceNotFoundException("Cuestionario no encontrado"));
+        if (leads.existsByQuestionnaireTemplateAndStatus(id, com.adrifit.backend.lead.domain.LeadStatus.QUESTIONNAIRE_SENT)) {
+            throw new BusinessException("Hay solicitudes con este cuestionario pendiente de responder: espera a que lo contesten.");
+        }
+        settings.delete(stored);
     }
 
     /** Back to the questionnaire of the PDFs. */
     @Transactional
     public TemplateAdmin reset(String id) {
         space.requireRealTrainer();
-        QuestionnaireTemplates.byId(id).orElseThrow(() -> new ResourceNotFoundException("Cuestionario no encontrado"));
+        if (QuestionnaireTemplates.byId(id).isEmpty()) {
+            throw new BusinessException("Este cuestionario lo creaste tú: no tiene versión original.");
+        }
         settings.findById(KEY + id).ifPresent(settings::delete);
         return admin(id);
+    }
+
+    private List<Template> customs() {
+        return settings.findByKeyStartingWith(CUSTOM_KEY).stream()
+                .map(s -> parse(s.getValue()))
+                .filter(java.util.Objects::nonNull)
+                .sorted(java.util.Comparator.comparing(Template::title, String.CASE_INSENSITIVE_ORDER))
+                .toList();
+    }
+
+    private void save(String key, Template template) {
+        try {
+            settings.save(new AppSetting(key, json.writeValueAsString(template), Instant.now(clock)));
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     // ── helpers ─────────────────────────────────────────────────────────────

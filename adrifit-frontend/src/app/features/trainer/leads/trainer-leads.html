@@ -306,7 +306,7 @@
             <div class="field">
               <span class="label" id="tpl-label">Cuestionario</span>
               <div class="tpl-options" role="radiogroup" aria-labelledby="tpl-label">
-                @for (t of templateOptions; track t[0]) {
+                @for (t of templateOptions(); track t[0]) {
                   <button type="button" class="tpl-option" role="radio" [attr.aria-checked]="template === t[0]" [class.on]="template === t[0]" (click)="template = t[0]">
                     <strong>{{ t[1] }}</strong>
                     @if (t[0] === selected()?.suggestedTemplate) { <span>Recomendado</span> }

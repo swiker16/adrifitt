@@ -24,22 +24,62 @@
       <button type="button" class="btn btn-outline bt" (click)="fetch()"><mat-icon>refresh</mat-icon> Reintentar</button>
     </div>
   } @else {
-    <!-- The three templates -->
+    <!-- The questionnaires (the three originals and the trainer's own) -->
     <div class="tpls" role="group" aria-label="Cuestionario que editas">
       @for (a of all(); track a.template.id) {
-        @let c = cards[a.template.id];
+        @let c = card(a);
         <button type="button" class="tp" [class.on]="selectedId() === a.template.id" [attr.aria-pressed]="selectedId() === a.template.id"
                 [title]="c.usage" (click)="select(a.template.id)">
           <span [class]="'tico t-' + c.tone" aria-hidden="true"><mat-icon>{{ c.icon }}</mat-icon></span>
           <span class="tp-t">
-            <b>{{ labels[a.template.id] }}</b>
+            <b>{{ label(a) }}</b>
             <span class="s">{{ c.who }} · <span class="nw">{{ countOf(a) }} preguntas</span></span>
             <span class="sr-only">. {{ c.usage }}</span>
           </span>
-          <span class="pill" [class.t-brand]="a.customized" [class.t-neutral]="!a.customized">{{ a.customized ? 'Editado' : 'Original' }}</span>
+          @if (a.builtIn) {
+            <span class="pill" [class.t-brand]="a.customized" [class.t-neutral]="!a.customized">{{ a.customized ? 'Editado' : 'Original' }}</span>
+          } @else {
+            <span class="pill t-success">Propio</span>
+          }
         </button>
       }
+      <button type="button" class="tp tp-new" (click)="openCreate()">
+        <span class="tico t-neutral" aria-hidden="true"><mat-icon>add</mat-icon></span>
+        <span class="tp-t"><b>Nuevo cuestionario</b><span class="s">Copia uno y adáptalo</span></span>
+      </button>
     </div>
+
+    @if (creating()) {
+      <div class="modal-backdrop" (click)="!createBusy() && creating.set(false)">
+        <form class="modal" role="dialog" aria-modal="true" aria-labelledby="new-q-title" (click)="$event.stopPropagation()"
+              (submit)="$event.preventDefault(); create()" (keydown.escape)="!createBusy() && creating.set(false)">
+          <div class="modal-head">
+            <h2 id="new-q-title">Nuevo cuestionario</h2>
+            <button type="button" class="modal-close" aria-label="Cerrar" [disabled]="createBusy()" (click)="creating.set(false)"><mat-icon>close</mat-icon></button>
+          </div>
+          <div class="modal-body new-q">
+            <div class="field">
+              <label for="new-q-name">Título</label>
+              <input id="new-q-name" name="title" maxlength="120" [(ngModel)]="newTitle" placeholder="Ej. Cuestionario para competición" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label for="new-q-copy">Empieza con las preguntas de</label>
+              <select id="new-q-copy" name="copyOf" [(ngModel)]="newCopyOf">
+                @for (a of all(); track a.template.id) { <option [ngValue]="a.template.id">{{ label(a) }}</option> }
+              </select>
+              <span class="hint">Luego lo editas como los demás. Lo eliges al enviar el cuestionario a una solicitud.</span>
+            </div>
+            @if (createError()) { <p class="err" role="alert">{{ createError() }}</p> }
+          </div>
+          <div class="modal-foot">
+            <button type="button" class="btn btn-outline" [disabled]="createBusy()" (click)="creating.set(false)">Cancelar</button>
+            <button type="submit" class="btn btn-primary" [disabled]="createBusy()">
+              <mat-icon>add</mat-icon> {{ createBusy() ? 'Creando…' : 'Crear cuestionario' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    }
 
     <app-draft-notice [savedAt]="draftAt()" (discard)="discardRecovered()" hint="Revísalo y pulsa «Guardar cuestionario» para aplicarlo." />
 
@@ -328,7 +368,11 @@
         <span class="sb-st"><mat-icon aria-hidden="true">check_circle</mat-icon>{{ customized ? 'Guardado' : 'Sin cambios' }}</span>
       }
       <span class="sb-gap"></span>
-      @if (customized) {
+      @if (!selectedBuiltIn) {
+        <button type="button" class="btn bt bt-ghost danger" (click)="remove()" [disabled]="saving()" title="Eliminar este cuestionario">
+          <mat-icon>delete</mat-icon> Eliminar
+        </button>
+      } @else if (customized) {
         <button type="button" class="btn bt bt-ghost" (click)="reset()" [disabled]="saving()" title="Volver al cuestionario original">
           <mat-icon>restore</mat-icon> Original
         </button>

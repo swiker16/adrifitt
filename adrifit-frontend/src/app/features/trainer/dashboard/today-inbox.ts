@@ -210,6 +210,8 @@ export function inboxCounts(d: TrainerDashboard, now: Date = new Date()): Record
 export interface WeekCell {
   date: string;
   letter: string;
+  /** Day of the month (month calendar). */
+  day?: number;
   state: 'past' | 'today' | 'future';
   items: AgendaItem[];
   reviews: number;
@@ -236,6 +238,33 @@ export function weekCells(agenda: AgendaItem[], now: Date = new Date()): WeekCel
       duePayments: items.filter((a) => a.type === 'PAYMENT').length,
     } satisfies WeekCell;
   });
+}
+
+/**
+ * The current month as calendar rows (Monday first): null for the blank cells before day 1 and after
+ * the last day, so the grid always has whole weeks.
+ */
+export function monthCells(agenda: AgendaItem[], now: Date = new Date()): (WeekCell | null)[] {
+  const today = isoDay(now);
+  const first = new Date(now.getFullYear(), now.getMonth(), 1);
+  const days = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  const lead = (first.getDay() + 6) % 7;
+  const cells: (WeekCell | null)[] = Array.from({ length: lead }, () => null);
+  for (let d = 1; d <= days; d++) {
+    const at = new Date(now.getFullYear(), now.getMonth(), d);
+    const date = isoDay(at);
+    const items = agenda.filter((a) => a.date === date);
+    cells.push({
+      date, day: d, letter: LETTERS[(at.getDay() + 6) % 7], items,
+      state: date < today ? 'past' : date === today ? 'today' : 'future',
+      reviews: items.filter((a) => a.type === 'REVIEW' || a.type === 'REVIEW_DONE').length,
+      payments: items.filter((a) => a.type === 'PAYMENT' || a.type === 'PAYMENT_DONE').length,
+      dueReviews: items.filter((a) => a.type === 'REVIEW').length,
+      duePayments: items.filter((a) => a.type === 'PAYMENT').length,
+    });
+  }
+  while (cells.length % 7) cells.push(null);
+  return cells;
 }
 
 /** "El domingo se concentran 6 revisiones." (the day with most still to do from today on, from 2 items). */

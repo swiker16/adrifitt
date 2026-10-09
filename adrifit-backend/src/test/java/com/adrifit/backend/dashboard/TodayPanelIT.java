@@ -150,6 +150,13 @@ class TodayPanelIT extends AbstractIntegrationTest {
         // Laura sent this week; Ana and Bea started 60 days ago and never sent one (due, not sent).
         assertThat(dash.get("checkInsDueThisWeek")).isEqualTo(3);
         assertThat(dash.get("checkInsSentThisWeek")).isEqualTo(1);
+
+        // The panel shows the whole month: a payment due on the last day of the month is in the agenda too.
+        LocalDate lastOfMonth = today.withDayOfMonth(today.lengthOfMonth());
+        jdbc.update("UPDATE payments SET due_date = ? WHERE id = (SELECT MIN(id) FROM payments WHERE status = 'PENDING')", lastOfMonth);
+        Map<String, Object> later = get("/api/dashboard/trainer", trainer).getBody();
+        assertThat(list(later, "weekAgenda")).anySatisfy(i -> assertThat(i).containsEntry("type", "PAYMENT")
+                .containsEntry("date", lastOfMonth.toString()));
     }
 
     @Test

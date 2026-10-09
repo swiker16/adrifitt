@@ -147,6 +147,28 @@
     </section>
 
     <div class="side-col">
+      <!-- ── Income of the month ── -->
+      @if (income(); as inc) {
+        <a class="card income" routerLink="/trainer/business" aria-labelledby="income-title">
+          <div class="side-head"><h2 id="income-title">Ingresos este mes</h2><mat-icon aria-hidden="true">chevron_right</mat-icon></div>
+          <div class="inc-main">
+            <span class="inc-v">{{ euros(inc.collected, 0) }}</span>
+            <span class="inc-of">cobrado @if (inc.expected > 0) {de {{ euros(inc.expected, 0) }} previstos}</span>
+          </div>
+          @if (inc.expected > 0) {
+            <div class="inc-bar" role="progressbar" [attr.aria-valuenow]="collectedPct()" aria-valuemin="0" aria-valuemax="100"
+                 [attr.aria-label]="collectedPct() + ' % cobrado'">
+              <i [style.width.%]="collectedPct()"></i>
+            </div>
+          }
+          <dl class="inc-rows">
+            <div><dt>Pendiente este mes</dt><dd>{{ euros(inc.pending, 0) }}</dd></div>
+            <div [class.bad]="inc.overdue > 0"><dt>Cobros vencidos</dt><dd>{{ inc.overdue }}</dd></div>
+            <div><dt>Ingreso recurrente</dt><dd>{{ euros(inc.mrr, 0) }}/mes</dd></div>
+          </dl>
+        </a>
+      }
+
       <!-- ── At risk ── -->
       <section class="card risk" id="riesgo" #riskCard aria-labelledby="risk-title">
         <div class="side-head"><h2 id="risk-title" tabindex="-1">Clientes en riesgo</h2>
@@ -184,21 +206,38 @@
         }
       </section>
 
-      <!-- ── This week ── -->
-      <section class="card week" aria-labelledby="week-title">
-        <h2 id="week-title">Esta semana</h2>
-        <div class="days">
-          @for (c of week(); track c.date) {
-            <div class="day" [class.today]="c.state === 'today'">
-              <span class="dl" aria-hidden="true">{{ c.letter }}</span>
-              <button type="button" class="cell" [class]="'cell ' + c.state" [class.done]="c.state === 'past' && c.items.length > 0"
+      <!-- ── Month calendar ── -->
+      <section class="card month" aria-labelledby="month-title">
+        <div class="side-head">
+          <h2 id="month-title" class="cap">{{ monthTitle() }}</h2>
+          <span class="legend" aria-hidden="true"><i class="dot-r"></i>Revisiones <i class="dot-p"></i>Cobros</span>
+        </div>
+        <div class="mgrid" role="grid" aria-label="Revisiones y cobros del mes">
+          @for (l of letters; track l) { <span class="ml" aria-hidden="true">{{ l }}</span> }
+          @for (c of month(); track $index) {
+            @if (c) {
+              <button type="button" class="mday" [class]="'mday ' + c.state" [class.has]="c.items.length > 0"
                       [disabled]="!c.items.length" [attr.aria-label]="cellLabel(c)" [title]="cellLabel(c)" (click)="openDay(c)">
-                {{ c.items.length }}
+                <span class="mn">{{ c.day }}</span>
+                @if (c.items.length) {
+                  <span class="mdots" aria-hidden="true">
+                    @if (c.reviews) { <i class="dot-r">{{ c.reviews > 1 ? c.reviews : '' }}</i> }
+                    @if (c.payments) { <i class="dot-p">{{ c.payments > 1 ? c.payments : '' }}</i> }
+                  </span>
+                }
               </button>
-            </div>
+            } @else {
+              <span class="mday blank" aria-hidden="true"></span>
+            }
           }
         </div>
-        <p class="week-note">Revisiones y cobros por día. @if (weekNote()) { {{ weekNote() }} }</p>
+        <p class="week-note">
+          @if (monthDue().reviews || monthDue().payments) {
+            Quedan este mes {{ monthDue().reviews }} {{ monthDue().reviews === 1 ? 'revisión' : 'revisiones' }}
+            y {{ monthDue().payments }} {{ monthDue().payments === 1 ? 'cobro' : 'cobros' }}.
+          } @else { Nada más previsto este mes. }
+          @if (weekNote()) { {{ weekNote() }} }
+        </p>
       </section>
     </div>
   </div>

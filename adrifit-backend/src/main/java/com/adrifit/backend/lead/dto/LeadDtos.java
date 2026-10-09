@@ -90,7 +90,7 @@ public final class LeadDtos {
 
     /** Send the questionnaire: which one (null = the suggested one) and an optional message. */
     public record SendQuestionnaireRequest(
-            @jakarta.validation.constraints.Pattern(regexp = "BASICO|PREMIUM_MUJER|PREMIUM_HOMBRE") String template,
+            @jakarta.validation.constraints.Pattern(regexp = "[A-Z0-9_]{1,20}", message = "Cuestionario no válido") String template,
             @Size(max = 2000) String message) {
     }
 
