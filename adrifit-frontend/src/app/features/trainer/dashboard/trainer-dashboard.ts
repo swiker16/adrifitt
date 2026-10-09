@@ -1,192 +1,311 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
-import { DatePipe, DecimalPipe, TitleCasePipe } from '@angular/common';
+import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
+import { A11yModule } from '@angular/cdk/a11y';
+import { catchError, concatMap, from, interval, map, of, toArray } from 'rxjs';
 import { DashboardService } from '../../../core/services/dashboard.service';
+import { MessageService } from '../../../core/services/message.service';
+import { NotifyService } from '../../../core/services/notify.service';
 import { AuthService } from '../../../core/auth/auth.service';
-import { TrainerDashboard as TrainerDashboardData, UpcomingRenewal, PendingReview } from '../../../shared/models/dashboard.model';
+import { AtRiskClient, TrainerDashboard as TrainerDashboardData } from '../../../shared/models/dashboard.model';
+import { LibraryMenu, MenuAction } from '../library/library-menu';
+import {
+  InboxGroup,
+  InboxItem,
+  WeekCell,
+  avatarTone,
+  buildInbox,
+  busiestDay,
+  euros,
+  fullName,
+  inboxCounts,
+  initials,
+  longDate,
+  weekCells,
+} from './today-inbox';
 
-export interface CalendarDay {
-  date: Date;
-  dayNum: number;
-  isCurrentMonth: boolean;
-  isToday: boolean;
-  payments: UpcomingRenewal[];
-  reviews: PendingReview[];
-}
+type Filter = 'all' | Exclude<InboxGroup, 'other'>;
 
+/** Rows of the pending list before "Ver N más". */
+const PAGE = 8;
+/** Clients at risk shown before "Ver todos". */
+const RISK_ROWS = 5;
+const DEFAULT_MESSAGE =
+  'Hola {nombre}, ¿cómo vas? He visto que estas semanas te está costando más seguir el plan. ' +
+  '¿Te viene bien que lo ajustemos juntos para que te resulte más fácil?';
+
+/**
+ * Trainer's "Hoy" (mockup 05): greeting, 4 KPIs, everything pending in one list with the action that
+ * resolves it, clients at risk of dropping out and this week's reviews and payments.
+ */
 @Component({
   selector: 'app-trainer-dashboard',
-  imports: [RouterLink, MatIconModule, DatePipe, DecimalPipe, TitleCasePipe],
+  imports: [RouterLink, MatIconModule, ReactiveFormsModule, A11yModule, LibraryMenu],
   templateUrl: './trainer-dashboard.html',
   styleUrl: './trainer-dashboard.scss',
 })
 export class TrainerDashboard {
   private readonly dashboardService = inject(DashboardService);
+  private readonly messages = inject(MessageService);
+  private readonly notify = inject(NotifyService);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
 
-  readonly username = computed(() => this.auth.user()?.username ?? 'Entrenador');
-  readonly today = new Date();
+  readonly euros = euros;
+  readonly initials = initials;
+  readonly fullName = fullName;
+  readonly avatarTone = avatarTone;
+  readonly longDate = longDate;
 
+  readonly now = signal(new Date());
   readonly loading = signal(true);
+  readonly error = signal(false);
   readonly data = signal<TrainerDashboardData | null>(null);
 
-  readonly clientsPerPlan = computed(() => this.data()?.clientsPerPlan ?? []);
-  readonly totalPlanClients = computed(() => this.clientsPerPlan().reduce((s, p) => s + p.clients, 0));
-
-  readonly overdueReviews = computed((): PendingReview[] => {
-    const todayIso = this.toIso(new Date());
-    return (this.data()?.pendingReviews ?? []).filter(r => r.nextReviewDate <= todayIso);
+  // ── Header ──
+  readonly dateLine = computed(() =>
+    this.now().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }));
+  readonly greeting = computed(() => {
+    const h = this.now().getHours();
+    return h >= 6 && h < 14 ? 'Buenos días' : h >= 14 && h < 21 ? 'Buenas tardes' : 'Buenas noches';
+  });
+  readonly displayName = computed(() => {
+    const u = this.auth.user()?.username ?? '';
+    return u ? u.charAt(0).toUpperCase() + u.slice(1) : 'entrenador';
   });
 
-  private toIso(d: Date): string {
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  }
-
-  readonly donutSegments = computed(() => {
-    const plans = this.clientsPerPlan();
-    const total = this.totalPlanClients();
-    if (total === 0) return [];
-    const colors = ['#FF7A1A', '#3B82F6', '#8B5CF6', '#10B981', '#F59E0B'];
-    let offset = 0;
-    const circumference = 2 * Math.PI * 54;
-    return plans.map((p, i) => {
-      const pct = p.clients / total;
-      const dash = pct * circumference;
-      const seg = { plan: p.planName, clients: p.clients, pct: Math.round(pct * 100), color: colors[i % colors.length], dash, offset };
-      offset += dash;
-      return seg;
-    });
-  });
-
-  readonly calendarMonth = signal(new Date());
-
-  readonly calendarTitle = computed(() => {
-    const d = this.calendarMonth();
-    return d.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
-  });
-
-  /** Day opened in the calendar (all its payments and reviews: several clients can share a day). */
-  readonly dayDetail = signal<CalendarDay | null>(null);
-
-  openDay(day: CalendarDay): void {
-    if (day.payments.length || day.reviews.length) this.dayDetail.set(day);
-  }
-
-  dayTotal(day: CalendarDay): number {
-    return day.payments.reduce((sum, p) => sum + (p.amount ?? 0), 0);
-  }
-
-  readonly calendarDays = computed((): CalendarDay[] => {
-    const base = this.calendarMonth();
-    const year = base.getFullYear();
-    const month = base.getMonth();
-    const today = new Date();
-    const renewals = this.data()?.upcomingRenewals ?? [];
-    const reviews = this.data()?.pendingReviews ?? [];
-
-    const firstDay = new Date(year, month, 1);
-    const lastDay = new Date(year, month + 1, 0);
-    const startDow = (firstDay.getDay() + 6) % 7;
-    const days: CalendarDay[] = [];
-
-    for (let i = 0; i < startDow; i++) {
-      const d = new Date(year, month, -(startDow - 1 - i));
-      days.push({ date: d, dayNum: d.getDate(), isCurrentMonth: false, isToday: false, payments: [], reviews: [] });
-    }
-    for (let d = 1; d <= lastDay.getDate(); d++) {
-      const date = new Date(year, month, d);
-      const iso = `${year}-${String(month+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
-      const isToday = date.toDateString() === today.toDateString();
-      const payments = renewals.filter(r => r.renewalDate.startsWith(iso));
-      const dayReviews = reviews.filter(r => r.nextReviewDate.startsWith(iso));
-      days.push({ date, dayNum: d, isCurrentMonth: true, isToday, payments, reviews: dayReviews });
-    }
-    const remaining = 7 - (days.length % 7 === 0 ? 7 : days.length % 7);
-    for (let i = 1; i <= remaining; i++) {
-      const d = new Date(year, month + 1, i);
-      days.push({ date: d, dayNum: i, isCurrentMonth: false, isToday: false, payments: [], reviews: [] });
-    }
-    return days;
-  });
-
-  prevMonth(): void {
-    const d = this.calendarMonth();
-    this.calendarMonth.set(new Date(d.getFullYear(), d.getMonth() - 1, 1));
-  }
-  nextMonth(): void {
-    const d = this.calendarMonth();
-    this.calendarMonth.set(new Date(d.getFullYear(), d.getMonth() + 1, 1));
-  }
-  resetMonth(): void { this.calendarMonth.set(new Date()); }
-
-  paymentTitle(day: CalendarDay): string {
-    return day.payments.length + ' cobro(s): ' + day.payments.map(p => p.clientFirstName + ' ' + p.clientLastName).join(', ');
-  }
-  reviewTitle(day: CalendarDay): string {
-    return day.reviews.length + ' revisión(es): ' + day.reviews.map(r => r.clientFirstName + ' ' + r.clientLastName).join(', ');
-  }
-
-  readonly ingresos = computed(() => {
+  // ── Pending list ──
+  readonly items = computed(() => {
     const d = this.data();
-    if (!d) return 0;
-    return d.upcomingRenewals.reduce((sum, r) => sum + (r.amount ?? 0), 0);
+    return d ? buildInbox(d, this.now()) : [];
+  });
+  readonly counts = computed(() => {
+    const d = this.data();
+    return d ? inboxCounts(d, this.now()) : { all: 0, checkins: 0, payments: 0, messages: 0 };
+  });
+  /** Rough time to clear the list, in steps of 5 minutes. */
+  readonly minutes = computed(() => {
+    const total = this.items().reduce((s, i) => s + i.minutes, 0);
+    return Math.max(5, Math.round(total / 5) * 5);
+  });
+  readonly filter = signal<Filter>('all');
+  readonly filters: { key: Filter; label: string }[] = [
+    { key: 'all', label: 'Todo' },
+    { key: 'checkins', label: 'Seguimientos' },
+    { key: 'payments', label: 'Cobros' },
+    { key: 'messages', label: 'Mensajes' },
+  ];
+  readonly filtered = computed(() => {
+    const f = this.filter();
+    return f === 'all' ? this.items() : this.items().filter((i) => i.group === f);
+  });
+  readonly expanded = signal(false);
+  readonly shown = computed(() => (this.expanded() ? this.filtered() : this.filtered().slice(0, PAGE)));
+  readonly hiddenCount = computed(() => this.filtered().length - this.shown().length);
+  /** The lists bring 20 rows each: there are more than the ones listed. */
+  readonly beyondList = computed(() => {
+    const f = this.filter();
+    const total = f === 'all' ? this.counts().all : this.counts()[f];
+    return Math.max(0, total - this.filtered().length);
+  });
+  /** Row whose ⋯ menu is open (it goes above the next rows). */
+  readonly raised = signal<string | null>(null);
+
+  // ── KPIs ──
+  readonly collectedPct = computed(() => {
+    const d = this.data();
+    if (!d) return null;
+    const expected = (d.revenueThisMonth ?? 0) + (d.pendingThisMonthAmount ?? 0);
+    return expected > 0 ? Math.round(((d.revenueThisMonth ?? 0) * 100) / expected) : null;
+  });
+  readonly checkInPct = computed(() => {
+    const d = this.data();
+    if (!d || !d.checkInsDueThisWeek) return null;
+    return Math.round((d.checkInsSentThisWeek * 100) / d.checkInsDueThisWeek);
+  });
+
+  // ── At risk ──
+  readonly atRisk = computed(() => this.data()?.atRiskClients ?? []);
+  readonly riskAll = signal(false);
+  readonly riskShown = computed(() => (this.riskAll() ? this.atRisk() : this.atRisk().slice(0, RISK_ROWS)));
+  readonly reachable = computed(() => this.atRisk().filter((c) => c.messagingEnabled));
+
+  // ── This week ──
+  readonly week = computed(() => weekCells(this.data()?.weekAgenda ?? [], this.now()));
+  readonly weekNote = computed(() => busiestDay(this.week()));
+  readonly dayOpen = signal<WeekCell | null>(null);
+
+  // ── Message to the clients at risk ──
+  readonly composeOpen = signal(false);
+  readonly recipients = signal<Set<number>>(new Set());
+  readonly sending = signal(false);
+  readonly sendTried = signal(false);
+  readonly message = new FormControl(DEFAULT_MESSAGE, {
+    nonNullable: true,
+    validators: [Validators.required, Validators.maxLength(3900)],
   });
 
   constructor() {
-    this.loadDashboard();
+    this.load();
+    // The counters of the menu change with what is done in other pages: refresh when they say so, and
+    // every 2 minutes while the page is open (new check-ins and messages, the "hace 5 min" ages).
+    this.dashboardService.changed$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.load(true));
+    interval(120_000).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.load(true));
   }
 
-  private loadDashboard(): void {
+  load(quiet = false): void {
+    if (!quiet) {
+      this.loading.set(true);
+      this.error.set(false);
+    }
     this.dashboardService.getTrainerDashboard().subscribe({
-      next: (d) => { this.data.set(d); this.loading.set(false); },
-      error: () => { this.loading.set(false); },
+      next: (d) => {
+        this.now.set(new Date());
+        this.data.set(d);
+        this.loading.set(false);
+        this.error.set(false);
+      },
+      error: () => {
+        this.loading.set(false);
+        if (!this.data()) this.error.set(true);
+      },
     });
   }
 
-  initials(first: string, last: string): string {
-    return (first?.[0] ?? '') + (last?.[0] ?? '');
+  setFilter(f: Filter): void {
+    this.filter.set(f);
+    this.expanded.set(false);
   }
 
-  timeAgo(dateStr: string): string {
-    const diff = Math.floor((Date.now() - new Date(dateStr).getTime()) / 60000);
-    if (diff < 1) return 'Ahora mismo';
-    if (diff < 60) return `Hace ${diff} min`;
-    const h = Math.floor(diff / 60);
-    if (h < 24) return `Hace ${h}h`;
-    const d = Math.floor(h / 24);
-    if (d === 1) return 'Ayer';
-    return `Hace ${d} días`;
+  countOf(f: Filter): number {
+    return f === 'all' ? this.counts().all : this.counts()[f];
   }
 
-  activityIcon(type: string): string {
-    const icons: Record<string, string> = {
-      CLIENT_CREATED: 'person_add',
-      REPORT_SUBMITTED: 'assignment',
-      WORKOUT_ASSIGNED: 'fitness_center',
-      DIET_ASSIGNED: 'restaurant',
-      PLAN_CHANGED: 'swap_horiz',
-      WORKOUT_LOGGED: 'sports_gymnastics',
-      PAYMENT_RECEIVED: 'payments',
-    };
-    return icons[type] ?? 'circle';
+  moreActions(item: InboxItem): MenuAction[] {
+    return item.more.map((m, i) => ({ key: String(i), label: m.label, icon: i === 0 ? 'open_in_new' : 'person' }));
   }
 
-  activityColor(type: string): string {
-    const colors: Record<string, string> = {
-      CLIENT_CREATED: 'orange',
-      REPORT_SUBMITTED: 'blue',
-      WORKOUT_ASSIGNED: 'green',
-      DIET_ASSIGNED: 'violet',
-      PLAN_CHANGED: 'red',
-      WORKOUT_LOGGED: 'green',
-      PAYMENT_RECEIVED: 'green',
-    };
-    return colors[type] ?? 'gray';
+  pickMore(item: InboxItem, key: string): void {
+    const target = item.more[Number(key)];
+    if (target) this.router.navigate(target.link, { queryParams: target.query });
   }
 
-  goToClient(id: number): void {
-    this.router.navigate(['/trainer/clients', id]);
+  // ── At risk ──
+
+  /** KPI "Clientes en riesgo": brings its card into view (scrolling only the page, see note in the routine editor). */
+  goToRisk(card: HTMLElement): void {
+    const scroller = card.closest('.main') as HTMLElement | null;
+    const top = card.getBoundingClientRect().top - (scroller?.getBoundingClientRect().top ?? 0) - 16;
+    const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (scroller) scroller.scrollBy({ top, behavior: smooth ? 'smooth' : 'auto' });
+    card.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true });
+  }
+
+  riskReason(c: AtRiskClient): string {
+    const parts: string[] = [];
+    if (c.daysWithoutTraining != null && c.daysWithoutTraining >= 10) {
+      parts.push(c.lastTrainedOn ? `Sin entrenar ${c.daysWithoutTraining} días` : `Sin registrar entrenos (${c.daysWithoutTraining} días)`);
+    } else if (c.trainedDays != null && c.windowDays && c.routineDaysPerWeek
+      && c.trainedDays * 14 < c.routineDaysPerWeek * c.windowDays) {
+      const perWeek = Math.round((c.trainedDays * 7) / c.windowDays);
+      parts.push(`Entrena ${perWeek} de ${c.routineDaysPerWeek} días`);
+    }
+    if (c.missedCheckIns >= 2) parts.push(`${c.missedCheckIns} seguimientos sin enviar`);
+    else if (c.missedCheckIns === 1) parts.push('sin seguimiento');
+    if (c.overduePayment) parts.push('cobro vencido');
+    const text = parts.join(' · ');
+    return text.charAt(0).toUpperCase() + text.slice(1);
+  }
+
+  /** Bar heights (%) of the last 4 weeks over the days of its routine. */
+  spark(c: AtRiskClient): number[] {
+    const max = Math.max(c.routineDaysPerWeek ?? 0, ...c.weeklyTraining, 1);
+    return c.weeklyTraining.map((v) => Math.max(8, Math.round((v * 100) / max)));
+  }
+
+  sparkLabel(c: AtRiskClient): string {
+    return `Días entrenados en las últimas 4 semanas: ${c.weeklyTraining.join(', ')}`;
+  }
+
+  // ── This week ──
+
+  cellLabel(c: WeekCell): string {
+    const parts = [
+      c.reviews ? `${c.reviews} ${c.reviews === 1 ? 'revisión' : 'revisiones'}` : '',
+      c.payments ? `${c.payments} ${c.payments === 1 ? 'cobro' : 'cobros'}` : '',
+    ].filter(Boolean);
+    return `${longDate(c.date)}: ${parts.length ? parts.join(' y ') : 'nada'}${c.state === 'past' && parts.length ? ' hechos' : ''}`;
+  }
+
+  openDay(c: WeekCell): void {
+    if (c.items.length) this.dayOpen.set(c);
+  }
+
+  dayGroups(c: WeekCell): { title: string; tone: string; items: WeekCell['items']; total: number | null }[] {
+    const of = (types: string[]) => c.items.filter((i) => types.includes(i.type));
+    const sum = (list: WeekCell['items']) => list.reduce((s, i) => s + (i.amount ?? 0), 0);
+    const reviews = of(['REVIEW']);
+    const payments = of(['PAYMENT']);
+    const reviewsDone = of(['REVIEW_DONE']);
+    const paid = of(['PAYMENT_DONE']);
+    return [
+      { title: 'Revisiones previstas', tone: 'brand', items: reviews, total: null },
+      { title: 'Cobros previstos', tone: 'success', items: payments, total: payments.length ? sum(payments) : null },
+      { title: 'Seguimientos revisados', tone: 'brand', items: reviewsDone, total: null },
+      { title: 'Cobrado', tone: 'success', items: paid, total: paid.length ? sum(paid) : null },
+    ].filter((g) => g.items.length);
+  }
+
+  // ── Message to the clients at risk ──
+
+  openCompose(): void {
+    this.recipients.set(new Set(this.reachable().map((c) => c.clientId)));
+    this.sendTried.set(false);
+    this.composeOpen.set(true);
+  }
+
+  toggleRecipient(id: number): void {
+    this.recipients.update((s) => {
+      const next = new Set(s);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  send(): void {
+    this.sendTried.set(true);
+    const ids = [...this.recipients()];
+    if (this.message.invalid || !ids.length || this.sending()) return;
+    const template = this.message.value.trim();
+    const people = this.reachable().filter((c) => ids.includes(c.clientId));
+    this.sending.set(true);
+    from(people)
+      .pipe(
+        concatMap((c) =>
+          this.messages.sendToClient(c.clientId, template.replace(/\{nombre\}/gi, c.clientFirstName?.trim() || '')).pipe(
+            map(() => null as string | null),
+            catchError(() => of(fullName(c.clientFirstName, c.clientLastName))),
+          ),
+        ),
+        toArray(),
+      )
+      .subscribe((failed) => {
+        this.sending.set(false);
+        const notSent = failed.filter((f): f is string => !!f);
+        const ok = people.length - notSent.length;
+        if (ok) this.dashboardService.notifyChanged();
+        if (!notSent.length) {
+          this.notify.success(ok === 1 ? 'Mensaje enviado.' : `Mensaje enviado a ${ok} clientes.`);
+          this.composeOpen.set(false);
+        } else {
+          this.notify.error(`No se pudo enviar a ${notSent.join(', ')}.` + (ok ? ` Sí se envió a ${ok}.` : ''));
+          // Leave only the ones that failed selected, to retry.
+          this.recipients.set(new Set(people.filter((c) => notSent.includes(fullName(c.clientFirstName, c.clientLastName))).map((c) => c.clientId)));
+        }
+      });
   }
 }

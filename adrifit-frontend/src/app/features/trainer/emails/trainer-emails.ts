@@ -3,6 +3,7 @@ import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { MatIconModule } from '@angular/material/icon';
+import { ActivatedRoute } from '@angular/router';
 import { EmailService } from '../../../core/services/email.service';
 import { ClientService } from '../../../core/services/client.service';
 import { NotifyService } from '../../../core/services/notify.service';
@@ -85,6 +86,8 @@ export class TrainerEmails {
       error: () => this.clients.set([]),
     });
     this.load();
+    // "Email a clientes" from "Hoy" opens the new email straight away.
+    if (inject(ActivatedRoute).snapshot.queryParamMap.has('nuevo')) this.openCompose();
   }
 
   load(): void {

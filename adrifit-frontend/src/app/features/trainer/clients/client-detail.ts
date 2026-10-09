@@ -76,6 +76,12 @@ export class ClientDetail {
 
   // Bound from the :id route param via withComponentInputBinding().
   readonly id = input.required<string>();
+  /**
+   * ?tab= opens a tab (links from "Hoy"): the current names or the ones of the redesigned file
+   * (mockup 06: progreso = check-ins, plan = routines). ?asignar=rutina also opens "Asignar rutina".
+   */
+  readonly tab = input<string | undefined>();
+  readonly asignar = input<string | undefined>();
 
   readonly client = signal<Client | null>(null);
   readonly reports = signal<WeeklyReport[]>([]);
@@ -281,7 +287,23 @@ export class ClientDetail {
   );
 
   constructor() {
-    queueMicrotask(() => this.load());
+    queueMicrotask(() => {
+      this.openTabFromLink();
+      this.load();
+    });
+  }
+
+  private openTabFromLink(): void {
+    const aliases: Record<string, DetailTab> = { progreso: 'reportes', plan: 'rutinas' };
+    const all: DetailTab[] = ['resumen', 'suscripciones', 'pagos', 'rutinas', 'entrenos', 'dietas', 'reportes',
+      'analiticas', 'progreso', 'fotos', 'notas', 'cuestionario'];
+    const wanted = (this.tab() ?? '').toLowerCase();
+    const tab = aliases[wanted] ?? all.find((t) => t === wanted);
+    if (tab) this.activeTab.set(tab);
+    if (this.asignar() === 'rutina') {
+      this.activeTab.set('rutinas');
+      this.showAssignWorkout.set(true);
+    }
   }
 
   private load(): void {

@@ -9,10 +9,15 @@
     @if (isTest()) {
       <span class="test-chip" title="Cuenta de pruebas · solo ves clientes de prueba"><mat-icon>science</mat-icon> Pruebas</span>
     }
-    <button class="hamburger" (click)="toggleMenu()" [attr.aria-expanded]="menuOpen()" aria-label="Menú">
-      <mat-icon>{{ menuOpen() ? 'close' : 'menu' }}</mat-icon>
-      @if (totalBadges() > 0 && !menuOpen()) { <span class="hamburger-dot"></span> }
-    </button>
+    <div class="topbar-btns">
+      <button type="button" class="hamburger" (click)="search.open()" aria-label="Buscar clientes, rutinas o dietas">
+        <mat-icon>search</mat-icon>
+      </button>
+      <button type="button" class="hamburger" (click)="toggleMenu()" [attr.aria-expanded]="menuOpen()" aria-label="Menú">
+        <mat-icon>{{ menuOpen() ? 'close' : 'menu' }}</mat-icon>
+        @if (totalBadges() > 0 && !menuOpen()) { <span class="hamburger-dot"></span> }
+      </button>
+    </div>
   </header>
 
   @if (menuOpen()) {
@@ -30,77 +35,84 @@
       </div>
     }
 
-    <nav class="nav">
-      <a routerLink="/trainer/dashboard" routerLinkActive="active" (click)="closeMenu()">
-        <mat-icon>space_dashboard</mat-icon> <span>Dashboard</span>
+    <button type="button" class="search-btn" (click)="closeMenu(); search.open()" aria-keyshortcuts="Control+K Meta+K">
+      <mat-icon aria-hidden="true">search</mat-icon><span>Buscar…</span><kbd>{{ searchKeys }}</kbd>
+    </button>
+
+    <nav class="nav" aria-label="Menú principal">
+      <a routerLink="/trainer/hoy" [class.active]="inHoy()" [attr.aria-current]="inHoy() ? 'page' : null" (click)="closeMenu()">
+        <mat-icon>today</mat-icon> <span>Hoy</span>
+        @if (hoyCount() > 0) { <span class="nav-badge" [attr.aria-label]="hoyCount() + ' pendientes'">{{ hoyCount() }}</span> }
       </a>
-      <a routerLink="/trainer/clients" routerLinkActive="active" (click)="closeMenu()">
+      @if (inHoy()) {
+        <div class="subnav">
+          <a routerLink="/trainer/hoy" routerLinkActive="on" ariaCurrentWhenActive="page" (click)="closeMenu()">Bandeja</a>
+          <a routerLink="/trainer/tasks" routerLinkActive="on" ariaCurrentWhenActive="page" (click)="closeMenu()">
+            Revisiones y tareas @if (tasksDue() > 0) { <b>· {{ tasksDue() }}</b> }
+          </a>
+        </div>
+      }
+
+      <a routerLink="/trainer/clients" [class.active]="inClients()" [attr.aria-current]="inClients() ? 'page' : null" (click)="closeMenu()">
         <mat-icon>group</mat-icon> <span>Clientes</span>
+        @if (activeClients() !== null) { <span class="nav-count" [attr.aria-label]="activeClients() + ' clientes activos'">{{ activeClients() }}</span> }
       </a>
-      <a routerLink="/trainer/leads" routerLinkActive="active" (click)="closeMenu()">
-        <mat-icon>person_add</mat-icon> <span>Solicitudes</span>
-        @if (pendingLeads() > 0) { <span class="nav-badge">{{ pendingLeads() }}</span> }
-      </a>
-      <a routerLink="/trainer/biblioteca/cuestionarios" routerLinkActive="active" (click)="closeMenu()">
-        <mat-icon>quiz</mat-icon> <span>Cuestionarios</span>
-      </a>
-      <a routerLink="/trainer/messages" routerLinkActive="active" (click)="closeMenu()">
+      @if (inClients()) {
+        <div class="subnav">
+          <a routerLink="/trainer/clients" routerLinkActive="on" ariaCurrentWhenActive="page" (click)="closeMenu()">Todos</a>
+          <a routerLink="/trainer/reports" routerLinkActive="on" ariaCurrentWhenActive="page" (click)="closeMenu()">
+            Seguimientos @if (reportsPending() > 0) { <b>· {{ reportsPending() }}</b> }
+          </a>
+          <a routerLink="/trainer/analyses" routerLinkActive="on" ariaCurrentWhenActive="page" (click)="closeMenu()">
+            Analíticas @if (pendingAnalyses() > 0) { <b>· {{ pendingAnalyses() }}</b> }
+          </a>
+        </div>
+      }
+
+      <a routerLink="/trainer/messages" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="closeMenu()">
         <mat-icon>chat_bubble</mat-icon> <span>Mensajes</span>
-        @if (unreadMessages() > 0) { <span class="nav-badge">{{ unreadMessages() }}</span> }
+        @if (unreadMessages() > 0) { <span class="nav-badge" [attr.aria-label]="unreadMessages() + ' sin leer'">{{ unreadMessages() }}</span> }
       </a>
 
-      <span class="nav-divider"></span>
-      <span class="nav-label">Seguimiento</span>
-
-      <a routerLink="/trainer/tasks" routerLinkActive="active" (click)="closeMenu()">
-        <mat-icon>event_available</mat-icon> <span>Revisiones y tareas</span>
-        @if (tasksDue() > 0) { <span class="nav-badge">{{ tasksDue() }}</span> }
-      </a>
-      <a routerLink="/trainer/reports" routerLinkActive="active" (click)="closeMenu()">
-        <mat-icon>monitoring</mat-icon> <span>Seguimientos</span>
-      </a>
-      <a routerLink="/trainer/biblioteca/videos" routerLinkActive="active" (click)="closeMenu()">
-        <mat-icon>videocam</mat-icon> <span>Vídeos de técnica</span>
-        @if (pendingVideos() > 0) { <span class="nav-badge">{{ pendingVideos() }}</span> }
-      </a>
-      <a routerLink="/trainer/analyses" routerLinkActive="active" (click)="closeMenu()">
-        <mat-icon>biotech</mat-icon> <span>Analíticas</span>
-        @if (pendingAnalyses() > 0) { <span class="nav-badge">{{ pendingAnalyses() }}</span> }
-      </a>
-
-      <span class="nav-divider"></span>
-      <span class="nav-label">Programación</span>
-
+      <span class="nav-label">Biblioteca</span>
       <a routerLink="/trainer/biblioteca/rutinas" [class.active]="inWorkouts()" [attr.aria-current]="inWorkouts() ? 'page' : null" (click)="closeMenu()">
         <mat-icon>fitness_center</mat-icon> <span>Rutinas</span>
       </a>
       <a routerLink="/trainer/biblioteca/dietas" [class.active]="inDiets()" [attr.aria-current]="inDiets() ? 'page' : null" (click)="closeMenu()">
         <mat-icon>restaurant</mat-icon> <span>Dietas</span>
       </a>
-      <a routerLink="/trainer/plans" routerLinkActive="active" (click)="closeMenu()">
-        <mat-icon>workspace_premium</mat-icon> <span>Planes</span>
+      <a routerLink="/trainer/biblioteca/videos" [class.active]="inVideos()" [attr.aria-current]="inVideos() ? 'page' : null" (click)="closeMenu()">
+        <mat-icon>videocam</mat-icon> <span>Vídeos y cuestionarios</span>
+        @if (pendingVideos() > 0) { <span class="nav-badge" [attr.aria-label]="pendingVideos() + ' vídeos por corregir'">{{ pendingVideos() }}</span> }
       </a>
 
-      <span class="nav-divider"></span>
       <span class="nav-label">Negocio</span>
-
-      <a routerLink="/trainer/business" routerLinkActive="active" (click)="closeMenu()">
-        <mat-icon>insights</mat-icon> <span>Negocio</span>
+      <a routerLink="/trainer/payments" [class.active]="inPayments()" [attr.aria-current]="inPayments() ? 'page' : null" (click)="closeMenu()">
+        <mat-icon>payments</mat-icon> <span>Cobros y planes</span>
+        @if (overduePayments() > 0) { <span class="nav-badge" [attr.aria-label]="overduePayments() + ' cobros vencidos'">{{ overduePayments() }}</span> }
       </a>
-      <a routerLink="/trainer/payments" routerLinkActive="active" (click)="closeMenu()">
-        <mat-icon>payments</mat-icon> <span>Cobros</span>
-        @if (overduePayments() > 0) { <span class="nav-badge red">{{ overduePayments() }}</span> }
+      <a routerLink="/trainer/leads" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="closeMenu()">
+        <mat-icon>person_add</mat-icon> <span>Solicitudes</span>
+        @if (pendingLeads() > 0) { <span class="nav-badge" [attr.aria-label]="pendingLeads() + ' por revisar'">{{ pendingLeads() }}</span> }
       </a>
-      <a routerLink="/trainer/emails" routerLinkActive="active" (click)="closeMenu()">
-        <mat-icon>mail</mat-icon> <span>Emails</span>
+      <a routerLink="/trainer/business" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="closeMenu()">
+        <mat-icon>insights</mat-icon> <span>Resumen del negocio</span>
       </a>
-      <a routerLink="/trainer/testimonials" routerLinkActive="active" (click)="closeMenu()">
-        <mat-icon>reviews</mat-icon> <span>Reseñas</span>
-        @if (pendingTestimonials() > 0) { <span class="nav-badge">{{ pendingTestimonials() }}</span> }
-      </a>
-      <a routerLink="/trainer/settings" routerLinkActive="active" (click)="closeMenu()">
-        <mat-icon>settings</mat-icon> <span>Ajustes</span>
-      </a>
+      <button type="button" class="nav-more" [class.active]="inMore()" [attr.aria-expanded]="moreOpen()" aria-controls="nav-more-list"
+              (click)="toggleMore()">
+        <mat-icon>more_horiz</mat-icon> <span>Emails, testimonios…</span>
+        @if (pendingTestimonials() > 0 && !moreOpen()) { <span class="nav-badge" [attr.aria-label]="pendingTestimonials() + ' reseñas por aprobar'">{{ pendingTestimonials() }}</span> }
+        <mat-icon class="chev" aria-hidden="true">{{ moreOpen() ? 'expand_less' : 'expand_more' }}</mat-icon>
+      </button>
+      @if (moreOpen()) {
+        <div class="subnav" id="nav-more-list">
+          <a routerLink="/trainer/emails" routerLinkActive="on" ariaCurrentWhenActive="page" (click)="closeMenu()">Emails</a>
+          <a routerLink="/trainer/testimonials" routerLinkActive="on" ariaCurrentWhenActive="page" (click)="closeMenu()">
+            Testimonios @if (pendingTestimonials() > 0) { <b>· {{ pendingTestimonials() }}</b> }
+          </a>
+          <a routerLink="/trainer/settings" routerLinkActive="on" ariaCurrentWhenActive="page" (click)="closeMenu()">Ajustes</a>
+        </div>
+      }
       @if (install.available()) {
         <a class="install-link" role="button" tabindex="0" (click)="closeMenu(); installer.start()" (keydown.enter)="installer.start()">
           <mat-icon>install_mobile</mat-icon> <span>Instalar la app</span>
@@ -109,17 +121,19 @@
     </nav>
 
     <div class="sidebar-footer">
+      <app-theme-toggle variant="sidebar" />
       <div class="user-chip">
         <div class="avatar">{{ initials() }}</div>
         <div class="user-meta">
           <span class="name">{{ username() }}</span>
           <span class="role">{{ isTest() ? 'Cuenta de pruebas' : 'Entrenador' }}</span>
         </div>
+        <a class="foot-btn" routerLink="/trainer/settings" routerLinkActive="on" ariaCurrentWhenActive="page" (click)="closeMenu()"
+           aria-label="Ajustes" title="Ajustes"><mat-icon>settings</mat-icon></a>
+        <button type="button" class="foot-btn danger" (click)="logout()" aria-label="Cerrar sesión" title="Cerrar sesión">
+          <mat-icon>logout</mat-icon>
+        </button>
       </div>
-      <app-theme-toggle variant="sidebar" />
-      <button class="logout" (click)="logout()">
-        <mat-icon>logout</mat-icon> Cerrar sesión
-      </button>
     </div>
   </aside>
 
@@ -127,6 +141,7 @@
     <router-outlet />
   </section>
 
+  <app-quick-search #search />
   <app-device-setup-prompt />
   <app-install-button #installer variant="none" />
 </div>

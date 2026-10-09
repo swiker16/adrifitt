@@ -82,6 +82,7 @@ public class DashboardService {
     private final TestimonialRepository testimonialRepository;
     private final TechniqueVideoService videoService;
     private final LeadService leadService;
+    private final TodayPanel todayPanel;
     private final Clock clock;
 
     public DashboardService(ClientRepository clientRepository,
@@ -103,8 +104,10 @@ public class DashboardService {
                             TestimonialRepository testimonialRepository,
                             TechniqueVideoService videoService,
                             LeadService leadService,
+                            TodayPanel todayPanel,
                             Clock clock) {
         this.clock = clock;
+        this.todayPanel = todayPanel;
         this.clientRepository = clientRepository;
         this.clientService = clientService;
         this.clientMapper = clientMapper;
@@ -160,18 +163,24 @@ public class DashboardService {
                     return new TrainerDashboardResponse.PendingReview(r.clientId(),
                             c != null ? c.getFirstName() : "—", c != null ? c.getLastName() : "",
                             r.planName(), s != null ? s.getRenewalDate() : null, r.nextReviewDate(),
-                            Math.max(0, ChronoUnit.DAYS.between(reference, today)));
+                            Math.max(0, ChronoUnit.DAYS.between(reference, today)),
+                            s != null && s.getPlan().isMessagingEnabled());
                 })
                 .toList();
 
         // ── Reportes sin feedback ──
         List<WeeklyReport> noFeedbackReports = weeklyReportRepository.findByCoachFeedbackIsNullOrderByCreatedAtDesc();
-        List<TrainerDashboardResponse.ReportWithoutFeedback> reportsWithoutFeedback = noFeedbackReports.stream()
-                .limit(10)
-                .map(r -> new TrainerDashboardResponse.ReportWithoutFeedback(
-                        r.getId(), r.getClient().getId(),
-                        r.getClient().getFirstName(), r.getClient().getLastName(),
-                        r.getCreatedAt(), r.getWeight()))
+        List<WeeklyReport> shownReports = noFeedbackReports.stream().limit(TodayPanel.LIST_LIMIT).toList();
+        Map<Long, TodayPanel.ReportExtras> reportExtras = todayPanel.reportExtras(shownReports);
+        List<TrainerDashboardResponse.ReportWithoutFeedback> reportsWithoutFeedback = shownReports.stream()
+                .map(r -> {
+                    TodayPanel.ReportExtras x = reportExtras.getOrDefault(r.getId(), new TodayPanel.ReportExtras(0, null, 1));
+                    return new TrainerDashboardResponse.ReportWithoutFeedback(
+                            r.getId(), r.getClient().getId(),
+                            r.getClient().getFirstName(), r.getClient().getLastName(),
+                            r.getCreatedAt(), r.getWeight(),
+                            x.photoCount(), x.weightChange(), r.getComments(), x.checkInNumber());
+                })
                 .toList();
 
         // ── Clientes activos sin rutina ──
@@ -261,6 +270,9 @@ public class DashboardService {
         recentActivity.removeIf(a -> a.occurredAt() == null);
         recentActivity.sort((a, b) -> b.occurredAt().compareTo(a.occurredAt()));
 
+        // ── Panel "Hoy" ──
+        TodayPanel.Parts hoy = todayPanel.build(today, clients, activeSubs, schedule, pending);
+
         return new TrainerDashboardResponse(
                 totalClients, activeClients, totalReports,
                 reviewsPending, reviewsThisWeek, reportsThisWeek,
@@ -276,7 +288,11 @@ public class DashboardService {
                 revenueThisMonth, mrr,
                 clientsPerPlan,
                 pendingReviews, reportsWithoutFeedback, clientsWithoutWorkouts, upcomingRenewals,
-                recentActivity.stream().limit(15).toList()
+                recentActivity.stream().limit(15).toList(),
+                hoy.pendingThisMonthAmount(), hoy.checkInsDueThisWeek(), hoy.checkInsSentThisWeek(),
+                hoy.endingWorkoutsCount(), hoy.overduePayments(), hoy.unreadConversations(),
+                hoy.videosToReview(), hoy.endingWorkouts(), hoy.leadsToReview(),
+                hoy.atRiskClients(), hoy.weekAgenda()
         );
     }
 

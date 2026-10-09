@@ -58,12 +58,14 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./layouts/trainer-layout/trainer-layout').then((m) => m.TrainerLayout),
     children: [
-      { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
+      { path: '', pathMatch: 'full', redirectTo: 'hoy' },
+      // "Hoy" (mockup 05) is the trainer's home; the old address (links, notifications) goes there.
       {
-        path: 'dashboard',
+        path: 'hoy',
         loadComponent: () =>
           import('./features/trainer/dashboard/trainer-dashboard').then((m) => m.TrainerDashboard),
       },
+      { path: 'dashboard', pathMatch: 'full', redirectTo: 'hoy' },
       {
         path: 'business',
         loadComponent: () =>
