@@ -263,7 +263,7 @@
               </a>
             }
             @if (d.totalReports > 0) {
-              <a routerLink="/client/report" class="stat-card">
+              <a routerLink="/client/report" [queryParams]="{ ver: 'anteriores' }" class="stat-card">
                 <div class="stat-top"><span class="stat-icon green"><mat-icon>assignment_turned_in</mat-icon></span></div>
                 <div class="stat-value">{{ d.totalReports }}</div>
                 <div class="stat-label">Seguimientos enviados</div>
@@ -278,7 +278,7 @@
         <div class="panel report">
           <div class="panel-head">
             <h2>Último seguimiento</h2>
-            <a routerLink="/client/report" class="link">Ver todos</a>
+            <a routerLink="/client/report" [queryParams]="{ ver: 'anteriores' }" class="link">Ver todos</a>
           </div>
           <div class="last-report">
             <div class="lr-date">

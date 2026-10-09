@@ -178,7 +178,7 @@
         <section class="card more photos-card" aria-labelledby="phTitle">
           <div class="c-head">
             <h2 id="phTitle">Fotos de mis seguimientos</h2>
-            <a routerLink="/client/report" class="c-link">Ver seguimientos</a>
+            <a routerLink="/client/report" [queryParams]="{ ver: 'anteriores' }" class="c-link">Ver seguimientos</a>
           </div>
           <div class="strip">
             @for (r of reportsWithPhotos(); track r.id) {

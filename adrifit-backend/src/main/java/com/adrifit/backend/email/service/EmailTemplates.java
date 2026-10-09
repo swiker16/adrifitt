@@ -73,7 +73,7 @@ public class EmailTemplates {
                 p("Hola " + esc(firstName) + ",")
                         + p("Ya tienes el feedback de tu último seguimiento:")
                         + box(esc(feedback).replace("\n", "<br>"))
-                        + button("Ver mi seguimiento", publicUrl + "/client/report"));
+                        + button("Ver mi seguimiento", publicUrl + "/client/report?ver=anteriores"));
     }
 
     public String reviewReminder(String firstName, LocalDate reviewDate) {

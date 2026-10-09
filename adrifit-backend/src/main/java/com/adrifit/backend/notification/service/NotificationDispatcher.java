@@ -98,7 +98,7 @@ public class NotificationDispatcher {
     @TransactionalEventListener(fallbackExecution = true)
     public void onReportReviewed(ReportReviewedEvent e) {
         safely(() -> push.sendToClient(e.clientId(), new PushMessage("📝 Tu entrenador ha revisado tu seguimiento",
-                "Ya tienes su feedback. ¡Échale un vistazo!", "/client/report", "feedback")));
+                "Ya tienes su feedback. ¡Échale un vistazo!", "/client/report?ver=anteriores", "feedback")));
     }
 
     @Async
