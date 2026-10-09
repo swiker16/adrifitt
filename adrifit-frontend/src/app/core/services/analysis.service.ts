@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpEvent } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { ClientAnalysis, ReviewAnalysisRequest } from '../../shared/models/analysis.model';
@@ -18,6 +18,16 @@ export class AnalysisService {
     if (clientComment) fd.append('clientComment', clientComment);
     fd.append('file', file);
     return this.http.post<ClientAnalysis>(`${this.base}/client/analyses`, fd);
+  }
+
+  /** Photos of the paper sheets, in this order: the server joins them into one PDF. */
+  uploadPhotos(title: string, analysisDate: string, clientComment: string | null, photos: File[]): Observable<HttpEvent<ClientAnalysis>> {
+    const fd = new FormData();
+    fd.append('title', title);
+    fd.append('analysisDate', analysisDate);
+    if (clientComment) fd.append('clientComment', clientComment);
+    photos.forEach((p, i) => fd.append('photos', p, `hoja-${i + 1}.${p.type === 'image/png' ? 'png' : 'jpg'}`));
+    return this.http.post<ClientAnalysis>(`${this.base}/client/analyses`, fd, { reportProgress: true, observe: 'events' });
   }
 
   getMyAnalyses(): Observable<ClientAnalysis[]> {

@@ -240,6 +240,8 @@ export const routes: Routes = [
         path: 'videos',
         loadComponent: () =>
           import('./features/client/videos/client-videos').then((m) => m.ClientVideos),
+        // Leaving cancels the uploads still running: the page asks first.
+        canDeactivate: [(page: { canLeave?: () => boolean }) => page.canLeave?.() ?? true],
       },
       {
         path: 'analyses',

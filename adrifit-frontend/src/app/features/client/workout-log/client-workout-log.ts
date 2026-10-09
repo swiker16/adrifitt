@@ -1,13 +1,27 @@
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  NgZone,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MatIconModule } from '@angular/material/icon';
 import { AuthService } from '../../../core/auth/auth.service';
 import { WorkoutLogService } from '../../../core/services/workout-log.service';
 import { NotifyService } from '../../../core/services/notify.service';
+import { WorkoutCelebration } from '../../../core/services/workout-celebration.service';
 import { apiErrorMessage, isoDate } from '../../../shared/utils/download';
 import {
+  ExerciseProgress,
   LogSetRequest,
   LogTemplate,
   SaveWorkoutLogRequest,
@@ -16,9 +30,16 @@ import {
   WorkoutDay,
   WorkoutLog,
 } from '../../../shared/models/workout-log.model';
-import { ExerciseBlock } from '../../../shared/models/workout.model';
-import { ExerciseBlocks } from '../../../shared/components/exercise-blocks';
-import { blockMeta, blockSummary, isWorkBlock, setSlots } from '../../../shared/utils/blocks';
+import {
+  blockChip,
+  blockDetails,
+  blockLabel,
+  blockMeta,
+  durationText,
+  isWorkBlock,
+  setSlots,
+} from '../../../shared/utils/blocks';
+import { REST_RING, clockText, exerciseIcon, fmtKg, restSecondsOf } from './workout-log.utils';
 
 /** Editable state of one set row. Inputs are kept as raw strings and parsed on validation. */
 interface RowForm {
@@ -38,8 +59,23 @@ interface RowSlot {
   name: string;
   /** Colour classes of its block ('' without block). */
   cls: string;
-  /** Target reps of the row (input placeholder). */
+  /** Target reps of the row ("15" for a rest-pause 5+5+5, "8-10"…). */
   reps: string | null;
+  /** Target RIR of its block (RIR, or the final RIR of a rest-pause). */
+  rir: number | null;
+  /** Rest after the row, in seconds: its block's, else the exercise's, else 90 s. */
+  rest: number;
+}
+
+/** One line of the blocks summary above the sets ("RP Rest-pause 2 series · 5+5+5 reps…"). */
+interface BlockLine {
+  cls: string;
+  code: string;
+  label: string;
+  details: string;
+  note: string | null;
+  /** Warm-ups are a reminder: they are not logged. */
+  warmUp: boolean;
 }
 
 interface ExerciseForm {
@@ -47,10 +83,10 @@ interface ExerciseForm {
   rows: RowForm[];
   /** One per row (same length as rows). */
   slots: RowSlot[];
-  /** Blocks that are logged (all but the warm-ups). */
-  workBlocks: ExerciseBlock[];
-  /** "Calentamiento: 1 × 12 · RIR 1 · no se registra". */
-  warmUps: string[];
+  /** Blocks summary (warm-ups included, marked as not logged). */
+  lines: BlockLine[];
+  /** Blocks in short chips for the "Siguiente" card ("C 1 × 12", "S 2 × 10-12"). */
+  chips: { cls: string; text: string }[];
 }
 
 interface RowErrors {
@@ -60,6 +96,18 @@ interface RowErrors {
 }
 
 type Tab = 'log' | 'history';
+
+/** Rest between series, shown in the dark card after ticking a set. Timed by its end, not by ticks. */
+interface RestState {
+  endsAt: number;
+  /** Seconds the rest lasts (+15 s adds to it): the ring is the part left of it. */
+  total: number;
+  /** "2 min", "1 min 30 s". */
+  label: string;
+  /** Row that comes next ("S 1"), with its exercise (named in the card when another one is on screen). */
+  next: { code: string; index: number; cls: string; name: string; ei: number; exercise: string } | null;
+  finished: boolean;
+}
 
 /**
  * Unsaved workout kept on the phone (localStorage) while the client fills it in, so leaving or
@@ -73,14 +121,17 @@ interface WorkoutDraft {
   editingId: number | null;
   rows: Record<string, { weight: string; reps: string; rir: string; done: boolean }>;
   savedAt: number;
+  /** When the session started (session clock). Missing in drafts saved before it existed. */
+  startedAt?: number;
 }
 
 /** Drafts older than this are ignored (a forgotten half-filled form shouldn't come back weeks later). */
 const DRAFT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
-
+/** The finished rest card stays this long ("¡Descanso terminado!") before it goes away. */
+const REST_DONE_MS = 6000;
 @Component({
   selector: 'app-client-workout-log',
-  imports: [MatIconModule, DatePipe, DecimalPipe, RouterLink, ExerciseBlocks],
+  imports: [MatIconModule, DatePipe, DecimalPipe, RouterLink],
   templateUrl: './client-workout-log.html',
   styleUrl: './client-workout-log.scss',
 })
@@ -88,11 +139,20 @@ export class ClientWorkoutLog {
   private readonly logService = inject(WorkoutLogService);
   private readonly notify = inject(NotifyService);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly celebration = inject(WorkoutCelebration);
   private readonly auth = inject(AuthService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+  private readonly zone = inject(NgZone);
   private readonly draftKey = `adrifit_workout_draft_${this.auth.user()?.userId ?? 'anon'}`;
 
   readonly today = isoDate();
   readonly rirOptions = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+  readonly ring = REST_RING;
+  readonly canVibrate = typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
+
+  private readonly dateProxy = viewChild<ElementRef<HTMLInputElement>>('dateProxy');
 
   // ── Page state ──────────────────────────────────────────────────────────
   readonly tab = signal<Tab>('log');
@@ -121,15 +181,42 @@ export class ClientWorkoutLog {
   /** Draft waiting to be applied once the day's template has loaded. */
   private pendingDraft: WorkoutDraft | null = null;
 
-  // ── History ─────────────────────────────────────────────────────────────
+  // ── One exercise at a time, session clock and rest ─────────────────────
+  /** Index of the exercise on screen. */
+  readonly current = signal(0);
+  /** Start of the session (clock in the header); null when editing a log or before the day loads. */
+  readonly startedAt = signal<number | null>(null);
+  /** Ticks every second while a session or a rest is on screen. */
+  readonly now = signal(Date.now());
+  readonly rest = signal<RestState | null>(null);
+  /** Text for screen readers when a rest starts or ends. */
+  readonly announce = signal('');
+  /** Date field shown under the header (browsers without a date picker to open, or a wrong date). */
+  readonly dateOpen = signal(false);
+  /** A field of the form has the focus (phones: the rest card steps aside for the keyboard). */
+  readonly typing = signal(false);
+  private restTimeout: ReturnType<typeof setTimeout> | null = null;
+  private touch: { x: number; y: number } | null = null;
+
+  // ── History and records ─────────────────────────────────────────────────
   readonly history = signal<WorkoutLog[]>([]);
   readonly loadingHistory = signal(true);
   readonly historyError = signal<string | null>(null);
   readonly expandedId = signal<number | null>(null);
   readonly deletingId = signal<number | null>(null);
+  /** Heaviest set per exercise and session (GET /me/progress): the "Récord" of a row. */
+  readonly progress = signal<ExerciseProgress[]>([]);
+
+  /** Logging the sets of a day (step 2): its own header instead of the page title and tabs. */
+  readonly inSession = computed(() => this.tab() === 'log' && this.selectedDay() !== null);
 
   readonly totalRows = computed(() => this.exercises().reduce((n, e) => n + e.rows.length, 0));
   readonly doneRows = computed(() => this.exercises().reduce((n, e) => n + e.rows.filter((r) => r.done).length, 0));
+
+  readonly currentExercise = computed(() => this.exercises()[this.current()] ?? null);
+  readonly nextExercise = computed(() => this.exercises()[this.current() + 1] ?? null);
+  readonly prevExercise = computed(() => (this.current() > 0 ? this.exercises()[this.current() - 1] ?? null : null));
+  readonly isLast = computed(() => this.current() >= this.exercises().length - 1);
 
   /** Errors per [exerciseIndex][rowIndex]. */
   readonly errors = computed<RowErrors[][]>(() =>
@@ -157,6 +244,56 @@ export class ClientWorkoutLog {
     return v;
   });
 
+  /** "Hoy", "Ayer" or "lun 6 oct": the date part of the header. */
+  readonly dateLabel = computed(() => {
+    const d = this.performedOn();
+    if (!d) return 'Sin fecha';
+    if (d === this.today) return 'Hoy';
+    const [y, m, day] = d.split('-').map(Number);
+    const date = new Date(y, m - 1, day);
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    if (isoDate(yesterday) === d) return 'Ayer';
+    const opts: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', month: 'short' };
+    if (y !== new Date().getFullYear()) opts.year = 'numeric';
+    return new Intl.DateTimeFormat('es-ES', opts).format(date).replace(',', '');
+  });
+
+  /** Session clock: only for a workout of today that is being logged now (not when editing one). */
+  readonly showClock = computed(
+    () => this.startedAt() !== null && this.editingId() === null && this.performedOn() === this.today,
+  );
+  readonly elapsed = computed(() => clockText(this.now() - (this.startedAt() ?? this.now())));
+
+  readonly restLeftMs = computed(() => {
+    const r = this.rest();
+    return r ? Math.max(0, r.endsAt - this.now()) : 0;
+  });
+  readonly restClock = computed(() => clockText(Math.ceil(this.restLeftMs() / 1000) * 1000));
+  readonly restOffset = computed(() => {
+    const r = this.rest();
+    if (!r || r.total <= 0) return this.ring;
+    return this.ring * (1 - Math.min(1, this.restLeftMs() / (r.total * 1000)));
+  });
+
+  /** Date of the log being edited: its own sets don't count for the previous best. */
+  private readonly editingDate = computed(() => {
+    const id = this.editingId();
+    return id === null ? null : this.history().find((l) => l.id === id)?.performedOn ?? null;
+  });
+
+  /** Previous best weight per exercise name (lower case), from the logged sessions. */
+  readonly bestKg = computed(() => {
+    const skip = this.editingDate();
+    const best = new Map<string, number>();
+    for (const p of this.progress()) {
+      let max = 0;
+      for (const pt of p.points) if (pt.date !== skip && pt.maxWeightKg > max) max = pt.maxWeightKg;
+      if (max > 0) best.set(p.exerciseName.trim().toLowerCase(), Math.max(max, best.get(p.exerciseName.trim().toLowerCase()) ?? 0));
+    }
+    return best;
+  });
+
   private readonly requestedDay: number | null;
 
   constructor() {
@@ -164,6 +301,7 @@ export class ClientWorkoutLog {
     this.requestedDay = Number.isInteger(q) && q > 0 ? q : null;
     this.loadDays();
     this.loadHistory();
+    this.loadProgress();
     // Keep the draft up to date on every change (sets, notes, date).
     effect(() => {
       const day = this.selectedDay();
@@ -171,6 +309,7 @@ export class ClientWorkoutLog {
       const notes = this.notes();
       const performedOn = this.performedOn();
       const editingId = this.editingId();
+      const startedAt = this.startedAt() ?? undefined;
       if (day === null || !this.template() || this.pendingDraft) return;
       const rows: WorkoutDraft['rows'] = {};
       let hasInput = notes.trim() !== '';
@@ -183,7 +322,26 @@ export class ClientWorkoutLog {
         }
       }
       if (!hasInput) return;
-      this.writeDraft({ v: 1, dayNumber: day, performedOn, notes, editingId, rows, savedAt: Date.now() });
+      this.writeDraft({ v: 1, dayNumber: day, performedOn, notes, editingId, rows, savedAt: Date.now(), startedAt });
+    });
+
+    // One tick a second, outside Angular's zone (a running interval would keep the app "unstable"); the
+    // signals still refresh the view. Back from the lock screen the clocks catch up at once.
+    const destroyRef = inject(DestroyRef);
+    const tick = () => {
+      if (!this.inSession() && !this.rest()) return;
+      this.now.set(Date.now());
+      this.checkRestEnd();
+    };
+    this.zone.runOutsideAngular(() => {
+      const id = setInterval(tick, 1000);
+      const onVisible = () => document.visibilityState === 'visible' && tick();
+      document.addEventListener('visibilitychange', onVisible);
+      destroyRef.onDestroy(() => {
+        clearInterval(id);
+        document.removeEventListener('visibilitychange', onVisible);
+        if (this.restTimeout) clearTimeout(this.restTimeout);
+      });
     });
   }
 
@@ -226,6 +384,14 @@ export class ClientWorkoutLog {
     });
   }
 
+  /** Records are a bonus: if they can't be loaded the form works the same, without the trophy. */
+  private loadProgress(): void {
+    this.logService.myProgress().subscribe({
+      next: (p) => this.progress.set(p),
+      error: () => this.progress.set([]),
+    });
+  }
+
   private sortLogs(logs: WorkoutLog[]): WorkoutLog[] {
     return [...logs].sort((a, b) =>
       a.performedOn === b.performedOn ? b.id - a.id : b.performedOn.localeCompare(a.performedOn),
@@ -242,13 +408,21 @@ export class ClientWorkoutLog {
     this.saveError.set(null);
     this.conflictLog.set(null);
     this.attempted.set(false);
+    this.current.set(0);
     this.loadingTemplate.set(true);
     this.logService.myTemplate(dayNumber).subscribe({
       next: (tpl) => {
         this.template.set(tpl);
-        this.exercises.set(tpl.exercises.map((ex) => this.buildExercise(ex)));
+        const draft = this.pendingDraft;
+        if (draft?.editingId != null) this.editingId.set(draft.editingId);
+        this.exercises.set(this.withEditedPrevious(tpl.exercises).map((ex) => this.buildExercise(ex)));
         if (fill) this.fillFromLog(fill);
-        if (this.pendingDraft) this.applyDraft(this.pendingDraft);
+        if (draft) this.applyDraft(draft);
+        if (this.editingId() === null) this.startedAt.set(draft?.startedAt ?? this.startedAt() ?? Date.now());
+        this.now.set(Date.now());
+        // Restored or half-done: back on the first exercise with sets to do.
+        const firstPending = this.exercises().findIndex((e) => e.rows.some((r) => !r.done));
+        this.current.set(fill || firstPending < 0 ? 0 : firstPending);
         this.loadingTemplate.set(false);
         this.scrollTop();
       },
@@ -260,9 +434,34 @@ export class ClientWorkoutLog {
     });
   }
 
+  /**
+   * "Última vez" while editing a log: the server gives the last log of the day, which may be the one being
+   * edited. Use the session of that day before it instead (from the history), matched by exercise.
+   */
+  private withEditedPrevious(exercises: TemplateExercise[]): TemplateExercise[] {
+    const id = this.editingId();
+    if (id === null) return exercises;
+    const logs = this.history();
+    const at = logs.findIndex((l) => l.id === id);
+    if (at < 0) return exercises;
+    const before = logs.slice(at + 1).find((l) => l.dayNumber === logs[at].dayNumber) ?? null;
+    return exercises.map((ex) => {
+      const name = ex.exerciseName.trim().toLowerCase();
+      const logged = before?.exercises.find((le) => le.exerciseId === ex.exerciseId)
+        ?? before?.exercises.find((le) => le.exerciseName.trim().toLowerCase() === name);
+      return { ...ex, previous: logged?.sets ?? [] };
+    });
+  }
+
   backToDays(): void {
     if ((this.doneRows() > 0 || this.restoredAt() !== null) && !confirm('¿Descartar los datos introducidos?')) return;
     this.resetForm();
+  }
+
+  /** Back arrow of the session header: to the days, or out of the edition. */
+  leave(): void {
+    if (this.editingId() !== null) this.cancelEdit();
+    else this.backToDays();
   }
 
   /** "Descartar" on the recovered-draft notice. */
@@ -284,9 +483,67 @@ export class ClientWorkoutLog {
     this.editingId.set(null);
     this.editingDropped.set(0);
     this.performedOn.set(isoDate());
+    this.current.set(0);
+    this.startedAt.set(null);
+    this.dateOpen.set(false);
+    this.skipRest();
   }
 
-  // ── Step 2: set rows ────────────────────────────────────────────────────
+  // ── Step 2: one exercise at a time ──────────────────────────────────────
+
+  goTo(index: number): void {
+    const n = this.exercises().length;
+    if (n === 0) return;
+    const next = Math.max(0, Math.min(n - 1, index));
+    if (next === this.current()) return;
+    this.current.set(next);
+    this.scrollTop();
+    // Screen readers: say which exercise is on screen now.
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('#ex-title')?.focus({ preventScroll: true }), {
+      injector: this.injector,
+    });
+  }
+
+  onTouchStart(event: TouchEvent): void {
+    const target = event.target as HTMLElement;
+    const t = event.touches[0];
+    // Not from a field: dragging inside one moves its caret / selects its text.
+    this.touch = t && event.touches.length === 1 && !target.closest('input, select, textarea') ? { x: t.clientX, y: t.clientY } : null;
+  }
+
+  onTouchEnd(event: TouchEvent): void {
+    const start = this.touch;
+    this.touch = null;
+    const t = event.changedTouches[0];
+    if (!start || !t) return;
+    const dx = t.clientX - start.x;
+    const dy = t.clientY - start.y;
+    if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.6) return;
+    this.goTo(this.current() + (dx < 0 ? 1 : -1));
+  }
+
+  onFocusIn(event: FocusEvent): void {
+    this.typing.set(!!(event.target as HTMLElement | null)?.closest?.('input, select, textarea'));
+  }
+
+  /** Index of the row to do now in an exercise (the first one not done), -1 when all are done. */
+  currentRow(e: ExerciseForm): number {
+    return e.rows.findIndex((r) => !r.done);
+  }
+
+  doneIn(e: ExerciseForm): number {
+    return e.rows.filter((r) => r.done).length;
+  }
+
+  icon(e: ExerciseForm | null): string {
+    return exerciseIcon(e?.ex.muscleGroup);
+  }
+
+  setsText(n: number): string {
+    return n === 1 ? '1 serie efectiva' : `${n} series efectivas`;
+  }
+
+  // ── Rows ────────────────────────────────────────────────────────────────
 
   /**
    * Rows of an exercise: always its `sets` (what the server accepts), labelled with the working blocks
@@ -295,21 +552,38 @@ export class ClientWorkoutLog {
   private buildExercise(ex: TemplateExercise): ExerciseForm {
     const total = Math.max(1, ex.sets);
     const blocks = ex.blocks ?? [];
-    const slots: RowSlot[] = setSlots(blocks, total).map((s, i) =>
-      s.block
-        ? { code: s.code ?? 'Serie', index: s.index, name: `${blockMeta(s.block.type).label} ${s.index}`, cls: blockMeta(s.block.type).cls, reps: s.reps }
-        : { code: 'Serie', index: i + 1, name: `Serie ${i + 1}`, cls: '', reps: null },
-    );
+    const slots: RowSlot[] = setSlots(blocks, total).map((s, i) => {
+      if (!s.block) {
+        return {
+          code: 'Serie', index: i + 1, name: `Serie ${i + 1}`, cls: '',
+          reps: ex.targetReps != null ? String(ex.targetReps) : ex.approxReps || null,
+          rir: ex.targetRir, rest: restSecondsOf(null, ex.restSeconds),
+        };
+      }
+      const meta = blockMeta(s.block.type);
+      return {
+        code: s.code ?? 'Serie', index: s.index, name: `${meta.label} ${s.index}`, cls: meta.cls, reps: s.reps,
+        rir: s.block.rir ?? s.block.rirFinal ?? null, rest: restSecondsOf(s.block, ex.restSeconds),
+      };
+    });
     return {
       ex,
       rows: Array.from({ length: total }, (_, i) => ({ setNumber: i + 1, weight: '', reps: '', rir: '', done: false })),
       slots,
-      workBlocks: blocks.filter(isWorkBlock),
-      warmUps: blocks.filter((b) => !isWorkBlock(b)).map((b) => `${blockSummary(b)}${b.note ? ` (${b.note})` : ''} · no se registra`),
+      lines: blocks.map((b) => {
+        const meta = blockMeta(b.type);
+        return {
+          cls: meta.cls, code: meta.code, label: blockLabel(b), details: blockDetails(b),
+          note: b.note?.trim() || null, warmUp: !isWorkBlock(b),
+        };
+      }),
+      chips: blocks.map((b) => ({ cls: blockMeta(b.type).cls, text: blockChip(b) })),
     };
   }
 
-  patchRow(ei: number, ri: number, patch: Partial<RowForm>): void {
+  /** Updates a row; returns true when typing weight and RIR has just marked it as done. */
+  patchRow(ei: number, ri: number, patch: Partial<RowForm>): boolean {
+    let autoDone = false;
     this.exercises.update((list) =>
       list.map((e, i) =>
         i !== ei
@@ -320,24 +594,90 @@ export class ClientWorkoutLog {
                 if (j !== ri) return r;
                 const next = { ...r, ...patch };
                 // Auto-mark as done once weight and RIR are filled (user can still untick it).
-                if (!('done' in patch) && !r.done && next.weight.trim() !== '' && next.rir !== '') next.done = true;
+                if (!('done' in patch) && !r.done && next.weight.trim() !== '' && next.rir !== '') {
+                  next.done = true;
+                  autoDone = true;
+                }
                 return next;
               }),
             },
       ),
     );
+    return autoDone;
   }
 
   onInput(ei: number, ri: number, field: 'weight' | 'reps', event: Event): void {
-    this.patchRow(ei, ri, { [field]: (event.target as HTMLInputElement).value });
+    if (this.patchRow(ei, ri, { [field]: (event.target as HTMLInputElement).value })) this.startRest(ei, ri);
   }
 
   onRir(ei: number, ri: number, event: Event): void {
-    this.patchRow(ei, ri, { rir: (event.target as HTMLSelectElement).value });
+    if (this.patchRow(ei, ri, { rir: (event.target as HTMLSelectElement).value })) this.startRest(ei, ri);
   }
 
-  toggleDone(ei: number, ri: number, event: Event): void {
-    this.patchRow(ei, ri, { done: (event.target as HTMLInputElement).checked });
+  /**
+   * ✓ of a row. Ticking it takes the grey values for the fields left empty (last time, else the block's
+   * target) and starts the rest; without a weight it stays marked in red and the weight field gets focus.
+   */
+  toggleDone(ei: number, ri: number): void {
+    const e = this.exercises()[ei];
+    const r = e?.rows[ri];
+    if (!r) return;
+    if (r.done) {
+      this.patchRow(ei, ri, { done: false });
+      return;
+    }
+    const fill = this.prefill(e, ri);
+    const weight = r.weight.trim() !== '' ? r.weight : fill.weight;
+    this.patchRow(ei, ri, {
+      done: true,
+      weight,
+      reps: r.reps.trim() !== '' ? r.reps : fill.reps,
+      rir: r.rir !== '' ? r.rir : fill.rir,
+    });
+    const err = this.errors()[ei]?.[ri] ?? {};
+    if (weight.trim() === '' || err.weight) {
+      this.host.nativeElement.querySelector<HTMLInputElement>(`#w-${ei}-${ri}`)?.focus();
+      return;
+    }
+    if (!err.rir && !err.reps) this.startRest(ei, ri);
+  }
+
+  /** Values for the empty fields of a row: those of the last session, else the block's target. */
+  private prefill(e: ExerciseForm, ri: number): { weight: string; reps: string; rir: string } {
+    const prev = this.previousFor(e.ex, e.rows[ri].setNumber);
+    const slot = e.slots[ri];
+    const targetReps = slot.reps && /^\d{1,3}$/.test(slot.reps.trim()) ? slot.reps.trim() : '';
+    return {
+      weight: prev ? fmtKg(prev.weightKg) : '',
+      reps: prev?.reps != null ? String(prev.reps) : targetReps,
+      rir: prev ? String(prev.rir) : slot.rir != null ? String(slot.rir) : '',
+    };
+  }
+
+  /** Grey hint of the weight field ("62,5"): last time's weight. */
+  weightHint(e: ExerciseForm, ri: number): string {
+    if (e.rows[ri].done) return '';
+    const prev = this.previousFor(e.ex, e.rows[ri].setNumber);
+    return prev ? fmtKg(prev.weightKg) : '–';
+  }
+
+  repsHint(e: ExerciseForm, ri: number): string {
+    if (e.rows[ri].done) return '';
+    const prev = this.previousFor(e.ex, e.rows[ri].setNumber);
+    return prev?.reps != null ? String(prev.reps) : e.slots[ri].reps ?? '–';
+  }
+
+  rirHint(e: ExerciseForm, ri: number): string {
+    if (e.rows[ri].done) return '–';
+    const prev = this.previousFor(e.ex, e.rows[ri].setNumber);
+    return prev ? String(prev.rir) : e.slots[ri].rir != null ? String(e.slots[ri].rir) : '–';
+  }
+
+  /** The row's weight beats the heaviest set logged before for this exercise. */
+  isRecord(e: ExerciseForm, r: RowForm): boolean {
+    const w = this.num(r.weight);
+    const best = this.bestKg().get(e.ex.exerciseName.trim().toLowerCase());
+    return w !== null && best !== undefined && w > best;
   }
 
   onNotes(event: Event): void {
@@ -348,13 +688,33 @@ export class ClientWorkoutLog {
     this.performedOn.set((event.target as HTMLInputElement).value);
   }
 
+  /**
+   * The date in the header opens the browser's date picker. On touch screens the (invisible) date field
+   * itself is under the finger; elsewhere showPicker(), or the date field under the header if the
+   * browser can't open it.
+   */
+  openDatePicker(): void {
+    const input = this.dateProxy()?.nativeElement;
+    try {
+      if (input && typeof input.showPicker === 'function') {
+        input.showPicker();
+        return;
+      }
+    } catch {
+      // Not allowed here: the field below does the same.
+    }
+    this.dateOpen.set(true);
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLInputElement>('#performedOn2')?.focus(), {
+      injector: this.injector,
+    });
+  }
+
   previousFor(ex: TemplateExercise, setNumber: number): SetValue | undefined {
     return ex.previous?.find((p) => p.setNumber === setNumber);
   }
 
-  previousText(p: SetValue | undefined): string {
-    if (!p) return '';
-    return `${this.fmt(p.weightKg)} kg${p.reps != null ? ' × ' + p.reps : ''} @RIR${p.rir}`;
+  fmt(n: number): string {
+    return fmtKg(n);
   }
 
   copyPrevious(ei: number): void {
@@ -368,7 +728,7 @@ export class ClientWorkoutLog {
             if (!p) return r;
             return {
               ...r,
-              weight: String(p.weightKg),
+              weight: fmtKg(p.weightKg),
               reps: p.reps != null ? String(p.reps) : '',
               rir: String(p.rir),
               done: true,
@@ -385,11 +745,7 @@ export class ClientWorkoutLog {
   }
 
   restText(seconds: number | null): string {
-    if (seconds == null) return '';
-    if (seconds < 60) return `${seconds}"`;
-    const m = Math.floor(seconds / 60);
-    const s = seconds % 60;
-    return s ? `${m}'${String(s).padStart(2, '0')}"` : `${m}'`;
+    return seconds == null ? '' : durationText(seconds);
   }
 
   private validateRow(r: RowForm): RowErrors {
@@ -404,7 +760,7 @@ export class ClientWorkoutLog {
       if (!Number.isInteger(rir) || rir < 0 || rir > 10) e.rir = 'RIR entre 0 y 10';
     }
     if (r.done) {
-      if (r.weight.trim() === '') e.weight = 'Indica el peso';
+      if (r.weight.trim() === '') e.weight = 'Indica el peso (0 si es sin carga)';
       if (r.rir === '') e.rir = 'Indica el RIR';
     }
     return e;
@@ -414,6 +770,89 @@ export class ClientWorkoutLog {
     if (v == null || String(v).trim() === '') return null;
     const n = Number(String(v).replace(',', '.'));
     return Number.isFinite(n) ? n : null;
+  }
+
+  // ── Rest timer ──────────────────────────────────────────────────────────
+
+  /** Starts the rest of the row just done (its block's time) and points at the next row to do. */
+  private startRest(ei: number, ri: number): void {
+    const list = this.exercises();
+    const slot = list[ei]?.slots[ri];
+    if (!slot) return;
+    const next = this.nextPending(ei, ri);
+    if (!next || slot.rest <= 0) {
+      // Last set of the day (or a block without rest): nothing to wait for.
+      this.skipRest();
+      if (!next) this.announce.set('Todas las series hechas. Guarda el entreno.');
+      return;
+    }
+    const ns = list[next.ei].slots[next.ri];
+    this.clearRestTimeout();
+    this.now.set(Date.now());
+    this.rest.set({
+      endsAt: Date.now() + slot.rest * 1000,
+      total: slot.rest,
+      label: durationText(slot.rest),
+      next: { code: ns.code, index: ns.index, cls: ns.cls, name: ns.name, ei: next.ei, exercise: list[next.ei].ex.exerciseName },
+      finished: false,
+    });
+    this.announce.set(`Descanso de ${durationText(slot.rest)}. Después: ${ns.name}${next.ei !== ei ? ' de ' + list[next.ei].ex.exerciseName : ''}.`);
+  }
+
+  /** Next row not done: later in the same exercise, then in the next exercises, then from the start. */
+  private nextPending(ei: number, ri: number): { ei: number; ri: number } | null {
+    const list = this.exercises();
+    const order: { ei: number; ri: number }[] = [];
+    for (let i = 0; i < list.length; i++) {
+      const e = (ei + i) % list.length;
+      list[e].rows.forEach((_, r) => {
+        if (i === 0 && r <= ri) return;
+        order.push({ ei: e, ri: r });
+      });
+    }
+    list[ei].rows.forEach((_, r) => {
+      if (r < ri) order.push({ ei, ri: r });
+    });
+    return order.find((p) => !list[p.ei].rows[p.ri].done) ?? null;
+  }
+
+  addRest(seconds: number): void {
+    const r = this.rest();
+    if (!r) return;
+    this.clearRestTimeout();
+    const now = Date.now();
+    this.now.set(now);
+    this.rest.set(
+      r.finished
+        ? { ...r, endsAt: now + seconds * 1000, total: seconds, finished: false }
+        : { ...r, endsAt: r.endsAt + seconds * 1000, total: r.total + seconds },
+    );
+  }
+
+  skipRest(): void {
+    this.clearRestTimeout();
+    this.rest.set(null);
+  }
+
+  private checkRestEnd(): void {
+    const r = this.rest();
+    if (!r || r.finished || Date.now() < r.endsAt) return;
+    this.rest.set({ ...r, finished: true });
+    this.announce.set('Descanso terminado.');
+    try {
+      if (this.canVibrate && document.visibilityState === 'visible') navigator.vibrate([250, 120, 250]);
+    } catch {
+      // Vibration blocked: the card still says the rest is over.
+    }
+    this.clearRestTimeout();
+    this.restTimeout = setTimeout(() => {
+      if (this.rest()?.finished) this.rest.set(null);
+    }, REST_DONE_MS);
+  }
+
+  private clearRestTimeout(): void {
+    if (this.restTimeout) clearTimeout(this.restTimeout);
+    this.restTimeout = null;
   }
 
   // ── Save ────────────────────────────────────────────────────────────────
@@ -427,10 +866,15 @@ export class ClientWorkoutLog {
     if (day === null) return;
     if (this.dateError()) {
       this.saveError.set(this.dateError());
+      this.dateOpen.set(true);
+      this.scrollTop();
       return;
     }
     if (this.hasErrors()) {
       this.saveError.set('Revisa las series marcadas en rojo.');
+      const first = this.errors().findIndex((rows) => rows.some((e) => Object.keys(e).length > 0));
+      if (first >= 0 && first !== this.current()) this.goTo(first);
+      else this.scrollTop();
       return;
     }
     const sets: LogSetRequest[] = [];
@@ -448,6 +892,7 @@ export class ClientWorkoutLog {
     }
     if (sets.length === 0) {
       this.saveError.set('Marca como hecha al menos una serie (con peso y RIR).');
+      this.scrollTop();
       return;
     }
     const request: SaveWorkoutLogRequest = {
@@ -462,9 +907,17 @@ export class ClientWorkoutLog {
     call.subscribe({
       next: (log) => {
         this.saving.set(false);
+        // A new session of this week: back to the panel, which celebrates it with the week's count.
+        if (!editing && log.performedOn >= this.weekStart()) {
+          this.resetForm();
+          this.celebration.mark();
+          void this.router.navigate(['/client/dashboard']);
+          return;
+        }
         this.notify.success(editing ? 'Entreno actualizado' : '¡Entreno registrado!');
         this.history.update((h) => this.sortLogs([log, ...h.filter((x) => x.id !== log.id)]));
         this.resetForm();
+        this.loadProgress();
         this.expandedId.set(log.id);
         this.tab.set('history');
         this.scrollTop();
@@ -480,14 +933,29 @@ export class ClientWorkoutLog {
           this.conflictLog.set(existing ?? null);
         }
         this.notify.error(msg);
+        this.scrollTop();
       },
     });
+  }
+
+  /** Monday of the current week (local time), as yyyy-mm-dd. */
+  private weekStart(): string {
+    const d = new Date();
+    d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+    return isoDate(d);
   }
 
   // ── History actions ─────────────────────────────────────────────────────
 
   toggleExpand(id: number): void {
     this.expandedId.update((cur) => (cur === id ? null : id));
+  }
+
+  /** "RP 1" of a logged set, with the colour of its block (sets logged before blocks were stored: none). */
+  setTag(s: SetValue): { cls: string; text: string } | null {
+    if (!s.blockType || s.blockIndex == null) return null;
+    const meta = blockMeta(s.blockType);
+    return { cls: meta.cls, text: `${meta.code} ${s.blockIndex}` };
   }
 
   edit(log: WorkoutLog): void {
@@ -526,7 +994,7 @@ export class ClientWorkoutLog {
             used.add(`${e.ex.exerciseId}-${s.setNumber}`);
             return {
               ...r,
-              weight: String(s.weightKg),
+              weight: fmtKg(s.weightKg),
               reps: s.reps != null ? String(s.reps) : '',
               rir: String(s.rir),
               done: true,
@@ -559,6 +1027,7 @@ export class ClientWorkoutLog {
         this.deletingId.set(null);
         this.history.update((h) => h.filter((x) => x.id !== log.id));
         if (this.editingId() === log.id) this.resetForm();
+        this.loadProgress();
         this.notify.success('Entreno eliminado');
       },
       error: (err) => {
@@ -614,6 +1083,7 @@ export class ClientWorkoutLog {
         localStorage.removeItem(this.draftKey);
         return null;
       }
+      if (typeof d.startedAt !== 'number' || d.startedAt > Date.now()) delete d.startedAt;
       return d;
     } catch {
       return null;
@@ -638,16 +1108,15 @@ export class ClientWorkoutLog {
 
   // ── Helpers ─────────────────────────────────────────────────────────────
 
-  private fmt(n: number): string {
-    return Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/\.?0+$/, '').replace('.', ',');
-  }
-
   private fmtDate(iso: string): string {
     const [y, m, d] = iso.split('-');
     return `${d}/${m}/${y}`;
   }
 
+  /** The private area scrolls inside the layout's .main, not the window. */
   private scrollTop(): void {
-    if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
+    const main = this.host.nativeElement.closest('.main');
+    if (main) main.scrollTo({ top: 0, behavior: 'smooth' });
+    else if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 }

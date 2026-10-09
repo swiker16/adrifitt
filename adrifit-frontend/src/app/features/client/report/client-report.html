@@ -1,331 +1,476 @@
-<div class="topbar">
-  <div>
-    <div class="page-title">Enviar seguimiento</div>
-    <div class="subtitle">Tus fotos, tu peso y un comentario. Menos de 2 minutos.</div>
+<header class="topbar rp-top">
+  <button type="button" class="hd-btn rp-back" (click)="back()"
+    [attr.aria-label]="view() === 'new' && !submitted() && stepIndex() > 0 ? 'Volver al paso anterior' : 'Volver'">
+    <mat-icon aria-hidden="true">arrow_back_ios_new</mat-icon>
+  </button>
+  <div class="rp-head">
+    <div class="eyebrow">@if (view() === 'new' && weekNo(); as n) { Seguimiento · semana {{ n }} } @else { Seguimiento semanal }</div>
+    <h1 #titleRef class="page-title" tabindex="-1">{{ pageTitle() }}</h1>
   </div>
-</div>
 
-<div class="content">
-  @if (submitted(); as s) {
-    <!-- ── Success ── -->
-    <section class="card success" aria-live="polite">
-      <span class="tile green lg"><mat-icon>check_circle</mat-icon></span>
-      <h2>¡Seguimiento enviado!</h2>
-      <p>Tu entrenador ya tiene tus {{ s.photos.length }} fotos y tu peso de <strong>{{ s.weight | number: '1.0-1' }} kg</strong>. Recibirás su feedback aquí mismo.</p>
-      @if (s.photos.length) {
-        <div class="success-thumbs">
-          @for (p of s.photos; track p.id; let i = $index) {
-            <button type="button" class="mini-thumb" (click)="openPhotos(s, i)" [attr.aria-label]="'Ver foto ' + (i + 1)">
-              <app-secure-img [src]="p.contentUrl" alt="" imgClass="cover-img" />
-            </button>
-          }
+  <div class="rp-tabs" role="tablist" aria-label="Seguimiento">
+    <button type="button" role="tab" id="rp-tab-new" aria-controls="rp-panel" [attr.aria-selected]="view() === 'new'"
+      [class.on]="view() === 'new'" [tabIndex]="view() === 'new' ? 0 : -1" (click)="setView('new')" (keydown)="tabKey($event)">Nuevo</button>
+    <button type="button" role="tab" id="rp-tab-history" aria-controls="rp-panel" [attr.aria-selected]="view() === 'history'"
+      [class.on]="view() === 'history'" [tabIndex]="view() === 'history' ? 0 : -1" (click)="setView('history')" (keydown)="tabKey($event)">
+      Anteriores @if (history().length) { <span class="tab-n">{{ history().length }}</span> }
+    </button>
+  </div>
+
+  @if (draftAt() && view() === 'new' && !submitted()) {
+    <div class="draft" #draftBox>
+      <button type="button" class="draft-pill" (click)="draftMenu.set(!draftMenu())" aria-haspopup="dialog"
+        [attr.aria-expanded]="draftMenu()" aria-controls="rp-draft-pop" aria-label="Borrador guardado: opciones">
+        <mat-icon aria-hidden="true">cloud_done</mat-icon>Borrador
+      </button>
+      @if (draftMenu()) {
+        <div class="draft-pop" id="rp-draft-pop" role="dialog" aria-label="Borrador">
+          <p><strong>Guardado en este dispositivo</strong> {{ draftSaved() }}. Si sales o cierras la app, sigues aquí donde lo dejaste.</p>
+          <div class="dp-actions">
+            <button type="button" class="btn btn-light btn-sm" (click)="draftMenu.set(false)">Seguir</button>
+            <button type="button" class="btn btn-danger btn-sm" (click)="discardDraft()"><mat-icon>delete_outline</mat-icon> Descartar</button>
+          </div>
         </div>
       }
-      <div class="success-actions">
-        <a routerLink="/client/dashboard" class="btn btn-primary"><mat-icon>home</mat-icon> Volver al inicio</a>
-        <button type="button" class="btn btn-light" (click)="newCheckIn()">Nuevo seguimiento</button>
-      </div>
-    </section>
-  } @else {
-    <!-- ── Form ── -->
-    <app-draft-notice [savedAt]="draftAt()" (discard)="discardDraft()" hint="Sigue donde lo dejaste y pulsa «Enviar seguimiento» cuando esté listo." />
-    <form class="card checkin" (submit)="$event.preventDefault(); submit()" novalidate>
-      <!-- Step 1: photos -->
-      <section class="step">
-        <div class="step-head">
-          <span class="step-num" [class.done]="photosOk()">@if (photosOk()) { <mat-icon>check</mat-icon> } @else { 1 }</span>
-          <div class="grow">
-            <h2>Fotos</h2>
-            <p class="step-sub">Frontal, perfil y espalda con la misma luz que la última vez.</p>
+    </div>
+  }
+</header>
+
+<p class="sr-only" aria-live="polite">{{ announce() }}</p>
+
+<div class="rp" id="rp-panel" role="tabpanel" [attr.aria-labelledby]="view() === 'new' ? 'rp-tab-new' : 'rp-tab-history'">
+  @if (view() === 'new') {
+    @if (submitted(); as s) {
+      <!-- ── Sent ── -->
+      <section class="card success" aria-live="polite">
+        <span class="tile green lg"><mat-icon>check_circle</mat-icon></span>
+        <h2>¡Seguimiento enviado!</h2>
+        <p>Tu entrenador ya tiene tus {{ s.photos.length }} fotos y tu peso de <strong>{{ s.weight | number: '1.0-1' }} kg</strong>. Recibirás su feedback en «Anteriores».</p>
+        @if (s.photos.length) {
+          <div class="success-thumbs">
+            @for (p of s.photos; track p.id; let i = $index) {
+              <button type="button" class="mini-thumb" (click)="openPhotos(s, i)" [attr.aria-label]="'Ver foto ' + (i + 1)">
+                <app-secure-img [src]="p.contentUrl" alt="" imgClass="cover-img" />
+              </button>
+            }
           </div>
-          <span class="counter" [class.ok]="photosOk()" [class.over]="picked().length > maxPhotos">
-            {{ minPhotos }}–{{ maxPhotos }} fotos ({{ picked().length }} {{ picked().length === 1 ? 'seleccionada' : 'seleccionadas' }})
-          </span>
+        }
+        <div class="success-actions">
+          <a routerLink="/client/dashboard" class="btn btn-primary"><mat-icon>home</mat-icon> Volver al inicio</a>
+          <button type="button" class="btn btn-light" (click)="setView('history')">Ver mis seguimientos</button>
         </div>
-
-        <input
-          id="rp-files"
-          class="sr-only"
-          type="file"
-          accept="image/*"
-          multiple
-          (change)="onFiles($event)"
-          [disabled]="saving() || preparing()"
-        />
-
-        @if (preparing()) {
-          <div class="preparing" role="status"><span class="spinner" aria-hidden="true"></span> Preparando fotos…</div>
-        }
-        @if (picked().length === 0) {
-          <label for="rp-files" class="drop">
-            <span class="tile orange lg"><mat-icon>add_a_photo</mat-icon></span>
-            <strong>Añadir fotos</strong>
-            <span class="drop-hint">Hazlas ahora o elígelas de la galería · se optimizan solas para enviarlas rápido</span>
-          </label>
-        } @else {
-          <div class="thumbs">
-            @for (p of picked(); track p.key; let i = $index) {
-              <div class="thumb">
-                <img [src]="p.url" [alt]="'Foto ' + (i + 1)" />
-                <span class="thumb-num">{{ i + 1 }}</span>
-                <button type="button" class="thumb-del" [attr.aria-label]="'Quitar foto ' + (i + 1)" (click)="removePhoto(p.key)" [disabled]="saving()">
-                  <mat-icon>close</mat-icon>
-                </button>
-              </div>
-            }
-            @if (picked().length < maxPhotos) {
-              <label for="rp-files" class="thumb add-tile">
-                <mat-icon>add_photo_alternate</mat-icon>
-                <span>Añadir más</span>
-              </label>
-            }
-          </div>
-        }
-        @if (fileError()) { <div class="err step-err"><mat-icon>error_outline</mat-icon>{{ fileError() }}</div> }
-        @if (photoCountError()) { <div class="err step-err"><mat-icon>error_outline</mat-icon>{{ photoCountError() }}</div> }
+        <button type="button" class="again" (click)="newCheckIn()">Empezar otro seguimiento</button>
       </section>
-
-      <!-- Step 2: weight -->
-      <section class="step">
-        <div class="step-head">
-          <span class="step-num" [class.done]="weight() !== null && !weightError()">@if (weight() !== null && !weightError()) { <mat-icon>check</mat-icon> } @else { 2 }</span>
-          <div class="grow">
-            <h2><label for="rp-weight">Peso de hoy</label></h2>
-            <p class="step-sub">En ayunas, después de ir al baño.</p>
-          </div>
-        </div>
-        <div class="weight-box" [class.invalid]="!!weightError()">
-          <input
-            id="rp-weight"
-            type="text"
-            inputmode="decimal"
-            autocomplete="off"
-            enterkeyhint="next"
-            placeholder="79,5"
-            [value]="weightText()"
-            (input)="onWeight($event)"
-            (blur)="weightTouched.set(true)"
-            [disabled]="saving()"
-            [attr.aria-invalid]="!!weightError()"
-            aria-describedby="rp-weight-hint"
-          />
-          <span class="unit">kg</span>
-        </div>
-        <div id="rp-weight-hint">
-          @if (weightError()) {
-            <div class="err step-err"><mat-icon>error_outline</mat-icon>{{ weightError() }}</div>
-          } @else if (lastWeight() !== null) {
-            <div class="hint">
-              Último seguimiento: {{ lastWeight() | number: '1.0-1' }} kg
-              @if (weight() !== null && weight()! >= 20 && weight()! <= 400) {
-                <span class="delta" [class.down]="weight()! - lastWeight()! < 0" [class.up]="weight()! - lastWeight()! > 0">
-                  {{ weight()! - lastWeight()! > 0 ? '+' : '' }}{{ weight()! - lastWeight()! | number: '1.0-1' }} kg
-                </span>
-              }
-            </div>
+    } @else {
+      <!-- ── Steps ── -->
+      <nav class="steps" aria-label="Pasos del seguimiento">
+        <ol [style.grid-template-columns]="'repeat(' + steps().length + ', minmax(0, 1fr))'">
+          @for (id of steps(); track id; let i = $index) {
+            <li>
+              <button type="button" class="st" [class.on]="i <= stepIndex()" [class.cur]="i === stepIndex()"
+                [attr.aria-current]="i === stepIndex() ? 'step' : null" [disabled]="busy() || (i !== stepIndex() && !reachable(i))"
+                (click)="goTo(id)" [attr.aria-label]="'Paso ' + (i + 1) + ' de ' + steps().length + ': ' + stepLabel[id]">
+                <i aria-hidden="true"></i><span>{{ stepLabel[id] }}</span>
+              </button>
+            </li>
           }
-        </div>
-      </section>
+        </ol>
+      </nav>
 
-      @if (measures().length) {
-        <!-- Step 3: body measurements (plans that include them) -->
-        <section class="step">
-          <div class="step-head">
-            <span class="step-num" [class.done]="measuresOk()">@if (measuresOk()) { <mat-icon>check</mat-icon> } @else { 3 }</span>
-            <div class="grow">
-              <h2>Medidas (cm)</h2>
-              <p class="step-sub">{{ form()?.instructions }}</p>
-            </div>
-          </div>
-          <div class="measure-list">
-            @for (m of measures(); track m.key) {
-              <div class="measure-row">
-                <label [for]="'rm-' + m.key">
-                  <strong>{{ m.label }}</strong>
-                  @if (m.howTo) { <small>{{ m.howTo }}</small> }
-                  @if (lastMeasures().get(m.key); as before) {
-                    <small class="before">Último: {{ before | number: '1.0-1' }} cm
-                      @if (measureDelta(m.key); as d) { <span class="delta" [class.down]="d < 0" [class.up]="d > 0">{{ d > 0 ? '+' : '' }}{{ d | number: '1.0-1' }}</span> }
-                    </small>
+      <form id="rp-form" class="wizard" (submit)="$event.preventDefault(); next()" novalidate>
+        @switch (stepId()) {
+          <!-- ── 1 · Photos ── -->
+          @case ('photos') {
+            <div class="stp">
+              <section class="card shots" aria-labelledby="rp-shots-t">
+                <h2 class="card-t" id="rp-shots-t">Colócate dentro de la silueta</h2>
+                <p class="card-s">{{ requiredSlots.length }} fotos obligatorias · hasta {{ maxExtras }} extra</p>
+
+                <div class="poses" role="group" aria-label="Fotos obligatorias">
+                  @for (s of requiredSlots; track s) {
+                    @let p = bySlot().get(s);
+                    <div class="pose" [class.taken]="!!p" [class.cur]="!p && currentSlot() === s" [class.todo]="!p && currentSlot() !== s">
+                      @if (p) {
+                        <img class="pose-img" [src]="p.url" alt="" />
+                        <span class="okdot" aria-hidden="true"><mat-icon>check</mat-icon></span>
+                      } @else {
+                        @if (slotGhost(s); as g) {
+                          <div class="pose-ghost" aria-hidden="true"><app-secure-img [src]="g" alt="" imgClass="cover-img" /></div>
+                        }
+                        <app-pose-figure class="pose-fig" [slot]="s" />
+                        @if (currentSlot() === s) {
+                          <span class="shut" aria-hidden="true"><mat-icon>photo_camera</mat-icon></span>
+                        }
+                      }
+                      <span class="plabel" aria-hidden="true">{{ slotLabel[s] }}</span>
+                      <button type="button" class="pose-btn" [attr.aria-label]="slotAria(s)" [disabled]="busy()" (click)="onSlot(s, $event)"></button>
+                    </div>
                   }
-                </label>
-                <div class="m-input">
-                  <input [id]="'rm-' + m.key" type="text" inputmode="decimal" autocomplete="off" placeholder="0"
-                    [value]="measureText()[m.key] || ''" (input)="onMeasure(m.key, $event)" [disabled]="saving()" />
-                  <span>cm</span>
                 </div>
-              </div>
-            }
-          </div>
-          @if (measuresError()) { <div class="err step-err"><mat-icon>error_outline</mat-icon>{{ measuresError() }}</div> }
-        </section>
-      }
 
-      <!-- Step: comment -->
-      <section class="step">
-        <div class="step-head">
-          <span class="step-num" [class.done]="!!comments().trim()">@if (comments().trim()) { <mat-icon>check</mat-icon> } @else { {{ stepCount() }} }</span>
-          <div class="grow">
-            <h2><label for="rp-comments">Comentario</label></h2>
-            <p class="step-sub">Lo que tu entrenador debería saber.</p>
-          </div>
-        </div>
-        <div class="field">
-          <textarea
-            id="rp-comments"
-            rows="4"
-            [attr.maxlength]="maxComment"
-            placeholder="¿Qué tal la semana? Hambre, descanso, entrenos, dudas... cuéntaselo a tu coach."
-            [value]="comments()"
-            (input)="onComments($event)"
-            [disabled]="saving()"
-          ></textarea>
-          <span class="hint count">{{ comments().length }}/{{ maxComment }}</span>
-        </div>
-      </section>
+                @if (extras().length) {
+                  <div class="xthumbs" role="group" aria-label="Fotos extra">
+                    @for (p of extras(); track p.key; let i = $index) {
+                      <button type="button" class="xthumb" [disabled]="busy()" (click)="openSheet(p.key, $event)" [attr.aria-label]="'Foto extra ' + (i + 1) + ': ver opciones'">
+                        <img [src]="p.url" alt="" />
+                        <span>Extra {{ i + 1 }}</span>
+                      </button>
+                    }
+                  </div>
+                }
 
-      @if (submitError()) {
-        <div class="alert error" role="alert"><mat-icon>error</mat-icon><span>{{ submitError() }}</span></div>
-      }
+                <div class="extras">
+                  <button type="button" class="extra" (click)="openCapture({ slot: 'EXTRA' }, $event)"
+                    [disabled]="busy() || extras().length >= maxExtras || picked().length >= maxPhotos">
+                    <mat-icon aria-hidden="true">add_photo_alternate</mat-icon>Foto extra
+                  </button>
+                  <button type="button" class="extra" (click)="gallery.click()" [disabled]="busy() || picked().length >= maxPhotos">
+                    <mat-icon aria-hidden="true">photo_library</mat-icon>De la galería
+                  </button>
+                </div>
+                <input #gallery class="file-in" type="file" accept="image/*" multiple tabindex="-1" aria-hidden="true" (change)="onGallery($event)" />
 
-      <!-- Sticky submit bar -->
-      <div class="submit-bar">
-        <div class="sb-info">
-          <div class="sb-steps" aria-hidden="true">
-            @for (i of (stepCount() === 4 ? [1, 2, 3, 4] : [1, 2, 3]); track i) { <span [class.on]="i <= stepsDone()"></span> }
-          </div>
-          <span class="sb-text">
-            {{ picked().length }}/{{ maxPhotos }} fotos · {{ weight() !== null ? (weight() | number: '1.0-1') + ' kg' : 'sin peso' }}
-          </span>
+                @if (preparing()) {
+                  <div class="preparing" role="status"><span class="spinner" aria-hidden="true"></span> Preparando fotos…</div>
+                }
+              </section>
+
+              @if (fileError()) { <div class="err step-err" role="alert"><mat-icon>error_outline</mat-icon>{{ fileError() }}</div> }
+              @if (photoStepError()) { <div class="err step-err" role="alert"><mat-icon>error_outline</mat-icon>{{ photoStepError() }}</div> }
+
+              <section class="card ghost-card">
+                <button type="button" class="ghost-thumb" (click)="openPrevious()" [disabled]="!currentGhost()"
+                  [attr.aria-label]="currentGhost() ? 'Ver grande la foto anterior de ' + slotLabel[currentSlot()] : null"
+                  [attr.aria-hidden]="currentGhost() ? null : 'true'">
+                  @if (currentGhost(); as g) {
+                    <app-secure-img [src]="g.photo.contentUrl" alt="" imgClass="cover-img" />
+                  } @else {
+                    <app-pose-figure class="ghost-fig" [slot]="currentSlot()" />
+                  }
+                </button>
+                <div class="grow">
+                  <b id="rp-ghost-t">Ver la foto anterior de guía</b>
+                  <div class="ghost-d" id="rp-ghost-d">{{ ghostText() }}</div>
+                </div>
+                <button type="button" class="sw" role="switch" [class.on]="ghost()" [attr.aria-checked]="ghost()"
+                  aria-labelledby="rp-ghost-t" aria-describedby="rp-ghost-d" (click)="ghost.set(!ghost())"></button>
+              </section>
+
+              <ul class="tips" aria-label="Consejos para las fotos">
+                <li><span class="ti"><mat-icon aria-hidden="true">wb_sunny</mat-icon></span>Misma luz</li>
+                <li><span class="ti"><mat-icon aria-hidden="true">schedule</mat-icon></span>En ayunas</li>
+                <li><span class="ti"><mat-icon aria-hidden="true">straighten</mat-icon></span>Cámara a la cintura</li>
+              </ul>
+            </div>
+          }
+
+          <!-- ── 2 · Weight ── -->
+          @case ('weight') {
+            <div class="stp">
+              <section class="card weight-card">
+                <label class="card-t" for="rp-weight">Tu peso de hoy</label>
+                <p class="card-s">En ayunas, después de ir al baño y con la misma báscula.</p>
+                <div class="weight-box" [class.invalid]="!!weightError()">
+                  <input #weightInput id="rp-weight" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="next"
+                    placeholder="79,5" [value]="weightText()" (input)="onWeight($event)" (blur)="weightTouched.set(true)"
+                    [disabled]="saving()" [attr.aria-invalid]="!!weightError()" aria-describedby="rp-weight-hint" />
+                  <span class="unit">kg</span>
+                </div>
+                <div id="rp-weight-hint" class="weight-hint">
+                  @if (weightError()) {
+                    <div class="err step-err"><mat-icon>error_outline</mat-icon>{{ weightError() }}</div>
+                  } @else if (lastWeight() !== null) {
+                    <span>Último seguimiento: <strong>{{ lastWeight() | number: '1.0-1' }} kg</strong>
+                      @if (lastReportAt(); as at) { <span class="subtle">&nbsp;· {{ at | date: 'd MMM' }}</span> }</span>
+                    @if (weightDelta() !== null) {
+                      <span class="delta" [class.down]="weightDelta()! < 0" [class.up]="weightDelta()! > 0">
+                        {{ weightDelta()! > 0 ? '+' : weightDelta()! < 0 ? '−' : '=' }} {{ (weightDelta()! < 0 ? -weightDelta()! : weightDelta()!) | number: '1.0-1' }} kg
+                      </span>
+                    }
+                  } @else {
+                    <span>Es tu primer seguimiento: este peso será tu punto de partida.</span>
+                  }
+                </div>
+              </section>
+            </div>
+          }
+
+          <!-- ── 3 · Measurements (plans that include them) ── -->
+          @case ('measures') {
+            <div class="stp">
+              <section class="card measures-card" aria-labelledby="rp-m-t">
+                <h2 class="card-t" id="rp-m-t">Medidas en cm</h2>
+                @if (form()?.instructions) { <p class="card-s">{{ form()?.instructions }}</p> }
+                @if (!formReady()) {
+                  @for (i of [1, 2, 3]; track i) { <div class="skeleton sk-row"></div> }
+                }
+                <div class="measure-list">
+                  @for (m of measures(); track m.key) {
+                    <div class="measure-row" [class.ok]="measureOk(measureValues()[m.key])">
+                      <label [for]="'rm-' + m.key">
+                        <strong>{{ m.label }}</strong>
+                        @if (m.howTo) { <small>{{ m.howTo }}</small> }
+                        @if (lastMeasures().get(m.key); as before) {
+                          <small class="before">Último: {{ before | number: '1.0-1' }} cm
+                            @if (measureDelta(m.key); as d) {
+                              <span class="delta" [class.down]="d < 0" [class.up]="d > 0">{{ d > 0 ? '+' : '−' }}{{ (d < 0 ? -d : d) | number: '1.0-1' }}</span>
+                            }
+                          </small>
+                        }
+                      </label>
+                      <div class="m-input">
+                        <input [id]="'rm-' + m.key" type="text" inputmode="decimal" autocomplete="off" placeholder="0" enterkeyhint="next"
+                          [value]="measureText()[m.key] || ''" (input)="onMeasure(m.key, $event)" [disabled]="saving()"
+                          [attr.aria-invalid]="measureInvalid(m.key)" />
+                        <span>cm</span>
+                      </div>
+                    </div>
+                  }
+                </div>
+              </section>
+              @if (measuresError()) { <div class="err step-err" role="alert"><mat-icon>error_outline</mat-icon>{{ measuresError() }}</div> }
+            </div>
+          }
+
+          <!-- ── 4 · How the week went ── -->
+          @case ('feelings') {
+            <div class="stp">
+              <section class="card feel-card" aria-labelledby="rp-f-t">
+                <h2 class="card-t" id="rp-f-t">Cómo te has sentido</h2>
+                <p class="card-s">Opcional: mueve cada barra. Ayuda a tu entrenador a ajustar el plan.</p>
+
+                <div class="fl">
+                  <div class="fl-top">
+                    <label for="rp-energy">Energía</label>
+                    @if (energy(); as e) {
+                      <span class="fl-v"><b>{{ e }}</b>/10 · {{ energyWord(e) }}</span>
+                      <button type="button" class="fl-clear" (click)="clearFeeling('energy')" aria-label="Quitar la energía">Quitar</button>
+                    } @else { <span class="fl-v unset">Sin indicar</span> }
+                  </div>
+                  <input id="rp-energy" class="rng" type="range" min="1" max="10" step="1" [class.unset]="energy() === null"
+                    [value]="energy() ?? 5" [style]="'--p:' + feelingPct('energy') + '%'" [disabled]="saving()"
+                    [attr.aria-valuetext]="energy() === null ? 'Sin indicar' : energy() + ' de 10, ' + energyWord(energy()!)"
+                    (input)="onFeeling('energy', $event)" (click)="onFeeling('energy', $event)" />
+                  <div class="fl-scale" aria-hidden="true"><span>1 · Agotado</span><span>10 · A tope</span></div>
+                </div>
+
+                <div class="fl">
+                  <div class="fl-top">
+                    <label for="rp-diet">Cumplimiento de la dieta</label>
+                    @if (dietAdherence() !== null) {
+                      <span class="fl-v"><b>{{ dietAdherence() }}</b> %</span>
+                      <button type="button" class="fl-clear" (click)="clearFeeling('diet')" aria-label="Quitar el cumplimiento de la dieta">Quitar</button>
+                    } @else { <span class="fl-v unset">Sin indicar</span> }
+                  </div>
+                  <input id="rp-diet" class="rng" type="range" min="0" max="100" step="5" [class.unset]="dietAdherence() === null"
+                    [value]="dietAdherence() ?? 50" [style]="'--p:' + feelingPct('diet') + '%'" [disabled]="saving()"
+                    [attr.aria-valuetext]="dietAdherence() === null ? 'Sin indicar' : dietAdherence() + ' %'"
+                    (input)="onFeeling('diet', $event)" (click)="onFeeling('diet', $event)" />
+                  <div class="fl-scale" aria-hidden="true"><span>0 %</span><span>100 %</span></div>
+                </div>
+
+                <div class="fl">
+                  <div class="fl-top">
+                    <label for="rp-training">Cumplimiento del entreno</label>
+                    @if (trainingAdherence() !== null) {
+                      <span class="fl-v"><b>{{ trainingAdherence() }}</b> %</span>
+                      <button type="button" class="fl-clear" (click)="clearFeeling('training')" aria-label="Quitar el cumplimiento del entreno">Quitar</button>
+                    } @else { <span class="fl-v unset">Sin indicar</span> }
+                  </div>
+                  <input id="rp-training" class="rng" type="range" min="0" max="100" step="5" [class.unset]="trainingAdherence() === null"
+                    [value]="trainingAdherence() ?? 50" [style]="'--p:' + feelingPct('training') + '%'" [disabled]="saving()"
+                    [attr.aria-valuetext]="trainingAdherence() === null ? 'Sin indicar' : trainingAdherence() + ' %'"
+                    (input)="onFeeling('training', $event)" (click)="onFeeling('training', $event)" />
+                  <div class="fl-scale" aria-hidden="true"><span>0 %</span><span>100 %</span></div>
+                </div>
+              </section>
+
+              <section class="card comment-card">
+                <label class="card-t" for="rp-comments">Comentario de hoy</label>
+                <p class="card-s">Lo que tu entrenador debería saber.</p>
+                <div class="field">
+                  <textarea id="rp-comments" rows="4" [attr.maxlength]="maxComment" [disabled]="saving()"
+                    placeholder="¿Qué tal la semana? Hambre, descanso, entrenos, dudas… cuéntaselo a tu entrenador."
+                    [value]="comments()" (input)="onComments($event)" aria-describedby="rp-comments-n"></textarea>
+                  <span class="hint count" id="rp-comments-n">{{ comments().length }}/{{ maxComment }}</span>
+                </div>
+              </section>
+            </div>
+          }
+        }
+
+        @if (submitError()) {
+          <div class="alert error submit-err" role="alert"><mat-icon>error</mat-icon><span>{{ submitError() }}</span></div>
+        }
+      </form>
+
+      <!-- ── Fixed footer: counter + next / send ── -->
+      <div class="foot">
+        <div class="cnt" aria-live="polite">
+          <span>{{ counter().label }}</span>
+          <b>{{ counter().value }}@if (counter().extra) { <small>{{ counter().extra }}</small> }</b>
         </div>
-        <button type="submit" class="btn btn-primary btn-lg" [disabled]="saving() || preparing()">
+        <button type="submit" form="rp-form" class="go" [disabled]="busy()">
           @if (saving()) {
             <span class="spinner" aria-hidden="true"></span> Subiendo {{ picked().length }} fotos…
+          } @else if (preparing()) {
+            <span class="spinner" aria-hidden="true"></span> Preparando fotos…
           } @else {
-            <mat-icon>send</mat-icon> Enviar seguimiento
+            {{ nextLabel() }}<mat-icon aria-hidden="true">{{ isLastStep() ? 'send' : 'arrow_forward' }}</mat-icon>
           }
         </button>
       </div>
-    </form>
-  }
-
-  <!-- ── History ── -->
-  <section class="card history">
-    <div class="history-head">
-      <h2>Mis seguimientos</h2>
-      @if (history().length) { <span class="muted">{{ history().length }}</span> }
-    </div>
-
-    @if (historyLoading()) {
-      @for (i of [1, 2]; track i) {
-        <div class="h-item">
-          <div class="skeleton sk-line w40"></div>
-          <div class="sk-thumbs">@for (j of [1, 2, 3, 4]; track j) { <div class="skeleton"></div> }</div>
-        </div>
-      }
-    } @else if (historyError()) {
-      <div class="pad">
-        <div class="alert error"><mat-icon>error</mat-icon><span class="grow">{{ historyError() }}</span>
-          <button type="button" class="btn btn-sm btn-outline" (click)="loadHistory()">Reintentar</button>
-        </div>
-      </div>
-    } @else if (history().length === 0) {
-      <div class="empty">
-        <mat-icon>inbox</mat-icon>
-        <p>Aún no has enviado ningún seguimiento. El primero es el de arriba.</p>
-      </div>
-    } @else {
-      @for (r of history(); track r.id) {
-        <article class="h-item">
-          <div class="h-top">
-            <div class="h-date">
-              <strong>{{ r.createdAt | date: "d 'de' MMMM yyyy" }}</strong>
-              <span>{{ r.createdAt | date: 'HH:mm' }}</span>
-            </div>
-            <span class="badge" [class.orange]="r.status === 'PENDING'" [class.green]="r.status === 'REVIEWED'">
-              {{ r.status === 'PENDING' ? 'Pendiente' : 'Revisado' }}
-            </span>
-          </div>
-
-          @if (editId() === r.id) {
-            <div class="edit-box">
-              <div class="edit-grid">
-                <div class="field">
-                  <label [for]="'ew-' + r.id">Peso (kg)</label>
-                  <input [id]="'ew-' + r.id" type="text" inputmode="decimal" autocomplete="off" [value]="editWeight()" (input)="onEditWeight($event)" />
-                </div>
-                <div class="field">
-                  <label [for]="'ec-' + r.id">Comentario</label>
-                  <textarea [id]="'ec-' + r.id" rows="3" [attr.maxlength]="maxComment" [value]="editComments()" (input)="onEditComments($event)"></textarea>
-                </div>
-              </div>
-              @if (editError()) { <div class="err step-err"><mat-icon>error_outline</mat-icon>{{ editError() }}</div> }
-              <div class="edit-actions">
-                <button type="button" class="btn btn-light btn-sm" (click)="cancelEdit()" [disabled]="savingEdit()">Cancelar</button>
-                <button type="button" class="btn btn-primary btn-sm" (click)="saveEdit(r)" [disabled]="savingEdit()">
-                  @if (savingEdit()) { <span class="spinner" aria-hidden="true"></span> Guardando… } @else { <mat-icon>check</mat-icon> Guardar }
-                </button>
-              </div>
-            </div>
-          } @else {
-            <div class="h-weight">
-              <span class="kg">{{ r.weight | number: '1.0-1' }}<small> kg</small></span>
-              @if (deltas().get(r.id); as d) {
-                <span class="delta" [class.down]="d < 0" [class.up]="d > 0">{{ d > 0 ? '+' : '' }}{{ d | number: '1.0-1' }} kg</span>
-              } @else if (deltas().has(r.id)) {
-                <span class="delta">= 0 kg</span>
-              }
-              @if (r.status === 'PENDING') {
-                <button type="button" class="btn btn-light btn-sm edit-btn" (click)="startEdit(r)"><mat-icon>edit</mat-icon> Editar</button>
-              }
-            </div>
-            @if (r.comments) { <p class="h-comment">{{ r.comments }}</p> }
-          }
-
-          @if (r.measurements?.length) {
-            <div class="h-measures">
-              @for (m of r.measurements!; track m.key) {
-                <span>{{ m.label }} <strong>{{ m.value | number: '1.0-1' }}</strong> cm
-                  @if (mDeltas().get(r.id)?.[m.key]; as d) { <em [class.down]="d < 0" [class.up]="d > 0">{{ d > 0 ? '+' : '' }}{{ d | number: '1.0-1' }}</em> }
-                </span>
-              }
-            </div>
-          }
-
-          @if (hasLegacy(r)) {
-            <div class="legacy">
-              @if (r.waist != null) { <span>Cintura <strong>{{ r.waist }}</strong> cm</span> }
-              @if (r.bodyFat != null) { <span>Grasa <strong>{{ r.bodyFat }}</strong>%</span> }
-              @if (r.energyLevel != null) { <span>Energía <strong>{{ r.energyLevel }}</strong>/10</span> }
-              @if (r.dietAdherence != null) { <span>Dieta <strong>{{ r.dietAdherence }}</strong>%</span> }
-              @if (r.trainingAdherence != null) { <span>Entreno <strong>{{ r.trainingAdherence }}</strong>%</span> }
-            </div>
-          }
-
-          @if (r.photos.length) {
-            <div class="h-thumbs">
-              @for (p of r.photos; track p.id; let i = $index) {
-                <button type="button" class="mini-thumb" (click)="openPhotos(r, i)" [attr.aria-label]="'Ver foto ' + (i + 1)">
-                  <app-secure-img [src]="p.contentUrl" alt="" imgClass="cover-img" />
-                </button>
-              }
-            </div>
-          }
-
-          @if (r.coachFeedback) {
-            <div class="feedback-box">
-              <span class="tile orange sm"><mat-icon>sports</mat-icon></span>
-              <div class="grow">
-                <span class="fb-title">Feedback de tu entrenador</span>
-                <p>{{ r.coachFeedback }}</p>
-                @if (r.reviewedAt) { <span class="feedback-date">Revisado el {{ r.reviewedAt | date: 'dd/MM/yyyy' }}</span> }
-              </div>
-            </div>
-          }
-        </article>
-      }
     }
-  </section>
+  } @else {
+    <!-- ── History ("Anteriores") ── -->
+    <section class="card history" aria-label="Mis seguimientos">
+      @if (historyLoading()) {
+        @for (i of [1, 2]; track i) {
+          <div class="h-item">
+            <div class="skeleton sk-line w40"></div>
+            <div class="sk-thumbs">@for (j of [1, 2, 3, 4]; track j) { <div class="skeleton"></div> }</div>
+          </div>
+        }
+      } @else if (historyError()) {
+        <div class="pad">
+          <div class="alert error"><mat-icon>error</mat-icon><span class="grow">{{ historyError() }}</span>
+            <button type="button" class="btn btn-sm btn-outline" (click)="loadHistory()">Reintentar</button>
+          </div>
+        </div>
+      } @else if (history().length === 0) {
+        <div class="empty">
+          <mat-icon>inbox</mat-icon>
+          <p>Aún no has enviado ningún seguimiento.</p>
+          <button type="button" class="btn btn-primary" (click)="setView('new')"><mat-icon>add_a_photo</mat-icon> Empezar el primero</button>
+        </div>
+      } @else {
+        @for (r of history(); track r.id) {
+          <article class="h-item">
+            <div class="h-top">
+              <div class="h-date">
+                <strong>{{ r.createdAt | date: "d 'de' MMMM yyyy" }}</strong>
+                <span>{{ r.createdAt | date: 'HH:mm' }}</span>
+              </div>
+              <span class="badge" [class.orange]="r.status === 'PENDING'" [class.green]="r.status === 'REVIEWED'">
+                {{ r.status === 'PENDING' ? 'Pendiente' : 'Revisado' }}
+              </span>
+            </div>
+
+            @if (editId() === r.id) {
+              <div class="edit-box">
+                <div class="edit-grid">
+                  <div class="field">
+                    <label [for]="'ew-' + r.id">Peso (kg)</label>
+                    <input [id]="'ew-' + r.id" type="text" inputmode="decimal" autocomplete="off" [value]="editWeight()" (input)="onEditWeight($event)" />
+                  </div>
+                  <div class="field">
+                    <label [for]="'ec-' + r.id">Comentario</label>
+                    <textarea [id]="'ec-' + r.id" rows="3" [attr.maxlength]="maxComment" [value]="editComments()" (input)="onEditComments($event)"></textarea>
+                  </div>
+                </div>
+                @if (editError()) { <div class="err step-err"><mat-icon>error_outline</mat-icon>{{ editError() }}</div> }
+                <div class="edit-actions">
+                  <button type="button" class="btn btn-light btn-sm" (click)="cancelEdit()" [disabled]="savingEdit()">Cancelar</button>
+                  <button type="button" class="btn btn-primary btn-sm" (click)="saveEdit(r)" [disabled]="savingEdit()">
+                    @if (savingEdit()) { <span class="spinner" aria-hidden="true"></span> Guardando… } @else { <mat-icon>check</mat-icon> Guardar }
+                  </button>
+                </div>
+              </div>
+            } @else {
+              <div class="h-weight">
+                <span class="kg">{{ r.weight | number: '1.0-1' }}<small> kg</small></span>
+                @if (deltas().get(r.id); as d) {
+                  <span class="delta" [class.down]="d < 0" [class.up]="d > 0">{{ d > 0 ? '+' : '' }}{{ d | number: '1.0-1' }} kg</span>
+                } @else if (deltas().has(r.id)) {
+                  <span class="delta">= 0 kg</span>
+                }
+                @if (r.status === 'PENDING') {
+                  <button type="button" class="btn btn-light btn-sm edit-btn" (click)="startEdit(r)"><mat-icon>edit</mat-icon> Editar</button>
+                }
+              </div>
+              @if (r.comments) { <p class="h-comment">{{ r.comments }}</p> }
+            }
+
+            @if (r.measurements?.length) {
+              <div class="h-measures">
+                @for (m of r.measurements!; track m.key) {
+                  <span>{{ m.label }} <strong>{{ m.value | number: '1.0-1' }}</strong> cm
+                    @if (mDeltas().get(r.id)?.[m.key]; as d) { <em [class.down]="d < 0" [class.up]="d > 0">{{ d > 0 ? '+' : '' }}{{ d | number: '1.0-1' }}</em> }
+                  </span>
+                }
+              </div>
+            }
+
+            @if (hasLegacy(r)) {
+              <div class="legacy">
+                @if (r.waist != null) { <span>Cintura <strong>{{ r.waist }}</strong> cm</span> }
+                @if (r.bodyFat != null) { <span>Grasa <strong>{{ r.bodyFat }}</strong>%</span> }
+                @if (r.energyLevel != null) { <span>Energía <strong>{{ r.energyLevel }}</strong>/10</span> }
+                @if (r.dietAdherence != null) { <span>Dieta <strong>{{ r.dietAdherence }}</strong>%</span> }
+                @if (r.trainingAdherence != null) { <span>Entreno <strong>{{ r.trainingAdherence }}</strong>%</span> }
+              </div>
+            }
+
+            @if (r.photos.length) {
+              <div class="h-thumbs">
+                @for (p of r.photos; track p.id; let i = $index) {
+                  <button type="button" class="mini-thumb" (click)="openPhotos(r, i)" [attr.aria-label]="'Ver foto ' + (i + 1)">
+                    <app-secure-img [src]="p.contentUrl" alt="" imgClass="cover-img" />
+                  </button>
+                }
+              </div>
+            }
+
+            @if (r.coachFeedback) {
+              <div class="feedback-box">
+                <span class="tile orange sm"><mat-icon>sports</mat-icon></span>
+                <div class="grow">
+                  <span class="fb-title">Feedback de tu entrenador</span>
+                  <p>{{ r.coachFeedback }}</p>
+                  @if (r.reviewedAt) { <span class="feedback-date">Revisado el {{ r.reviewedAt | date: 'dd/MM/yyyy' }}</span> }
+                </div>
+              </div>
+            }
+          </article>
+        }
+      }
+    </section>
+  }
 </div>
+
+<!-- The phone's camera / gallery for one pose, when the camera can't be shown inside the app -->
+<input #slotInput class="file-in" type="file" accept="image/*" tabindex="-1" aria-hidden="true" (change)="onSlotInput($event)" />
+
+@if (camera(); as c) {
+  <app-pose-camera [slot]="c.slot" [label]="slotLabel[c.slot]" [hint]="cameraHint(c)"
+    [ghostSrc]="cameraGhost(c)" [ghostLabel]="ghostLabel(c.slot)" [(ghost)]="ghost" [busy]="preparing()"
+    (captured)="onCameraPhoto($event)" (closed)="closeCamera()" (unavailable)="onCameraUnavailable()" />
+}
+
+@if (sheetPhoto(); as p) {
+  <div class="modal-backdrop" (click)="closeSheet()">
+    <div class="modal photo-sheet" role="dialog" aria-modal="true" aria-labelledby="rp-sheet-t" (click)="$event.stopPropagation()">
+      <div class="modal-head">
+        <h2 id="rp-sheet-t">{{ p.slot === 'EXTRA' ? 'Foto extra' : slotLabel[p.slot] }}</h2>
+        <button type="button" class="modal-close" (click)="closeSheet()" aria-label="Cerrar"><mat-icon>close</mat-icon></button>
+      </div>
+      <div class="modal-body">
+        <div class="sheet-img"><img [src]="p.url" [alt]="'Foto: ' + (p.slot === 'EXTRA' ? 'extra' : slotLabel[p.slot])" /></div>
+        <div class="sheet-pose" role="radiogroup" aria-label="Pose de la foto">
+          <span class="sheet-l" aria-hidden="true">Pose</span>
+          @for (s of poseChoices; track s) {
+            <button type="button" role="radio" class="chip" [class.on]="p.slot === s" [attr.aria-checked]="p.slot === s"
+              [disabled]="!canMoveTo(p, s)" (click)="moveTo(s)">{{ slotLabel[s] }}</button>
+          }
+        </div>
+        <p class="sheet-hint">Si eliges una pose que ya tiene foto, se intercambian.</p>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-light" (click)="removeFromSheet()"><mat-icon>delete_outline</mat-icon> Quitar</button>
+        <button type="button" class="btn btn-primary" (click)="retakeFromSheet()"><mat-icon>photo_camera</mat-icon> Repetir</button>
+      </div>
+    </div>
+  </div>
+}
 
 <app-photo-lightbox [photos]="lbPhotos()" [title]="lbTitle()" [(index)]="lbIndex" />

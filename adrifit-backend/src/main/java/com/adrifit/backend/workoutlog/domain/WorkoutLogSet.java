@@ -1,7 +1,10 @@
 package com.adrifit.backend.workoutlog.domain;
 
+import com.adrifit.backend.workout.dto.BlockType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -53,4 +56,12 @@ public class WorkoutLogSet {
 
     @Column(nullable = false)
     private Integer rir;
+
+    /** Block of the row when it was logged (RP 1 → REST_PAUSE, 1); null for sets logged before V30 or past the blocks. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "block_type", length = 20)
+    private BlockType blockType;
+
+    @Column(name = "block_index")
+    private Integer blockIndex;
 }

@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { firstValueFrom, Observable } from 'rxjs';
+import { firstValueFrom, Observable, tap } from 'rxjs';
 import { AuthResponse } from '../../shared/models/auth.model';
 import { apiErrorMessage } from '../../shared/utils/download';
 import { API_BASE_URL } from '../config/api.config';
@@ -16,6 +16,9 @@ export interface Passkey {
   createdAt: string;
   lastUsedAt: string | null;
 }
+
+/** Ids of the passkeys created on this device (by any account), newest last. */
+const DEVICE_PASSKEYS_KEY = 'adrifit_device_passkeys';
 
 interface CeremonyOptions {
   requestId: string;
@@ -63,7 +66,39 @@ export class PasskeyService {
   }
 
   delete(id: number): Observable<void> {
-    return this.http.delete<void>(`${this.base}/passkeys/${id}`);
+    return this.http.delete<void>(`${this.base}/passkeys/${id}`).pipe(tap(() => this.forgetDevicePasskey(id)));
+  }
+
+  /**
+   * Ids of the passkeys created on this device. The server can't tell which passkey belongs to which
+   * device, so Ajustes uses this to show "this device's" passkey. Only ids (nothing secret): it is
+   * kept across sessions, and another account's ids simply never appear in this account's list.
+   */
+  devicePasskeyIds(): number[] {
+    try {
+      const ids = JSON.parse(localStorage.getItem(DEVICE_PASSKEYS_KEY) ?? '[]');
+      return Array.isArray(ids) ? ids.filter((id): id is number => typeof id === 'number') : [];
+    } catch {
+      return [];
+    }
+  }
+
+  private rememberDevicePasskey(id: number): void {
+    // A short list is plenty: a device rarely holds more than a few accounts.
+    this.saveDevicePasskeys([...this.devicePasskeyIds().filter((x) => x !== id), id].slice(-20));
+  }
+
+  private forgetDevicePasskey(id: number): void {
+    const ids = this.devicePasskeyIds();
+    if (ids.includes(id)) this.saveDevicePasskeys(ids.filter((x) => x !== id));
+  }
+
+  private saveDevicePasskeys(ids: number[]): void {
+    try {
+      localStorage.setItem(DEVICE_PASSKEYS_KEY, JSON.stringify(ids));
+    } catch {
+      /* storage blocked: Ajustes just won't know which passkey is this device's */
+    }
   }
 
   /**
@@ -110,6 +145,7 @@ export class PasskeyService {
       })
     );
     this.rememberOnDevice(true);
+    this.rememberDevicePasskey(created.id);
     return created;
   }
 
@@ -206,6 +242,11 @@ export class PasskeyPasswordError extends Error {
     super(apiErrorMessage(cause, 'La contraseña no es correcta.'));
     this.name = 'PasskeyPasswordError';
   }
+}
+
+/** This device already holds a passkey of the account (WebAuthn excludeCredentials). */
+export function isPasskeyAlreadyHere(err: unknown): boolean {
+  return (err as { name?: string })?.name === 'InvalidStateError';
 }
 
 /** True when the user closed/cancelled the system sheet (not a real error). */

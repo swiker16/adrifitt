@@ -1,8 +1,7 @@
 <div class="topbar hero-top">
   <div>
     <div class="overline">{{ today | date: "EEEE d 'de' MMMM" }}</div>
-    <div class="page-title">{{ greeting() }}{{ firstName() ? ', ' + firstName() : '' }} 👋</div>
-    <div class="subtitle">Este es el resumen de tu semana</div>
+    <h1 class="page-title">Hola{{ firstName() ? ', ' + firstName() : '' }} 👋</h1>
   </div>
   <div class="topbar-actions desktop-only">
     <a routerLink="/client/report" class="btn btn-primary" title="{{ minPhotos }}–{{ maxPhotos }} fotos + tu peso"><mat-icon>add_a_photo</mat-icon> Enviar seguimiento</a>
@@ -12,9 +11,9 @@
 <div class="content">
   @if (loading()) {
     <div class="sk-wrap" aria-busy="true" aria-label="Cargando tu panel">
-      <div class="skeleton sk-hero"></div>
+      <div class="skeleton sk-week"></div>
+      <div class="sk-side"><div class="skeleton sk-review"></div><div class="skeleton sk-diet"></div></div>
       <div class="sk-tiles"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
-      <div class="sk-stats"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
     </div>
   } @else if (error()) {
     <div class="alert error">
@@ -53,44 +52,278 @@
       </div>
     }
 
-    <div class="hero-grid">
-      <!-- ── Highlight: next review ── -->
-      <section class="review-card" [class.late]="(reviewInDays() ?? 1) < 0">
-        <div class="rc-top">
-          <span class="rc-label"><mat-icon>event_repeat</mat-icon> Próxima revisión</span>
-          @if (d.nextReviewDate && reviewInDays() !== null && reviewInDays()! >= 0) {
-            <span class="rc-count"><b>{{ reviewInDays() }}</b><small>{{ reviewInDays() === 1 ? 'día' : 'días' }}</small></span>
+    <div class="dash" [class.no-report]="!d.latestReport">
+      <!-- ── Tu semana (always dark) ── -->
+      <section class="week" aria-labelledby="weekTitle">
+        <div class="wk-top">
+          <div class="wk-text">
+            <div class="wk-over">Tu semana</div>
+            <h2 id="weekTitle" class="wk-title">
+              @if (weekTarget(); as target) {
+                {{ weekDone() }} de {{ target }} entrenos
+              } @else {
+                {{ weekDone() }} {{ weekDone() === 1 ? 'entreno' : 'entrenos' }}
+              }
+            </h2>
+            <p class="wk-sub">{{ weekMessage().pre }}@if (weekMessage().day; as day) {<b>{{ day }}</b>}{{ weekMessage().post }}</p>
+          </div>
+          @if (weekTarget()) {
+            <svg class="wk-ring" width="62" height="62" viewBox="0 0 62 62" role="img" [attr.aria-label]="weekPct() + ' % del objetivo de la semana'">
+              <circle class="ring-track" cx="31" cy="31" r="25" />
+              <circle class="ring-bar" cx="31" cy="31" r="25" transform="rotate(-90 31 31)"
+                [attr.stroke-dasharray]="ringLength" [attr.stroke-dashoffset]="ringOffset()" />
+              <text x="31" y="36" text-anchor="middle">{{ weekPct() }}%</text>
+            </svg>
           }
         </div>
-        @if (d.nextReviewDate) {
-          <div class="rc-date">{{ d.nextReviewDate | date: "EEEE d 'de' MMMM" }}</div>
-          <div class="rc-when">
-            @if (reviewInDays() === 0) { Es hoy }
-            @else if ((reviewInDays() ?? 0) < 0) { Pendiente desde hace {{ -(reviewInDays() ?? 0) }} días }
-            @else if (reviewInDays() === 1) { Mañana }
-            @else { Dentro de {{ reviewInDays() }} días }
+        <ol class="wk-days" aria-label="Días de esta semana">
+          @for (day of week(); track day.date) {
+            <li class="wd" [class.ok]="day.trained" [class.today]="day.isToday">
+              <span class="dot" aria-hidden="true">
+                @if (day.trained) { <mat-icon>check</mat-icon> } @else if (day.isToday) { {{ day.letter }} }
+              </span>
+              <span aria-hidden="true">{{ day.letter }}</span>
+              <span class="sr-only">{{ day.label }}</span>
+            </li>
+          }
+        </ol>
+        <a class="stretch" routerLink="/client/workout" aria-label="Tu semana: ver mi rutina"></a>
+      </section>
+
+      <!-- ── Próxima revisión ── -->
+      <a routerLink="/client/report" class="card review" [class.late]="(reviewInDays() ?? 0) < 0">
+        <span class="rv-ic"><mat-icon>{{ (reviewInDays() ?? 0) < 0 ? 'event_busy' : 'event' }}</mat-icon></span>
+        <span class="rv-text">
+          <strong>{{ reviewTitle() }}</strong>
+          <span>{{ minPhotos }}-{{ maxPhotos }} fotos + tu peso · 2 min</span>
+        </span>
+        <mat-icon class="chev">chevron_right</mat-icon>
+      </a>
+
+      <!-- ── Empty states (instead of a "0") ── -->
+      @if (emptyStates().length) {
+        <div class="empties">
+          @for (e of emptyStates(); track e.key) {
+            <section class="card es" [attr.aria-labelledby]="'es-' + e.key">
+              @switch (e.key) {
+                @case ('photos') {
+                  <svg class="es-art violet" width="78" height="78" viewBox="0 0 78 78" aria-hidden="true">
+                    <rect class="a-back" x="8" y="14" width="52" height="56" rx="12" transform="rotate(-8 34 42)" />
+                    <rect class="a-card" x="18" y="10" width="52" height="56" rx="12" />
+                    <circle class="a-soft" cx="44" cy="30" r="8" />
+                    <path class="a-main" d="M24 58 L36 42 L46 52 L52 46 L64 58 Z" />
+                    <circle class="a-badge" cx="64" cy="14" r="10" />
+                    <path class="a-plus" d="M60 14h8M64 10v8" />
+                  </svg>
+                }
+                @case ('workout') {
+                  <svg class="es-art brand" width="78" height="78" viewBox="0 0 78 78" aria-hidden="true">
+                    <rect class="a-back" x="8" y="14" width="52" height="56" rx="12" transform="rotate(-8 34 42)" />
+                    <rect class="a-card" x="18" y="10" width="52" height="56" rx="12" />
+                    <rect class="a-line" x="30" y="36" width="28" height="4" rx="2" />
+                    <rect class="a-main" x="27" y="28" width="6" height="20" rx="2" />
+                    <rect class="a-main" x="55" y="28" width="6" height="20" rx="2" />
+                    <rect class="a-soft" x="22" y="32" width="5" height="12" rx="2" />
+                    <rect class="a-soft" x="61" y="32" width="5" height="12" rx="2" />
+                    <rect class="a-line" x="28" y="54" width="32" height="3" rx="1.5" />
+                    <circle class="a-badge" cx="64" cy="14" r="10" />
+                    <path class="a-plus" d="M60 14h8M64 10v8" />
+                  </svg>
+                }
+                @case ('report') {
+                  <svg class="es-art info" width="78" height="78" viewBox="0 0 78 78" aria-hidden="true">
+                    <rect class="a-back" x="8" y="14" width="52" height="56" rx="12" transform="rotate(-8 34 42)" />
+                    <rect class="a-card" x="18" y="10" width="52" height="56" rx="12" />
+                    <circle class="a-main" cx="31" cy="27" r="5" />
+                    <rect class="a-line" x="40" y="25" width="20" height="4" rx="2" />
+                    <circle class="a-soft" cx="31" cy="41" r="5" />
+                    <rect class="a-line" x="40" y="39" width="16" height="4" rx="2" />
+                    <circle class="a-soft" cx="31" cy="55" r="5" />
+                    <rect class="a-line" x="40" y="53" width="18" height="4" rx="2" />
+                    <circle class="a-badge" cx="64" cy="14" r="10" />
+                    <path class="a-plus" d="M60 14h8M64 10v8" />
+                  </svg>
+                }
+              }
+              <div class="es-body">
+                <h3 [id]="'es-' + e.key">{{ e.title }}</h3>
+                <p>{{ e.text }}</p>
+                <a class="es-btn" [routerLink]="e.link" [queryParams]="e.query"><mat-icon>{{ e.icon }}</mat-icon>{{ e.action }}</a>
+              </div>
+            </section>
+          }
+        </div>
+      }
+
+      <!-- ── Dieta de hoy ── -->
+      @if (d.dietToday; as dt) {
+        <section class="card diet link" aria-labelledby="dietTitle">
+          <div class="dt-head">
+            <h2 id="dietTitle">Dieta de hoy@if (dt.dayCount > 1) {<span class="dt-day"> · {{ dt.dayName }}</span>}</h2>
+            @if (dt.calories) {
+              <span class="dt-kcal">{{ dt.calories | number: '1.0-0' }} kcal</span>
+            } @else {
+              <span class="dt-kcal">{{ dt.mealCount }} {{ dt.mealCount === 1 ? 'comida' : 'comidas' }}</span>
+            }
           </div>
-        } @else {
-          <div class="rc-date">Envía tu primer seguimiento</div>
-          <div class="rc-when">Tu entrenador lo revisará y ajustará tu plan.</div>
-        }
-        <div class="rc-cta">
-          <a routerLink="/client/report" class="btn btn-primary rc-btn"><mat-icon>add_a_photo</mat-icon> Enviar seguimiento</a>
-          <span class="rc-hint">{{ minPhotos }}–{{ maxPhotos }} fotos + tu peso · 2 min</span>
+          @if (macroBars(); as bars) {
+            <div class="dt-macros">
+              @for (m of bars; track m.key) {
+                <div class="mac">
+                  <span class="mac-l">{{ m.label }}</span>
+                  <span class="bar" aria-hidden="true"><i [class]="m.key" [style.width.%]="m.pct"></i></span>
+                  <span class="mac-v"><b>{{ m.grams | number: '1.0-0' }} g</b> <small>{{ m.pct }} %</small></span>
+                </div>
+              }
+            </div>
+            <p class="sr-only">Porcentaje de las kilocalorías del día que aporta cada macronutriente.</p>
+          } @else {
+            <p class="dt-empty">Mira tus comidas y cantidades de hoy.</p>
+          }
+          <a class="stretch" routerLink="/client/diet" aria-label="Dieta de hoy: ver mi dieta"></a>
+        </section>
+      } @else {
+        <section class="card diet none" aria-labelledby="dietTitle">
+          <div class="dt-head"><h2 id="dietTitle">Dieta de hoy</h2></div>
+          <p class="dt-empty">Tu entrenador aún no te ha asignado una dieta.</p>
+        </section>
+      }
+
+      <!-- ── Quick actions ── -->
+      <section class="quick" aria-labelledby="quickTitle">
+        <h2 id="quickTitle" class="section-title">Accesos rápidos</h2>
+        <div class="tiles">
+          <a routerLink="/client/workout" class="qa">
+            <span class="tile orange"><mat-icon>fitness_center</mat-icon></span>
+            <div class="qa-text">
+              <div class="qa-title">Mi rutina</div>
+              <div class="qa-sub">{{ d.activeWorkoutName || 'Aún sin rutina asignada' }}</div>
+            </div>
+            <mat-icon class="chev">chevron_right</mat-icon>
+          </a>
+          <a routerLink="/client/workout-log" class="qa">
+            <span class="tile green"><mat-icon>edit_note</mat-icon></span>
+            <div class="qa-text">
+              <div class="qa-title">Registrar entreno</div>
+              <div class="qa-sub">Series, pesos y sensaciones</div>
+            </div>
+            <mat-icon class="chev">chevron_right</mat-icon>
+          </a>
+          <a routerLink="/client/diet" class="qa">
+            <span class="tile blue"><mat-icon>restaurant</mat-icon></span>
+            <div class="qa-text">
+              <div class="qa-title">Mi dieta</div>
+              <div class="qa-sub">{{ d.activeDietName || 'Aún sin dieta asignada' }}</div>
+            </div>
+            <mat-icon class="chev">chevron_right</mat-icon>
+          </a>
+          <a routerLink="/client/videos" class="qa">
+            <span class="tile violet"><mat-icon>videocam</mat-icon></span>
+            <div class="qa-text">
+              <div class="qa-title">Técnica @if (d.newVideos > 0) { <span class="new-dot">{{ d.newVideos }}</span> }</div>
+              <div class="qa-sub">{{ d.newVideos > 0 ? 'Tienes novedades de tu entrenador' : 'Envía un vídeo y te corrige' }}</div>
+            </div>
+            <mat-icon class="chev">chevron_right</mat-icon>
+          </a>
         </div>
       </section>
 
+      <!-- ── Stats (only the figures that are not zero) ── -->
+      @if (hasStats()) {
+        <section class="stats" aria-labelledby="statsTitle">
+          <h2 id="statsTitle" class="section-title">Tu progreso</h2>
+          <div class="stat-grid">
+            @if (d.totalWorkoutLogs > 0) {
+              <a routerLink="/client/workout-log" class="stat-card">
+                <div class="stat-top"><span class="stat-icon orange"><mat-icon>local_fire_department</mat-icon></span></div>
+                <div class="stat-value">{{ d.totalWorkoutLogs }}</div>
+                <div class="stat-label">Entrenos registrados · {{ d.workoutLogsThisWeek }} esta semana</div>
+              </a>
+            }
+            @if (d.currentWeight != null) {
+              <a routerLink="/client/progress" class="stat-card">
+                <div class="stat-top">
+                  <span class="stat-icon blue"><mat-icon>monitor_weight</mat-icon></span>
+                  @if (weightDiff() !== null && weightDiff() !== 0) {
+                    <span class="diff" [class.down]="weightDiff()! < 0">{{ weightDiff()! > 0 ? '+' : '' }}{{ weightDiff() | number: '1.0-1' }} kg</span>
+                  }
+                </div>
+                <div class="stat-value">{{ d.currentWeight | number: '1.0-1' }}<small> kg</small></div>
+                <div class="stat-label">
+                  Peso actual
+                  @if (d.startWeight != null) { · inicial {{ d.startWeight | number: '1.0-1' }} kg }
+                </div>
+              </a>
+            }
+            @if (d.totalPhotos > 0) {
+              <a routerLink="/client/photos" class="stat-card">
+                <div class="stat-top"><span class="stat-icon violet"><mat-icon>photo_camera</mat-icon></span></div>
+                <div class="stat-value">{{ d.totalPhotos }}</div>
+                <div class="stat-label">Fotos de progreso</div>
+              </a>
+            }
+            @if (d.totalReports > 0) {
+              <a routerLink="/client/report" [queryParams]="{ ver: 'anteriores' }" class="stat-card">
+                <div class="stat-top"><span class="stat-icon green"><mat-icon>assignment_turned_in</mat-icon></span></div>
+                <div class="stat-value">{{ d.totalReports }}</div>
+                <div class="stat-label">Seguimientos enviados</div>
+              </a>
+            }
+          </div>
+        </section>
+      }
+
+      <!-- ── Last report + feedback ── -->
+      @if (d.latestReport; as r) {
+        <div class="panel report">
+          <div class="panel-head">
+            <h2>Último seguimiento</h2>
+            <a routerLink="/client/report" [queryParams]="{ ver: 'anteriores' }" class="link">Ver todos</a>
+          </div>
+          <div class="last-report">
+            <div class="lr-date">
+              <span>{{ r.createdAt | date: "d 'de' MMMM" }}</span>
+              <span class="badge" [class]="'badge ' + (r.status === 'REVIEWED' ? 'green' : 'orange')">{{ r.status === 'REVIEWED' ? 'Revisado' : 'Pendiente de revisión' }}</span>
+            </div>
+            <div class="lr-main">
+              <div class="lr-text">
+                <div class="lr-weight">{{ r.weight | number: '1.0-1' }}<small> kg</small></div>
+                @if (r.comments) { <p class="lr-comment">{{ r.comments }}</p> }
+              </div>
+              @if (r.photos.length) {
+                <div class="lr-thumbs">
+                  @for (p of r.photos.slice(0, 3); track p.id; let i = $index) {
+                    <button type="button" class="lr-thumb" (click)="openPhotos(r.photos, i)" [attr.aria-label]="'Ver foto ' + (i + 1)">
+                      <app-secure-img [src]="p.contentUrl" alt="" imgClass="lr-img" />
+                      @if (i === 2 && r.photos.length > 3) { <span class="lr-more">+{{ r.photos.length - 3 }}</span> }
+                    </button>
+                  }
+                </div>
+              }
+            </div>
+            @if (r.coachFeedback) {
+              <div class="feedback-block">
+                <span class="tile orange sm"><mat-icon>sports</mat-icon></span>
+                <div class="fb-body">
+                  <span class="fb-title">Feedback de tu entrenador</span>
+                  <p>{{ r.coachFeedback }}</p>
+                  @if (r.reviewedAt) { <span class="fb-date">Revisado el {{ r.reviewedAt | date: 'dd/MM/yyyy' }}</span> }
+                </div>
+              </div>
+            } @else {
+              <p class="muted"><mat-icon>hourglass_empty</mat-icon> Tu entrenador aún no ha revisado este seguimiento.</p>
+            }
+          </div>
+        </div>
+      }
+
       <!-- ── Plan ── -->
-      <section class="plan-card">
+      <section class="plan-card" aria-labelledby="planTitle">
         <div class="pc-top">
           <span class="tile orange"><mat-icon>workspace_premium</mat-icon></span>
           <div class="grow">
             <div class="pc-label">Tu plan</div>
-            @if (d.subscription; as s) {
-              <div class="pc-name">{{ s.planName }}</div>
-            } @else {
-              <div class="pc-name">Sin plan activo</div>
-            }
+            <h2 id="planTitle" class="pc-name">{{ d.subscription?.planName ?? 'Sin plan activo' }}</h2>
           </div>
           @if (d.subscription; as s) {
             @if (s.cancelAtPeriodEnd) {
@@ -116,144 +349,35 @@
         }
         <a routerLink="/client/subscription" class="pc-link">Gestionar suscripción <mat-icon>arrow_forward</mat-icon></a>
       </section>
-    </div>
 
-    <!-- ── Quick actions ── -->
-    <h2 class="section-title">Hoy</h2>
-    <div class="tiles">
-      <a routerLink="/client/workout" class="qa">
-        <span class="tile orange"><mat-icon>fitness_center</mat-icon></span>
-        <div class="qa-text">
-          <div class="qa-title">Mi rutina</div>
-          <div class="qa-sub">{{ d.activeWorkoutName || 'Aún sin rutina asignada' }}</div>
-        </div>
-        <mat-icon class="chev">chevron_right</mat-icon>
-      </a>
-      <a routerLink="/client/workout-log" class="qa">
-        <span class="tile green"><mat-icon>edit_note</mat-icon></span>
-        <div class="qa-text">
-          <div class="qa-title">Registrar entreno</div>
-          <div class="qa-sub">Series, pesos y sensaciones</div>
-        </div>
-        <mat-icon class="chev">chevron_right</mat-icon>
-      </a>
-      <a routerLink="/client/diet" class="qa">
-        <span class="tile blue"><mat-icon>restaurant</mat-icon></span>
-        <div class="qa-text">
-          <div class="qa-title">Mi dieta</div>
-          <div class="qa-sub">{{ d.activeDietName || 'Aún sin dieta asignada' }}</div>
-        </div>
-        <mat-icon class="chev">chevron_right</mat-icon>
-      </a>
-      <a routerLink="/client/videos" class="qa">
-        <span class="tile violet"><mat-icon>videocam</mat-icon></span>
-        <div class="qa-text">
-          <div class="qa-title">Técnica @if (d.newVideos > 0) { <span class="new-dot">{{ d.newVideos }}</span> }</div>
-          <div class="qa-sub">{{ d.newVideos > 0 ? 'Tienes novedades de tu entrenador' : 'Envía un vídeo y te corrige' }}</div>
-        </div>
-        <mat-icon class="chev">chevron_right</mat-icon>
-      </a>
-    </div>
-
-    <!-- ── Stats ── -->
-    <h2 class="section-title">Tu progreso</h2>
-    <div class="stat-grid">
-      <a routerLink="/client/workout-log" class="stat-card">
-        <div class="stat-top"><span class="stat-icon orange"><mat-icon>local_fire_department</mat-icon></span></div>
-        <div class="stat-value">{{ d.workoutLogsThisWeek }}</div>
-        <div class="stat-label">Entrenos esta semana · {{ d.totalWorkoutLogs }} en total</div>
-      </a>
-      <a routerLink="/client/progress" class="stat-card">
-        <div class="stat-top">
-          <span class="stat-icon blue"><mat-icon>monitor_weight</mat-icon></span>
-          @if (weightDiff() !== null && weightDiff() !== 0) {
-            <span class="diff" [class.down]="weightDiff()! < 0">{{ weightDiff()! > 0 ? '+' : '' }}{{ weightDiff() | number: '1.0-1' }} kg</span>
-          }
-        </div>
-        @if (d.currentWeight != null) {
-          <div class="stat-value">{{ d.currentWeight | number: '1.0-1' }}<small> kg</small></div>
-        } @else {
-          <div class="stat-value">—</div>
-        }
-        <div class="stat-label">
-          Peso actual
-          @if (d.startWeight != null) { · inicial {{ d.startWeight | number: '1.0-1' }} kg }
-        </div>
-      </a>
-      <a routerLink="/client/photos" class="stat-card">
-        <div class="stat-top"><span class="stat-icon violet"><mat-icon>photo_camera</mat-icon></span></div>
-        <div class="stat-value">{{ d.totalPhotos }}</div>
-        <div class="stat-label">Fotos de progreso</div>
-      </a>
-      <a routerLink="/client/report" class="stat-card">
-        <div class="stat-top"><span class="stat-icon green"><mat-icon>assignment_turned_in</mat-icon></span></div>
-        <div class="stat-value">{{ d.totalReports }}</div>
-        <div class="stat-label">Seguimientos enviados</div>
-      </a>
-    </div>
-
-    <!-- ── Last report + feedback ── -->
-    <div class="panel">
-      <div class="panel-head">
-        <h2>Último seguimiento</h2>
-        <a routerLink="/client/report" class="link">Ver todos</a>
-      </div>
-      @if (d.latestReport; as r) {
-        <div class="last-report">
-          <div class="lr-date">
-            <span>{{ r.createdAt | date: "d 'de' MMMM" }}</span>
-            <span class="badge" [class]="'badge ' + (r.status === 'REVIEWED' ? 'green' : 'orange')">{{ r.status === 'REVIEWED' ? 'Revisado' : 'Pendiente de revisión' }}</span>
+      <!-- ── Review invite ── -->
+      @if (!d.hasTestimonial) {
+        <a routerLink="/client/testimonial" class="review-invite">
+          <span class="tile amber"><mat-icon>star</mat-icon></span>
+          <div class="grow">
+            <strong>¿Te está gustando la experiencia?</strong>
+            <span>Escribe una reseña y ayuda a otras personas a dar el paso.</span>
           </div>
-          <div class="lr-main">
-            <div class="lr-text">
-              <div class="lr-weight">{{ r.weight | number: '1.0-1' }}<small> kg</small></div>
-              @if (r.comments) { <p class="lr-comment">{{ r.comments }}</p> }
-            </div>
-            @if (r.photos.length) {
-              <div class="lr-thumbs">
-                @for (p of r.photos.slice(0, 3); track p.id; let i = $index) {
-                  <button type="button" class="lr-thumb" (click)="openPhotos(r.photos, i)" [attr.aria-label]="'Ver foto ' + (i + 1)">
-                    <app-secure-img [src]="p.contentUrl" alt="" imgClass="lr-img" />
-                    @if (i === 2 && r.photos.length > 3) { <span class="lr-more">+{{ r.photos.length - 3 }}</span> }
-                  </button>
-                }
-              </div>
-            }
-          </div>
-          @if (r.coachFeedback) {
-            <div class="feedback-block">
-              <span class="tile orange sm"><mat-icon>sports</mat-icon></span>
-              <div class="fb-body">
-                <span class="fb-title">Feedback de tu entrenador</span>
-                <p>{{ r.coachFeedback }}</p>
-                @if (r.reviewedAt) { <span class="fb-date">Revisado el {{ r.reviewedAt | date: 'dd/MM/yyyy' }}</span> }
-              </div>
-            </div>
-          } @else {
-            <p class="muted"><mat-icon>hourglass_empty</mat-icon> Tu entrenador aún no ha revisado este seguimiento.</p>
-          }
-        </div>
-      } @else {
-        <div class="empty">
-          <mat-icon>assignment</mat-icon>
-          <p>Envía tu primer seguimiento ({{ minPhotos }}–{{ maxPhotos }} fotos + tu peso) para recibir feedback de tu entrenador.</p>
-          <a routerLink="/client/report" class="btn btn-primary btn-sm"><mat-icon>add_a_photo</mat-icon> Enviar seguimiento</a>
-        </div>
+          <mat-icon class="chev">chevron_right</mat-icon>
+        </a>
       }
     </div>
-
-    <!-- ── Review invite ── -->
-    @if (!d.hasTestimonial) {
-      <a routerLink="/client/testimonial" class="review-invite">
-        <span class="tile amber"><mat-icon>star</mat-icon></span>
-        <div class="grow">
-          <strong>¿Te está gustando la experiencia?</strong>
-          <span>Escribe una reseña y ayuda a otras personas a dar el paso.</span>
-        </div>
-        <mat-icon class="chev">chevron_right</mat-icon>
-      </a>
-    }
   }
 </div>
+
+<!-- ── Celebration after saving a workout (2.5 s) ── -->
+@if (toast(); as t) {
+  <div class="celebrate" role="status">
+    <div class="toast">
+      <span class="confetti" aria-hidden="true">
+        @for (c of confetti; track $index) {
+          <i [class]="c.tone" [style.left.%]="c.x" [style.top.px]="c.y" [style.--rot]="c.rot + 'deg'" [style.animation-delay.s]="c.delay"></i>
+        }
+      </span>
+      <span class="t-ic" aria-hidden="true"><mat-icon>emoji_events</mat-icon></span>
+      <span class="t-text"><b>{{ t.title }}</b> {{ t.detail }}</span>
+    </div>
+  </div>
+}
 
 <app-photo-lightbox [photos]="lbPhotos()" title="Último seguimiento" [(index)]="lbIndex" />

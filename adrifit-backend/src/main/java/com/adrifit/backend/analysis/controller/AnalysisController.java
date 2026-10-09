@@ -4,6 +4,7 @@ import com.adrifit.backend.analysis.dto.AnalysisResponse;
 import com.adrifit.backend.analysis.dto.ReviewAnalysisRequest;
 import com.adrifit.backend.analysis.dto.UploadAnalysisRequest;
 import com.adrifit.backend.analysis.service.AnalysisService;
+import jakarta.validation.Valid;
 import java.io.InputStream;
 import java.net.URI;
 import java.time.Clock;
@@ -42,9 +43,22 @@ public class AnalysisController {
             @RequestParam(value = "title", required = false) String title,
             @RequestParam(value = "analysisDate", required = false) String analysisDate,
             @RequestParam(value = "clientComment", required = false) String clientComment,
-            @RequestParam(value = "file", required = false) MultipartFile file) {
+            @RequestParam(value = "file", required = false) MultipartFile file,
+            @RequestParam(value = "photos", required = false) List<MultipartFile> photos) {
+        // Either the lab's PDF ("file") or photos of the paper sheets ("photos", joined into one PDF).
+        List<MultipartFile> sentPhotos = photos == null ? List.of()
+                : photos.stream().filter(p -> p != null && !p.isEmpty()).toList();
+        boolean hasFile = file != null && !file.isEmpty();
+        if (hasFile && !sentPhotos.isEmpty()) {
+            throw new com.adrifit.backend.common.exception.BusinessException(
+                    "Envía el PDF o las fotos, no los dos a la vez.");
+        }
         // Checked here (not by Spring) so the client reads exactly what is missing.
-        if (file == null || file.isEmpty()) {
+        if (!hasFile && photos != null && !photos.isEmpty() && sentPhotos.isEmpty()) {
+            throw new com.adrifit.backend.common.exception.BusinessException(
+                    "No se han recibido las fotos. Vuelve a hacerlas e inténtalo de nuevo.");
+        }
+        if (!hasFile && sentPhotos.isEmpty()) {
             throw new com.adrifit.backend.common.exception.BusinessException(
                     "No se ha recibido el archivo. Vuelve a seleccionar el PDF (si está en iCloud, espera a que se descargue) e inténtalo de nuevo.");
         }
@@ -62,7 +76,9 @@ public class AnalysisController {
             throw new com.adrifit.backend.common.exception.BusinessException("La fecha de la analítica no puede ser futura.");
         }
         UploadAnalysisRequest request = new UploadAnalysisRequest(title.trim(), date, clientComment);
-        AnalysisResponse response = service.uploadForCurrentClient(request, file);
+        AnalysisResponse response = hasFile
+                ? service.uploadForCurrentClient(request, file)
+                : service.uploadPhotosForCurrentClient(request, sentPhotos);
         return ResponseEntity.created(URI.create("/api/client/analyses/" + response.id())).body(response);
     }
 
@@ -121,8 +137,8 @@ public class AnalysisController {
     @PreAuthorize("hasRole('TRAINER')")
     public ResponseEntity<AnalysisResponse> review(
             @PathVariable Long id,
-            @RequestBody(required = false) ReviewAnalysisRequest request) {
-        ReviewAnalysisRequest req = request != null ? request : new ReviewAnalysisRequest(null);
+            @Valid @RequestBody(required = false) ReviewAnalysisRequest request) {
+        ReviewAnalysisRequest req = request != null ? request : new ReviewAnalysisRequest(null, null);
         return ResponseEntity.ok(service.review(id, req));
     }
 

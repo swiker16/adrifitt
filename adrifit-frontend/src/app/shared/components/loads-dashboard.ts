@@ -2,6 +2,7 @@ import { Component, computed, input, output } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import { ExerciseProgress, ExerciseProgressPoint, WorkoutLog } from '../models/workout-log.model';
+import { streakWeeks } from '../utils/weeks';
 
 interface WeekBar {
   start: Date;
@@ -283,11 +284,9 @@ export class LoadsDashboard {
     const prev4 = logs.filter((l) => daysAgo(l.performedOn) >= 28 && daysAgo(l.performedOn) < 56).length;
     const weeks = this.weeks();
     const last4 = weeks.slice(-4);
-    // streak: consecutive weeks with a workout, counting from this week (or last week if this one is still empty)
-    let streak = 0;
-    let i = weeks.length - 1;
-    if (weeks[i]?.sessions === 0) i--;
-    for (; i >= 0 && weeks[i].sessions > 0; i--) streak++;
+    // streak: consecutive weeks with a workout, counting from this week (or last week if this one is still
+    // empty), over every session (not only the weeks of the chart), like the streak of Mi progreso
+    const streak = streakWeeks(logs.map((l) => l.performedOn), today).current;
     return {
       sessions4,
       sessionsDiff: prev4 > 0 || sessions4 > 0 ? sessions4 - prev4 : 0,

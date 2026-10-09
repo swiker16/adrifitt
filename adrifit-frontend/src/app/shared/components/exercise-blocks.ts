@@ -59,36 +59,36 @@ import { blockDetails, blockLabel, blockMeta, blockView } from '../utils/blocks'
     :host { display: block; min-width: 0; }
     ol { list-style: none; margin: 0; padding: 0; }
     .num {
-      width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0; display: grid; place-items: center;
-      background: var(--blk); color: #fff; font-family: 'Sora', sans-serif; font-weight: 700; font-size: 0.86rem;
+      width: 26px; height: 26px; border-radius: 50%; flex-shrink: 0; display: grid; place-items: center;
+      background: var(--blk); color: #fff; font-family: 'Sora', sans-serif; font-weight: 700; font-size: 0.78rem;
     }
     .num.sm { width: 22px; height: 22px; font-size: 0.74rem; margin-top: 1px; }
 
-    /* Full cards */
-    .cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+    /* Full cards (sizes of the phone mockup; a little bigger on wide screens, see below) */
+    .cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
     .card {
       position: relative; overflow: hidden; min-width: 0; container: blk-card / inline-size;
-      padding: 13px 14px 12px 18px; border-radius: 16px;
+      padding: 10px 12px 10px 16px; border-radius: 15px;
       background: var(--blk-soft); border: 1px solid var(--blk-border);
     }
     .card::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--blk); }
     .head {
-      display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; grid-template-areas: 'num titles badge';
-      align-items: start; gap: 6px 10px; min-width: 0;
+      display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; grid-template-areas: 'num titles badge';
+      align-items: start; gap: 6px 9px; min-width: 0;
     }
     .head .num { grid-area: num; }
     .titles { grid-area: titles; min-width: 0; }
-    .title { font-weight: 700; font-size: 0.95rem; line-height: 1.3; color: var(--text); overflow-wrap: break-word; }
-    .sub { font-size: 0.8rem; color: var(--text-muted); line-height: 1.35; margin-top: 1px; overflow-wrap: break-word; }
+    .title { font-weight: 700; font-size: 0.875rem; line-height: 1.3; color: var(--text); overflow-wrap: break-word; }
+    .sub { font-size: 0.75rem; color: var(--text-muted); line-height: 1.35; margin-top: 1px; overflow-wrap: break-word; }
     .sbadge {
-      grid-area: badge; padding: 3px 10px; border-radius: 999px; white-space: nowrap;
-      background: var(--blk-bg); color: var(--blk-fg); font-size: 0.74rem; font-weight: 700; line-height: 1.5;
+      grid-area: badge; padding: 2px 9px; border-radius: 999px; white-space: nowrap;
+      background: var(--blk-bg); color: var(--blk-fg); font-size: 0.72rem; font-weight: 700; line-height: 1.5;
     }
     .main {
-      display: flex; align-items: center; gap: 6px; margin-top: 10px;
-      font-family: 'Sora', sans-serif; font-weight: 700; font-size: 1.12rem; letter-spacing: -0.02em; color: var(--text);
+      display: flex; align-items: center; gap: 6px; margin-top: 7px;
+      font-family: 'Sora', sans-serif; font-weight: 700; font-size: 1rem; letter-spacing: -0.02em; color: var(--text);
     }
-    .main mat-icon { font-size: 20px; width: 20px; height: 20px; flex-shrink: 0; color: var(--blk-fg); }
+    .main mat-icon { font-size: 18px; width: 18px; height: 18px; flex-shrink: 0; color: var(--blk-fg); }
     /* Segments split by thin bars; a bar that would start a wrapped line falls outside and is clipped. */
     .segs { display: flex; flex-wrap: wrap; column-gap: 21px; row-gap: 2px; min-width: 0; overflow: hidden; }
     /* Short segments stay whole; a long one (many mini-sets, a long reps scheme) wraps instead of being cut. */
@@ -96,16 +96,15 @@ import { blockDetails, blockLabel, blockMeta, blockView } from '../utils/blocks'
     .seg + .seg::before {
       content: ''; position: absolute; left: -11px; top: 18%; width: 1px; height: 64%; background: var(--blk-border);
     }
-    .line { margin-top: 3px; font-size: 0.85rem; color: var(--text-muted); overflow-wrap: anywhere; }
-    .main + .line { margin-top: 4px; }
+    .line { margin-top: 2px; font-size: 0.78rem; color: var(--text-muted); overflow-wrap: anywhere; }
     .foot {
-      display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 10px; padding-top: 9px;
-      border-top: 1px dashed var(--blk-border); font-size: 0.82rem; color: var(--text-muted);
+      display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 7px; padding-top: 7px;
+      border-top: 1px dashed var(--blk-border); font-size: 0.75rem; color: var(--text-muted);
     }
-    .foot span { display: inline-flex; align-items: center; gap: 5px; }
+    .foot span { display: inline-flex; align-items: center; gap: 4px; }
     .foot b { color: var(--text); font-weight: 700; }
-    .foot mat-icon, .note mat-icon { font-size: 16px; width: 16px; height: 16px; color: var(--blk-fg); flex-shrink: 0; }
-    .note { display: flex; gap: 6px; align-items: flex-start; margin-top: 8px; font-size: 0.82rem; color: var(--text-muted); }
+    .foot mat-icon, .note mat-icon { font-size: 15px; width: 15px; height: 15px; color: var(--blk-fg); flex-shrink: 0; }
+    .note { display: flex; gap: 6px; align-items: flex-start; margin-top: 7px; font-size: 0.78rem; color: var(--text-muted); }
     .note mat-icon { margin-top: 1px; }
 
     /* Compact rows */
@@ -116,15 +115,20 @@ import { blockDetails, blockLabel, blockMeta, blockView } from '../utils/blocks'
     .cdetails { color: var(--text); }
     .cnote { display: block; font-size: 0.8rem; color: var(--text-subtle); }
 
-    @media (max-width: 640px) {
-      .card { padding: 12px 12px 11px 16px; }
-      .main { font-size: 1.02rem; }
-      .segs { column-gap: 17px; }
-      .seg + .seg::before { left: -9px; }
+    @media (min-width: 641px) {
+      .cards { gap: 10px; }
+      .card { padding: 12px 14px 12px 18px; border-radius: 16px; }
+      .head { grid-template-columns: 28px minmax(0, 1fr) auto; gap: 6px 10px; }
+      .card .num { width: 28px; height: 28px; font-size: 0.86rem; }
+      .title { font-size: 0.95rem; }
+      .sub { font-size: 0.8rem; }
+      .main { margin-top: 9px; font-size: 1.08rem; }
+      .line, .note { font-size: 0.84rem; }
+      .foot { margin-top: 9px; padding-top: 8px; font-size: 0.8rem; }
     }
     /* Narrow cards (smallest phones): the "N series" badge goes under the title so words are not cut. */
     @container blk-card (max-width: 230px) {
-      .head { grid-template-columns: 28px minmax(0, 1fr); grid-template-areas: 'num titles' '. badge'; }
+      .head { grid-template-columns: 26px minmax(0, 1fr); grid-template-areas: 'num titles' '. badge'; }
       .sbadge { justify-self: start; }
     }
   `,

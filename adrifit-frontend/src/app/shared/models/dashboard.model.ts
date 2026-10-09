@@ -1,6 +1,7 @@
 import { Client } from './client.model';
 import { WeeklyReport } from './report.model';
 import { Subscription } from './subscription.model';
+import { WorkoutDay } from './workout-log.model';
 
 export interface PlanDistribution {
   planId: number;
@@ -106,4 +107,29 @@ export interface ClientDashboard {
   startWeight: number | null;
   currentWeight: number | null;
   newVideos: number;
+  /** Monday to Sunday of this week (yyyy-MM-dd) and whether a session was logged that day. */
+  weekDays: WeekDay[];
+  /** Sessions a week of the active routine (its days per week, or its number of days); null without one. */
+  weeklyTarget: number | null;
+  /** Days of the active routine not logged this week, the due one first. */
+  remainingDays: WorkoutDay[];
+  /** Today's day of the active diet (days follow one another from its start date); null without a diet. */
+  dietToday: DietToday | null;
+}
+
+export interface WeekDay {
+  date: string;
+  trained: boolean;
+}
+
+export interface DietToday {
+  dayNumber: number;
+  dayName: string;
+  dayCount: number;
+  mealCount: number;
+  /** Totals of the day's foods; null when none of them has the value. */
+  calories: number | null;
+  protein: number | null;
+  carbs: number | null;
+  fat: number | null;
 }

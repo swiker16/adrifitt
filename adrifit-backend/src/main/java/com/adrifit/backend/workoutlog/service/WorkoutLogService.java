@@ -19,15 +19,20 @@ import com.adrifit.backend.workoutlog.dto.WorkoutLogDtos.LoggedExercise;
 import com.adrifit.backend.workoutlog.dto.WorkoutLogDtos.SaveWorkoutLogRequest;
 import com.adrifit.backend.workoutlog.dto.WorkoutLogDtos.SetValue;
 import com.adrifit.backend.workoutlog.dto.WorkoutLogDtos.TemplateExercise;
+import com.adrifit.backend.workoutlog.dto.WorkoutLogDtos.WeekDayResponse;
+import com.adrifit.backend.workoutlog.dto.WorkoutLogDtos.WeekProgress;
 import com.adrifit.backend.workoutlog.dto.WorkoutLogDtos.WorkoutDayResponse;
 import com.adrifit.backend.workoutlog.dto.WorkoutLogDtos.WorkoutLogResponse;
 import com.adrifit.backend.workoutlog.repository.WorkoutLogRepository;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -71,12 +76,64 @@ public class WorkoutLogService {
     // ── Client ──────────────────────────────────────────────────────────────
 
     public List<WorkoutDayResponse> getMyDays() {
-        Workout workout = activeWorkout(clientService.getCurrentClientId());
+        return daysOf(activeWorkout(clientService.getCurrentClientId()));
+    }
+
+    /** The days of a routine in order (exercises without a day go to day 1). */
+    public List<WorkoutDayResponse> daysOf(Workout workout) {
         Map<Integer, List<WorkoutExercise>> byDay = groupByDay(workout);
         return byDay.entrySet().stream()
                 .map(e -> new WorkoutDayResponse(e.getKey(), dayName(e.getValue(), e.getKey()), e.getValue().size(),
                         e.getValue().stream().mapToInt(WorkoutExercise::getSets).sum()))
                 .toList();
+    }
+
+    /**
+     * The client's training this week (Monday to Sunday of {@code today}) for the panel. {@code active} is the
+     * routine assigned now, or null: then there is no target and no day left.
+     */
+    public WeekProgress weekProgress(Long clientId, Workout active, LocalDate today) {
+        LocalDate monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+        List<WorkoutLogRepository.LoggedDay> logged = repository.findLoggedDays(clientId, monday, monday.plusDays(6));
+        Set<LocalDate> trained = logged.stream().map(WorkoutLogRepository.LoggedDay::getPerformedOn).collect(Collectors.toSet());
+        List<WeekDayResponse> days = new ArrayList<>(7);
+        for (int i = 0; i < 7; i++) {
+            LocalDate date = monday.plusDays(i);
+            days.add(new WeekDayResponse(date, trained.contains(date)));
+        }
+        if (active == null) {
+            return new WeekProgress(days, logged.size(), null, List.of());
+        }
+        List<WorkoutDayResponse> routineDays = daysOf(active);
+        Integer perWeek = active.getDaysPerWeek();
+        Integer target = perWeek != null && perWeek > 0 ? perWeek : routineDays.isEmpty() ? null : routineDays.size();
+        if (routineDays.isEmpty()) {
+            return new WeekProgress(days, logged.size(), target, List.of());
+        }
+        // Only this routine's sessions close its days (another routine's day 1 is not this one's).
+        Set<Integer> done = logged.stream()
+                .filter(l -> active.getId().equals(l.getWorkoutId()))
+                .map(WorkoutLogRepository.LoggedDay::getDayNumber)
+                .collect(Collectors.toSet());
+        // Due first: the day after the last one logged of this routine (the first day if none), as "Mi rutina".
+        int start = repository.findFirstByClientIdAndWorkoutIdOrderByPerformedOnDescIdDesc(clientId, active.getId())
+                .map(last -> {
+                    for (int i = 0; i < routineDays.size(); i++) {
+                        if (routineDays.get(i).dayNumber() > last.getDayNumber()) {
+                            return i;
+                        }
+                    }
+                    return 0;
+                })
+                .orElse(0);
+        List<WorkoutDayResponse> remaining = new ArrayList<>();
+        for (int k = 0; k < routineDays.size(); k++) {
+            WorkoutDayResponse day = routineDays.get((start + k) % routineDays.size());
+            if (!done.contains(day.dayNumber())) {
+                remaining.add(day);
+            }
+        }
+        return new WeekProgress(days, logged.size(), target, remaining);
     }
 
     public LogTemplateResponse getMyTemplate(Integer dayNumber) {
@@ -89,9 +146,9 @@ public class WorkoutLogService {
         repository.findFirstByClientIdAndDayNumberOrderByPerformedOnDescIdDesc(clientId, dayNumber).ifPresent(last -> {
             for (WorkoutLogSet s : last.getSets()) {
                 previous.computeIfAbsent(key(s.getExerciseId(), s.getExerciseName()), k -> new ArrayList<>())
-                        .add(new SetValue(s.getSetNumber(), s.getWeightKg(), s.getReps(), s.getRir()));
+                        .add(setValue(s));
                 previous.computeIfAbsent(nameKey(s.getExerciseName()), k -> new ArrayList<>())
-                        .add(new SetValue(s.getSetNumber(), s.getWeightKg(), s.getReps(), s.getRir()));
+                        .add(setValue(s));
             }
         });
 
@@ -238,6 +295,7 @@ public class WorkoutLogService {
             order.put(dayExercises.get(i).getId(), i);
         }
         Set<String> seen = new HashSet<>();
+        Map<Long, List<SetSlots.Slot>> slots = new HashMap<>();
         for (LogSetRequest s : sets) {
             WorkoutExercise exercise = byId.get(s.exerciseId());
             if (exercise == null) {
@@ -249,6 +307,8 @@ public class WorkoutLogService {
             if (!seen.add(s.exerciseId() + ":" + s.setNumber())) {
                 throw new BusinessException("Serie duplicada en " + exercise.getExerciseName());
             }
+            SetSlots.Slot slot = slots.computeIfAbsent(exercise.getId(),
+                    id -> SetSlots.of(workoutMapper.blocks(exercise), exercise.getSets())).get(s.setNumber() - 1);
             log.getSets().add(WorkoutLogSet.builder()
                     .log(log)
                     .exerciseId(exercise.getId())
@@ -258,6 +318,8 @@ public class WorkoutLogService {
                     .weightKg(s.weightKg())
                     .reps(s.reps())
                     .rir(s.rir())
+                    .blockType(slot != null ? slot.type() : null)
+                    .blockIndex(slot != null ? slot.index() : null)
                     .build());
         }
     }
@@ -305,6 +367,10 @@ public class WorkoutLogService {
         return log;
     }
 
+    private static SetValue setValue(WorkoutLogSet s) {
+        return new SetValue(s.getSetNumber(), s.getWeightKg(), s.getReps(), s.getRir(), s.getBlockType(), s.getBlockIndex());
+    }
+
     private static String key(Long exerciseId, String name) {
         return exerciseId != null ? "id:" + exerciseId : nameKey(name);
     }
@@ -323,7 +389,7 @@ public class WorkoutLogService {
         for (WorkoutLogSet s : log.getSets()) {
             exercises.computeIfAbsent(s.getExerciseOrder() + "|" + s.getExerciseName(),
                             k -> new LoggedExercise(s.getExerciseId(), s.getExerciseName(), new ArrayList<>()))
-                    .sets().add(new SetValue(s.getSetNumber(), s.getWeightKg(), s.getReps(), s.getRir()));
+                    .sets().add(setValue(s));
             if (s.getReps() != null) {
                 volume = volume.add(s.getWeightKg().multiply(BigDecimal.valueOf(s.getReps())));
             }

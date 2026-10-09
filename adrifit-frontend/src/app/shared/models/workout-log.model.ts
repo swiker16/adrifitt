@@ -1,4 +1,4 @@
-import { ExerciseBlock } from './workout.model';
+import { BlockType, ExerciseBlock } from './workout.model';
 
 export interface WorkoutDay {
   dayNumber: number;
@@ -12,6 +12,9 @@ export interface SetValue {
   weightKg: number;
   reps: number | null;
   rir: number;
+  /** Block of the set when it was logged ("RP 1" = REST_PAUSE, 1); null for sets logged before it was stored. */
+  blockType?: BlockType | null;
+  blockIndex?: number | null;
 }
 
 export interface TemplateExercise {

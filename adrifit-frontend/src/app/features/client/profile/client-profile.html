@@ -1,47 +1,144 @@
-<div class="topbar">
-  <div>
-    <div class="page-title">Perfil</div>
-    <div class="subtitle">Tus datos</div>
-  </div>
-</div>
+<header class="topbar pf-top">
+  <button type="button" class="hd-btn pf-back" (click)="back()" aria-label="Volver">
+    <mat-icon aria-hidden="true">arrow_back_ios_new</mat-icon>
+  </button>
+  <h1 class="page-title">Perfil</h1>
+  <a class="hd-btn" routerLink="/client/settings" aria-label="Ajustes" title="Ajustes">
+    <mat-icon aria-hidden="true">settings</mat-icon>
+  </a>
+</header>
 
 <div class="content">
-
-  <div class="grid">
-    <!-- Personal data -->
-    <section class="panel">
-      <div class="panel-head"><h2>Datos personales</h2></div>
+  <div class="pf">
+    <!-- ── Your details (read-only: the trainer keeps them) ── -->
+    <section class="card me-card" aria-label="Tus datos">
       @if (loading()) {
-        <div class="sk-profile" aria-busy="true" aria-label="Cargando"><div class="skeleton sk-avatar"></div><div class="skeleton sk-line"></div><div class="skeleton sk-line"></div><div class="skeleton sk-line"></div></div>
+        <div class="sk-me" aria-busy="true" aria-label="Cargando tus datos">
+          <div class="skeleton sk-av"></div>
+          <div class="sk-lines"><div class="skeleton sk-l1"></div><div class="skeleton sk-l2"></div><div class="skeleton sk-l3"></div></div>
+        </div>
+        <div class="sk-facts"><div class="skeleton"></div><div class="skeleton"></div></div>
       } @else {
-        <div class="profile-top">
-          <span class="avatar">{{ initials() || '?' }}</span>
-          <div>
-            <div class="p-name">{{ fullName() || '—' }}</div>
-            <div class="p-sub">{{ client()?.username || me()?.username }}</div>
+        <div class="me">
+          @if (client()?.photoBase64) {
+            <img class="bigav photo" [src]="client()!.photoBase64" alt="" />
+          } @else {
+            <span class="bigav" aria-hidden="true">{{ initials() || '?' }}</span>
+          }
+          <div class="me-text">
+            <h2 class="me-name">{{ fullName() || '—' }}</h2>
+            @if (username() || planLabel()) {
+              <div class="me-sub">
+                {{ username() }}@if (username() && planLabel()) {<span aria-hidden="true"> · </span><span class="sr-only">, </span>}{{ planLabel() }}
+              </div>
+            }
+            @if (client()?.objective) {
+              <div class="goal"><mat-icon aria-hidden="true">flag</mat-icon><span class="sr-only">Objetivo: </span>{{ client()!.objective }}</div>
+            }
           </div>
         </div>
+
         @if (error()) {
-          <div class="alert error data-err"><mat-icon>error</mat-icon><span>{{ error() }}</span></div>
+          <div class="alert error me-err" role="alert">
+            <mat-icon aria-hidden="true">error</mat-icon>
+            <span class="grow">{{ error() }}</span>
+            <button type="button" class="btn btn-sm btn-outline" (click)="load()">Reintentar</button>
+          </div>
         }
-        <dl class="data">
-          <div><dt><mat-icon>badge</mat-icon> Nombre</dt><dd>{{ fullName() || '—' }}</dd></div>
-          <div><dt><mat-icon>alternate_email</mat-icon> Email</dt><dd>{{ client()?.email || me()?.email || '—' }}</dd></div>
-          <div><dt><mat-icon>person</mat-icon> Usuario</dt><dd>{{ client()?.username || me()?.username || '—' }}</dd></div>
-          <div><dt><mat-icon>phone</mat-icon> Teléfono</dt><dd>{{ client()?.phone || '—' }}</dd></div>
-          <div><dt><mat-icon>cake</mat-icon> Fecha de nacimiento</dt><dd>{{ client()?.birthDate ? (client()!.birthDate | date: 'dd/MM/yyyy') : '—' }}</dd></div>
-          <div><dt><mat-icon>flag</mat-icon> Objetivo</dt><dd>{{ client()?.objective || '—' }}</dd></div>
-        </dl>
-        <p class="ro-hint"><mat-icon>info</mat-icon> Si algún dato no es correcto, pide a tu entrenador que lo actualice.</p>
+
+        <div class="facts">
+          <button type="button" class="fact wide" (click)="toggleHint('email')"
+            [attr.aria-expanded]="hint() === 'email'" aria-controls="pf-hint">
+            <span class="f-l">Email</span><span class="f-v">{{ email() || '—' }}</span>
+          </button>
+          <button type="button" class="fact" (click)="toggleHint('phone')"
+            [attr.aria-expanded]="hint() === 'phone'" aria-controls="pf-hint">
+            <span class="f-l">Teléfono</span><span class="f-v">{{ phone() || '—' }}</span>
+          </button>
+          <button type="button" class="fact" (click)="toggleHint('birthDate')"
+            [attr.aria-expanded]="hint() === 'birthDate'" aria-controls="pf-hint">
+            <span class="f-l">Nacimiento</span>
+            <span class="f-v">{{ client()?.birthDate ? (client()!.birthDate | date: 'dd/MM/yyyy') : '—' }}</span>
+          </button>
+        </div>
       }
+      <div id="pf-hint" aria-live="polite">
+        @if (hint()) {
+          <p class="pf-hint"><mat-icon aria-hidden="true">info</mat-icon><span>{{ hintText() }}</span></p>
+        }
+      </div>
     </section>
 
-    <!-- Settings live in their own screen -->
-    <a class="panel settings-link" routerLink="/client/settings">
-      <span class="sl-ico"><mat-icon>settings</mat-icon></span>
-      <span class="sl-text"><strong>Ajustes</strong><small>Contraseña, apariencia, acceso con huella o cara y notificaciones</small></span>
-      <mat-icon class="sl-go">chevron_right</mat-icon>
-    </a>
-  </div>
+    <!-- ── Phones: everything that is not in the bottom bar (the sidebar has it on wide screens) ── -->
+    <nav class="pf-menu" aria-label="Más opciones">
+      <h2 class="sec" id="pf-sec-track">Mi seguimiento</h2>
+      <ul class="card list" aria-labelledby="pf-sec-track">
+        <li>
+          <a class="it" routerLink="/client/report">
+            <span class="ic orange" aria-hidden="true"><mat-icon>assignment</mat-icon></span>
+            <span class="it-l">Seguimiento semanal</span>
+            @if (lastReport(); as last) {
+              <small>último {{ last.date | date: last.format }}</small>
+            }
+            <mat-icon class="chev" aria-hidden="true">chevron_right</mat-icon>
+          </a>
+        </li>
+        <li>
+          <a class="it" routerLink="/client/progress">
+            <span class="ic green" aria-hidden="true"><mat-icon>trending_up</mat-icon></span>
+            <span class="it-l">Mi progreso</span>
+            <mat-icon class="chev" aria-hidden="true">chevron_right</mat-icon>
+          </a>
+        </li>
+        <li>
+          <a class="it" routerLink="/client/photos">
+            <span class="ic blue" aria-hidden="true"><mat-icon>photo_camera</mat-icon></span>
+            <span class="it-l">Fotos</span>
+            @if (badges()?.totalPhotos; as photos) {
+              <small><span class="sr-only">, </span>{{ photos }}<span class="sr-only"> {{ photos === 1 ? 'foto' : 'fotos' }}</span></small>
+            }
+            <mat-icon class="chev" aria-hidden="true">chevron_right</mat-icon>
+          </a>
+        </li>
+        <li>
+          <a class="it" routerLink="/client/videos">
+            <span class="ic gray" aria-hidden="true"><mat-icon>videocam</mat-icon></span>
+            <span class="it-l">Técnica</span>
+            @if (badges()?.newVideos; as videos) {
+              <span class="bdg"><span class="sr-only">, </span>{{ videos }}<span class="sr-only"> {{ videos === 1 ? 'vídeo nuevo' : 'vídeos nuevos' }}</span></span>
+            }
+            <mat-icon class="chev" aria-hidden="true">chevron_right</mat-icon>
+          </a>
+        </li>
+        <li>
+          <a class="it" routerLink="/client/analyses">
+            <span class="ic gray" aria-hidden="true"><mat-icon>biotech</mat-icon></span>
+            <span class="it-l">Analíticas</span>
+            <mat-icon class="chev" aria-hidden="true">chevron_right</mat-icon>
+          </a>
+        </li>
+      </ul>
 
+      <h2 class="sec" id="pf-sec-account">Mi cuenta</h2>
+      <ul class="card list" aria-labelledby="pf-sec-account">
+        <li>
+          <a class="it" routerLink="/client/subscription">
+            <span class="ic gray" aria-hidden="true"><mat-icon>credit_card</mat-icon></span>
+            <span class="it-l">Suscripción y pagos</span>
+            @if (badges()?.pendingPayments; as pending) {
+              <small class="due"><span class="sr-only">, </span>{{ pending }} {{ pending === 1 ? 'pendiente' : 'pendientes' }}</small>
+            }
+            <mat-icon class="chev" aria-hidden="true">chevron_right</mat-icon>
+          </a>
+        </li>
+        <li>
+          <a class="it" routerLink="/client/testimonial">
+            <span class="ic gray" aria-hidden="true"><mat-icon>star</mat-icon></span>
+            <span class="it-l">Mi reseña</span>
+            <mat-icon class="chev" aria-hidden="true">chevron_right</mat-icon>
+          </a>
+        </li>
+      </ul>
+    </nav>
+  </div>
 </div>

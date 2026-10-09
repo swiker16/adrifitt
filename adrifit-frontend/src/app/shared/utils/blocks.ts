@@ -285,6 +285,48 @@ export function blockSummary(b: ExerciseBlock): string {
   return details ? `${blockLabel(b)}: ${details}` : blockLabel(b);
 }
 
+/** Short text of a block for chips (done exercise in Mi rutina, next exercise in Registrar entreno): "C 1 × 12", "RP 2 · 5+5+5", "S 2 × 8-10". */
+export function blockChip(b: ExerciseBlock): string {
+  const meta = blockMeta(b.type);
+  const txt = (v: string | null | undefined) => (v ?? '').trim();
+  const setsReps = (sets: number | null | undefined, reps: string) =>
+    sets != null && reps ? `${sets} × ${reps}` : reps || (sets != null ? String(sets) : '');
+  const join = (sep: string, ...parts: (string | number | null | undefined | false)[]) =>
+    parts.filter((p) => p !== null && p !== undefined && p !== false && p !== '').join(sep);
+  let detail = '';
+  switch (b.type) {
+    case 'WARMUP':
+    case 'NORMAL':
+    case 'DROP_SET':
+      detail = setsReps(b.sets, txt(b.reps));
+      break;
+    case 'REST_PAUSE':
+      detail = join(' · ', b.sets, b.miniSets?.length ? b.miniSets.join('+') : null);
+      break;
+    case 'MYO_REPS':
+      detail = join(' + ', txt(b.activationReps), b.miniSetCount != null && txt(b.miniReps) ? `${b.miniSetCount}×${txt(b.miniReps)}` : null);
+      break;
+    case 'CLUSTER':
+      detail = join(' · ', b.sets, b.miniSetCount != null && txt(b.miniReps) ? `${b.miniSetCount}×${txt(b.miniReps)}` : null);
+      break;
+    case 'SUPERSET': {
+      const a = txt(b.reps);
+      const p = txt(b.partnerReps);
+      detail = setsReps(b.sets, a && p ? `${a}+${p}` : a || p);
+      break;
+    }
+    case 'ISOMETRIC':
+      detail = b.holdSeconds != null ? `${b.sets != null ? b.sets + ' × ' : ''}${b.holdSeconds} s` : setsReps(b.sets, '');
+      break;
+    case 'AMRAP':
+      detail = durationText(b.durationSeconds);
+      break;
+    case 'OTHER':
+      return join(' ', blockLabel(b), b.sets);
+  }
+  return join(' ', meta.code, detail);
+}
+
 // ── Display of a block card ───────────────────────────────────────────────
 
 export interface BlockView {

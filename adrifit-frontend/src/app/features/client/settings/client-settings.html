@@ -1,0 +1,283 @@
+<header class="topbar st-top">
+  @if (!mustChange()) {
+    <button type="button" class="hd-btn st-back" (click)="back()" aria-label="Volver">
+      <mat-icon aria-hidden="true">arrow_back_ios_new</mat-icon>
+    </button>
+  }
+  <h1 class="page-title">Ajustes</h1>
+</header>
+
+<div class="content">
+  <div class="st">
+    @if (!mustChange()) {
+      <!-- ── Apariencia ── -->
+      <section aria-labelledby="st-sec-look">
+        <h2 class="sec first" id="st-sec-look">Apariencia</h2>
+        <div class="card">
+          <div class="theme" role="radiogroup" aria-label="Tema de la aplicación">
+            @for (o of themes; track o.mode; let i = $index) {
+              <button type="button" role="radio" class="th" [class.on]="theme.mode() === o.mode"
+                [attr.aria-checked]="theme.mode() === o.mode" [tabIndex]="theme.mode() === o.mode ? 0 : -1"
+                [title]="o.title" (click)="theme.setMode(o.mode)" (keydown)="themeKey($event, i)">
+                <span class="pv" [class]="'pv-' + o.mode" aria-hidden="true"></span>
+                <span>{{ o.label }}</span>
+              </button>
+            }
+          </div>
+          <!-- The bottom bar only exists on phones -->
+          <div class="it quick-row">
+            <span class="ic" aria-hidden="true"><mat-icon>call_to_action</mat-icon></span>
+            <div class="tx">
+              <span class="t" id="st-quick">Barra inferior</span>
+              <small id="st-quick-d">Panel, Rutina, Entreno, Dieta y Chat</small>
+            </div>
+            <button type="button" class="sw" role="switch" [class.on]="quickNav.enabled()"
+              [attr.aria-checked]="quickNav.enabled()" aria-labelledby="st-quick" aria-describedby="st-quick-d"
+              (click)="quickNav.set(!quickNav.enabled())"></button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── Notificaciones ── -->
+      <section aria-labelledby="st-sec-push">
+        <h2 class="sec" id="st-sec-push">Notificaciones</h2>
+        <div class="card">
+          <div class="it">
+            <span class="ic" [class.orange]="availability() === 'available'" aria-hidden="true">
+              <mat-icon>{{ availability() === 'denied' ? 'notifications_off' : 'notifications_active' }}</mat-icon>
+            </span>
+            <div class="tx">
+              <span class="t" id="st-push">{{ deviceLabel }}</span>
+              @switch (availability()) {
+                @case ('unsupported') {
+                  <small class="note">Aquí no están disponibles. Usa la app instalada o un navegador compatible (Chrome, Edge, Firefox, Safari 16.4+).</small>
+                }
+                @case ('ios-needs-install') {
+                  <small class="note">Primero añade AdriFitt a la pantalla de inicio: <span class="nw"><mat-icon class="inline" aria-hidden="true">ios_share</mat-icon> Compartir</span> → «Añadir a pantalla de inicio». Luego ábrela desde el icono.</small>
+                }
+                @case ('denied') {
+                  <small class="note">Las has bloqueado para AdriFitt. Actívalas en los ajustes del navegador o del sistema.</small>
+                }
+                @default {
+                  <small id="st-push-d">
+                    @if (!subscribed() && otherDevices() > 0) {
+                      Ya te llegan a {{ otherDevices() === 1 ? 'otro dispositivo' : otherDevices() + ' dispositivos' }}
+                    } @else {
+                      Mensajes, revisiones y pagos
+                    }
+                  </small>
+                }
+              }
+            </div>
+            @if (availability() === 'available') {
+              <button type="button" class="sw" role="switch" [class.on]="subscribed()" [attr.aria-checked]="subscribed()"
+                aria-labelledby="st-push st-sec-push" aria-describedby="st-push-d" [disabled]="pushBusy()"
+                (click)="togglePush()"></button>
+            }
+          </div>
+          @if (availability() === 'available' && subscribed()) {
+            <div class="it sub">
+              <span class="ic-gap" aria-hidden="true"></span>
+              <button type="button" class="lnk" (click)="testPush()" [disabled]="pushBusy()">Enviar notificación de prueba</button>
+            </div>
+          }
+        </div>
+      </section>
+    }
+
+    <!-- ── Seguridad ── -->
+    <section aria-labelledby="st-sec-security">
+      <h2 class="sec" [class.first]="mustChange()" id="st-sec-security">Seguridad</h2>
+      <div class="card">
+        @if (!mustChange()) {
+          <div class="it">
+            <span class="ic" aria-hidden="true"><mat-icon>fingerprint</mat-icon></span>
+            <div class="tx">
+              <span class="t" id="st-pk">Entrar con {{ pkSupported ? biometricShort : 'passkey' }}</span>
+              <small id="st-pk-d">
+                @if (!pkSupported) {
+                  Este navegador no admite passkeys
+                } @else if (pkLoadError()) {
+                  No se han podido cargar tus passkeys
+                } @else if (devicePasskey(); as p) {
+                  Passkey «{{ p.name }}»@if (p.synced) { · sincronizada}
+                } @else {
+                  Sin escribir tu contraseña
+                }
+              </small>
+            </div>
+            @if (pkSupported) {
+              <button type="button" class="sw" role="switch" [class.on]="!!devicePasskey() || asking()"
+                [attr.aria-checked]="!!devicePasskey()" aria-labelledby="st-pk" aria-describedby="st-pk-d"
+                [attr.aria-expanded]="devicePasskey() ? null : asking()" [attr.aria-controls]="devicePasskey() ? null : 'pk-form'"
+                [disabled]="pkBusy() || !pkLoaded() || pkLoadError()" (click)="togglePasskey()"></button>
+            }
+          </div>
+
+          <div id="pk-form">
+            @if (asking()) {
+              <!-- The server asks for the password: a session alone can't add a passkey to the account. -->
+              <form class="pk-form" (submit)="$event.preventDefault(); createPasskey()" aria-label="Crear passkey en este dispositivo">
+                <input type="text" name="username" autocomplete="username" [value]="username()" hidden readonly />
+                <div class="field">
+                  <label for="pk-password">Tu contraseña, para confirmar que eres tú</label>
+                  <input id="pk-password" #pkPassword type="password" name="password" autocomplete="current-password"
+                    [value]="password()" [attr.aria-invalid]="passwordError() ? true : null"
+                    [attr.aria-describedby]="passwordError() ? 'pk-err' : null"
+                    (input)="password.set(pkPassword.value); passwordError.set(null)" />
+                  @if (passwordError()) {
+                    <span class="err" id="pk-err" role="alert">{{ passwordError() }}</span>
+                  }
+                </div>
+                <div class="pk-actions">
+                  <button type="submit" class="btn btn-primary" [disabled]="pkBusy()">
+                    <mat-icon aria-hidden="true">fingerprint</mat-icon> {{ pkBusy() ? 'Un momento…' : 'Crear passkey' }}
+                  </button>
+                  <button type="button" class="btn btn-light" (click)="cancelPasskey()" [disabled]="pkBusy()">Cancelar</button>
+                </div>
+              </form>
+            }
+          </div>
+
+          @if (pkLoadError()) {
+            <div class="it sub">
+              <span class="ic-gap" aria-hidden="true"></span>
+              <button type="button" class="lnk" (click)="loadPasskeys()">Reintentar</button>
+            </div>
+          } @else if (hasOthers()) {
+            <div class="it sub">
+              <span class="ic-gap" aria-hidden="true"></span>
+              <button #listRow type="button" class="lnk" (click)="openList()" aria-haspopup="dialog">
+                Ver todas tus passkeys ({{ passkeys().length }})
+              </button>
+            </div>
+          }
+        }
+
+        <button #passwordRow type="button" class="it row-btn" (click)="openPassword()" aria-haspopup="dialog">
+          <span class="ic" [class.orange]="mustChange()" aria-hidden="true"><mat-icon>key</mat-icon></span>
+          <span class="tx">
+            <span class="t">Cambiar contraseña</span>
+            @if (mustChange()) { <small class="warn">Estás usando una contraseña temporal</small> }
+          </span>
+          <mat-icon class="chev" aria-hidden="true">chevron_right</mat-icon>
+        </button>
+      </div>
+    </section>
+
+    @if (!mustChange()) {
+      <!-- ── App ── -->
+      <section aria-labelledby="st-sec-app">
+        <h2 class="sec" id="st-sec-app">App</h2>
+        <div class="card">
+          @if (installer.installed()) {
+            <div class="it">
+              <span class="ic green" aria-hidden="true"><mat-icon>install_mobile</mat-icon></span>
+              <div class="tx">
+                <span class="t">App instalada</span>
+                <small>Estás usando AdriFitt desde la pantalla de inicio</small>
+              </div>
+            </div>
+          } @else {
+            <button type="button" class="it row-btn" (click)="install.start()" aria-haspopup="dialog">
+              <span class="ic orange" aria-hidden="true"><mat-icon>{{ installer.isMobile ? 'install_mobile' : 'qr_code_2' }}</mat-icon></span>
+              <span class="tx">
+                <span class="t">{{ installer.isMobile ? 'Descargar la app' : 'Descargar en el móvil' }}</span>
+                <small>{{ installer.isMobile ? 'Úsala desde la pantalla de inicio' : 'Escanea el código con tu móvil' }}</small>
+              </span>
+              <mat-icon class="chev" aria-hidden="true">chevron_right</mat-icon>
+            </button>
+          }
+          <a class="it row-btn" routerLink="/datos-alimentos">
+            <span class="ic" aria-hidden="true"><mat-icon>restaurant</mat-icon></span>
+            <span class="tx">
+              <span class="t">Datos de alimentos</span>
+              <small>Open Food Facts (ODbL)</small>
+            </span>
+            <mat-icon class="chev" aria-hidden="true">chevron_right</mat-icon>
+          </a>
+        </div>
+      </section>
+    }
+
+    <button type="button" class="out" (click)="logout()">
+      <mat-icon aria-hidden="true">logout</mat-icon> Cerrar sesión
+    </button>
+  </div>
+</div>
+
+<app-install-button #install variant="none" />
+
+<!-- ── Cambiar contraseña (sheet on phones, dialog on wide screens) ── -->
+@if (passwordOpen()) {
+  <div class="modal-backdrop" (click)="closePassword()">
+    <div class="modal st-sheet pw-sheet" role="dialog" aria-modal="true" aria-labelledby="pw-sheet-title"
+      (click)="$event.stopPropagation()">
+      <div class="sheet-head">
+        <h2 id="pw-sheet-title">{{ mustChange() ? 'Elige tu contraseña' : 'Cambiar contraseña' }}</h2>
+        @if (!mustChange()) {
+          <button type="button" class="modal-close" (click)="closePassword()" aria-label="Cerrar">
+            <mat-icon aria-hidden="true">close</mat-icon>
+          </button>
+        }
+      </div>
+      @if (mustChange()) {
+        <div class="alert warn temp" role="alert">
+          <mat-icon aria-hidden="true">key</mat-icon>
+          <div>
+            <strong>Estás usando una contraseña temporal. Cámbiala para continuar.</strong>
+            <div>Hasta que la cambies no podrás entrar al resto de la app.</div>
+          </div>
+        </div>
+      } @else {
+        <p class="sheet-sub">Al menos 8 caracteres. Al cambiarla se cerrará la sesión en tus otros dispositivos.</p>
+      }
+      <app-password-card [temporary]="mustChange()" (changed)="onPasswordChanged()" />
+      @if (mustChange()) {
+        <div class="sheet-foot">
+          <button type="button" class="lnk muted" (click)="logout()">
+            <mat-icon aria-hidden="true">logout</mat-icon> Cerrar sesión
+          </button>
+        </div>
+      }
+    </div>
+  </div>
+}
+
+<!-- ── Ver todas tus passkeys ── -->
+@if (listOpen()) {
+  <div class="modal-backdrop" (click)="closeList()">
+    <div class="modal st-sheet" role="dialog" aria-modal="true" aria-labelledby="pk-list-title" (click)="$event.stopPropagation()">
+      <div class="sheet-head">
+        <h2 id="pk-list-title">Tus passkeys</h2>
+        <button type="button" class="modal-close" id="pk-list-close" (click)="closeList()" aria-label="Cerrar">
+          <mat-icon aria-hidden="true">close</mat-icon>
+        </button>
+      </div>
+      <p class="sheet-sub">Cada una te deja entrar sin contraseña desde un dispositivo. Elimina las que ya no uses.</p>
+      <ul class="pk-list">
+        @for (p of passkeys(); track p.id) {
+          <li>
+            <span class="ic" [class.orange]="p.id === devicePasskey()?.id" aria-hidden="true">
+              <mat-icon>{{ p.synced ? 'cloud_done' : 'smartphone' }}</mat-icon>
+            </span>
+            <div class="tx">
+              <span class="t">
+                <span class="pk-name">{{ p.name }}</span>
+                @if (p.id === devicePasskey()?.id) { <span class="tag">Este dispositivo</span> }
+              </span>
+              <small>
+                Creada {{ p.createdAt | date: 'd MMM y' }}
+                · {{ p.lastUsedAt ? 'último uso ' + (p.lastUsedAt | date: 'd MMM, HH:mm') : 'sin usar todavía' }}
+                @if (p.synced) { · sincronizada }
+              </small>
+            </div>
+            <button type="button" class="del" (click)="removePasskey(p)" [disabled]="pkBusy()" [attr.aria-label]="'Eliminar ' + p.name">
+              <mat-icon aria-hidden="true">delete</mat-icon>
+            </button>
+          </li>
+        }
+      </ul>
+    </div>
+  </div>
+}

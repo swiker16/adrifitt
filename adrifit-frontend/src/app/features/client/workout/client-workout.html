@@ -1,143 +1,199 @@
-<div class="topbar">
-  <div>
-    <div class="page-title">Mi rutina</div>
-    <div class="subtitle">Tu entrenamiento asignado</div>
+<div class="topbar wk-top">
+  <div class="wk-title">
+    @if (clientWorkout(); as cw) {
+      <div class="overline">
+        {{ cw.workout.name }}@if (cw.workout.objective) {<span aria-hidden="true"> · </span><span class="sr-only">, </span>{{ cw.workout.objective }}}
+      </div>
+    }
+    <h1 class="page-title">Mi rutina</h1>
   </div>
   @if (clientWorkout()) {
-    <div class="topbar-actions">
-      <a routerLink="/client/workout-log" class="btn btn-primary desktop-only">
-        <mat-icon>edit_note</mat-icon> Registrar entreno
-      </a>
-      <span class="pdf-wrap" [attr.title]="pdfExportEnabled() ? null : 'Disponible en planes con exportación PDF'">
-        <button type="button" class="btn btn-outline" (click)="exportPdf()" [disabled]="!pdfExportEnabled() || exporting()">
-          <mat-icon>{{ pdfExportEnabled() ? 'picture_as_pdf' : 'lock' }}</mat-icon>
-          {{ exporting() ? 'Generando...' : 'Exportar PDF' }}
-        </button>
+    <button type="button" class="pdf-btn" (click)="onPdf()"
+      [class.locked]="!pdfExportEnabled()"
+      [attr.aria-disabled]="!pdfExportEnabled() || null"
+      [attr.aria-busy]="exporting() || null"
+      [attr.aria-expanded]="pdfExportEnabled() ? null : pdfHint()"
+      [attr.aria-controls]="pdfExportEnabled() ? null : 'pdf-hint'"
+      [attr.aria-label]="pdfExportEnabled() ? (exporting() ? 'Generando el PDF' : 'Exportar PDF') : 'Exportar PDF (no incluido en tu plan)'"
+      [title]="pdfExportEnabled() ? 'Exportar PDF' : 'Disponible en planes con exportación PDF'">
+      <span class="pdf-ico" aria-hidden="true">
+        <mat-icon>{{ exporting() ? 'hourglass_top' : 'picture_as_pdf' }}</mat-icon>
+        @if (!pdfExportEnabled()) { <mat-icon class="pdf-lock">lock</mat-icon> }
       </span>
-    </div>
+      <span class="pdf-label" aria-hidden="true">{{ exporting() ? 'Generando…' : 'Exportar PDF' }}</span>
+    </button>
   }
 </div>
 
 <div class="content">
+  @if (pdfHint() && !pdfExportEnabled() && clientWorkout()) {
+    <p class="pdf-hint" id="pdf-hint" role="status">
+      <mat-icon aria-hidden="true">lock</mat-icon>
+      <span>Exportar PDF: disponible en planes con exportación PDF.</span>
+    </p>
+  }
+
   @if (loading()) {
-    <div class="sk-list" aria-busy="true" aria-label="Cargando tu rutina">
+    <div class="wk sk" aria-busy="true" aria-label="Cargando tu rutina">
+      <div class="sk-days"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
       <div class="skeleton sk-hero"></div>
-      <div class="skeleton"></div>
-      <div class="skeleton"></div>
+      <div class="sk-ex"><div class="skeleton"></div><div class="skeleton"></div></div>
     </div>
-  } @else if (error() || !clientWorkout()) {
+  } @else if (loadError()) {
+    <div class="panel">
+      <div class="empty">
+        <mat-icon>cloud_off</mat-icon>
+        <p>No se pudo cargar tu rutina. Comprueba la conexión y vuelve a intentarlo.</p>
+        <button type="button" class="btn btn-outline retry" (click)="load()"><mat-icon>refresh</mat-icon> Reintentar</button>
+      </div>
+    </div>
+  } @else if (!clientWorkout()) {
     <div class="panel">
       <div class="empty">
         <mat-icon>fitness_center</mat-icon>
         <p>Aún no tienes una rutina asignada. Tu entrenador la configurará pronto.</p>
       </div>
     </div>
+  } @else if (!selectedDay()) {
+    <div class="panel"><div class="empty"><mat-icon>list_alt</mat-icon><p>Tu rutina todavía no tiene ejercicios.</p></div></div>
   } @else {
-    @if (!pdfExportEnabled()) {
-      <div class="pdf-note"><mat-icon>lock</mat-icon> Exportar PDF: disponible en planes con exportación PDF.</div>
-    }
-
-    <div class="hero-card">
-      <div class="hero-main">
-        <div class="hero-label"><mat-icon>fitness_center</mat-icon> Rutina activa</div>
-        <h1>{{ clientWorkout()!.workout.name }}</h1>
-        <div class="hero-meta">
-          @if (clientWorkout()!.workout.daysPerWeek) {
-            <span class="hchip strong">{{ clientWorkout()!.workout.daysPerWeek }} días/semana</span>
-          }
-          @if (clientWorkout()!.workout.objective) {
-            <span class="hchip">{{ clientWorkout()!.workout.objective }}</span>
-          }
-          <span class="hchip">Asignada {{ clientWorkout()!.assignedAt | date: 'dd/MM/yyyy' }}</span>
-        </div>
-        @if (clientWorkout()!.workout.description) {
-          <p class="description">{{ clientWorkout()!.workout.description }}</p>
-        }
-      </div>
-      <a routerLink="/client/workout-log" class="btn btn-primary btn-lg hero-cta">
-        <mat-icon>edit_note</mat-icon> Registrar entreno
-      </a>
-    </div>
-
-    @if (groupedByDay().length === 0) {
-      <div class="panel"><div class="empty"><mat-icon>list_alt</mat-icon><p>Tu rutina todavía no tiene ejercicios.</p></div></div>
-    }
-
-    @for (day of groupedByDay(); track day.dayNumber) {
-      @let doneN = doneCount(day);
-      @let total = day.exercises.length;
-      @let complete = allDone(day);
-      <section class="panel day-panel" [attr.aria-labelledby]="'day-title-' + day.dayNumber">
-        <div class="panel-head day-head">
-          <div class="day-title">
-            @if (day.dayNumber > 0) { <div class="day-badge">Día {{ day.dayNumber }}</div> }
-            <h2 [id]="'day-title-' + day.dayNumber">{{ day.dayName }}</h2>
-          </div>
-          @if (day.dayNumber > 0) {
-            <a class="btn btn-sm btn-outline" routerLink="/client/workout-log" [queryParams]="{ day: day.dayNumber }">
-              <mat-icon>edit_note</mat-icon> Registrar este día
-            </a>
-          }
-          <div class="day-progress" [class.complete]="complete">
-            <div class="bar" aria-hidden="true"><span [style.width.%]="total ? (doneN * 100) / total : 0"></span></div>
-            <span class="count" aria-live="polite">
-              @if (complete) { <mat-icon aria-hidden="true">check_circle</mat-icon> }
-              {{ doneN }}/{{ total }} completados
-            </span>
-          </div>
-        </div>
-
-        @if (complete) {
-          <div class="day-done" role="status">
-            <span class="dd-ico" aria-hidden="true"><mat-icon>emoji_events</mat-icon></span>
-            <div class="dd-text">
-              <strong>¡Has completado todos los ejercicios!</strong>
-              <span>Apunta los pesos y el RIR para seguir tu progreso.</span>
-            </div>
-            @if (day.dayNumber > 0) {
-              <a class="btn btn-success" routerLink="/client/workout-log" [queryParams]="{ day: day.dayNumber }">
-                <mat-icon>edit_note</mat-icon> Registrar entreno
-              </a>
-            } @else {
-              <a class="btn btn-success" routerLink="/client/workout-log"><mat-icon>edit_note</mat-icon> Registrar entreno</a>
+    @let cw = clientWorkout()!;
+    @let day = selectedDay()!;
+    @let doneN = doneCount(day);
+    @let total = day.exercises.length;
+    @let sets = daySets(day);
+    @let complete = allDone(day);
+    <div class="wk">
+      <!-- Days, day card and "Sobre tu rutina": beside the exercises (sticky) on wide screens -->
+      <div class="wk-aside">
+        @if (hasDays()) {
+          <div class="days" role="tablist" aria-label="Días de la rutina">
+            @for (c of chips(); track c.day.dayNumber; let i = $index) {
+              @let on = c.day.dayNumber === day.dayNumber;
+              <button type="button" role="tab" class="dchip" [class.on]="on" [class.done]="c.done"
+                [id]="'day-tab-' + c.day.dayNumber" aria-controls="day-panel"
+                [attr.aria-selected]="on" [tabIndex]="on ? 0 : -1" [attr.aria-label]="chipAria(c)" [title]="c.day.dayName"
+                (click)="pickDay(c.day.dayNumber)" (keydown)="onChipKey($event, i)">
+                <span class="dc-num">Día {{ c.day.dayNumber }}</span>
+                <span class="dc-val">
+                  @if (c.due) {
+                    {{ trainedToday() ? 'Próximo' : 'Hoy' }}
+                  } @else if (c.done) {
+                    <mat-icon>check</mat-icon>
+                  } @else {
+                    {{ c.day.dayName }}
+                  }
+                </span>
+              </button>
             }
           </div>
         }
 
-        <div class="ex-grid">
-          @for (ex of day.exercises; track ex.id ?? $index; let i = $index) {
-            @let ticked = isDone(day, ex);
-            <article class="ex-card" [class.done]="ticked" [attr.aria-labelledby]="'ex-name-' + day.dayNumber + '-' + i">
-              <header class="ex-head">
-                <span class="ex-idx" aria-hidden="true">
+        <section class="dh" aria-labelledby="dh-title">
+          <div class="dh-top">
+            <div class="dh-text">
+              <div class="dh-meta">
+                @if (hasDays()) { <span>Día {{ day.dayNumber }}</span> · }<span>{{ total }} ejerc.</span> · <span>{{ sets }} {{ sets === 1 ? 'serie' : 'series' }}</span>
+              </div>
+              <h2 class="dh-name" id="dh-title">{{ day.dayName }}</h2>
+            </div>
+            <a class="rbtn" routerLink="/client/workout-log" [queryParams]="{ day: logDay(day) }"
+              [attr.aria-label]="'Registrar día: ' + day.dayName">
+              <mat-icon aria-hidden="true">edit_note</mat-icon>Registrar día
+            </a>
+          </div>
+          <div class="dh-prog" [class.complete]="complete">
+            <div class="dbar" aria-hidden="true"><i [style.width.%]="total ? (doneN * 100) / total : 0"></i></div>
+            <span class="dh-count" aria-live="polite">
+              @if (complete) { <mat-icon aria-hidden="true">check_circle</mat-icon> }
+              {{ doneN }}/{{ total }} completados
+            </span>
+          </div>
+          @if (complete) {
+            <div class="dh-done" role="status">
+              <span class="dd-ico" aria-hidden="true"><mat-icon>emoji_events</mat-icon></span>
+              <div class="dd-text">
+                <strong>¡Has completado todos los ejercicios!</strong>
+                <span>Apunta los pesos y el RIR para seguir tu progreso.</span>
+              </div>
+            </div>
+          }
+        </section>
+
+        <details class="about">
+          <summary>
+            <mat-icon aria-hidden="true">info</mat-icon>
+            <span>Sobre tu rutina</span>
+            <mat-icon class="chev" aria-hidden="true">expand_more</mat-icon>
+          </summary>
+          <div class="about-body">
+            <div class="about-tags">
+              @if (cw.workout.daysPerWeek) { <span class="atag">{{ cw.workout.daysPerWeek }} días/semana</span> }
+              @if (cw.workout.objective) { <span class="atag">{{ cw.workout.objective }}</span> }
+              <span class="atag">Asignada el {{ cw.assignedAt | date: 'dd/MM/yyyy' }}</span>
+            </div>
+            @if (cw.workout.description) {
+              <p class="description">{{ cw.workout.description }}</p>
+            }
+          </div>
+        </details>
+      </div>
+
+      <div class="ex-list" id="day-panel"
+        [attr.role]="hasDays() ? 'tabpanel' : null"
+        [attr.aria-labelledby]="hasDays() ? 'day-tab-' + day.dayNumber : 'dh-title'">
+        @for (ex of day.exercises; track ex.id ?? $index; let i = $index) {
+          @let key = exKey(day, ex, i);
+          @let ticked = isDone(day, ex);
+          @if (isFolded(day, ex, i)) {
+            <button type="button" class="xcard xrow" [id]="'ex-row-' + key" aria-expanded="false" (click)="unfold(day, ex, i)">
+              <span class="idx ok" aria-hidden="true"><mat-icon>check</mat-icon></span>
+              <span class="xr-main">
+                <span class="xr-name">{{ ex.exerciseName }}</span>
+                @if (ex.blocks?.length) {
+                  <span class="mini">
+                    @for (b of chipsOf(ex); track $index) { <span class="bchip" [class]="b.cls">{{ b.text }}</span> }
+                  </span>
+                }
+              </span>
+              <span class="hecho">Hecho</span>
+              <span class="sr-only">. Mostrar el ejercicio</span>
+            </button>
+          } @else {
+            <article class="xcard" [class.done]="ticked" [attr.aria-labelledby]="'ex-name-' + key">
+              <header class="xhd">
+                <span class="idx" [class.ok]="ticked" aria-hidden="true">
                   @if (ticked) { <mat-icon>check</mat-icon> } @else { {{ i + 1 }} }
                 </span>
-                <div class="ex-titles">
-                  <h3 class="ex-name" [id]="'ex-name-' + day.dayNumber + '-' + i">{{ ex.exerciseName }}</h3>
+                <div class="xh-main">
+                  <h3 class="xname" [id]="'ex-name-' + key">{{ ex.exerciseName }}</h3>
                   @if (ex.muscleGroup) {
-                    <span class="muscle-chip"><mat-icon aria-hidden="true">accessibility_new</mat-icon>{{ ex.muscleGroup }}</span>
+                    <span class="mus"><mat-icon aria-hidden="true">accessibility_new</mat-icon>{{ ex.muscleGroup }}</span>
                   }
                 </div>
-                <a class="tech-btn" routerLink="/client/videos" [queryParams]="{ exercise: ex.exerciseName }"
+                <a class="tech" routerLink="/client/videos" [queryParams]="{ exercise: ex.exerciseName }"
                   [attr.aria-label]="'Enviar vídeo de técnica de ' + ex.exerciseName" title="Enviar vídeo de técnica">
-                  <mat-icon>videocam</mat-icon>
+                  <mat-icon aria-hidden="true">videocam</mat-icon>
                 </a>
               </header>
 
-              <app-exercise-blocks [blocks]="ex.blocks" [label]="'Bloques de ' + ex.exerciseName" />
-
-              @if (ex.notes) {
-                <div class="ex-notes"><mat-icon aria-hidden="true">notes</mat-icon><span>{{ ex.notes }}</span></div>
+              @if (ex.blocks?.length) {
+                <app-exercise-blocks class="xblocks" [blocks]="ex.blocks" [label]="'Bloques de ' + ex.exerciseName" />
               }
 
-              <button type="button" class="done-btn" [class.on]="ticked" [attr.aria-pressed]="ticked" (click)="toggleDone(day, ex)">
+              @if (ex.notes) {
+                <div class="xn"><mat-icon aria-hidden="true">notes</mat-icon><span>{{ ex.notes }}</span></div>
+              }
+
+              <button type="button" class="dbtn" [id]="'done-btn-' + key" [class.on]="ticked" [attr.aria-pressed]="ticked"
+                [disabled]="ex.id == null" (click)="toggleDone(day, ex, i)">
                 <mat-icon aria-hidden="true">{{ ticked ? 'check_circle' : 'radio_button_unchecked' }}</mat-icon>
                 {{ ticked ? 'Completado' : 'Marcar como completado' }}
               </button>
             </article>
           }
-        </div>
-      </section>
-    }
+        }
+      </div>
+    </div>
   }
 </div>

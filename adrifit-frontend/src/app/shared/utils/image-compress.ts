@@ -15,8 +15,12 @@ const SAFE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 export class UnsupportedImageError extends Error {}
 
-/** Resizes and converts an image to JPEG. Small JPG/PNG/WEBP files are kept as they are. */
-export async function compressImage(file: File, maxSide = MAX_PHOTO_SIDE): Promise<File> {
+/**
+ * Resizes and converts an image to JPEG. Small JPG/PNG/WEBP files are kept as they are, unless
+ * `jpegOnly` (the server takes only JPEG or PNG): then only small JPEG and PNG files are kept.
+ */
+export async function compressImage(file: File, maxSide = MAX_PHOTO_SIDE, jpegOnly = false): Promise<File> {
+  const keepable = jpegOnly ? ['image/jpeg', 'image/png'] : SAFE_TYPES;
   if (file.size > MAX_ORIGINAL_BYTES) {
     throw new UnsupportedImageError(`"${file.name}" es demasiado grande.`);
   }
@@ -25,7 +29,7 @@ export async function compressImage(file: File, maxSide = MAX_PHOTO_SIDE): Promi
     source = await decode(file);
   } catch {
     // The browser can't read it (e.g. HEIC outside Safari). Keep it only if the server accepts the type.
-    if (SAFE_TYPES.includes(file.type) && file.size <= MAX_UPLOAD_BYTES) return file;
+    if (keepable.includes(file.type) && file.size <= MAX_UPLOAD_BYTES) return file;
     throw new UnsupportedImageError(
       `No se puede leer "${file.name}". Si es una foto HEIC de iPhone, elige "Más compatible" en Ajustes → Cámara → Formatos, o haz una captura de pantalla de la foto.`,
     );
@@ -33,7 +37,7 @@ export async function compressImage(file: File, maxSide = MAX_PHOTO_SIDE): Promi
   try {
     const scale = Math.min(1, maxSide / Math.max(source.width, source.height));
     // Already small and in a supported format: nothing to gain.
-    if (scale === 1 && SAFE_TYPES.includes(file.type) && file.size <= 800 * 1024) return file;
+    if (scale === 1 && keepable.includes(file.type) && file.size <= 800 * 1024) return file;
 
     const w = Math.max(1, Math.round(source.width * scale));
     const h = Math.max(1, Math.round(source.height * scale));
@@ -49,7 +53,7 @@ export async function compressImage(file: File, maxSide = MAX_PHOTO_SIDE): Promi
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', JPEG_QUALITY));
     canvas.width = canvas.height = 0; // release memory on phones
     if (!blob) return file;
-    if (blob.size >= file.size && SAFE_TYPES.includes(file.type)) return file;
+    if (blob.size >= file.size && keepable.includes(file.type)) return file;
     const name = file.name.replace(/\.[^.]+$/, '') + '.jpg';
     return new File([blob], name, { type: 'image/jpeg', lastModified: file.lastModified });
   } finally {

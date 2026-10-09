@@ -1,25 +1,43 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
+import { catchError, forkJoin, of } from 'rxjs';
 import { WorkoutService } from '../../../core/services/workout.service';
+import { WorkoutLogService } from '../../../core/services/workout-log.service';
 import { DashboardService } from '../../../core/services/dashboard.service';
 import { NotifyService } from '../../../core/services/notify.service';
 import { AuthService } from '../../../core/auth/auth.service';
 import { isoDate, saveBlob } from '../../../shared/utils/download';
 import { ClientWorkout, WorkoutExercise } from '../../../shared/models/workout.model';
+import { WorkoutLog } from '../../../shared/models/workout-log.model';
 import { ExerciseBlocks } from '../../../shared/components/exercise-blocks';
+import { blockChip, blockMeta } from '../../../shared/utils/blocks';
 
 export interface DayGroup {
-  /** 0 = routine without days (a single list of exercises). */
+  /** 0 = routine without days (a single list of exercises; the server logs it as day 1). */
   dayNumber: number;
   dayName: string;
   exercises: WorkoutExercise[];
 }
 
+/** A day of the routine in the chips: done this week, the one that is due, or neither. */
+export interface DayChip {
+  day: DayGroup;
+  done: boolean;
+  due: boolean;
+}
+
 /** Exercises ticked today, per day of the routine: adrifit_workout_done_<user>_<yyyy-mm-dd>_<day>. */
 const DONE_PREFIX = 'adrifit_workout_done_';
+
+/** Monday of the week of `d` (local time) as yyyy-mm-dd. */
+function weekStartIso(d: Date = new Date()): string {
+  const monday = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+  return isoDate(monday);
+}
 
 @Component({
   selector: 'app-client-workout',
@@ -29,56 +47,167 @@ const DONE_PREFIX = 'adrifit_workout_done_';
 })
 export class ClientWorkoutView {
   private readonly workoutService = inject(WorkoutService);
+  private readonly logService = inject(WorkoutLogService);
   private readonly dashboardService = inject(DashboardService);
   private readonly notify = inject(NotifyService);
   private readonly auth = inject(AuthService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   readonly clientWorkout = signal<ClientWorkout | null>(null);
+  /** Logged sessions of the client (newest first): days done this week and the day that is due. */
+  readonly logs = signal<WorkoutLog[]>([]);
   readonly loading = signal(true);
-  readonly error = signal(false);
+  /** The routine could not be loaded (not a 404 = no routine yet): offer to retry. */
+  readonly loadError = signal(false);
   readonly pdfExportEnabled = signal(false);
   readonly exporting = signal(false);
+  /** The lock of the PDF button was tapped: explain why it is locked. */
+  readonly pdfHint = signal(false);
 
   /** Today's date when the page opened: the ticks are for today's session only. */
-  private readonly today = isoDate();
+  readonly today = isoDate();
+  private readonly weekStart = weekStartIso();
   private readonly userKey = `${DONE_PREFIX}${this.auth.user()?.userId ?? 'anon'}_`;
   /** Ticked exercise ids per day number (today). */
   readonly done = signal<Record<number, number[]>>({});
+  /** Done exercises opened again by the client (they are folded into one row otherwise). */
+  readonly expanded = signal<ReadonlySet<string>>(new Set());
+  /** Day picked in the chips (null: the one that is due). */
+  readonly pickedDay = signal<number | null>(null);
 
   readonly groupedByDay = computed((): DayGroup[] => {
     const exercises = [...(this.clientWorkout()?.workout.exercises ?? [])].sort((a, b) => a.orderIndex - b.orderIndex);
     if (!exercises.length) return [];
     if (!exercises.some((e) => e.dayNumber != null)) {
-      return [{ dayNumber: 0, dayName: 'Ejercicios', exercises }];
+      return [{ dayNumber: 0, dayName: 'Entrenamiento', exercises }];
     }
     const map = new Map<number, DayGroup>();
     for (const ex of exercises) {
-      const day = ex.dayNumber ?? 0;
-      if (!map.has(day)) {
-        map.set(day, { dayNumber: day, dayName: ex.dayName ?? `Día ${day}`, exercises: [] });
-      }
-      map.get(day)!.exercises.push(ex);
+      // Like the server (and the workout log): an exercise without day belongs to day 1.
+      const day = ex.dayNumber ?? 1;
+      if (!map.has(day)) map.set(day, { dayNumber: day, dayName: '', exercises: [] });
+      const group = map.get(day)!;
+      if (!group.dayName && ex.dayName?.trim()) group.dayName = ex.dayName.trim();
+      group.exercises.push(ex);
     }
+    for (const g of map.values()) if (!g.dayName) g.dayName = `Día ${g.dayNumber}`;
     return Array.from(map.values()).sort((a, b) => a.dayNumber - b.dayNumber);
+  });
+
+  /** The routine is split in days (chips shown). */
+  readonly hasDays = computed(() => (this.groupedByDay()[0]?.dayNumber ?? 0) > 0);
+
+  /** Logs of the routine assigned now (an older routine's logs don't count). */
+  private readonly routineLogs = computed(() => {
+    const id = this.clientWorkout()?.workout.id;
+    return id == null ? [] : this.logs().filter((l) => l.workoutId === id);
+  });
+
+  /** Day numbers logged this week (Monday to today). */
+  readonly doneThisWeek = computed(() => {
+    const set = new Set<number>();
+    for (const l of this.routineLogs()) {
+      if (l.performedOn >= this.weekStart && l.performedOn <= this.today) set.add(l.dayNumber);
+    }
+    return set;
+  });
+
+  /** The day after the last one logged (the first one if nothing is logged yet). */
+  readonly dueDay = computed((): number | null => {
+    const days = this.groupedByDay();
+    if (!days.length) return null;
+    const last = [...this.routineLogs()].sort(
+      (a, b) => b.performedOn.localeCompare(a.performedOn) || b.id - a.id,
+    )[0];
+    if (!last) return days[0].dayNumber;
+    const next = days.find((d) => d.dayNumber > last.dayNumber);
+    return (next ?? days[0]).dayNumber;
+  });
+
+  /** A session of this routine was already logged today: the next day is not for today. */
+  readonly trainedToday = computed(() => this.routineLogs().some((l) => l.performedOn === this.today));
+
+  readonly chips = computed((): DayChip[] => {
+    const done = this.doneThisWeek();
+    const due = this.dueDay();
+    return this.groupedByDay().map((day) => ({ day, done: done.has(day.dayNumber), due: day.dayNumber === due }));
+  });
+
+  readonly selectedDay = computed((): DayGroup | null => {
+    const days = this.groupedByDay();
+    const want = this.pickedDay() ?? this.dueDay();
+    return days.find((d) => d.dayNumber === want) ?? days[0] ?? null;
   });
 
   constructor() {
     this.pruneOldTicks();
-    this.workoutService.getMyWorkout().subscribe({
-      next: (cw) => {
-        this.clientWorkout.set(cw);
-        this.loadTicks();
-        this.loading.set(false);
-      },
-      error: () => {
-        this.error.set(true);
-        this.loading.set(false);
-      },
-    });
+    this.load();
     this.dashboardService.getClientDashboard().subscribe({
       next: (d) => this.pdfExportEnabled.set(!!d.pdfExportEnabled),
       error: () => this.pdfExportEnabled.set(false),
     });
+  }
+
+  load(): void {
+    this.loading.set(true);
+    this.loadError.set(false);
+    forkJoin({
+      workout: this.workoutService.getMyWorkout(),
+      // Without the logs the page still works: no day shows as done and the first one is due.
+      logs: this.logService.findMine().pipe(catchError(() => of([] as WorkoutLog[]))),
+    }).subscribe({
+      next: ({ workout, logs }) => {
+        this.clientWorkout.set(workout);
+        this.logs.set(logs);
+        this.loadTicks();
+        this.loading.set(false);
+      },
+      error: (err: HttpErrorResponse) => {
+        // 404 = no routine assigned yet; anything else is a real error (retry).
+        this.clientWorkout.set(null);
+        this.loadError.set(err?.status !== 404);
+        this.loading.set(false);
+      },
+    });
+  }
+
+  // ── Days ────────────────────────────────────────────────────────────────
+
+  /** Day number the server logs (a routine without days is day 1). */
+  logDay(day: DayGroup): number {
+    return day.dayNumber || 1;
+  }
+
+  pickDay(dayNumber: number): void {
+    this.pickedDay.set(dayNumber);
+  }
+
+  /** Tabs: arrows / Home / End move to another day (and show it). */
+  onChipKey(event: KeyboardEvent, index: number): void {
+    const chips = this.chips();
+    let next = -1;
+    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = (index + 1) % chips.length;
+    else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = (index - 1 + chips.length) % chips.length;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = chips.length - 1;
+    if (next < 0) return;
+    event.preventDefault();
+    const day = chips[next].day.dayNumber;
+    this.pickDay(day);
+    this.focusAfterRender(`day-tab-${day}`);
+  }
+
+  chipAria(c: DayChip): string {
+    const parts = [`Día ${c.day.dayNumber}`, c.day.dayName];
+    if (c.done) parts.push('hecho esta semana');
+    if (c.due) parts.push(this.trainedToday() ? 'el próximo' : 'toca hoy');
+    return parts.join(', ');
+  }
+
+  /** Series of the day (the ones that are logged; warm-ups don't count). */
+  daySets(day: DayGroup): number {
+    return day.exercises.reduce((sum, e) => sum + (e.sets ?? 0), 0);
   }
 
   // ── "Marcar como completado" (kept on the phone, only for today) ─────────
@@ -95,18 +224,55 @@ export class ClientWorkoutView {
     return day.exercises.length > 0 && this.doneCount(day) === day.exercises.length;
   }
 
-  toggleDone(day: DayGroup, ex: WorkoutExercise): void {
+  exKey(day: DayGroup, ex: WorkoutExercise, index: number): string {
+    return `${day.dayNumber}-${ex.id ?? 'i' + index}`;
+  }
+
+  /** A done exercise is folded into one row unless the client opened it again. */
+  isFolded(day: DayGroup, ex: WorkoutExercise, index: number): boolean {
+    return this.isDone(day, ex) && !this.expanded().has(this.exKey(day, ex, index));
+  }
+
+  unfold(day: DayGroup, ex: WorkoutExercise, index: number): void {
+    const key = this.exKey(day, ex, index);
+    this.expanded.update((s) => new Set(s).add(key));
+    this.focusAfterRender(`done-btn-${key}`);
+  }
+
+  chipsOf(ex: WorkoutExercise): { cls: string; text: string }[] {
+    return (ex.blocks ?? []).map((b) => ({ cls: blockMeta(b.type).cls, text: blockChip(b) }));
+  }
+
+  toggleDone(day: DayGroup, ex: WorkoutExercise, index: number): void {
     if (ex.id == null) return;
+    const key = this.exKey(day, ex, index);
     const current = this.done()[day.dayNumber] ?? [];
-    const next = current.includes(ex.id) ? current.filter((id) => id !== ex.id) : [...current, ex.id];
+    const ticking = !current.includes(ex.id);
+    const next = ticking ? [...current, ex.id] : current.filter((id) => id !== ex.id);
     this.done.update((d) => ({ ...d, [day.dayNumber]: next }));
+    if (ticking) {
+      // Ticked: fold it into its row and keep the focus there.
+      this.expanded.update((s) => {
+        const copy = new Set(s);
+        copy.delete(key);
+        return copy;
+      });
+      this.focusAfterRender(`ex-row-${key}`);
+    }
     try {
-      const key = this.tickKey(day.dayNumber);
-      if (next.length) localStorage.setItem(key, JSON.stringify(next));
-      else localStorage.removeItem(key);
+      const storageKey = this.tickKey(day.dayNumber);
+      if (next.length) localStorage.setItem(storageKey, JSON.stringify(next));
+      else localStorage.removeItem(storageKey);
     } catch {
       // Storage blocked (private mode): the ticks just last while the page is open.
     }
+  }
+
+  private focusAfterRender(id: string): void {
+    afterNextRender(
+      () => this.host.nativeElement.querySelector<HTMLElement>(`#${CSS.escape(id)}`)?.focus(),
+      { injector: this.injector },
+    );
   }
 
   private tickKey(dayNumber: number): string {
@@ -142,6 +308,14 @@ export class ClientWorkoutView {
   }
 
   // ── PDF ─────────────────────────────────────────────────────────────────
+
+  onPdf(): void {
+    if (!this.pdfExportEnabled()) {
+      this.pdfHint.update((v) => !v);
+      return;
+    }
+    this.exportPdf();
+  }
 
   exportPdf(): void {
     const cw = this.clientWorkout();

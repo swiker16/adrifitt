@@ -1,5 +1,6 @@
 package com.adrifit.backend.workoutlog.dto;
 
+import com.adrifit.backend.workout.dto.BlockType;
 import com.adrifit.backend.workout.dto.ExerciseBlock;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
@@ -21,6 +22,19 @@ public final class WorkoutLogDtos {
 
     /** A selectable day of the client's active routine. */
     public record WorkoutDayResponse(Integer dayNumber, String dayName, int exerciseCount, int totalSets) {
+    }
+
+    /** A day of the current week (Monday to Sunday) and whether the client logged a session on it. */
+    public record WeekDayResponse(LocalDate date, boolean trained) {
+    }
+
+    /**
+     * This week's training for the client panel: the seven days, the sessions logged, the target (the
+     * routine's days per week, or its number of days) and the days of the active routine not logged yet,
+     * starting with the one that is due (the day after the last one logged, as in "Mi rutina").
+     */
+    public record WeekProgress(List<WeekDayResponse> days, long sessions, Integer target,
+                               List<WorkoutDayResponse> remaining) {
     }
 
     /** Pre-filled form for logging a day: one row per set of every exercise of that day. */
@@ -50,7 +64,12 @@ public final class WorkoutLogDtos {
     ) {
     }
 
-    public record SetValue(Integer setNumber, BigDecimal weightKg, Integer reps, Integer rir) {
+    /**
+     * A logged set. {@code blockType}/{@code blockIndex}: its block when it was logged ("Rest-pause 1"), so
+     * the history keeps the labels if the routine changes; null for sets logged before they were stored.
+     */
+    public record SetValue(Integer setNumber, BigDecimal weightKg, Integer reps, Integer rir,
+                           BlockType blockType, Integer blockIndex) {
     }
 
     public record SaveWorkoutLogRequest(
