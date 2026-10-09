@@ -1,149 +1,113 @@
-<!-- ════════════════════════════════════════
-     TAB: RESUMEN
-════════════════════════════════════════ -->
-@if (s.activeTab() === 'resumen') {
-  <!-- Evolución física (si hay reportes) -->
-  @if (s.reports().length >= 2) {
-    <div class="evo-banner">
-      <div class="evo-title">Evolución física <span class="evo-since">desde {{ s.firstReport()!.createdAt | date:'dd MMM yyyy' }}</span></div>
-      <div class="evo-metrics">
-        <div class="evo-metric" [class]="s.deltaClass(s.weightDelta())">
-          <div class="evo-label">Peso</div>
-          <div class="evo-now">{{ s.latestReport()!.weight }} kg</div>
-          <div class="evo-delta">{{ s.deltaSign(s.weightDelta()) }}{{ s.weightDelta() | number:'1.1-1' }} kg</div>
-        </div>
-        @if (s.waistDelta() !== null) {
-          <div class="evo-metric" [class]="s.deltaClass(s.waistDelta())">
-            <div class="evo-label">Cintura</div>
-            <div class="evo-now">{{ s.latestReport()!.waist }} cm</div>
-            <div class="evo-delta">{{ s.deltaSign(s.waistDelta()) }}{{ s.waistDelta() | number:'1.1-1' }} cm</div>
-          </div>
-        }
-        @if (s.bodyFatDelta() !== null) {
-          <div class="evo-metric" [class]="s.deltaClass(s.bodyFatDelta())">
-            <div class="evo-label">% Grasa</div>
-            <div class="evo-now">{{ s.latestReport()!.bodyFat }}%</div>
-            <div class="evo-delta">{{ s.deltaSign(s.bodyFatDelta()) }}{{ s.bodyFatDelta() | number:'1.1-1' }}%</div>
-          </div>
-        }
-        <div class="evo-metric neutral">
-          <div class="evo-label">Seguimientos</div>
-          <div class="evo-now">{{ s.reports().length }}</div>
-          <div class="evo-delta">totales</div>
-        </div>
-      </div>
+<div class="grid3">
+  <!-- Último seguimiento -->
+  <section class="card card-pad sum" aria-labelledby="sum-report">
+    <div class="card-head">
+      <h2 id="sum-report">Último seguimiento</h2>
+      @if (last(); as l) {
+        @if (l.pending) { <span class="pill brand"><span class="dot"></span>Sin feedback</span> }
+        @else { <span class="pill success"><span class="dot"></span>Revisado</span> }
+      }
     </div>
-  }
-
-  <!-- Cards resumen -->
-  <div class="summary-grid">
-    <!-- Plan -->
-    <div class="panel">
-      <div class="panel-head"><h2>Plan activo</h2></div>
-      <div class="panel-body">
-        @if (s.subscription(); as sub) {
-          <div class="sum-row">
-            <span class="tile blue"><mat-icon>workspace_premium</mat-icon></span>
-            <div class="sum-info">
-              <div class="sum-name">{{ sub.planName }}</div>
-              <div class="sum-sub">
-                {{ sub.effectivePrice | number:'1.0-2' }}€{{ s.periodSuffix[sub.billingPeriod] }} · {{ s.periodLabel[sub.billingPeriod] }}
-                @if (sub.customPrice !== null) { · <span class="special-inline">precio especial</span> }
-              </div>
-            </div>
-            <span class="badge" [class]="s.subStatusBadge(sub.status)">{{ s.subStatusLabel[sub.status] }}</span>
-          </div>
-          <div class="sum-meta-grid">
-            <div class="sum-meta-item"><span>Inicio</span><strong>{{ sub.startDate | date:'dd/MM/yy' }}</strong></div>
-            <div class="sum-meta-item"><span>Próximo pago</span><strong>{{ sub.renewalDate | date:'dd/MM/yy' }}</strong></div>
-          </div>
-          <button class="btn btn-link" (click)="s.activeTab.set('suscripciones')">Ver historial</button>
-        } @else {
-          <div class="empty-sm"><mat-icon>card_membership</mat-icon><p>Sin plan activo.</p></div>
-          <button class="btn btn-primary btn-sm" (click)="s.activeTab.set('suscripciones'); s.openAssignPlan()">Asignar plan</button>
-        }
-      </div>
-    </div>
-
-    <!-- Rutina -->
-    <div class="panel">
-      <div class="panel-head"><h2>Rutina activa</h2></div>
-      <div class="panel-body">
-        @if (s.clientWorkout(); as cw) {
-          <div class="sum-row">
-            <span class="tile green"><mat-icon>fitness_center</mat-icon></span>
-            <div class="sum-info">
-              <div class="sum-name">{{ cw.workout.name }}</div>
-              <div class="sum-sub">
-                @if (cw.workout.daysPerWeek) { {{ cw.workout.daysPerWeek }} días/sem · }
-                Asignada {{ cw.assignedAt | date:'dd/MM/yy' }}
-              </div>
-            </div>
-            <span class="badge green">Activa</span>
-          </div>
-          <div class="sum-actions">
-            <button class="btn btn-light btn-sm" (click)="s.exportPdf()"><mat-icon>picture_as_pdf</mat-icon> PDF</button>
-            <button class="btn btn-primary btn-sm" (click)="s.activeTab.set('rutinas')">Ver detalle</button>
-          </div>
-        } @else {
-          <div class="empty-sm"><mat-icon>fitness_center</mat-icon><p>Sin rutina asignada.</p></div>
-          <button class="btn btn-primary btn-sm" (click)="s.activeTab.set('rutinas'); s.showAssignWorkout.set(true)">Asignar rutina</button>
-        }
-      </div>
-    </div>
-
-    <!-- Último reporte -->
-    <div class="panel">
-      <div class="panel-head"><h2>Último seguimiento</h2></div>
-      <div class="panel-body">
-        @if (s.latestReport(); as r) {
-          <div class="sum-date">{{ r.createdAt | date:'EEEE dd MMMM yyyy' }}</div>
-          <div class="metrics-grid">
-            <div class="metric-item"><span>Peso</span><strong>{{ r.weight }} kg</strong></div>
-            @if (r.waist) { <div class="metric-item"><span>Cintura</span><strong>{{ r.waist }} cm</strong></div> }
-            @if (r.bodyFat) { <div class="metric-item"><span>% Grasa</span><strong>{{ r.bodyFat }}%</strong></div> }
-            @if (r.energyLevel) { <div class="metric-item"><span>Energía</span><strong>{{ r.energyLevel }}/10</strong></div> }
-            @if (r.dietAdherence) { <div class="metric-item"><span>Dieta</span><strong>{{ r.dietAdherence }}%</strong></div> }
-            @if (r.trainingAdherence) { <div class="metric-item"><span>Entreno</span><strong>{{ r.trainingAdherence }}%</strong></div> }
-          </div>
-          @if (r.photos.length) {
-            <div class="thumb-strip">
-              @for (ph of r.photos.slice(0, 4); track ph.id; let i = $index) {
-                <button type="button" class="thumb" (click)="s.openLightbox(r, i)" [attr.aria-label]="'Ver foto ' + (i + 1)">
-                  <app-secure-img [src]="ph.contentUrl" imgClass="thumb-img" alt="Foto de seguimiento" />
-                  @if (i === 3 && r.photos.length > 4) { <span class="thumb-more">+{{ r.photos.length - 4 }}</span> }
-                </button>
-              }
-            </div>
+    @if (last(); as l) {
+      <p class="card-sub">Nº {{ l.number }} · {{ l.report.createdAt | date: "EEEE d 'de' MMMM" }}</p>
+      <div class="big-num">{{ l.weight }} @if (l.delta) { <span class="muted">{{ l.delta }}</span> }</div>
+      @if (l.photos.length) {
+        <div class="thumbs">
+          @for (ph of l.photos.slice(0, 4); track ph.id; let i = $index) {
+            <button type="button" class="thumb" (click)="s.openPhotos(l.photos, i, l.report.createdAt)" [attr.aria-label]="'Ver foto ' + (i + 1) + ' de ' + l.photos.length">
+              <app-secure-img [src]="ph.contentUrl" imgClass="thumb-img" alt="" />
+              @if (i === 3 && l.photos.length > 4) { <span class="thumb-more">+{{ l.photos.length - 4 }}</span> }
+            </button>
           }
-          @if (!r.coachFeedback) {
-            <div class="no-feedback-bar"><mat-icon>pending</mat-icon> Pendiente de feedback</div>
-          }
-          <button class="btn btn-link" (click)="s.activeTab.set('reportes')">Ver todos los seguimientos</button>
-        } @else {
-          <div class="empty-sm"><mat-icon>assignment</mat-icon><p>Sin seguimientos aún.</p></div>
-        }
+        </div>
+      }
+      <div class="sum-actions">
+        <button type="button" class="sbtn" [class.primary]="l.pending" (click)="s.review(l.report)">
+          <mat-icon aria-hidden="true">{{ l.pending ? 'rate_review' : 'visibility' }}</mat-icon>{{ l.pending ? 'Revisar' : 'Ver revisión' }}
+        </button>
       </div>
-    </div>
-  </div>
+    } @else {
+      <div class="empty-sm mt"><mat-icon>assignment</mat-icon><p>Aún no ha enviado ningún seguimiento.</p></div>
+    }
+  </section>
 
-  <!-- Actividad reciente -->
-  @if (s.reports().length > 0) {
-    <div class="panel">
-      <div class="panel-head"><h2>Actividad reciente</h2></div>
-      <div class="panel-body p0">
-        @for (r of s.reports().slice(0, 4); track r.id) {
-          <div class="act-row">
-            <span class="tile blue"><mat-icon>assignment</mat-icon></span>
-            <div class="act-info">
-              <div class="act-title">Seguimiento enviado</div>
-              <div class="act-sub">Peso: {{ r.weight }} kg@if (r.photos.length) { · {{ r.photos.length }} fotos }@if (r.waist) { · Cintura: {{ r.waist }} cm}</div>
-            </div>
-            <div class="act-time">{{ r.createdAt | date:'dd MMM yyyy' }}</div>
-            @if (!r.coachFeedback) { <span class="badge orange">Sin feedback</span> }
-          </div>
-        }
+  <!-- Rutina -->
+  <section class="card card-pad sum" aria-labelledby="sum-routine">
+    <div class="card-head"><h2 id="sum-routine">Rutina</h2></div>
+    @if (s.clientWorkout(); as cw) {
+      <div class="item">
+        <span class="tico success"><mat-icon aria-hidden="true">fitness_center</mat-icon></span>
+        <div class="grow">
+          <div class="item-t">{{ cw.workout.name }}</div>
+          <div class="item-s">@if (cw.workout.daysPerWeek) { {{ cw.workout.daysPerWeek }} días/semana · }asignada el {{ shortDay(cw.assignedAt) }}</div>
+        </div>
       </div>
+      <div class="sum-actions">
+        <button type="button" class="sbtn" (click)="s.go('plan', 'rutina')">Ver plan</button>
+        <button type="button" class="sbtn ghost" (click)="s.exportPdf()"><mat-icon aria-hidden="true">picture_as_pdf</mat-icon>PDF</button>
+      </div>
+    } @else {
+      <div class="empty-sm mt"><mat-icon>fitness_center</mat-icon><p>Sin rutina asignada.</p></div>
+      <div class="sum-actions">
+        <button type="button" class="sbtn primary" (click)="s.showAssignWorkout.set(true); s.go('plan', 'rutina')">Asignar rutina</button>
+      </div>
+    }
+  </section>
+
+  <!-- Dieta -->
+  <section class="card card-pad sum" aria-labelledby="sum-diet">
+    <div class="card-head"><h2 id="sum-diet">Dieta</h2></div>
+    @if (s.clientDiet(); as cd) {
+      <div class="item">
+        <span class="tico brand"><mat-icon aria-hidden="true">restaurant</mat-icon></span>
+        <div class="grow">
+          <div class="item-t">{{ cd.dietName }}</div>
+          <div class="item-s">{{ cd.dietObjective ? cd.dietObjective + ' · ' : '' }}@if (cd.startDate) {desde el {{ shortDay(cd.startDate) }}} @else {asignada}</div>
+        </div>
+      </div>
+      <div class="sum-actions">
+        <a class="sbtn" [routerLink]="['/trainer/diets', cd.dietId]">Ver dieta</a>
+        <button type="button" class="sbtn ghost" (click)="s.go('plan', 'dieta')">Cambiar</button>
+      </div>
+    } @else {
+      <div class="empty-sm mt"><mat-icon>restaurant</mat-icon><p>Sin dieta asignada.</p></div>
+      <div class="sum-actions">
+        <button type="button" class="sbtn primary" (click)="s.showAssignDiet.set(true); s.go('plan', 'dieta')">Asignar dieta</button>
+      </div>
+    }
+  </section>
+</div>
+
+<div class="grid2">
+  <section class="card card-pad" aria-labelledby="sum-weight">
+    <div class="card-head">
+      <h2 id="sum-weight">Peso</h2>
+      @if (weightSummary()) { <span class="aside">{{ weightSummary() }}</span> }
     </div>
-  }
-}
+    <div class="chart">
+      <app-line-chart [points]="s.weightPoints()" unit="kg" color="var(--brand)"
+                      emptyText="Con dos seguimientos verás aquí cómo cambia su peso." />
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="sum-activity">
+    <div class="card-head card-pad act-head"><h2 id="sum-activity">Actividad reciente</h2></div>
+    @if (activity().length) {
+      <ul class="act">
+        @for (a of activity(); track a.key) {
+          <li>
+            <span class="tico" [class]="'tico ' + a.tone"><mat-icon aria-hidden="true">{{ a.icon }}</mat-icon></span>
+            <div class="grow">
+              <div class="item-t">{{ a.title }}</div>
+              <div class="item-s">{{ a.sub }}</div>
+            </div>
+            <span class="when">{{ shortDay(a.at) }}</span>
+            @if (a.pending) { <span class="pill brand">Sin feedback</span> }
+          </li>
+        }
+      </ul>
+    } @else {
+      <div class="empty-sm card-pad"><mat-icon>history</mat-icon><p>Todavía no hay actividad.</p></div>
+    }
+  </section>
+</div>

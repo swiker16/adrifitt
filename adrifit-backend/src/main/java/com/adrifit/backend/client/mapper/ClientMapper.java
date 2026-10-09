@@ -29,6 +29,7 @@ public class ClientMapper {
                 client.getSex(),
                 client.getObjective(),
                 client.getNotes(),
+                client.getTargetWeightKg(),
                 client.getTrainerId(),
                 client.getPhotoBase64(),
                 client.getCreatedAt()

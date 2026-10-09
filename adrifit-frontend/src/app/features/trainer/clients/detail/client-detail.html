@@ -1,164 +1,175 @@
-<div class="content detail">
-  <nav class="breadcrumb" aria-label="Ruta">
-    <a routerLink="/trainer/clients"><mat-icon>arrow_back</mat-icon> Clientes</a>
-    <mat-icon class="sep">chevron_right</mat-icon>
-    <span>{{ s.client()?.firstName }} {{ s.client()?.lastName }}</span>
+<div class="content detail" [class.stuck]="stuck()">
+  <nav class="crumb" aria-label="Migas de pan">
+    <a routerLink="/trainer/clients">Clientes</a>
+    <mat-icon aria-hidden="true">chevron_right</mat-icon>
+    <span aria-current="page">{{ s.name() || 'Cliente' }}</span>
   </nav>
 
   @if (s.loading()) {
-    <div class="profile">
-      <div class="profile-main">
-        <div class="skeleton sk-avatar"></div>
-        <div class="profile-id"><div class="skeleton sk-line w40"></div><div class="skeleton sk-line w25"></div></div>
-      </div>
-      <div class="profile-facts">
-        @for (i of [1,2,3,4]; track i) { <div class="skeleton sk-chip"></div> }
-      </div>
+    <div class="card head" aria-busy="true" aria-label="Cargando la ficha">
+      <div class="skeleton sk-avatar"></div>
+      <div class="who"><div class="skeleton sk-line w40"></div><div class="skeleton sk-line"></div><div class="skeleton sk-line w25"></div></div>
     </div>
     <div class="skeleton sk-tabs"></div>
     <div class="skeleton sk-block"></div>
   } @else if (s.error() || !s.client()) {
-    <div class="panel"><div class="empty"><mat-icon>person_off</mat-icon><p>No se encontró el cliente.</p>
-      <a class="btn btn-outline" routerLink="/trainer/clients"><mat-icon>arrow_back</mat-icon> Volver a clientes</a></div></div>
+    <div class="card empty-card">
+      <mat-icon aria-hidden="true">person_off</mat-icon>
+      <p>No se encontró el cliente.</p>
+      <a class="btn btn-outline" routerLink="/trainer/clients"><mat-icon>arrow_back</mat-icon> Volver a clientes</a>
+    </div>
   } @else {
+    @let c = s.client()!;
+    <div #sentinel class="sentinel" aria-hidden="true"></div>
+    <div class="sticky">
+      <section class="card head" aria-labelledby="client-name">
+        <div class="who-row">
+          @if (c.photoBase64) {
+            <img class="big-av" [src]="c.photoBase64" alt="" />
+          } @else {
+            <div class="big-av" [class]="'big-av ' + s.tone()" aria-hidden="true">{{ s.initials() }}</div>
+          }
+          <div class="who">
+            <div class="name-row">
+              <h1 id="client-name">{{ s.name() }}</h1>
+              <span class="pill status" [class]="'pill status ' + s.status().tone" [title]="s.status().why">
+                <span class="dot" aria-hidden="true"></span>{{ s.status().label }}
+                <span class="sr-only">: {{ s.status().why }}</span>
+              </span>
+              @if (s.subscription()?.cancelAtPeriodEnd) { <span class="pill danger">Cancelación programada</span> }
+            </div>
+            <p class="meta">{{ meta() }}</p>
+            <div class="actions">
+              <a class="hbtn primary" routerLink="/trainer/messages" [queryParams]="{ clientId: c.id }">
+                <mat-icon aria-hidden="true">chat_bubble</mat-icon>Mensaje
+              </a>
+              <button type="button" class="hbtn" (click)="goNotes()">
+                <mat-icon aria-hidden="true">edit_note</mat-icon>Nota
+              </button>
+              <app-library-menu class="more" [label]="'Más acciones de ' + s.name()" [actions]="menuActions()" (picked)="onMenu($event)" />
+            </div>
+          </div>
+        </div>
 
-    <!-- ── Profile header ── -->
-    <section class="profile">
-      <div class="profile-main">
-        @if (s.client()!.photoBase64) {
-          <img class="avatar-lg" [src]="s.client()!.photoBase64" alt="Foto de perfil" />
-        } @else {
-          <div class="avatar-lg initials">{{ s.initials() }}</div>
-        }
-        <div class="profile-id">
-          <div class="name-row">
-            <h1>{{ s.client()!.firstName }} {{ s.client()!.lastName }}</h1>
-            @if (s.subscription(); as sub) {
-              <span class="badge" [class]="s.subStatusBadge(sub.status)">{{ s.subStatusLabel[sub.status] }}</span>
-              @if (sub.cancelAtPeriodEnd) { <span class="badge red">Cancelación programada</span> }
+        <dl class="facts">
+          <div class="fact">
+            <dt>Plan</dt>
+            @if (planFact(); as p) {
+              <dd class="v">{{ p.value }}@if (p.special) {<span class="special" title="Precio especial"> · especial</span>}</dd>
+              <dd class="sub">{{ p.sub }}</dd>
             } @else {
-              <span class="badge gray">Sin plan</span>
+              <dd class="v muted-v">Sin plan</dd>
+              <dd class="sub"><button type="button" class="link" (click)="onMenu('plan')">Asignar plan</button></dd>
             }
           </div>
-          <div class="profile-meta">
-            @if (s.subscription()) { <span class="plan-chip"><mat-icon>workspace_premium</mat-icon>{{ s.subscription()!.planName }}</span> }
-            <span>Cliente desde {{ s.client()!.createdAt | date: 'dd/MM/yyyy' }}</span>
-            <span class="dot">·</span>
-            <span>ID #{{ s.client()!.id }}</span>
+          <div class="fact">
+            <dt>Adherencia</dt>
+            @if (s.adherence(); as a) {
+              <dd class="v" [class]="'v ' + adherenceTone()">{{ a.pct }} %</dd>
+              <dd class="sub">{{ a.done }} de {{ a.total }} {{ a.unit }}</dd>
+            } @else {
+              <dd class="v muted-v">—</dd>
+              <dd class="sub">{{ s.reportsLoaded() ? 'aún sin semanas' : 'cargando…' }}</dd>
+            }
           </div>
-        </div>
-        <div class="profile-actions">
-          <a class="btn btn-primary btn-sm" routerLink="/trainer/messages" [queryParams]="{ clientId: s.client()!.id }">
-            <mat-icon>chat</mat-icon> Mensaje
-          </a>
-          <button class="btn btn-outline btn-sm" (click)="openEdit()">
-            <mat-icon>edit</mat-icon> Editar
-          </button>
-          <button class="btn btn-outline btn-sm" [disabled]="resettingPassword()" (click)="resetPassword()">
-            <mat-icon>lock_reset</mat-icon> {{ resettingPassword() ? 'Restableciendo...' : 'Restablecer contraseña' }}
-          </button>
-        </div>
-      </div>
+          <div class="fact">
+            <dt>Peso</dt>
+            @let w = weightFact();
+            <dd class="v">{{ w.value }}@if (w.delta) { <span class="delta" [class]="'delta ' + w.tone">{{ w.delta }}</span>}</dd>
+            <dd class="sub">
+              <button type="button" class="link quiet" (click)="openTarget()" [attr.aria-label]="w.targetText ? 'Objetivo ' + w.targetText + ' kg. Cambiar el peso objetivo' : 'Poner peso objetivo'">
+                {{ w.targetText ? 'Objetivo ' + w.targetText + ' kg' : 'Poner objetivo' }}
+                <mat-icon aria-hidden="true">edit</mat-icon>
+              </button>
+            </dd>
+          </div>
+          <div class="fact">
+            <dt>Próxima revisión</dt>
+            @if (reviewFact(); as r) {
+              <dd class="v" [class]="'v ' + r.tone">{{ r.value }}</dd>
+              <dd class="sub">{{ r.sub }}</dd>
+            } @else {
+              <dd class="v muted-v">—</dd>
+              <dd class="sub">sin plan activo</dd>
+            }
+          </div>
+        </dl>
+      </section>
 
-      <div class="profile-facts">
-        @if (s.client()!.phone) {
-          <div class="fact"><span class="fact-icon"><mat-icon>call</mat-icon></span><div><span>Teléfono</span><strong>{{ s.client()!.phone }}</strong></div></div>
-        }
-        <div class="fact"><span class="fact-icon"><mat-icon>flag</mat-icon></span><div><span>Objetivo</span><strong>{{ s.client()!.objective || '—' }}</strong></div></div>
-        <div class="fact"><span class="fact-icon"><mat-icon>assessment</mat-icon></span><div><span>Seguimientos</span><strong>{{ s.reports().length }}</strong></div></div>
-        @if (s.latestReport()) {
-          <div class="fact"><span class="fact-icon"><mat-icon>monitor_weight</mat-icon></span><div><span>Último peso</span><strong>{{ s.latestReport()!.weight }} kg</strong></div></div>
-        }
-      </div>
-
-      <div class="quick">
-        <button class="quick-btn" (click)="s.activeTab.set('suscripciones'); s.openAssignPlan()">
-          <mat-icon>swap_horiz</mat-icon> Cambiar plan
-        </button>
-        <button class="quick-btn" (click)="s.activeTab.set('rutinas'); s.showAssignWorkout.set(true)">
-          <mat-icon>fitness_center</mat-icon> Asignar rutina
-        </button>
-        <button class="quick-btn" (click)="s.activeTab.set('dietas')">
-          <mat-icon>restaurant</mat-icon> Ver dieta
-        </button>
-        <button class="quick-btn" (click)="s.activeTab.set('reportes')">
-          <mat-icon>assignment</mat-icon> Ver seguimientos
-        </button>
-        <button class="quick-btn" (click)="s.activeTab.set('pagos')">
-          <mat-icon>payments</mat-icon> Cobros
-          @if (s.pendingPaymentsCount() > 0) { <span class="quick-count">{{ s.pendingPaymentsCount() }}</span> }
-        </button>
-        @if (s.clientWorkout()) {
-          <button class="quick-btn accent" (click)="s.exportPdf()">
-            <mat-icon>picture_as_pdf</mat-icon> Exportar PDF
+      <div class="tabs" role="tablist" aria-label="Secciones de la ficha">
+        @for (t of tabs; track t; let i = $index) {
+          <button type="button" role="tab" class="tab" [class.on]="s.activeTab() === t" [id]="'tab-' + t"
+                  [attr.aria-selected]="s.activeTab() === t" [attr.aria-controls]="'panel-' + t"
+                  [attr.tabindex]="s.activeTab() === t ? 0 : -1"
+                  (click)="selectTab(t)" (keydown)="onTabKey($event, i)">
+            {{ tabLabel[t] }}
+            @if (t === 'plan') { <span class="hint">rutina + dieta</span> }
+            @if (t === 'progreso' && s.newReports() > 0) {
+              <span class="n"><span class="n-num">{{ s.newReports() }}</span><span class="n-word"> {{ s.newReports() === 1 ? 'nuevo' : 'nuevos' }}</span></span>
+              <span class="sr-only">{{ s.newReports() === 1 ? 'seguimiento' : 'seguimientos' }} sin feedback</span>
+            }
+            @if (t === 'pagos' && s.overduePayments().length > 0) {
+              <span class="n warn">{{ s.overduePayments().length }}<span class="sr-only"> vencido</span></span>
+            }
           </button>
         }
-      </div>
-    </section>
-
-    <!-- ── Tabs ── -->
-    <div class="tabs-scroll">
-      <div class="tabs-bar" role="tablist">
-        <button class="tab-btn" [class.active]="s.activeTab() === 'resumen'" (click)="s.activeTab.set('resumen')">
-          <mat-icon>dashboard</mat-icon> Resumen
-        </button>
-        <button class="tab-btn" [class.active]="s.activeTab() === 'suscripciones'" (click)="s.activeTab.set('suscripciones')">
-          <mat-icon>card_membership</mat-icon> Suscripciones
-        </button>
-        <button class="tab-btn" [class.active]="s.activeTab() === 'pagos'" (click)="s.activeTab.set('pagos')">
-          <mat-icon>payments</mat-icon> Pagos
-        </button>
-        <button class="tab-btn" [class.active]="s.activeTab() === 'rutinas'" (click)="s.activeTab.set('rutinas')">
-          <mat-icon>fitness_center</mat-icon> Rutinas
-        </button>
-        <button class="tab-btn" [class.active]="s.activeTab() === 'entrenos'" (click)="s.activeTab.set('entrenos')">
-          <mat-icon>sports_gymnastics</mat-icon> Entrenos
-        </button>
-        <button class="tab-btn" [class.active]="s.activeTab() === 'dietas'" (click)="s.activeTab.set('dietas')">
-          <mat-icon>restaurant</mat-icon> Dietas
-        </button>
-        <button class="tab-btn" [class.active]="s.activeTab() === 'reportes'" (click)="s.activeTab.set('reportes')">
-          <mat-icon>assignment</mat-icon> Seguimientos
-        </button>
-        <button class="tab-btn" [class.active]="s.activeTab() === 'progreso'" (click)="s.activeTab.set('progreso')">
-          <mat-icon>show_chart</mat-icon> Progreso
-        </button>
-        <button class="tab-btn" [class.active]="s.activeTab() === 'fotos'" (click)="s.activeTab.set('fotos')">
-          <mat-icon>photo_library</mat-icon> Fotos
-        </button>
-        <button class="tab-btn" [class.active]="s.activeTab() === 'analiticas'" (click)="s.activeTab.set('analiticas')">
-          <mat-icon>analytics</mat-icon> Analíticas
-        </button>
-        @if (s.questionnaire()) {
-          <button class="tab-btn" [class.active]="s.activeTab() === 'cuestionario'" (click)="s.activeTab.set('cuestionario')">
-            <mat-icon>assignment_ind</mat-icon> Cuestionario
-          </button>
-        }
-        <button class="tab-btn" [class.active]="s.activeTab() === 'notas'" (click)="s.activeTab.set('notas')">
-          <mat-icon>sticky_note_2</mat-icon> Notas
-        </button>
       </div>
     </div>
 
-    @switch (s.tabGroup()) {
-      @case ('summary') { <app-client-summary-tab /> }
-      @case ('plan') { <app-client-plan-tab /> }
-      @case ('progress') { <app-client-progress-tab /> }
-      @case ('payments') { <app-client-payments-tab /> }
-      @case ('notes') { <app-client-notes-tab /> }
-    }
-
-
+    <div class="panel-area" role="tabpanel" [id]="'panel-' + s.activeTab()" [attr.aria-labelledby]="'tab-' + s.activeTab()">
+      @switch (s.activeTab()) {
+        @case ('resumen') { <app-client-summary-tab /> }
+        @case ('plan') { <app-client-plan-tab /> }
+        @case ('progreso') { <app-client-progress-tab /> }
+        @case ('pagos') { <app-client-payments-tab /> }
+        @case ('notas') { <app-client-notes-tab /> }
+      }
+    </div>
   }
 </div>
+
+<!-- ── Modal: peso objetivo ── -->
+@if (targetOpen()) {
+  <div class="modal-backdrop" (click)="closeTarget()">
+    <div class="modal narrow" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-labelledby="target-title"
+         cdkTrapFocus [cdkTrapFocusAutoCapture]="true" (keydown.escape)="closeTarget()">
+      <div class="modal-head">
+        <h2 id="target-title">Peso objetivo</h2>
+        <button type="button" class="modal-close" (click)="closeTarget()" aria-label="Cerrar"><mat-icon>close</mat-icon></button>
+      </div>
+      <form (ngSubmit)="saveTarget()">
+        <div class="modal-body">
+          <div class="field">
+            <label for="target-kg">Peso al que quiere llegar {{ s.client()?.firstName }}</label>
+            <div class="affix">
+              <input id="target-kg" name="target" inputmode="decimal" autocomplete="off" placeholder="65"
+                     [(ngModel)]="targetText" [attr.aria-invalid]="!!targetError()" aria-describedby="target-help" cdkFocusInitial />
+              <span>kg</span>
+            </div>
+            @if (targetError()) { <span class="err" role="alert">{{ targetError() }}</span> }
+            <span class="hint" id="target-help">Se ve en la cabecera de la ficha y como línea discontinua en su peso.</span>
+          </div>
+        </div>
+        <div class="modal-foot">
+          @if (s.client()?.targetWeightKg != null) {
+            <button type="button" class="btn btn-light push-left" (click)="saveTarget(true)" [disabled]="savingTarget()">Quitar objetivo</button>
+          }
+          <button type="button" class="btn btn-outline" (click)="closeTarget()" [disabled]="savingTarget()">Cancelar</button>
+          <button type="submit" class="btn btn-primary" [disabled]="savingTarget()">{{ savingTarget() ? 'Guardando…' : 'Guardar' }}</button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
 
 <!-- ── Modal: editar cliente ── -->
 @if (editOpen()) {
   <div class="modal-backdrop" (click)="savingEdit() || editOpen.set(false)">
-    <div class="modal" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
+    <div class="modal" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-labelledby="edit-title"
+         cdkTrapFocus [cdkTrapFocusAutoCapture]="true" (keydown.escape)="savingEdit() || editOpen.set(false)">
       <div class="modal-head">
-        <h2>Editar datos del cliente</h2>
-        <button class="modal-close" (click)="editOpen.set(false)" aria-label="Cerrar"><mat-icon>close</mat-icon></button>
+        <h2 id="edit-title">Editar datos del cliente</h2>
+        <button type="button" class="modal-close" (click)="editOpen.set(false)" aria-label="Cerrar"><mat-icon>close</mat-icon></button>
       </div>
       <form (ngSubmit)="saveEdit()">
         <div class="modal-body">
@@ -216,10 +227,11 @@
 <!-- ── Modal: eliminar cliente ── -->
 @if (deleteOpen() && s.client(); as c) {
   <div class="modal-backdrop" (click)="deleting() || deleteOpen.set(false)">
-    <div class="modal" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-labelledby="del-title">
+    <div class="modal" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-labelledby="del-title"
+         cdkTrapFocus [cdkTrapFocusAutoCapture]="true" (keydown.escape)="deleting() || deleteOpen.set(false)">
       <div class="modal-head">
         <h2 id="del-title">Eliminar a {{ c.firstName }} {{ c.lastName }}</h2>
-        <button class="modal-close" (click)="deleteOpen.set(false)" aria-label="Cerrar"><mat-icon>close</mat-icon></button>
+        <button type="button" class="modal-close" (click)="deleteOpen.set(false)" aria-label="Cerrar"><mat-icon>close</mat-icon></button>
       </div>
       <form (ngSubmit)="deleteClient()">
         <div class="modal-body del-body">
@@ -228,7 +240,7 @@
             <span>Se borrará <strong>para siempre</strong>: su cuenta (ya no podrá entrar), seguimientos y fotos, entrenos registrados,
               medidas, mensajes, pagos y su historial, analíticas, vídeos, rutina y dieta asignadas y su reseña.</span>
           </div>
-          <p class="muted">Si solo deja de entrenar contigo, mejor <strong>cancela su suscripción</strong> (pestaña Suscripciones):
+          <p class="muted">Si solo deja de entrenar contigo, mejor <strong>cancela su suscripción</strong> (pestaña Pagos):
             así conservas su historial por si vuelve.</p>
           <div class="field">
             <label for="del-confirm">Para confirmar, escribe su nombre: <strong>{{ c.firstName }} {{ c.lastName }}</strong></label>
@@ -249,17 +261,18 @@
 <!-- ── Modal: contraseña temporal ── -->
 @if (tempPassword()) {
   <div class="modal-backdrop">
-    <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="pwd-title" cdkTrapFocus [cdkTrapFocusAutoCapture]="true"
+         (keydown.escape)="tempPassword.set(null)">
       <div class="modal-head">
-        <h2>Contraseña restablecida</h2>
-        <button class="modal-close" (click)="tempPassword.set(null)" aria-label="Cerrar"><mat-icon>close</mat-icon></button>
+        <h2 id="pwd-title">Contraseña restablecida</h2>
+        <button type="button" class="modal-close" (click)="tempPassword.set(null)" aria-label="Cerrar"><mat-icon>close</mat-icon></button>
       </div>
       <div class="modal-body">
         <p>Nueva contraseña temporal de <strong>{{ s.client()?.firstName }} {{ s.client()?.lastName }}</strong>
           @if (s.client()?.username) { (usuario <strong>{{ s.client()!.username }}</strong>) }:</p>
         <div class="temp-pwd">
           <code>{{ tempPassword() }}</code>
-          <button class="btn btn-outline btn-sm" (click)="copyTempPassword()"><mat-icon>content_copy</mat-icon> Copiar</button>
+          <button type="button" class="btn btn-outline btn-sm" (click)="copyTempPassword()"><mat-icon>content_copy</mat-icon> Copiar</button>
         </div>
         <div class="alert info mt">
           <mat-icon>mail</mat-icon>
@@ -267,23 +280,24 @@
         </div>
       </div>
       <div class="modal-foot">
-        <button class="btn btn-primary" (click)="tempPassword.set(null)">Entendido</button>
+        <button type="button" class="btn btn-primary" (click)="tempPassword.set(null)">Entendido</button>
       </div>
     </div>
   </div>
 }
 
-<!-- ── Lightbox: fotos del seguimiento ── -->
+<!-- ── Visor: fotos del seguimiento ── -->
 @if (s.lightbox(); as lb) {
   <div class="modal-backdrop" (click)="s.lightbox.set(null)">
     <div class="modal wide photo-modal" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-labelledby="lb-title"
-         (keydown.arrowLeft)="s.moveLightbox(-1)" (keydown.arrowRight)="s.moveLightbox(1)" (keydown.escape)="s.lightbox.set(null)" tabindex="-1">
+         (keydown.arrowLeft)="s.moveLightbox(-1)" (keydown.arrowRight)="s.moveLightbox(1)" (keydown.escape)="s.lightbox.set(null)"
+         cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
       <div class="modal-head">
-        <h2 id="lb-title">Seguimiento · {{ lb.date | date:'dd/MM/yyyy' }} <span class="lb-count">{{ lb.index + 1 }} / {{ lb.photos.length }}</span></h2>
-        <button class="modal-close" (click)="s.lightbox.set(null)" aria-label="Cerrar"><mat-icon>close</mat-icon></button>
+        <h2 id="lb-title">Fotos · {{ lb.date | date: 'dd/MM/yyyy' }} <span class="lb-count">{{ lb.index + 1 }} / {{ lb.photos.length }}</span></h2>
+        <button type="button" class="modal-close" (click)="s.lightbox.set(null)" aria-label="Cerrar"><mat-icon>close</mat-icon></button>
       </div>
       <div class="modal-body lb-body">
-        <app-secure-img [src]="lb.photos[lb.index].contentUrl" imgClass="photo-large" alt="Foto de seguimiento" />
+        <app-secure-img [src]="lb.photos[lb.index].contentUrl" imgClass="photo-large" alt="Foto de progreso" />
         @if (lb.photos.length > 1) {
           <button type="button" class="lb-nav prev" (click)="s.moveLightbox(-1)" aria-label="Foto anterior"><mat-icon>chevron_left</mat-icon></button>
           <button type="button" class="lb-nav next" (click)="s.moveLightbox(1)" aria-label="Foto siguiente"><mat-icon>chevron_right</mat-icon></button>

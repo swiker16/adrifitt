@@ -1,252 +1,262 @@
-<!-- ════════════════════════════════════════
-     TAB: RUTINAS
-════════════════════════════════════════ -->
-@if (s.activeTab() === 'rutinas') {
-  <div class="panel">
-    <div class="panel-head">
-      <h2>Rutina asignada</h2>
-      <div class="panel-head-actions">
+<div class="grid2">
+  <!-- ── Rutina ── -->
+  <section class="card card-pad block" id="sec-rutina" aria-labelledby="plan-routine">
+    <div class="card-head">
+      <h2 id="plan-routine">Rutina</h2>
+      <div class="head-actions">
         @if (s.clientWorkout()) {
-          <button class="btn btn-light btn-sm" (click)="s.exportPdf()">
-            <mat-icon>picture_as_pdf</mat-icon> Exportar PDF
-          </button>
+          <button type="button" class="sbtn ghost" (click)="s.exportPdf()"><mat-icon aria-hidden="true">picture_as_pdf</mat-icon>PDF</button>
         }
-        <button class="btn btn-primary btn-sm" (click)="s.showAssignWorkout.set(!s.showAssignWorkout())">
-          <mat-icon>{{ s.showAssignWorkout() ? 'close' : 'swap_horiz' }}</mat-icon>
-          Cambiar rutina
+        <button type="button" class="sbtn" [attr.aria-expanded]="s.showAssignWorkout()" aria-controls="assign-routine"
+                (click)="s.showAssignWorkout.set(!s.showAssignWorkout())">
+          <mat-icon aria-hidden="true">{{ s.showAssignWorkout() ? 'close' : 'swap_horiz' }}</mat-icon>{{ s.clientWorkout() ? 'Cambiar' : 'Asignar' }}
         </button>
       </div>
     </div>
-    <div class="panel-body sub-body">
-      @if (s.clientWorkout(); as cw) {
-        <div class="active-row">
-          <div class="active-info">
-            <span class="active-name">{{ cw.workout.name }}</span>
-            @if (cw.workout.daysPerWeek) {
-              <span class="tag-pill">{{ cw.workout.daysPerWeek }} días/semana</span>
-            }
-            @if (cw.workout.objective) {
-              <span class="tag-pill">{{ cw.workout.objective }}</span>
-            }
+    @if (s.clientWorkout(); as cw) {
+      <div class="current">
+        <span class="tico success"><mat-icon aria-hidden="true">fitness_center</mat-icon></span>
+        <div class="grow">
+          <a class="cur-name" [routerLink]="['/trainer/workouts', cw.workout.id]">{{ cw.workout.name }}</a>
+          <div class="cur-meta">
+            @if (cw.workout.daysPerWeek) { <span>{{ cw.workout.daysPerWeek }} días/semana</span> }
+            @if (cw.workout.objective) { <span>{{ cw.workout.objective }}</span> }
+            <span>Asignada el {{ day(cw.assignedAt) }}</span>
           </div>
-          <div class="active-meta">
-            <div class="meta-item"><span>Asignada el</span><strong>{{ cw.assignedAt | date:'dd/MM/yyyy' }}</strong></div>
-          </div>
-          <span class="badge green">Activa</span>
         </div>
-      } @else {
-        <div class="empty"><mat-icon>fitness_center</mat-icon><p>Sin rutina asignada.</p></div>
-      }
-      @if (s.showAssignWorkout()) {
+        <span class="pill success"><span class="dot"></span>Activa</span>
+      </div>
+    } @else {
+      <div class="empty-sm"><mat-icon>fitness_center</mat-icon><p>Sin rutina asignada.</p></div>
+    }
+    @if (s.showAssignWorkout()) {
+      <div class="assign" id="assign-routine">
+        <label for="routine-pick">Rutina para {{ s.client()?.firstName }}</label>
         <div class="assign-row">
-          <div class="assign-controls">
-            <select [ngModel]="s.selectedWorkoutId()" (ngModelChange)="s.selectedWorkoutId.set($event)">
-              <option [ngValue]="null" disabled>Selecciona una rutina</option>
-              @for (w of s.workouts(); track w.id) {
-                <option [ngValue]="w.id">{{ w.name }}{{ w.daysPerWeek ? ' · ' + w.daysPerWeek + 'd/sem' : '' }}{{ w.objective ? ' · ' + w.objective : '' }}</option>
-              }
-            </select>
-            <button class="btn btn-primary" [disabled]="s.savingWorkout() || !s.selectedWorkoutId()" (click)="assignWorkout()">
-              {{ s.savingWorkout() ? 'Guardando...' : 'Asignar' }}
-            </button>
-          </div>
-          @if (s.workoutMessage()) { <small class="assign-msg">{{ s.workoutMessage() }}</small> }
+          <select id="routine-pick" class="select" [ngModel]="s.selectedWorkoutId()" (ngModelChange)="s.selectedWorkoutId.set($event)">
+            <option [ngValue]="null" disabled>Elige una rutina</option>
+            @for (w of s.workouts(); track w.id) {
+              <option [ngValue]="w.id">{{ w.name }}{{ w.daysPerWeek ? ' · ' + w.daysPerWeek + ' d/sem' : '' }}{{ w.objective ? ' · ' + w.objective : '' }}</option>
+            }
+          </select>
+          <button type="button" class="sbtn primary" [disabled]="s.savingWorkout() || !s.selectedWorkoutId()" (click)="assignWorkout()">
+            {{ s.savingWorkout() ? 'Guardando…' : 'Asignar' }}
+          </button>
         </div>
-      }
-      @if (s.workoutHistory().length > 0) {
-        <div class="history-section">
-          <h4>Historial de rutinas asignadas</h4>
+      </div>
+    }
+    @if (s.workoutMessage()) { <p class="ok-msg" role="status"><mat-icon aria-hidden="true">check_circle</mat-icon>{{ s.workoutMessage() }}</p> }
+    @if (s.workoutHistory().length > 1) {
+      <button type="button" class="link hist-toggle" [attr.aria-expanded]="showWorkoutHistory()" (click)="showWorkoutHistory.set(!showWorkoutHistory())">
+        Historial de rutinas ({{ s.workoutHistory().length }}) <mat-icon aria-hidden="true">{{ showWorkoutHistory() ? 'expand_less' : 'expand_more' }}</mat-icon>
+      </button>
+      @if (showWorkoutHistory()) {
+        <div class="table-wrap">
           <table class="history-table">
-            <thead><tr><th>Rutina</th><th>Días/semana</th><th>Objetivo</th><th>Asignada el</th><th>Estado</th><th>Hasta</th></tr></thead>
+            <thead><tr><th>Rutina</th><th>Días</th><th>Desde</th><th>Hasta</th><th>Estado</th></tr></thead>
             <tbody>
               @for (h of s.workoutHistory(); track h.id) {
                 <tr>
                   <td>{{ h.workout.name }}</td>
-                  <td>{{ h.workout.daysPerWeek ? h.workout.daysPerWeek + ' días' : '—' }}</td>
-                  <td>{{ h.workout.objective || '—' }}</td>
-                  <td>{{ h.assignedAt | date:'dd/MM/yyyy' }}</td>
-                  <td><span class="badge" [class.green]="h.active" [class.gray]="!h.active">{{ h.active ? 'Activa' : 'Completada' }}</span></td>
-                  <td>{{ h.endDate ? (h.endDate | date:'dd/MM/yyyy') : '—' }}</td>
+                  <td>{{ h.workout.daysPerWeek ?? '—' }}</td>
+                  <td>{{ h.assignedAt | date: 'dd/MM/yyyy' }}</td>
+                  <td>{{ h.endDate ? (h.endDate | date: 'dd/MM/yyyy') : '—' }}</td>
+                  <td><span class="pill" [class.success]="h.active">{{ h.active ? 'Activa' : 'Terminada' }}</span></td>
                 </tr>
               }
             </tbody>
           </table>
         </div>
       }
-    </div>
-  </div>
-}
+    }
+  </section>
 
-<!-- ════════════════════════════════════════
-     TAB: ENTRENOS (registros del cliente)
-════════════════════════════════════════ -->
-@if (s.activeTab() === 'entrenos') {
-  <div class="panel">
-    <div class="panel-head">
-      <h2>Progresión por ejercicio</h2>
-      @if (s.exerciseProgress().length > 0) {
-        <select class="exercise-select" [ngModel]="s.selectedExercise()" (ngModelChange)="s.selectedExercise.set($event)" aria-label="Ejercicio">
-          @for (e of s.exerciseProgress(); track e.exerciseName) {
-            <option [ngValue]="e.exerciseName">{{ e.exerciseName }} ({{ e.points.length }})</option>
-          }
-        </select>
-      }
-    </div>
-    <div class="panel-body sub-body">
-      @if (s.exerciseProgress().length === 0) {
-        <div class="empty-sm"><mat-icon>insights</mat-icon><p>Aún no hay datos de progresión: el cliente debe registrar sus entrenos.</p></div>
-      } @else {
-        <div class="charts-grid">
-          <div class="chart-card">
-            <h4>Peso máximo (kg)</h4>
-            <app-line-chart [points]="s.maxWeightPoints()" unit="kg" color="#FF7A1A" />
-          </div>
-          <div class="chart-card">
-            <h4>1RM estimado (kg)</h4>
-            <app-line-chart [points]="s.oneRmPoints()" unit="kg" color="#3b82f6" />
-          </div>
-        </div>
-      }
-    </div>
-  </div>
-
-  <div class="panel">
-    <div class="panel-head">
-      <h2>Sesiones registradas</h2>
-      <span class="panel-count">{{ s.workoutLogs().length }} sesiones</span>
-    </div>
-    <div class="panel-body">
-      @if (s.logsLoading()) {
-        <div class="sk-rows"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
-      } @else if (s.logsError()) {
-        <div class="empty">
-          <mat-icon>cloud_off</mat-icon><p>No se pudieron cargar los entrenos.</p>
-          <button class="btn btn-outline btn-sm" (click)="s.loadWorkoutLogs()">Reintentar</button>
-        </div>
-      } @else if (s.workoutLogs().length === 0) {
-        <div class="empty"><mat-icon>sports_gymnastics</mat-icon><p>El cliente todavía no ha registrado ningún entreno.</p></div>
-      } @else {
-        @for (log of s.workoutLogs(); track log.id) {
-          <div class="log-card" [class.open]="s.expandedLogId() === log.id">
-            <button class="log-head" (click)="toggleLog(log.id)" [attr.aria-expanded]="s.expandedLogId() === log.id">
-              <div class="log-date">
-                <span class="log-day">{{ log.performedOn | date:'d' }}</span>
-                <span class="log-month">{{ log.performedOn | date:'MMM' }}</span>
-              </div>
-              <div class="log-info">
-                <div class="log-title">{{ log.dayName }}</div>
-                <div class="log-sub">{{ log.workoutName }} · {{ log.performedOn | date:'EEEE dd/MM/yyyy' }}</div>
-              </div>
-              <div class="log-stats">
-                <span><strong>{{ log.totalSets }}</strong> series</span>
-                <span><strong>{{ log.totalVolumeKg | number:'1.0-0' }}</strong> kg vol.</span>
-              </div>
-              <mat-icon class="log-chevron">{{ s.expandedLogId() === log.id ? 'expand_less' : 'expand_more' }}</mat-icon>
-            </button>
-            @if (s.expandedLogId() === log.id) {
-              <div class="log-body">
-                @if (log.notes) {
-                  <div class="rc-comment"><mat-icon>chat_bubble_outline</mat-icon> <em>{{ log.notes }}</em></div>
-                }
-                @for (ex of log.exercises; track $index) {
-                  <div class="log-ex">
-                    <div class="log-ex-name">{{ ex.exerciseName }}</div>
-                    <div class="table-wrap">
-                      <table class="sets-table">
-                        <thead><tr><th>Serie</th><th>Kg</th><th>Reps</th><th>RIR</th></tr></thead>
-                        <tbody>
-                          @for (st of ex.sets; track st.setNumber) {
-                            <tr>
-                              <td>{{ st.setNumber }}</td>
-                              <td>{{ st.weightKg | number:'1.0-2' }}</td>
-                              <td>{{ st.reps ?? '—' }}</td>
-                              <td>{{ st.rir }}</td>
-                            </tr>
-                          }
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                }
-              </div>
-            }
-          </div>
-        }
-      }
-    </div>
-  </div>
-}
-
-<!-- ════════════════════════════════════════
-     TAB: DIETAS
-════════════════════════════════════════ -->
-@if (s.activeTab() === 'dietas') {
-  <div class="panel">
-    <div class="panel-head">
-      <h2>Dieta asignada</h2>
-      <div class="panel-actions">
+  <!-- ── Dieta ── -->
+  <section class="card card-pad block" id="sec-dieta" aria-labelledby="plan-diet">
+    <div class="card-head">
+      <h2 id="plan-diet">Dieta</h2>
+      <div class="head-actions">
         @if (s.clientDiet()) {
-          <button class="btn btn-light btn-sm" (click)="exportDietPdf()">
-            <mat-icon>picture_as_pdf</mat-icon> PDF
-          </button>
+          <button type="button" class="sbtn ghost" (click)="exportDietPdf()"><mat-icon aria-hidden="true">picture_as_pdf</mat-icon>PDF</button>
         }
-        <button class="btn btn-primary btn-sm" (click)="s.showAssignDiet.set(true)">
-          <mat-icon>add</mat-icon> Asignar dieta
+        <button type="button" class="sbtn" [attr.aria-expanded]="s.showAssignDiet()" aria-controls="assign-diet"
+                (click)="s.showAssignDiet.set(!s.showAssignDiet())">
+          <mat-icon aria-hidden="true">{{ s.showAssignDiet() ? 'close' : 'swap_horiz' }}</mat-icon>{{ s.clientDiet() ? 'Cambiar' : 'Asignar' }}
         </button>
       </div>
     </div>
-    <div class="panel-body">
-      @if (s.dietMessage()) {
-        <div class="alert" [class.success]="!s.dietMessage()!.startsWith('No')" [class.error]="s.dietMessage()!.startsWith('No')">{{ s.dietMessage() }}</div>
-      }
-
-      @if (s.showAssignDiet()) {
-        <div class="assign-box">
-          <h4>Asignar nueva dieta</h4>
-          <div class="assign-row">
-            <select [value]="s.selectedDietId()" (change)="s.selectedDietId.set(+$any($event.target).value)">
-              <option [value]="null">Selecciona una dieta...</option>
-              @for (d of s.diets(); track d.id) {
-                <option [value]="d.id">{{ d.name }}{{ d.objective ? ' — ' + d.objective : '' }}</option>
-              }
-            </select>
-            <button class="btn btn-primary" [disabled]="!s.selectedDietId() || s.savingDiet()" (click)="assignDiet()">
-              {{ s.savingDiet() ? 'Asignando...' : 'Confirmar' }}
-            </button>
-            <button class="btn btn-light" (click)="s.showAssignDiet.set(false)">Cancelar</button>
+    @if (s.clientDiet(); as cd) {
+      <div class="current">
+        <span class="tico brand"><mat-icon aria-hidden="true">restaurant</mat-icon></span>
+        <div class="grow">
+          <a class="cur-name" [routerLink]="['/trainer/diets', cd.dietId]">{{ cd.dietName }}</a>
+          <div class="cur-meta">
+            @if (cd.dietObjective) { <span>{{ cd.dietObjective }}</span> }
+            @if (cd.startDate) { <span>Desde el {{ day(cd.startDate) }}</span> }
           </div>
+          @if (cd.trainerNotes) { <p class="note">{{ cd.trainerNotes }}</p> }
         </div>
-      }
-
-      @if (s.clientDiet(); as cd) {
-        <div class="cw-active">
-          <div class="cw-info">
-            <div class="cw-name">{{ cd.dietName }}</div>
-            @if (cd.dietObjective) { <div class="cw-meta">{{ cd.dietObjective }}</div> }
-            @if (cd.trainerNotes) { <div class="cw-meta"><em>{{ cd.trainerNotes }}</em></div> }
-            @if (cd.startDate) { <div class="cw-meta">Desde: {{ cd.startDate }}</div> }
-          </div>
-          <a [routerLink]="['/trainer/diets', cd.dietId]" class="btn btn-light btn-sm">
-            <mat-icon>open_in_new</mat-icon> Ver dieta
-          </a>
-        </div>
-      } @else if (!s.showAssignDiet()) {
-        <div class="empty"><mat-icon>restaurant</mat-icon><p>Este cliente no tiene una dieta activa asignada.</p></div>
-      }
-
-      @if (s.dietHistory().length > 1) {
-        <div class="history-section">
-          <h4>Historial de dietas</h4>
-          @for (h of s.dietHistory(); track h.id) {
-            @if (!h.active) {
-              <div class="history-row">
-                <span>{{ h.dietName }}</span>
-                <span class="muted">{{ h.startDate ?? '—' }} → {{ h.endDate ?? 'activa' }}</span>
-              </div>
+        <span class="pill success"><span class="dot"></span>Activa</span>
+      </div>
+    } @else {
+      <div class="empty-sm"><mat-icon>restaurant</mat-icon><p>Sin dieta asignada.</p></div>
+    }
+    @if (s.showAssignDiet()) {
+      <div class="assign" id="assign-diet">
+        <label for="diet-pick">Dieta para {{ s.client()?.firstName }}</label>
+        <div class="assign-row">
+          <select id="diet-pick" class="select" [ngModel]="s.selectedDietId()" (ngModelChange)="s.selectedDietId.set($event)">
+            <option [ngValue]="null" disabled>Elige una dieta</option>
+            @for (d of s.diets(); track d.id) {
+              <option [ngValue]="d.id">{{ d.name }}{{ d.objective ? ' · ' + d.objective : '' }}</option>
             }
-          }
+          </select>
+          <button type="button" class="sbtn primary" [disabled]="!s.selectedDietId() || s.savingDiet()" (click)="assignDiet()">
+            {{ s.savingDiet() ? 'Asignando…' : 'Asignar' }}
+          </button>
         </div>
+      </div>
+    }
+    @if (s.dietMessage(); as m) {
+      <p [class]="m.startsWith('No') ? 'err-msg' : 'ok-msg'" role="status">
+        <mat-icon aria-hidden="true">{{ m.startsWith('No') ? 'error_outline' : 'check_circle' }}</mat-icon>{{ m }}
+      </p>
+    }
+    @if (s.dietHistory().length > 1) {
+      <button type="button" class="link hist-toggle" [attr.aria-expanded]="showDietHistory()" (click)="showDietHistory.set(!showDietHistory())">
+        Historial de dietas ({{ s.dietHistory().length }}) <mat-icon aria-hidden="true">{{ showDietHistory() ? 'expand_less' : 'expand_more' }}</mat-icon>
+      </button>
+      @if (showDietHistory()) {
+        <ul class="hist">
+          @for (h of s.dietHistory(); track h.id) {
+            <li><span>{{ h.dietName }}</span><span class="subtle">{{ h.startDate ? day(h.startDate) : '—' }} → {{ h.endDate ? day(h.endDate) : 'activa' }}</span></li>
+          }
+        </ul>
       }
+    }
+  </section>
+</div>
+
+<!-- ── Entrenos registrados ── -->
+<section class="card" id="sec-entrenos" aria-labelledby="plan-training">
+  <div class="card-head card-pad train-head">
+    <div>
+      <h2 id="plan-training">Entrenos registrados</h2>
+      <p class="card-sub">{{ s.workoutLogs().length }} {{ s.workoutLogs().length === 1 ? 'sesión' : 'sesiones' }}</p>
+    </div>
+    <div class="seg-wrap">
+      <div class="segmented" role="group" aria-label="Qué ver de los entrenos">
+        @for (v of views; track v.key) {
+          <button type="button" [class.active]="s.trainingView() === v.key" [attr.aria-pressed]="s.trainingView() === v.key"
+                  (click)="s.trainingView.set(v.key)">{{ v.label }}</button>
+        }
+      </div>
     </div>
   </div>
-}
+
+  <div class="train-body">
+    @if (s.logsLoading()) {
+      <div class="sk-rows"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
+    } @else if (s.logsError()) {
+      <div class="empty">
+        <mat-icon>cloud_off</mat-icon><p>No se pudieron cargar los entrenos.</p>
+        <button type="button" class="sbtn" (click)="s.loadWorkoutLogs()">Reintentar</button>
+      </div>
+    } @else if (s.workoutLogs().length === 0) {
+      <div class="empty"><mat-icon>sports_gymnastics</mat-icon><p>Todavía no ha registrado ningún entreno: aquí verás el peso, las repeticiones y el RIR de cada serie.</p></div>
+    } @else {
+      @switch (s.trainingView()) {
+        @case ('cargas') {
+          <app-loads-dashboard [logs]="s.workoutLogs()" [progress]="s.exerciseProgress()" (pick)="s.showExercise($event)" />
+          <h3 class="sub-title">Última sesión de cada ejercicio</h3>
+          @for (e of s.exerciseLoads(); track e.name) {
+            <div class="load-row">
+              <div class="load-head">
+                <strong>{{ e.name }}</strong>
+                <span class="load-meta">{{ e.date | date: 'd MMM' }} · {{ e.sessions }} {{ e.sessions === 1 ? 'sesión' : 'sesiones' }} · mejor {{ e.best | number: '1.0-2' }} kg</span>
+                @if (e.delta !== null && e.delta !== 0) {
+                  <em class="load-delta" [class.up]="e.delta > 0" [class.down]="e.delta < 0">{{ e.delta > 0 ? '+' : '−' }}{{ (e.delta < 0 ? -e.delta : e.delta) | number: '1.0-2' }} kg</em>
+                }
+              </div>
+              <div class="load-sets">
+                @for (st of e.sets; track st.setNumber) {
+                  <span class="load-set"><b>{{ st.weightKg | number: '1.0-2' }} kg</b> × {{ st.reps ?? '–' }} <i>RIR {{ st.rir }}</i></span>
+                }
+              </div>
+            </div>
+          }
+        }
+        @case ('progresion') {
+          @if (s.exerciseProgress().length === 0) {
+            <div class="empty-sm"><mat-icon>insights</mat-icon><p>Aún no hay datos de progresión.</p></div>
+          } @else {
+            <label class="ex-label" for="exercise-pick">Ejercicio</label>
+            <select id="exercise-pick" class="select" [ngModel]="s.selectedExercise()" (ngModelChange)="s.selectedExercise.set($event)">
+              @for (e of s.exerciseProgress(); track e.exerciseName) {
+                <option [ngValue]="e.exerciseName">{{ e.exerciseName }} ({{ e.points.length }})</option>
+              }
+            </select>
+            <div class="charts">
+              <div class="chart-box">
+                <h3>Peso máximo (kg)</h3>
+                <app-line-chart [points]="s.maxWeightPoints()" unit="kg" color="var(--brand)" />
+              </div>
+              <div class="chart-box">
+                <h3>1RM estimado (kg)</h3>
+                <app-line-chart [points]="s.oneRmPoints()" unit="kg" color="var(--info)" />
+              </div>
+            </div>
+          }
+        }
+        @case ('sesiones') {
+          @for (log of s.workoutLogs(); track log.id) {
+            <div class="log-card" [class.open]="s.expandedLogId() === log.id">
+              <button type="button" class="log-head" (click)="toggleLog(log.id)" [attr.aria-expanded]="s.expandedLogId() === log.id">
+                <span class="log-date">
+                  <span class="log-day">{{ log.performedOn | date: 'd' }}</span>
+                  <span class="log-month">{{ log.performedOn | date: 'MMM' }}</span>
+                </span>
+                <span class="grow">
+                  <span class="log-title">{{ log.dayName }}</span>
+                  <span class="log-sub">{{ log.workoutName }} · {{ log.performedOn | date: 'EEEE dd/MM/yyyy' }}</span>
+                </span>
+                <span class="log-stats">
+                  <span><strong>{{ log.totalSets }}</strong> series</span>
+                  <span><strong>{{ log.totalVolumeKg | number: '1.0-0' }}</strong> kg vol.</span>
+                </span>
+                <mat-icon class="log-chevron" aria-hidden="true">{{ s.expandedLogId() === log.id ? 'expand_less' : 'expand_more' }}</mat-icon>
+              </button>
+              @if (s.expandedLogId() === log.id) {
+                <div class="log-body">
+                  @if (log.notes) {
+                    <p class="log-note"><mat-icon aria-hidden="true">chat_bubble_outline</mat-icon> <em>{{ log.notes }}</em></p>
+                  }
+                  @for (ex of log.exercises; track $index) {
+                    <div class="log-ex">
+                      <div class="log-ex-name">{{ ex.exerciseName }}</div>
+                      <div class="table-wrap">
+                        <table class="sets-table">
+                          <thead><tr><th>Serie</th><th>Kg</th><th>Reps</th><th>RIR</th></tr></thead>
+                          <tbody>
+                            @for (st of ex.sets; track st.setNumber) {
+                              <tr>
+                                <td>{{ st.setNumber }}</td>
+                                <td>{{ st.weightKg | number: '1.0-2' }}</td>
+                                <td>{{ st.reps ?? '—' }}</td>
+                                <td>{{ st.rir }}</td>
+                              </tr>
+                            }
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          }
+        }
+      }
+    }
+  </div>
+</section>

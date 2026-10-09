@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, ElementRef, inject } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -12,11 +12,13 @@ import { SUBSCRIPTION_STATUS_LABEL, Subscription, SubscriptionStatus } from '../
 import { PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL, Payment, PaymentStatus } from '../../../../shared/models/payment.model';
 import { PlanPricingPicker } from '../plan-pricing-picker';
 import { ClientDetailStore } from './client-detail.store';
+import { revealOnRequest } from './reveal';
+import { A11yModule } from '@angular/cdk/a11y';
 
 /** "Pagos" tab of the client's file: plan and subscription, and the client's payments. */
 @Component({
   selector: 'app-client-payments-tab',
-  imports: [DatePipe, DecimalPipe, RouterLink, FormsModule, MatIconModule, PlanPricingPicker],
+  imports: [DatePipe, DecimalPipe, RouterLink, FormsModule, MatIconModule, A11yModule, PlanPricingPicker],
   templateUrl: './payments-tab.html',
   styleUrl: './payments-tab.scss',
 })
@@ -28,6 +30,10 @@ export class PaymentsTab {
 
   readonly paymentStatusLabel = PAYMENT_STATUS_LABEL;
   readonly paymentMethodLabel = PAYMENT_METHOD_LABEL;
+
+  constructor() {
+    revealOnRequest(inject(ElementRef));
+  }
 
   // ── Change plan ───────────────────────────────────────────────────────
 
@@ -45,7 +51,6 @@ export class PaymentsTab {
     const custom = s.assignCustomPrice();
     if (special && (custom === null || !Number.isFinite(custom) || custom < 0)) return;
     s.savingPlan.set(true);
-    s.planMessage.set(null);
     this.subscriptionService.assignPlan(s.clientId(), {
       planId,
       billingPeriod: s.assignPeriod(),
@@ -55,7 +60,6 @@ export class PaymentsTab {
       next: (sub) => {
         s.subscription.set(sub);
         s.savingPlan.set(false);
-        s.planMessage.set('Plan asignado correctamente.');
         this.notify.success('Plan asignado correctamente.');
         s.showAssignPlan.set(false);
         s.loadSubscription();
@@ -156,11 +160,15 @@ export class PaymentsTab {
 
   // ── Payments ──────────────────────────────────────────────────────────
 
-  paymentBadge(status: PaymentStatus, overdue: boolean): string {
-    if (status === 'PENDING') return overdue ? 'red' : 'orange';
-    if (status === 'PAID') return 'green';
+  paymentTone(status: PaymentStatus, overdue: boolean): string {
+    if (status === 'PENDING') return overdue ? 'danger' : 'warning';
+    if (status === 'PAID') return 'success';
     if (status === 'REFUNDED') return 'violet';
-    return 'gray';
+    return 'muted';
+  }
+
+  subTone(status: SubscriptionStatus): string {
+    return status === 'ACTIVE' ? 'success' : status === 'PAUSED' ? 'warning' : 'muted';
   }
 
   markCash(p: Payment): void {

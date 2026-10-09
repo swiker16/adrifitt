@@ -79,7 +79,7 @@ export const routes: Routes = [
       {
         path: 'clients/:id',
         loadComponent: () =>
-          import('./features/trainer/clients/detail/client-detail').then((m) => m.ClientDetail),
+          import('./features/trainer/clients/detail/client-detail-page').then((m) => m.ClientDetailPage),
       },
       {
         path: 'messages',

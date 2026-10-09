@@ -1,36 +1,36 @@
-<!-- ════════════════════════════════════════
-     TAB: NOTAS
-════════════════════════════════════════ -->
-@if (s.activeTab() === 'cuestionario' && s.questionnaire()) {
-  <div class="panel questionnaire-panel">
-    <div class="panel-head"><h2>Cuestionario inicial</h2></div>
-    <div class="q-body"><app-questionnaire-view [q]="s.questionnaire()" /></div>
-  </div>
-}
-
-@if (s.activeTab() === 'notas') {
-  <div class="panel">
-    <div class="panel-head">
-      <h2>Notas del entrenador</h2>
-      @if (s.notesSaved()) {
-        <span class="save-feedback"><mat-icon>check_circle</mat-icon> Guardado</span>
-      }
+<section class="card card-pad block" id="sec-notas" aria-labelledby="notes-title">
+  <div class="card-head">
+    <div>
+      <h2 id="notes-title">Notas del entrenador</h2>
+      <p class="card-sub">Privadas: solo las ves tú. Se guardan en la ficha del cliente.</p>
     </div>
-    <div class="panel-body notes-body">
-      <p class="notes-hint">Estas notas son privadas y solo visibles para ti como entrenador.</p>
-      <textarea
-        class="notes-textarea"
-        placeholder="Escribe tus observaciones, recordatorios o notas sobre el cliente..."
-        [ngModel]="s.notes()"
-        (ngModelChange)="s.notes.set($event)"
-        rows="12"
-      ></textarea>
-      <div class="notes-actions">
-        <button class="btn btn-primary" [disabled]="s.savingNotes() || s.notes() === (s.client()!.notes ?? '')" (click)="saveNotes()">
-          <mat-icon>save</mat-icon> {{ s.savingNotes() ? 'Guardando...' : 'Guardar notas' }}
-        </button>
-        <span class="notes-tip">Se guardan en la ficha del cliente. El cliente no las ve.</span>
+    @if (s.notesSaved()) {
+      <span class="saved" role="status"><mat-icon aria-hidden="true">check_circle</mat-icon> Guardado</span>
+    }
+  </div>
+  <label class="sr-only" for="notes-text">Notas sobre {{ s.client()?.firstName }}</label>
+  <textarea id="notes-text" class="area notes" rows="10"
+            placeholder="Lesiones, preferencias, cómo va, qué revisar en la próxima llamada…"
+            [ngModel]="s.notes()" (ngModelChange)="s.notes.set($event)"></textarea>
+  <div class="foot">
+    <button type="button" class="sbtn primary" [disabled]="s.savingNotes() || s.notes() === (s.client()?.notes ?? '')" (click)="saveNotes()">
+      <mat-icon aria-hidden="true">save</mat-icon>{{ s.savingNotes() ? 'Guardando…' : 'Guardar notas' }}
+    </button>
+  </div>
+</section>
+
+@if (s.questionnaire()) {
+  <section class="card block" id="sec-cuestionario" aria-labelledby="q-title">
+    <div class="card-head card-pad q-head">
+      <div>
+        <h2 id="q-title">Cuestionario inicial</h2>
+        <p class="card-sub">Lo que contestó al pedir el plan.</p>
       </div>
     </div>
-  </div>
+    <div class="q-body"><app-questionnaire-view [q]="s.questionnaire()" /></div>
+  </section>
+} @else {
+  <section class="card card-pad" id="sec-cuestionario">
+    <div class="empty-sm"><mat-icon>assignment_ind</mat-icon><p>Este cliente no llegó por una solicitud de la web: no tiene cuestionario inicial.</p></div>
+  </section>
 }

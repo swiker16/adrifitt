@@ -16,6 +16,7 @@ import {
   InboxItem,
   WeekCell,
   avatarTone,
+  riskReason,
   buildInbox,
   busiestDay,
   euros,
@@ -205,19 +206,7 @@ export class TrainerDashboard {
   }
 
   riskReason(c: AtRiskClient): string {
-    const parts: string[] = [];
-    if (c.daysWithoutTraining != null && c.daysWithoutTraining >= 10) {
-      parts.push(c.lastTrainedOn ? `Sin entrenar ${c.daysWithoutTraining} días` : `Sin registrar entrenos (${c.daysWithoutTraining} días)`);
-    } else if (c.trainedDays != null && c.windowDays && c.routineDaysPerWeek
-      && c.trainedDays * 14 < c.routineDaysPerWeek * c.windowDays) {
-      const perWeek = Math.round((c.trainedDays * 7) / c.windowDays);
-      parts.push(`Entrena ${perWeek} de ${c.routineDaysPerWeek} días`);
-    }
-    if (c.missedCheckIns >= 2) parts.push(`${c.missedCheckIns} seguimientos sin enviar`);
-    else if (c.missedCheckIns === 1) parts.push('sin seguimiento');
-    if (c.overduePayment) parts.push('cobro vencido');
-    const text = parts.join(' · ');
-    return text.charAt(0).toUpperCase() + text.slice(1);
+    return riskReason(c);
   }
 
   /** Bar heights (%) of the last 4 weeks over the days of its routine. */

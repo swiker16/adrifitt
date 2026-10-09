@@ -1,4 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import { ClientService } from '../../../../core/services/client.service';
 import { ReportService } from '../../../../core/services/report.service';
 import { PlanService } from '../../../../core/services/plan.service';
@@ -11,6 +12,8 @@ import { PaymentService } from '../../../../core/services/payment.service';
 import { WorkoutLogService } from '../../../../core/services/workout-log.service';
 import { PhotoService } from '../../../../core/services/photo.service';
 import { LeadService } from '../../../../core/services/lead.service';
+import { DashboardService } from '../../../../core/services/dashboard.service';
+import { TaskService } from '../../../../core/services/task.service';
 import { Client } from '../../../../shared/models/client.model';
 import { WeeklyReport } from '../../../../shared/models/report.model';
 import { BILLING_PERIOD_LABEL, BILLING_PERIOD_SUFFIX, BillingPeriod, Plan } from '../../../../shared/models/plan.model';
@@ -21,30 +24,60 @@ import { ClientAnalysis } from '../../../../shared/models/analysis.model';
 import { Payment } from '../../../../shared/models/payment.model';
 import { ExerciseProgress, SetValue, WorkoutLog } from '../../../../shared/models/workout-log.model';
 import { ProgressPhoto } from '../../../../shared/models/photo.model';
+import { AtRiskClient, ReportWithoutFeedback } from '../../../../shared/models/dashboard.model';
+import { ReviewScheduleItem } from '../../../../shared/models/task.model';
 import { QuestionnaireView as QuestionnaireData } from '../../../../shared/models/lead.model';
 import { ChartPoint } from '../../../../shared/components/line-chart';
 import { saveBlob } from '../../../../shared/utils/download';
-import { measureDeltas } from '../../../client/report/report-utils';
+import { drafts } from '../../../../shared/utils/drafts';
+import { measureDeltas, weightDeltas } from '../../../client/report/report-utils';
+import { avatarTone, fullName, initials, riskReason, Tone } from '../../dashboard/today-inbox';
+import { Adherence, adherence, ageOn, ascending, dayOf } from './client-file.utils';
 
-export type DetailTab =
-  | 'resumen' | 'suscripciones' | 'pagos' | 'rutinas' | 'entrenos' | 'dietas' | 'reportes'
-  | 'analiticas' | 'progreso' | 'fotos' | 'notas' | 'cuestionario';
+/** The 5 tabs of the file (mockup 06). */
+export type DetailTab = 'resumen' | 'plan' | 'progreso' | 'pagos' | 'notas';
+export const TABS: DetailTab[] = ['resumen', 'plan', 'progreso', 'pagos', 'notas'];
 
-/** The component that shows each tab. */
-export type TabGroup = 'summary' | 'plan' | 'progress' | 'payments' | 'notes';
+/** Views under the check-in review of "Progreso". */
+export type ProgressView = 'evolucion' | 'seguimientos' | 'fotos' | 'analiticas';
+/** Views of "Entrenos registrados" in "Plan". */
+export type TrainingView = 'cargas' | 'progresion' | 'sesiones';
 
-export const TAB_GROUP: Record<DetailTab, TabGroup> = {
-  resumen: 'summary',
-  suscripciones: 'payments', pagos: 'payments',
-  rutinas: 'plan', entrenos: 'plan', dietas: 'plan',
-  reportes: 'progress', progreso: 'progress', fotos: 'progress', analiticas: 'progress',
-  notas: 'notes', cuestionario: 'notes',
+/** Part of a tab to scroll to when it opens (links of the old tabs, header buttons). */
+export type DetailSection = 'rutina' | 'dieta' | 'entrenos' | 'revision' | 'progreso-mas' | 'suscripcion' | 'pagos' | 'notas' | 'cuestionario';
+
+/**
+ * ?tab= of the links: the 5 tabs and the 12 of before (links from "Hoy", other pages and bookmarks),
+ * each to its tab and the part of it where that content is now.
+ */
+const LINKS: Record<string, { tab: DetailTab; section?: DetailSection; progress?: ProgressView; training?: TrainingView }> = {
+  resumen: { tab: 'resumen' },
+  plan: { tab: 'plan' },
+  rutinas: { tab: 'plan', section: 'rutina' },
+  dietas: { tab: 'plan', section: 'dieta' },
+  entrenos: { tab: 'plan', section: 'entrenos', training: 'sesiones' },
+  progreso: { tab: 'progreso' },
+  reportes: { tab: 'progreso', section: 'progreso-mas', progress: 'seguimientos' },
+  seguimientos: { tab: 'progreso', section: 'progreso-mas', progress: 'seguimientos' },
+  fotos: { tab: 'progreso', section: 'progreso-mas', progress: 'fotos' },
+  analiticas: { tab: 'progreso', section: 'progreso-mas', progress: 'analiticas' },
+  pagos: { tab: 'pagos', section: 'pagos' },
+  suscripciones: { tab: 'pagos', section: 'suscripcion' },
+  notas: { tab: 'notas' },
+  cuestionario: { tab: 'notas', section: 'cuestionario' },
 };
+
+export interface ClientStatus {
+  label: string;
+  tone: Tone | 'muted';
+  /** Why (title of the pill and screen readers). */
+  why: string;
+}
 
 /**
  * State of the client's file (trainer): what the server gives about the client and what each tab is
- * doing. One per page (provided by the container), shared by the header and the tabs, so switching
- * tabs keeps what was being written.
+ * doing. One per client shown (provided by the container), shared by the header and the tabs, so
+ * switching tabs keeps what was being written.
  */
 @Injectable()
 export class ClientDetailStore {
@@ -60,6 +93,9 @@ export class ClientDetailStore {
   private readonly paymentService = inject(PaymentService);
   private readonly workoutLogService = inject(WorkoutLogService);
   private readonly photoService = inject(PhotoService);
+  private readonly dashboardService = inject(DashboardService);
+  private readonly taskService = inject(TaskService);
+  private readonly router = inject(Router);
 
   readonly subStatusLabel = SUBSCRIPTION_STATUS_LABEL;
   readonly periodLabel = BILLING_PERIOD_LABEL;
@@ -67,26 +103,40 @@ export class ClientDetailStore {
 
   /** Id of the client shown (route param). */
   readonly clientId = signal(0);
+  /** "Today" of the page (dates of the header). */
+  readonly today = new Date();
 
   /** Initial questionnaire (clients that came through a request). */
   readonly questionnaire = signal<QuestionnaireData | null>(null);
   readonly client = signal<Client | null>(null);
+  /** Newest first. */
   readonly reports = signal<WeeklyReport[]>([]);
+  readonly reportsLoaded = signal(false);
   /** Change of every body measurement vs the previous check-in. */
   readonly mDeltas = computed(() => measureDeltas(this.reports()));
+  /** Weight change of every check-in vs the previous one. */
+  readonly wDeltas = computed(() => weightDeltas(this.reports()));
   readonly loading = signal(true);
   readonly error = signal(false);
 
   readonly activeTab = signal<DetailTab>('resumen');
-  readonly tabGroup = computed(() => TAB_GROUP[this.activeTab()]);
+  /** Part of the tab to scroll to once it is shown (then back to null). */
+  readonly focusSection = signal<DetailSection | null>(null);
+  readonly progressView = signal<ProgressView>('evolucion');
+  readonly trainingView = signal<TrainingView>('cargas');
+
+  // ── From the trainer's panel: the next check-in to review and the client's risk ──
+  readonly pendingFeedback = signal<ReportWithoutFeedback[]>([]);
+  readonly risk = signal<AtRiskClient | null>(null);
+  readonly schedule = signal<ReviewScheduleItem | null>(null);
 
   // ── Plan and subscription ──
   readonly plans = signal<Plan[]>([]);
+  /** Current subscription (active or paused). */
   readonly subscription = signal<Subscription | null>(null);
   readonly subscriptionHistory = signal<Subscription[]>([]);
   readonly selectedPlanId = signal<number | null>(null);
   readonly savingPlan = signal(false);
-  readonly planMessage = signal<string | null>(null);
   readonly updatingStatus = signal(false);
   readonly showAssignPlan = signal(false);
   // Change plan modal (plan + billing period + optional special price)
@@ -125,6 +175,7 @@ export class ClientDetailStore {
   // ── Blood tests ──
   readonly clientAnalyses = signal<ClientAnalysis[]>([]);
   readonly analysesLoading = signal(false);
+  readonly analysesError = signal(false);
   readonly reviewingAnalysis = signal<ClientAnalysis | null>(null);
   readonly reviewNote = signal('');
   readonly savingReview = signal(false);
@@ -140,6 +191,7 @@ export class ClientDetailStore {
   readonly paymentsError = signal(false);
   readonly paymentBusyId = signal<number | null>(null);
   readonly pendingPaymentsCount = computed(() => this.payments().filter((p) => p.status === 'PENDING').length);
+  readonly overduePayments = computed(() => this.payments().filter((p) => p.status === 'PENDING' && p.overdue));
 
   // ── Workout logs ──
   readonly workoutLogs = signal<WorkoutLog[]>([]);
@@ -195,7 +247,35 @@ export class ClientDetailStore {
   readonly commentDrafts = signal<Record<number, string>>({});
   readonly savingCommentId = signal<number | null>(null);
 
+  // ── Check-in review (Progreso) ──
+  /** Check-in chosen by the trainer (null = the one waiting for feedback, or the latest). */
+  readonly reviewId = signal<number | null>(null);
+  /** Photo shown of the check-in under review. */
+  readonly photoIndex = signal(0);
+  /** Feedback being written, per check-in (same drafts as "Seguimientos"). */
+  readonly feedbackDrafts = signal<Record<number, string>>(drafts.load<Record<number, string>>('report-feedback')?.value ?? {});
+  readonly draftSavedAt = signal<number | null>(null);
+  /** Reviewed check-ins whose feedback is being changed. */
+  readonly editingFeedback = signal<Set<number>>(new Set());
+  readonly sendingFeedback = signal(false);
+  readonly feedbackError = signal<string | null>(null);
+
   // ── Check-ins ──
+  readonly reportsAsc = computed(() => ascending(this.reports()));
+  /** Check-ins still without feedback ("1 nuevo" on the tab). */
+  readonly newReports = computed(() => this.reports().filter((r) => !r.coachFeedback?.trim()).length);
+  readonly reviewReport = computed<WeeklyReport | null>(() => {
+    const list = this.reports();
+    const chosen = this.reviewId();
+    if (chosen !== null) {
+      const found = list.find((r) => r.id === chosen);
+      if (found) return found;
+    }
+    return list.find((r) => !r.coachFeedback?.trim()) ?? list[0] ?? null;
+  });
+  /** Number of each check-in of the client (1 = first). */
+  readonly reportNumber = computed(() => new Map(this.reportsAsc().map((r, i) => [r.id, i + 1])));
+
   /** Old check-ins may carry these metrics; show them only when some report has them. */
   readonly hasMetric = computed(() => {
     const r = this.reports();
@@ -215,23 +295,11 @@ export class ClientDetailStore {
   readonly weightDelta = computed(() => {
     const l = this.latestReport(), f = this.firstReport();
     if (!l || !f || l === f) return null;
-    return (l.weight - f.weight);
-  });
-
-  readonly waistDelta = computed(() => {
-    const l = this.latestReport(), f = this.firstReport();
-    if (!l?.waist || !f?.waist || l === f) return null;
-    return (l.waist - f.waist);
-  });
-
-  readonly bodyFatDelta = computed(() => {
-    const l = this.latestReport(), f = this.firstReport();
-    if (!l?.bodyFat || !f?.bodyFat || l === f) return null;
-    return (l.bodyFat - f.bodyFat);
+    return Math.round((l.weight - f.weight) * 10) / 10;
   });
 
   readonly progressChartData = computed(() => {
-    return [...this.reports()].reverse().map(r => ({
+    return this.reportsAsc().map(r => ({
       date: r.createdAt,
       weight: r.weight,
       waist: r.waist ?? null,
@@ -254,24 +322,71 @@ export class ClientDetailStore {
     this.progressChartData().map((r) => ({ label: this.shortDate(r.date), value: r.bodyFat })),
   );
 
+  // ── Header ──
+  readonly name = computed(() => {
+    const c = this.client();
+    return c ? fullName(c.firstName, c.lastName) : '';
+  });
   readonly initials = computed(() => {
     const c = this.client();
-    return c ? (c.firstName[0] ?? '') + (c.lastName[0] ?? '') : '';
+    return c ? initials(c.firstName, c.lastName) : '';
+  });
+  readonly tone = computed(() => avatarTone(this.client()?.id ?? null, this.name()));
+  readonly age = computed(() => ageOn(this.client()?.birthDate, this.today));
+
+  /** "Al día", "Pago pendiente", "En riesgo" (from the panel's risk list and the client's payments). */
+  readonly status = computed<ClientStatus>(() => {
+    const sub = this.subscription();
+    const risk = this.risk();
+    const overdue = this.overduePayments().length;
+    if (!sub) return { label: 'Sin plan', tone: 'muted', why: 'No tiene un plan activo.' };
+    if (sub.status === 'PAUSED') return { label: 'Pausado', tone: 'muted', why: 'Su suscripción está pausada.' };
+    if (risk?.level === 'HIGH') return { label: 'En riesgo', tone: 'danger', why: riskReason(risk) };
+    if (overdue) {
+      return { label: 'Pago pendiente', tone: 'warning', why: overdue === 1 ? 'Tiene un cobro vencido.' : `Tiene ${overdue} cobros vencidos.` };
+    }
+    if (risk) return { label: 'En riesgo', tone: 'warning', why: riskReason(risk) };
+    return { label: 'Al día', tone: 'success', why: 'Entrena, envía sus seguimientos y está al día con los pagos.' };
   });
 
+  /** Weeks (or check-in periods) with a check-in since the client started. */
+  readonly adherence = computed<Adherence | null>(() => {
+    if (!this.reportsLoaded()) return null;
+    const c = this.client();
+    const history = this.subscriptionHistory();
+    const starts = history.map((h) => h.startDate).filter(Boolean).sort();
+    const start = starts[0] ?? (c ? dayOf(c.createdAt) : null);
+    if (!start) return null;
+    const freq = this.subscription()?.plan?.reviewFrequencyDays ?? this.schedule()?.frequencyDays ?? 7;
+    return adherence(this.reports().map((r) => dayOf(r.createdAt)), start, freq, this.today);
+  });
+
+  /** The client that sent the oldest check-in still without feedback (other than this one). */
+  readonly nextPending = computed(() => {
+    const id = this.clientId();
+    return [...this.pendingFeedback()]
+      .filter((r) => r.clientId !== id)
+      .sort((a, b) => a.reportDate.localeCompare(b.reportDate))[0] ?? null;
+  });
+
+  // ── Loading ───────────────────────────────────────────────────────────
+
   /**
-   * ?tab= opens a tab (links from "Hoy"): the current names or the ones of the redesigned file
-   * (mockup 06: progreso = check-ins, plan = routines). ?asignar=rutina also opens "Asignar rutina".
+   * ?tab= opens a tab: the 5 of the file or the 12 of before (see LINKS). ?asignar=rutina opens the
+   * routine picker in "Plan".
    */
   openTabFromLink(tab: string | undefined, asignar: string | undefined): void {
-    const aliases: Record<string, DetailTab> = { progreso: 'reportes', plan: 'rutinas' };
-    const all = Object.keys(TAB_GROUP) as DetailTab[];
-    const wanted = (tab ?? '').toLowerCase();
-    const found = aliases[wanted] ?? all.find((t) => t === wanted);
-    if (found) this.activeTab.set(found);
+    const link = LINKS[(tab ?? '').toLowerCase()];
+    if (link) {
+      this.activeTab.set(link.tab);
+      if (link.progress) this.progressView.set(link.progress);
+      if (link.training) this.trainingView.set(link.training);
+      this.focusSection.set(link.section ?? null);
+    }
     if (asignar === 'rutina') {
-      this.activeTab.set('rutinas');
+      this.activeTab.set('plan');
       this.showAssignWorkout.set(true);
+      this.focusSection.set('rutina');
     }
   }
 
@@ -293,10 +408,7 @@ export class ClientDetailStore {
         this.loading.set(false);
       },
     });
-    this.reportService.findByClient(clientId).subscribe({
-      next: (r) => this.reports.set(r),
-      error: () => this.reports.set([]),
-    });
+    this.loadReports();
     this.planService.findAll(true).subscribe({
       next: (p) => this.plans.set(p),
       error: () => this.plans.set([]),
@@ -312,59 +424,88 @@ export class ClientDetailStore {
     this.loadPayments();
     this.loadWorkoutLogs();
     this.loadPhotos();
+    this.loadPanel();
     this.dietService.findAll().subscribe({
       next: (d) => this.diets.set(d.filter(x => x.active)),
       error: () => this.diets.set([]),
     });
   }
 
-  loadClientDiet(): void {
-    const clientId = this.clientId();
-    this.dietService.getActiveForClient(clientId).subscribe({
-      next: (cd) => { this.clientDiet.set(cd); this.selectedDietId.set(cd.dietId); },
-      error: () => this.clientDiet.set(null),
+  loadReports(): void {
+    this.reportService.findByClient(this.clientId()).subscribe({
+      next: (r) => {
+        this.reports.set([...r].sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id));
+        this.reportsLoaded.set(true);
+      },
+      error: () => { this.reports.set([]); this.reportsLoaded.set(true); },
     });
-    this.dietService.getHistoryForClient(clientId).subscribe({
-      next: (h) => this.dietHistory.set(h),
-      error: () => this.dietHistory.set([]),
+  }
+
+  /**
+   * What the trainer's panel knows about the client: whether it is at risk, its next review and the
+   * check-ins of other clients waiting for feedback ("Enviar y siguiente"). Without them the file still
+   * works (status from its payments, no next client).
+   */
+  loadPanel(): void {
+    const id = this.clientId();
+    this.dashboardService.getTrainerDashboard().subscribe({
+      next: (d) => {
+        this.pendingFeedback.set(d.reportsWithoutFeedback ?? []);
+        this.risk.set((d.atRiskClients ?? []).find((c) => c.clientId === id) ?? null);
+      },
+      error: () => this.pendingFeedback.set([]),
+    });
+    this.taskService.reviewSchedule().subscribe({
+      next: (list) => this.schedule.set(list.find((s) => s.clientId === id) ?? null),
+      error: () => this.schedule.set(null),
+    });
+  }
+
+  /** Current diet = the active one of its history (asking for the active one gave a 404 without diet). */
+  loadClientDiet(): void {
+    this.dietService.getHistoryForClient(this.clientId()).subscribe({
+      next: (h) => {
+        this.dietHistory.set(h);
+        const current = h.find((d) => d.active) ?? null;
+        this.clientDiet.set(current);
+        if (current) this.selectedDietId.set(current.dietId);
+      },
+      error: () => { this.dietHistory.set([]); this.clientDiet.set(null); },
     });
   }
 
   loadClientAnalyses(): void {
     this.analysesLoading.set(true);
+    this.analysesError.set(false);
     this.analysisService.getForClient(this.clientId()).subscribe({
       next: (list) => { this.clientAnalyses.set(list); this.analysesLoading.set(false); },
-      error: () => { this.analysesLoading.set(false); },
+      error: () => { this.analysesLoading.set(false); this.analysesError.set(true); },
     });
   }
 
+  /** Current routine = the active one of its history. */
   loadClientWorkout(): void {
-    const clientId = this.clientId();
-    this.workoutService.getActiveForClient(clientId).subscribe({
-      next: (cw) => {
-        this.clientWorkout.set(cw);
-        this.selectedWorkoutId.set(cw.workout.id);
+    this.workoutService.getHistoryForClient(this.clientId()).subscribe({
+      next: (h) => {
+        this.workoutHistory.set(h);
+        const current = h.find((w) => w.active) ?? null;
+        this.clientWorkout.set(current);
+        if (current) this.selectedWorkoutId.set(current.workout.id);
       },
-      error: () => this.clientWorkout.set(null),
-    });
-    this.workoutService.getHistoryForClient(clientId).subscribe({
-      next: (h) => this.workoutHistory.set(h),
-      error: () => this.workoutHistory.set([]),
+      error: () => { this.workoutHistory.set([]); this.clientWorkout.set(null); },
     });
   }
 
+  /** Current subscription = the active one of its history (active or paused). */
   loadSubscription(): void {
-    const clientId = this.clientId();
-    this.subscriptionService.getActive(clientId).subscribe({
-      next: (s) => {
-        this.subscription.set(s);
-        this.selectedPlanId.set(s.planId);
+    this.subscriptionService.getHistory(this.clientId()).subscribe({
+      next: (h) => {
+        this.subscriptionHistory.set(h);
+        const current = h.find((s) => s.active) ?? null;
+        this.subscription.set(current);
+        if (current) this.selectedPlanId.set(current.planId);
       },
-      error: () => this.subscription.set(null),
-    });
-    this.subscriptionService.getHistory(clientId).subscribe({
-      next: (h) => this.subscriptionHistory.set(h),
-      error: () => this.subscriptionHistory.set([]),
+      error: () => { this.subscriptionHistory.set([]); this.subscription.set(null); },
     });
   }
 
@@ -416,9 +557,9 @@ export class ClientDetailStore {
     this.photoService.findForClient(this.clientId()).subscribe({
       next: (list) => {
         this.photos.set(list);
-        const drafts: Record<number, string> = {};
-        for (const p of list) drafts[p.id] = p.trainerComment ?? '';
-        this.commentDrafts.set(drafts);
+        const commentDrafts: Record<number, string> = {};
+        for (const p of list) commentDrafts[p.id] = p.trainerComment ?? '';
+        this.commentDrafts.set(commentDrafts);
         this.photosLoading.set(false);
       },
       error: () => {
@@ -429,6 +570,12 @@ export class ClientDetailStore {
   }
 
   // ── Actions shared by several tabs and the header ─────────────────────
+
+  /** Opens a tab and, once shown, scrolls to one of its parts. */
+  go(tab: DetailTab, section: DetailSection | null = null): void {
+    this.activeTab.set(tab);
+    this.focusSection.set(section);
+  }
 
   openAssignPlan(): void {
     const sub = this.subscription();
@@ -455,6 +602,11 @@ export class ClientDetailStore {
     this.lightbox.set({ photos: r.photos, index, date: r.createdAt });
   }
 
+  openPhotos(photos: ProgressPhoto[], index: number, date: string): void {
+    if (!photos.length) return;
+    this.lightbox.set({ photos, index, date });
+  }
+
   moveLightbox(delta: number): void {
     const lb = this.lightbox();
     if (!lb) return;
@@ -462,11 +614,105 @@ export class ClientDetailStore {
     this.lightbox.set({ ...lb, index: (lb.index + delta + n) % n });
   }
 
-  /** A card of the loads panel: open that exercise's charts in "Entrenos". */
+  /** A card of the loads panel: open that exercise's charts. */
   showExercise(name: string): void {
     this.selectedExercise.set(name);
-    this.activeTab.set('entrenos');
+    this.trainingView.set('progresion');
+    this.go('plan', 'entrenos');
   }
+
+  /** Review another check-in (list of check-ins → review at the top of "Progreso"). */
+  review(r: WeeklyReport): void {
+    this.reviewId.set(r.id);
+    this.photoIndex.set(0);
+    this.feedbackError.set(null);
+    this.go('progreso', 'revision');
+  }
+
+  // ── Feedback ──────────────────────────────────────────────────────────
+
+  draftOf(r: WeeklyReport): string {
+    return this.feedbackDrafts()[r.id] ?? r.coachFeedback ?? '';
+  }
+
+  setDraft(id: number, text: string): void {
+    this.feedbackDrafts.update((d) => ({ ...d, [id]: text }));
+    if (this.feedbackError()) this.feedbackError.set(null);
+  }
+
+  /** Keeps the drafts on this device (also those of the "Seguimientos" page). */
+  saveDrafts(): boolean {
+    const d = this.feedbackDrafts();
+    let ok = true;
+    if (Object.keys(d).length) ok = drafts.save('report-feedback', d);
+    else drafts.clear('report-feedback');
+    this.draftSavedAt.set(ok && Object.keys(d).length ? Date.now() : null);
+    return ok;
+  }
+
+  dropDraft(id: number): void {
+    this.feedbackDrafts.update((d) => {
+      const n = { ...d };
+      delete n[id];
+      return n;
+    });
+    this.saveDrafts();
+    this.draftSavedAt.set(null);
+  }
+
+  /**
+   * "Enviar y siguiente": sends the feedback (PATCH /api/reports/{id}/feedback) and opens the file of the
+   * next client with a check-in waiting for feedback (fresh list from the panel). Without one, it stays.
+   */
+  sendFeedback(r: WeeklyReport, goNext: boolean): void {
+    const text = this.draftOf(r).trim();
+    if (!text) {
+      this.feedbackError.set('Escribe el feedback antes de enviarlo.');
+      return;
+    }
+    if (this.sendingFeedback()) return;
+    this.sendingFeedback.set(true);
+    this.feedbackError.set(null);
+    this.reportService.setFeedback(r.id, { coachFeedback: text }).subscribe({
+      next: (updated) => {
+        this.reports.update((list) => list.map((x) => (x.id === r.id ? { ...updated, photos: updated.photos ?? x.photos } : x)));
+        this.editingFeedback.update((s) => { const n = new Set(s); n.delete(r.id); return n; });
+        this.dropDraft(r.id);
+        if (!goNext) {
+          this.sendingFeedback.set(false);
+          this.notify.success('Feedback enviado. Seguimiento marcado como revisado.');
+          return;
+        }
+        // The list may have changed since the page opened: ask again.
+        this.dashboardService.getTrainerDashboard().subscribe({
+          next: (d) => {
+            this.pendingFeedback.set(d.reportsWithoutFeedback ?? []);
+            this.dashboardService.notifyChanged();
+            this.openNext();
+          },
+          error: () => this.openNext(),
+        });
+      },
+      error: (err) => {
+        this.sendingFeedback.set(false);
+        this.feedbackError.set('No se pudo enviar el feedback. Tu texto sigue aquí: inténtalo de nuevo.');
+        this.notify.error(err, 'No se pudo enviar el feedback.');
+      },
+    });
+  }
+
+  private openNext(): void {
+    this.sendingFeedback.set(false);
+    const next = this.nextPending();
+    if (!next) {
+      this.notify.success('Feedback enviado. No quedan más seguimientos por revisar.');
+      return;
+    }
+    this.notify.success(`Feedback enviado. Siguiente: ${fullName(next.clientFirstName, next.clientLastName)}.`);
+    this.router.navigate(['/trainer/clients', next.clientId], { queryParams: { tab: 'progreso' } });
+  }
+
+  // ── Small helpers ─────────────────────────────────────────────────────
 
   subStatusBadge(status: SubscriptionStatus | undefined): string {
     return status === 'ACTIVE' ? 'green' : status === 'PAUSED' ? 'orange' : 'gray';
@@ -475,12 +721,6 @@ export class ClientDetailStore {
   deltaSign(val: number | null): string {
     if (val === null) return '';
     return val > 0 ? '+' : '';
-  }
-
-  deltaClass(val: number | null, lowerIsBetter = true): string {
-    if (val === null || val === 0) return 'neutral';
-    const improved = lowerIsBetter ? val < 0 : val > 0;
-    return improved ? 'positive' : 'negative';
   }
 
   shortDate(iso: string): string {

@@ -11,6 +11,8 @@ export interface Client {
   sex?: 'MUJER' | 'HOMBRE' | 'OTRO' | null;
   objective?: string;
   notes?: string;
+  /** Target weight (kg) set by the trainer; null = none. */
+  targetWeightKg?: number | null;
   trainerId?: number;
   photoBase64?: string;
   createdAt: string;

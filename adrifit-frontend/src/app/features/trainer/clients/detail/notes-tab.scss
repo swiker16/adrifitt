@@ -1,5 +1,17 @@
+// "Notas" tab of the client's file: private notes and the initial questionnaire.
 @use '../../../page';
 @use 'detail';
 
-:host { display: flex; flex-direction: column; gap: 16px; }
-@media (max-width: 640px) { :host { gap: 14px; } }
+:host { display: flex; flex-direction: column; gap: 18px; }
+.block { display: flex; flex-direction: column; gap: 12px; }
+.notes { min-height: 200px; padding: 14px 16px; line-height: 1.6; border-radius: var(--radius-md); }
+.foot { display: flex; justify-content: flex-end; }
+.saved { display: inline-flex; align-items: center; gap: 4px; color: var(--success-fg); font-size: 0.84rem; font-weight: 600;
+  mat-icon { font-size: 16px; width: 16px; height: 16px; } }
+.q-head { padding-bottom: 0; }
+.q-body { padding: 0 18px 18px; }
+@media (max-width: 560px) {
+  :host { gap: 14px; }
+  .q-body { padding: 0 14px 14px; }
+  .foot .sbtn { flex: 1; }
+}

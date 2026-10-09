@@ -1,7 +1,7 @@
 // Panel "Hoy" (screen 05): everything waiting for the trainer in one list, ordered by urgency, each item
 // with the action that resolves it. Built from GET /api/dashboard/trainer; also used by the menu counter.
 import { PAYMENT_METHOD_LABEL } from '../../../shared/models/payment.model';
-import { AgendaItem, TrainerDashboard } from '../../../shared/models/dashboard.model';
+import { AgendaItem, AtRiskClient, TrainerDashboard } from '../../../shared/models/dashboard.model';
 
 export type InboxKind = 'checkin' | 'checkin-late' | 'payment' | 'message' | 'video' | 'routine-end' | 'no-routine' | 'lead';
 /** Filter chips of the list. Routines and requests only show under "Todo". */
@@ -252,6 +252,23 @@ export function busiestDay(cells: WeekCell[]): string | null {
     best.duePayments ? `${best.duePayments} ${best.duePayments === 1 ? 'cobro' : 'cobros'}` : '',
   ].filter(Boolean).join(' y ');
   return best.state === 'today' ? `Hoy se concentran ${parts}.` : `El ${weekdayName(best.date)} se concentran ${parts}.`;
+}
+
+/** Why a client is at risk: "Sin entrenar 12 días · 2 seguimientos sin enviar · cobro vencido". */
+export function riskReason(c: AtRiskClient): string {
+  const parts: string[] = [];
+  if (c.daysWithoutTraining != null && c.daysWithoutTraining >= 10) {
+    parts.push(c.lastTrainedOn ? `Sin entrenar ${c.daysWithoutTraining} días` : `Sin registrar entrenos (${c.daysWithoutTraining} días)`);
+  } else if (c.trainedDays != null && c.windowDays && c.routineDaysPerWeek
+    && c.trainedDays * 14 < c.routineDaysPerWeek * c.windowDays) {
+    const perWeek = Math.round((c.trainedDays * 7) / c.windowDays);
+    parts.push(`Entrena ${perWeek} de ${c.routineDaysPerWeek} días`);
+  }
+  if (c.missedCheckIns >= 2) parts.push(`${c.missedCheckIns} seguimientos sin enviar`);
+  else if (c.missedCheckIns === 1) parts.push('sin seguimiento');
+  if (c.overduePayment) parts.push('cobro vencido');
+  const text = parts.join(' · ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 // ── Formatting (Spanish) ──

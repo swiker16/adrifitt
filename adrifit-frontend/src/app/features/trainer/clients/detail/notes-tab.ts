@@ -1,10 +1,11 @@
-import { Component, inject } from '@angular/core';
+import { Component, ElementRef, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { ClientService } from '../../../../core/services/client.service';
 import { NotifyService } from '../../../../core/services/notify.service';
 import { QuestionnaireView } from '../../../../shared/components/questionnaire-view';
 import { ClientDetailStore } from './client-detail.store';
+import { revealOnRequest } from './reveal';
 
 /** "Notas" tab of the client's file: the trainer's private notes and the initial questionnaire. */
 @Component({
@@ -17,6 +18,11 @@ export class NotesTab {
   readonly s = inject(ClientDetailStore);
   private readonly clientService = inject(ClientService);
   private readonly notify = inject(NotifyService);
+
+  constructor() {
+    // "Nota" of the header: straight to the field.
+    revealOnRequest(inject(ElementRef), (id) => (id === 'notas' ? 'textarea' : undefined));
+  }
 
   saveNotes(): void {
     const c = this.s.client();

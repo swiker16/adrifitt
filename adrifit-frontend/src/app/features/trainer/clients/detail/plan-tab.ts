@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, ElementRef, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -7,13 +7,16 @@ import { WorkoutService } from '../../../../core/services/workout.service';
 import { DietService } from '../../../../core/services/diet.service';
 import { NotifyService } from '../../../../core/services/notify.service';
 import { LineChart } from '../../../../shared/components/line-chart';
+import { LoadsDashboard } from '../../../../shared/components/loads-dashboard';
 import { saveBlob } from '../../../../shared/utils/download';
-import { ClientDetailStore } from './client-detail.store';
+import { ClientDetailStore, TrainingView } from './client-detail.store';
+import { revealOnRequest } from './reveal';
+import { shortDay } from './client-file.utils';
 
 /** "Plan" tab of the client's file: routine, diet and the logged workouts. */
 @Component({
   selector: 'app-client-plan-tab',
-  imports: [DatePipe, DecimalPipe, RouterLink, FormsModule, MatIconModule, LineChart],
+  imports: [DatePipe, DecimalPipe, RouterLink, FormsModule, MatIconModule, LineChart, LoadsDashboard],
   templateUrl: './plan-tab.html',
   styleUrl: './plan-tab.scss',
 })
@@ -22,6 +25,22 @@ export class PlanTab {
   private readonly workoutService = inject(WorkoutService);
   private readonly dietService = inject(DietService);
   private readonly notify = inject(NotifyService);
+
+  readonly views: { key: TrainingView; label: string }[] = [
+    { key: 'cargas', label: 'Cargas' },
+    { key: 'progresion', label: 'Progresión' },
+    { key: 'sesiones', label: 'Sesiones' },
+  ];
+  readonly showWorkoutHistory = signal(false);
+  readonly showDietHistory = signal(false);
+
+  constructor() {
+    revealOnRequest(inject(ElementRef), (id) => (id === 'rutina' && this.s.showAssignWorkout() ? 'select' : id === 'dieta' && this.s.showAssignDiet() ? 'select' : undefined));
+  }
+
+  day(iso: string): string {
+    return shortDay(iso, this.s.today);
+  }
 
   assignWorkout(): void {
     const workoutId = this.s.selectedWorkoutId();

@@ -34,6 +34,11 @@ export class ClientService {
     return this.http.put<Client>(`${this.baseUrl}/${id}`, payload);
   }
 
+  /** Target weight of the client in kg (header of the client's file); null removes it. */
+  setTargetWeight(id: number, targetWeightKg: number | null): Observable<Client> {
+    return this.http.patch<Client>(`${this.baseUrl}/${id}/target-weight`, { targetWeightKg });
+  }
+
   delete(id: number): Observable<void> {
     return this.http.delete<void>(`${this.baseUrl}/${id}`);
   }

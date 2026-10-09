@@ -61,6 +61,10 @@ public class Client {
     @Column(columnDefinition = "TEXT")
     private String notes;
 
+    /** Target weight (kg, one decimal) set by the trainer; null = none. */
+    @Column(name = "target_weight_kg", precision = 5, scale = 1)
+    private java.math.BigDecimal targetWeightKg;
+
     @Column(name = "trainer_id")
     private Long trainerId;
 
