@@ -1,164 +1,242 @@
-<div class="topbar">
-  <div>
-    <div class="page-title">Revisiones y tareas</div>
-    <div class="subtitle">Calendario de revisiones según el plan de cada cliente y tu lista de tareas</div>
-  </div>
-  <div class="topbar-actions">
-    <button class="btn btn-outline btn-sm" [disabled]="runningJobs()" (click)="runDailyJobs()"
-            title="Procesa renovaciones y crea recordatorios de revisión (normalmente se ejecuta cada día automáticamente)">
-      <mat-icon>{{ runningJobs() ? 'hourglass_empty' : 'autorenew' }}</mat-icon>
-      {{ runningJobs() ? 'Ejecutando...' : 'Ejecutar tareas diarias' }}
-    </button>
-    <button class="btn btn-primary btn-sm" (click)="openNew()">
-      <mat-icon>add</mat-icon> Nueva tarea
-    </button>
-  </div>
-</div>
-
-<div class="content">
-  <!-- ════════ Calendario de revisiones ════════ -->
-  <div class="panel section">
-    <div class="panel-head">
-      <div class="ph-title"><span class="tile orange"><mat-icon>event_repeat</mat-icon></span><h2>Calendario de revisiones</h2></div>
-      <div class="head-badges">
-        @if (overdueCount() > 0) { <span class="badge red">{{ overdueCount() }} vencidas</span> }
-        @if (dueSoonCount() > 0) { <span class="badge orange">{{ dueSoonCount() }} próximas</span> }
-      </div>
-    </div>
-    <div class="alert info explain">
-      <mat-icon>info</mat-icon>
-      <span>Las revisiones se completan dando feedback al seguimiento (check-in) que envía el cliente. Al responderlo, la próxima revisión se recalcula según la frecuencia de su plan.</span>
-    </div>
-    <div class="panel-body">
-      @if (scheduleLoading()) {
-        <div class="sk-rows">
-          @for (i of [1,2,3]; track i) {
-            <div class="sk-row"><div class="skeleton sk-sq"></div><div class="sk-lines"><div class="skeleton"></div><div class="skeleton short"></div></div></div>
+<div class="content page">
+  <header class="head">
+    <div class="head-t">
+      <h1>Revisiones y tareas</h1>
+      <p class="sub">
+        @if (!scheduleLoading() && !scheduleError()) {
+          @if (overdueCount() > 0) {
+            <b class="late">{{ overdueCount() === 1 ? '1 revisión vencida' : overdueCount() + ' revisiones vencidas' }}</b>
+          } @else {
+            <b>Ninguna revisión vencida</b>
           }
-        </div>
-      } @else if (scheduleError()) {
-        <div class="empty">
-          <mat-icon>cloud_off</mat-icon><p>No se pudo cargar el calendario de revisiones.</p>
-          <button class="btn btn-outline btn-sm" (click)="loadSchedule()">Reintentar</button>
-        </div>
-      } @else if (schedule().length === 0) {
-        <div class="empty"><mat-icon>event_available</mat-icon><p>No hay clientes con plan activo.</p></div>
-      } @else {
-        <div class="review-list">
-          @for (r of schedule(); track r.clientId) {
-            <div class="review-row" [class]="'state-' + r.state">
-              <div class="rv-date">
-                <span class="rv-day">{{ r.nextReviewDate | date: 'd' }}</span>
-                <span class="rv-month">{{ r.nextReviewDate | date: 'MMM' }}</span>
-              </div>
-              <div class="rv-info">
-                <a class="rv-name" [routerLink]="['/trainer/clients', r.clientId]">{{ r.clientName }}</a>
-                <div class="rv-sub">
-                  {{ r.planName }} · cada {{ r.frequencyDays }} días ·
-                  Última revisión: {{ r.lastReviewDate ? (r.lastReviewDate | date: 'dd/MM/yyyy') : 'nunca' }}
-                </div>
-                @if (r.pendingReportId) {
-                  <div class="rv-pending">
-                    <mat-icon>mark_email_unread</mat-icon>
-                    Seguimiento enviado el {{ r.pendingReportAt | date: 'dd/MM/yyyy' }} pendiente de feedback
-                  </div>
-                }
-              </div>
-              <div class="rv-state">
-                <span class="badge" [class]="stateBadge(r.state)">{{ stateLabel(r.state) }}</span>
-                <span class="rv-days" [class.overdue]="r.state === 'OVERDUE'">{{ daysText(r) }}</span>
-              </div>
-              @if (r.pendingReportId) {
-                <a class="btn btn-primary btn-sm rv-action" routerLink="/trainer/reports">
-                  <mat-icon>rate_review</mat-icon> Revisar seguimiento
-                </a>
-              }
-            </div>
-          }
-        </div>
+          · {{ thisWeekCount() }} esta semana
+        }
+        @if (pendingCount() !== null) {
+          @if (!scheduleLoading() && !scheduleError()) { · }
+          {{ pendingCount() === 1 ? '1 tarea pendiente' : pendingCount() + ' tareas pendientes' }}
+        }
+      </p>
+    </div>
+    <div class="head-acts">
+      @if (runningJobs()) {
+        <span class="last"><mat-icon aria-hidden="true" class="spin">autorenew</mat-icon>Recalculando…</span>
+      } @else if (lastRun()) {
+        <span class="last" [title]="lastRunHint()"><mat-icon aria-hidden="true">autorenew</mat-icon>{{ lastRun() }}</span>
       }
+      <app-library-menu class="head-menu" label="Más acciones" [actions]="headActions" (picked)="onHeadAction($event)" />
+      <button type="button" class="btn btn-primary head-btn" (click)="openNew()">
+        <mat-icon aria-hidden="true">add</mat-icon>Nueva tarea
+      </button>
     </div>
-  </div>
+  </header>
+
+  <!-- ════════ Calendario de revisiones ════════ -->
+  <section class="card cal-card" aria-labelledby="cal-h">
+    <div class="filters cal-head">
+      <div class="ttl">
+        <h2 id="cal-h">Calendario de revisiones</h2>
+        <button type="button" class="help-btn" [attr.aria-expanded]="helpOpen()" aria-controls="cal-help"
+                aria-label="Cómo se calculan las revisiones" title="Cómo se calculan las revisiones" (click)="helpOpen.set(!helpOpen())">
+          <mat-icon aria-hidden="true">info_outline</mat-icon>
+        </button>
+      </div>
+      <div class="wk">
+        <button type="button" class="nav-btn" aria-label="Semana anterior" (click)="moveWeek(-1)"><mat-icon aria-hidden="true">chevron_left</mat-icon></button>
+        <b class="wk-l" aria-live="polite">{{ weekLabel() }}</b>
+        <button type="button" class="nav-btn" aria-label="Semana siguiente" (click)="moveWeek(1)"><mat-icon aria-hidden="true">chevron_right</mat-icon></button>
+        @if (weekOffset() !== 0) {
+          <button type="button" class="today-btn" (click)="moveWeek(0)">Esta semana</button>
+        }
+      </div>
+      <ul class="legend" aria-label="Leyenda">
+        <li><span class="dot brand"></span>Seguimiento recibido, falta feedback</li>
+        <li><span class="dot danger"></span>Vencida</li>
+        <li><span class="dot ink"></span>Programada</li>
+      </ul>
+    </div>
+    <p class="help" id="cal-help" [hidden]="!helpOpen()">
+      Las revisiones se completan dando feedback al seguimiento que envía el cliente. Al responderlo, la siguiente se
+      calcula según la frecuencia de su plan. Toca un cliente con <mat-icon class="xs" aria-hidden="true">mark_email_unread</mat-icon>
+      para abrir su seguimiento.
+    </p>
+
+    @if (scheduleLoading()) {
+      <div class="cal" aria-busy="true">
+        @for (i of [0, 1, 2, 3, 4, 5, 6, 7]; track i) {
+          <div class="col"><div class="ch"><span class="skeleton sk-ch"></span></div><div class="slot"><span class="skeleton sk-ev"></span></div></div>
+        }
+      </div>
+    } @else if (scheduleError()) {
+      <div class="empty">
+        <mat-icon aria-hidden="true">cloud_off</mat-icon><p>No se pudo cargar el calendario de revisiones.</p>
+        <button type="button" class="btn btn-outline btn-sm" (click)="loadSchedule()">Reintentar</button>
+      </div>
+    } @else if (schedule().length === 0) {
+      <div class="empty">
+        <mat-icon aria-hidden="true">event_available</mat-icon>
+        <p>No hay clientes con plan activo: cuando los haya, aquí verás sus revisiones de la semana.</p>
+      </div>
+    } @else {
+      <div class="cal">
+        <div class="col od" role="group" [attr.aria-label]="'Vencidas: ' + week().overdue.length">
+          <div class="ch" aria-hidden="true">Vencidas<b>{{ week().overdue.length }}</b></div>
+          <ul class="slot">
+            @for (e of visible('overdue', week().overdue); track e.key) {
+              <li>
+                <a class="ev" [class.od]="e.kind === 'overdue'" [class.rep]="e.kind === 'pending'" [routerLink]="e.link" [queryParams]="e.query"
+                   [attr.aria-label]="e.label" [title]="e.label">
+                  <span class="a" [class]="'a ' + e.tone" aria-hidden="true">{{ e.initials }}</span>
+                  <span class="nm">{{ e.short }}</span>
+                  <span class="late-d" aria-hidden="true">−{{ e.daysLate }} d</span>
+                </a>
+              </li>
+            }
+            @if (week().overdue.length > dayLimit && !expanded().has('overdue')) {
+              <li><button type="button" class="ev more" (click)="expand('overdue')">+{{ week().overdue.length - dayLimit + 1 }} más</button></li>
+            }
+            @if (week().overdueWithoutReport) {
+              <li class="od-note">Sin seguimiento enviado</li>
+            } @else if (week().overdue.length === 0) {
+              <li class="none">Ninguna</li>
+            }
+          </ul>
+        </div>
+        @for (d of week().days; track d.date) {
+          <div class="col" [class.today]="d.today" role="group" [attr.aria-label]="dayAria(d)">
+            <div class="ch" aria-hidden="true">{{ d.weekday }}@if (d.today) { · hoy }<b>{{ d.day }}</b></div>
+            <ul class="slot">
+              @for (e of visible(d.date, d.entries); track e.key) {
+                <li>
+                  <a class="ev" [class.rep]="e.kind === 'pending'" [class.done]="e.kind === 'done'" [routerLink]="e.link" [queryParams]="e.query"
+                     [attr.aria-label]="e.label" [title]="e.label">
+                    <span class="a" [class]="'a ' + e.tone" aria-hidden="true">{{ e.initials }}</span>
+                    <span class="nm">{{ e.short }}</span>
+                    @if (e.kind === 'pending') { <mat-icon class="ic rep-ic" aria-hidden="true">mark_email_unread</mat-icon> }
+                    @if (e.kind === 'done') { <mat-icon class="ic done-ic" aria-hidden="true">check_circle</mat-icon> }
+                  </a>
+                </li>
+              }
+              @if (d.entries.length > dayLimit && !expanded().has(d.date)) {
+                <li><button type="button" class="ev more" (click)="expand(d.date)">+{{ d.entries.length - dayLimit + 1 }} más</button></li>
+              }
+            </ul>
+          </div>
+        }
+      </div>
+    }
+  </section>
 
   <!-- ════════ Tareas ════════ -->
-  <div class="panel section">
-    <div class="panel-head tasks-head">
-      <div class="ph-title"><span class="tile blue"><mat-icon>task_alt</mat-icon></span><h2>Tareas</h2></div>
-      <div class="segmented">
-        <button [class.active]="filter() === 'PENDING'" (click)="setFilter('PENDING')">Pendientes</button>
-        <button [class.active]="filter() === 'DONE'" (click)="setFilter('DONE')">Hechas</button>
-        <button [class.active]="filter() === 'ALL'" (click)="setFilter('ALL')">Todas</button>
+  <section class="card tasks-card" aria-labelledby="tk-h">
+    <div class="filters tk-head">
+      <h2 id="tk-h">Tareas</h2>
+      <div class="chips" role="group" aria-label="Mostrar tareas">
+        @for (f of filters; track f.key) {
+          <button type="button" class="chip" [class.on]="filter() === f.key" [attr.aria-pressed]="filter() === f.key" (click)="setFilter(f.key)">
+            {{ f.label }}
+            @if (f.key === 'PENDING' && pendingCount()) { <b>{{ pendingCount() }}</b> }
+          </button>
+        }
       </div>
+      <span class="sort"><mat-icon aria-hidden="true">sort</mat-icon>Por fecha límite</span>
     </div>
-    <div class="panel-body">
-      @if (tasksLoading()) {
-        <div class="sk-rows">
-          @for (i of [1,2,3]; track i) {
-            <div class="sk-row"><div class="skeleton sk-sq"></div><div class="sk-lines"><div class="skeleton"></div><div class="skeleton short"></div></div></div>
-          }
-        </div>
-      } @else if (tasksError()) {
-        <div class="empty">
-          <mat-icon>cloud_off</mat-icon><p>No se pudieron cargar las tareas.</p>
-          <button class="btn btn-outline btn-sm" (click)="loadTasks()">Reintentar</button>
-        </div>
-      } @else if (tasks().length === 0) {
-        <div class="empty">
-          <mat-icon>task_alt</mat-icon>
-          <p>{{ filter() === 'PENDING' ? '¡Nada pendiente! Estás al día.' : 'No hay tareas en esta categoría.' }}</p>
-          <button class="btn btn-primary btn-sm" (click)="openNew()"><mat-icon>add</mat-icon> Nueva tarea</button>
-        </div>
-      } @else {
-        <ul class="task-list">
-          @for (t of tasks(); track t.id) {
-            <li class="task" [class.done]="t.status === 'DONE'">
-              <button class="check" [class.checked]="t.status === 'DONE'" [disabled]="busyId() === t.id"
-                      (click)="toggle(t)" [attr.aria-label]="t.status === 'DONE' ? 'Reabrir tarea' : 'Completar tarea'"
-                      [title]="t.status === 'DONE' ? 'Reabrir' : 'Marcar como hecha'">
-                <span class="check-box"><mat-icon>check</mat-icon></span>
-              </button>
-              <div class="task-main">
-                <div class="task-title">{{ t.title }}</div>
-                @if (t.description) { <div class="task-desc">{{ t.description }}</div> }
-                <div class="task-meta">
-                  <span class="badge blue">{{ typeLabel[t.type] }}</span>
-                  <span class="badge" [class]="priorityBadge(t.priority)">Prioridad {{ priorityLabel[t.priority] | lowercase }}</span>
-                  @if (t.autoGenerated) { <span class="badge violet"><mat-icon class="xs">bolt</mat-icon>Automática</span> }
-                  @if (t.clientId) {
-                    <a class="task-client" [routerLink]="['/trainer/clients', t.clientId]">
-                      <mat-icon class="xs">person</mat-icon>{{ t.clientName }}
-                    </a>
-                  }
-                  @if (t.dueDate) {
-                    <span class="task-due" [class.overdue]="t.overdue && t.status !== 'DONE'">
-                      <mat-icon class="xs">event</mat-icon>{{ t.dueDate | date: 'dd/MM/yyyy' }}
-                      @if (t.overdue && t.status !== 'DONE') { · vencida }
-                    </span>
-                  }
-                  @if (t.status === 'DONE' && t.completedAt) {
-                    <span class="task-due">Hecha el {{ t.completedAt | date: 'dd/MM/yyyy' }}</span>
-                  }
-                </div>
-              </div>
-              <div class="task-actions">
-                <button class="icon-btn" title="Editar" aria-label="Editar" (click)="openEdit(t)"><mat-icon>edit</mat-icon></button>
-                <button class="icon-btn danger" title="Eliminar" aria-label="Eliminar" (click)="remove(t)"><mat-icon>delete</mat-icon></button>
-              </div>
-            </li>
-          }
-        </ul>
+
+    <div class="qa" [class.err]="quickTried() && !quick().title">
+      <mat-icon class="qa-ic" aria-hidden="true">add_task</mat-icon>
+      <label class="sr-only" for="qa-in">Nueva tarea rápida</label>
+      <input id="qa-in" #quickInput type="text" maxlength="200" autocomplete="off" enterkeyhint="done"
+             placeholder="Nueva tarea: «Llamar a @Pablo mañana»" aria-describedby="qa-help qa-toks"
+             [value]="quickText()" (input)="quickText.set(quickInput.value); quickTried.set(false)"
+             (keydown.enter)="$event.preventDefault(); quickCreate()" (keydown.escape)="quickClear()" [disabled]="quickSaving()" />
+      <span class="toks" id="qa-toks">
+        @for (tok of quick().tokens; track tok.kind) {
+          <span class="tok" [class]="'tok ' + tok.kind" [class.bad]="!tok.ok">{{ tok.label }}</span>
+        }
+      </span>
+      <span class="qa-hint" aria-hidden="true">{{ quickSaving() ? 'Creando…' : 'Enter para crear' }}</span>
+      @if (quickText().trim()) {
+        <button type="button" class="qa-go" aria-label="Crear tarea" title="Crear tarea" (click)="quickCreate()" [disabled]="quickSaving()">
+          <mat-icon aria-hidden="true">arrow_upward</mat-icon>
+        </button>
       }
     </div>
-  </div>
+    <p class="sr-only" id="qa-help">Reconoce @cliente, el tipo (llamar, cobrar, revisar) y fechas como hoy, mañana o el viernes. Enter para crear.</p>
+    @if (quickTried() && !quick().title) {
+      <p class="qa-err" role="alert">Escribe qué hay que hacer, además del cliente o la fecha.</p>
+    }
+
+    @if (tasksLoading()) {
+      <ul class="tks" aria-busy="true">
+        @for (i of [1, 2, 3]; track i) {
+          <li class="tk sk"><span class="skeleton sk-cb"></span><div class="t"><span class="skeleton sk-l1"></span><span class="skeleton sk-l2"></span></div></li>
+        }
+      </ul>
+    } @else if (tasksError()) {
+      <div class="empty">
+        <mat-icon aria-hidden="true">cloud_off</mat-icon><p>No se pudieron cargar las tareas.</p>
+        <button type="button" class="btn btn-outline btn-sm" (click)="loadTasks()">Reintentar</button>
+      </div>
+    } @else if (tasks().length === 0) {
+      <div class="empty">
+        <mat-icon aria-hidden="true">task_alt</mat-icon>
+        <p>{{ filter() === 'PENDING' ? '¡Nada pendiente! Estás al día.' : 'No hay tareas en esta categoría.' }}</p>
+      </div>
+    } @else {
+      <ul class="tks">
+        @for (t of tasks(); track t.id) {
+          <li class="tk" [class.done]="t.status === 'DONE'" [class.recent]="recent().has(t.id)" [class.new]="justAdded() === t.id">
+            <button type="button" class="cb" role="checkbox" [attr.aria-checked]="t.status === 'DONE'" [disabled]="isBusy(t.id)"
+                    [attr.aria-label]="(t.status === 'DONE' ? 'Hecha: ' : 'Completar: ') + t.title" (click)="toggle(t)">
+              <span class="box"><mat-icon aria-hidden="true">check</mat-icon></span>
+            </button>
+            <button type="button" class="t" (click)="openEdit(t)">
+              <span class="sr-only">Editar: </span>
+              <span class="tt">{{ t.title }}</span>
+              @if (t.clientName || t.status === 'DONE' || t.description) {
+                <span class="tsub">
+                  @if (t.clientName) { <span class="tc">{{ t.clientName }}</span> }
+                  @if (t.status === 'DONE') {
+                    <span>{{ doneOn(t) }}</span>
+                  } @else if (t.description) {
+                    <span class="desc">{{ t.description }}</span>
+                  }
+                </span>
+              }
+            </button>
+            <div class="meta">
+            <div class="badges">
+              <span class="pill info">{{ typeLabel[t.type] }}</span>
+              @if (t.status !== 'DONE') {
+                <span class="pill" [class]="'pill p-' + t.priority">{{ priorityLabel[t.priority] }}</span>
+              }
+              @if (t.autoGenerated) {
+                <span class="pill violet"><mat-icon aria-hidden="true">bolt</mat-icon>Automática</span>
+              }
+            </div>
+            <div class="due" [class.late]="t.overdue && t.status !== 'DONE'">
+              @if (recent().has(t.id)) {
+                <button type="button" class="undo" (click)="undo(t)" [disabled]="isBusy(t.id)">Deshacer</button>
+              } @else {
+                <span class="sr-only">Fecha límite: </span>{{ due(t) }}
+              }
+            </div>
+            </div>
+            <app-library-menu class="tk-menu" [label]="'Acciones de «' + t.title + '»'" [actions]="taskActions(t)" (picked)="onTaskAction(t, $event)" />
+          </li>
+        }
+      </ul>
+    }
+  </section>
+  <p class="sr-only" aria-live="polite">{{ live() }}</p>
 </div>
 
 <!-- ════════ Modal tarea ════════ -->
 @if (modalOpen()) {
   <div class="modal-backdrop" (click)="closeModal()">
-    <div class="modal" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
+    <div class="modal" (click)="$event.stopPropagation()" (keydown.escape)="closeModal()" role="dialog" aria-modal="true" aria-labelledby="t-modal-h">
       <div class="modal-head">
-        <h2>{{ editing() ? 'Editar tarea' : 'Nueva tarea' }}</h2>
-        <button class="modal-close" (click)="closeModal()" aria-label="Cerrar"><mat-icon>close</mat-icon></button>
+        <h2 id="t-modal-h">{{ editing() ? 'Editar tarea' : 'Nueva tarea' }}</h2>
+        <button type="button" class="modal-close" (click)="closeModal()" aria-label="Cerrar"><mat-icon>close</mat-icon></button>
       </div>
       <form (ngSubmit)="save()">
         <div class="modal-body">

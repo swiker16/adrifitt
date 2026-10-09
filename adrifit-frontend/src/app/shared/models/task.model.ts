@@ -67,6 +67,15 @@ export interface DailyJobResult {
   errors: number;
 }
 
+/** Last run of the daily job that the trainer sees (`GET /api/jobs/daily/last`). */
+export interface LastDailyRun {
+  startedAt: string | null;
+  finishedAt: string | null;
+  manual: boolean | null;
+  /** "6:00" when the job runs every day at a fixed time. */
+  scheduledTime: string | null;
+}
+
 /** Warning for a daily run where something failed, or null when everything went fine. */
 export function dailyJobErrors(result: DailyJobResult): string | null {
   if (!result.errors) return null;

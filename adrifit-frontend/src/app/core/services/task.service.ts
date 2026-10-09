@@ -3,6 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
   DailyJobResult,
+  LastDailyRun,
   RemindedClient,
   RemindReviewsResult,
   ReviewScheduleItem,
@@ -56,6 +57,11 @@ export class TaskService {
   /** Reminds every client whose review date has passed without a check-in (the ones reminded today are skipped). */
   remindOverdueReviews(): Observable<RemindReviewsResult> {
     return this.http.post<RemindReviewsResult>(`${this.base}/reviews/remind`, {});
+  }
+
+  /** When the daily job last ran (scheduled, or launched from the trainer's space). */
+  lastDailyRun(): Observable<LastDailyRun> {
+    return this.http.get<LastDailyRun>(`${this.base}/jobs/daily/last`);
   }
 
   /** Runs renewals + review reminders now (normally a daily cron). */
