@@ -43,6 +43,18 @@ public record CreateClientRequest(
         @jakarta.validation.constraints.Size(max = 200)
         String customPriceNote,
 
-        String notes
+        String notes,
+
+        /*
+         * Initial questionnaire emailed to the client (manual creation can't skip it). Null only for
+         * clients accepted from a request, who already answered one.
+         */
+        @NotBlank(message = "Elige el cuestionario que le envías")
+        @jakarta.validation.constraints.Pattern(regexp = "[A-Z0-9_]{1,20}", message = "Cuestionario no válido")
+        String questionnaireTemplate,
+
+        /* MUJER | HOMBRE | OTRO (optional): body measurements and the Premium questionnaire depend on it. */
+        @jakarta.validation.constraints.Pattern(regexp = "MUJER|HOMBRE|OTRO", message = "Sexo no válido")
+        String sex
 ) {
 }

@@ -104,6 +104,10 @@
                   (click)="selectTab(t)" (keydown)="onTabKey($event, i)">
             {{ tabLabel[t] }}
             @if (t === 'plan') { <span class="hint">rutina + dieta</span> }
+            @if (t === 'notas') {
+              <span class="hint">cuestionario</span>
+              @if (s.questionnaireStatus()?.healthFlag) { <span class="n warn" title="Indicó un tema de salud">!<span class="sr-only"> tema de salud en el cuestionario</span></span> }
+            }
             @if (t === 'progreso' && s.newReports() > 0) {
               <span class="n"><span class="n-num">{{ s.newReports() }}</span><span class="n-word"> {{ s.newReports() === 1 ? 'nuevo' : 'nuevos' }}</span></span>
               <span class="sr-only">{{ s.newReports() === 1 ? 'seguimiento' : 'seguimientos' }} sin feedback</span>

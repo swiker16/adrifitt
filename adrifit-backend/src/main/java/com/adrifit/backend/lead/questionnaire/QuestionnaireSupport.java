@@ -77,6 +77,10 @@ public class QuestionnaireSupport {
                 if (question.goal() && value.isEmpty()) {
                     throw new BusinessException("Cuéntanos tu objetivo");
                 }
+                // Health questions are answered "No" or "Sí: …" (the form asks yes/no): a "Sí" needs to say which.
+                if (question.health() && saysYes(value) && yesDetail(value).isEmpty()) {
+                    throw new BusinessException("«" + question.label() + "»: indica cuál");
+                }
                 if (!value.isEmpty()) {
                     answers.put(question.id(), value);
                 }
@@ -177,7 +181,7 @@ public class QuestionnaireSupport {
                     String value = answers.get(question.id());
                     if (value != null && !value.isBlank()) {
                         String shown = question.type() == QuestionnaireTemplates.Type.SCALE ? value + " / 10" : value;
-                        items.add(new QuestionnaireView.Item(question.label(), shown, question.health() && meaningful(value)));
+                        items.add(new QuestionnaireView.Item(question.label(), shown, question.health() && healthIssue(value)));
                     }
                 }
                 if (!items.isEmpty()) {
@@ -186,7 +190,7 @@ public class QuestionnaireSupport {
             }
         } else if (!answers.isEmpty()) {
             List<QuestionnaireView.Item> items = new ArrayList<>();
-            answers.forEach((k, v) -> items.add(new QuestionnaireView.Item(LEGACY_LABELS.getOrDefault(k, k), v, LEGACY_HEALTH.contains(k) && meaningful(v))));
+            answers.forEach((k, v) -> items.add(new QuestionnaireView.Item(LEGACY_LABELS.getOrDefault(k, k), v, LEGACY_HEALTH.contains(k) && healthIssue(v))));
             sections.add(new QuestionnaireView.Section("Respuestas", items));
         }
 
@@ -214,13 +218,13 @@ public class QuestionnaireSupport {
         if (template != null) {
             template.sections().forEach(s -> s.questions().stream().filter(Question::health).forEach(question -> {
                 String v = answers.get(question.id());
-                if (meaningful(v)) {
+                if (healthIssue(v)) {
                     out.add(item(question.label(), v));
                 }
             }));
         } else {
             answers.forEach((k, v) -> {
-                if (LEGACY_HEALTH.contains(k) && meaningful(v)) {
+                if (LEGACY_HEALTH.contains(k) && healthIssue(v)) {
                     out.add(item(LEGACY_LABELS.getOrDefault(k, k), v));
                 }
             });
@@ -234,6 +238,42 @@ public class QuestionnaireSupport {
             return q.form();
         }
         return q.template() == null ? null : templates.byId(q.template()).orElse(null);
+    }
+
+    /**
+     * The answer to a health question reports something: "Sí: …" yes, "No" no. Answers written before
+     * the yes/no buttons (free text) still go by the words that mean "nothing".
+     */
+    static boolean healthIssue(String value) {
+        if (value == null || value.isBlank()) {
+            return false;
+        }
+        String n = plain(value);
+        if (n.equals("no")) {
+            return false;
+        }
+        return saysYes(value) || meaningful(value);
+    }
+
+    /** "Sí", "Sí: …", "Si, …" (accents and case don't matter). */
+    static boolean saysYes(String value) {
+        String n = plain(value);
+        return n.equals("si") || n.startsWith("si:") || n.startsWith("si,") || n.startsWith("si ");
+    }
+
+    /** What comes after "Sí:" (empty if nothing). */
+    static String yesDetail(String value) {
+        String t = value.trim();
+        int cut = 2;
+        while (cut < t.length() && (t.charAt(cut) == ':' || t.charAt(cut) == ',' || Character.isWhitespace(t.charAt(cut)))) {
+            cut++;
+        }
+        return cut >= t.length() ? "" : t.substring(cut).trim();
+    }
+
+    private static String plain(String value) {
+        return java.text.Normalizer.normalize(value.trim(), java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "")
+                .toLowerCase(Locale.ROOT);
     }
 
     private static boolean meaningful(String value) {

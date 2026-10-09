@@ -259,6 +259,13 @@
                      [attr.aria-invalid]="form.controls.birthDate.touched && form.controls.birthDate.invalid">
               @if (form.controls.birthDate.touched && form.controls.birthDate.invalid) { <small class="err">La fecha de nacimiento es obligatoria.</small> }
             </div>
+            <div class="f">
+              <label for="nc-sex">Sexo <span class="opt">(opcional)</span></label>
+              <select id="nc-sex" formControlName="sex">
+                <option [ngValue]="null">Sin indicar</option>
+                @for (s of sexOptions; track s[0]) { <option [ngValue]="s[0]">{{ s[1] }}</option> }
+              </select>
+            </div>
             <div class="f full">
               <label for="nc-obj">Objetivo principal *</label>
               <input id="nc-obj" formControlName="objective" autocomplete="off" placeholder="Ej. Perder grasa, ganar músculo, mejorar rendimiento…"
@@ -296,6 +303,25 @@
             [(special)]="special"
             [(customPrice)]="customPrice"
             [(customNote)]="customNote" />
+        </fieldset>
+
+        <fieldset>
+          <legend class="sec" id="nc-tpl-label"><mat-icon aria-hidden="true">assignment</mat-icon> Cuestionario inicial *</legend>
+          <div class="tpl-options" role="radiogroup" aria-labelledby="nc-tpl-label">
+            @for (t of templateOptions(); track t[0]) {
+              <button type="button" class="tpl-option" role="radio"
+                      [attr.aria-checked]="form.controls.questionnaireTemplate.value === t[0]"
+                      [class.on]="form.controls.questionnaireTemplate.value === t[0]" (click)="pickTemplate(t[0])">
+                <strong>{{ t[1] }}</strong>
+                @if (t[0] === suggestedTemplate()) { <span>Recomendado</span> }
+              </button>
+            }
+          </div>
+          @if (submitted() && form.controls.questionnaireTemplate.invalid) {
+            <small class="err">Elige el cuestionario que le envías.</small>
+          }
+          <p class="note"><mat-icon aria-hidden="true">assignment_turned_in</mat-icon> Se lo enviamos por email junto a la bienvenida
+            y también lo verá en su app. Sus respuestas aparecerán en su ficha. El Premium incluye medidas corporales.</p>
         </fieldset>
 
         <div class="f">

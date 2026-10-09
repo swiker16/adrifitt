@@ -227,15 +227,15 @@ fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 .f.full { grid-column: 1 / -1; }
 .f label { margin-bottom: 4px; font-size: 0.75rem; font-weight: 600; color: var(--text-muted); }
 .f .opt { font-weight: 500; color: var(--text-subtle); }
-.f input, .f textarea {
+.f input, .f textarea, .f select {
   width: 100%; min-width: 0; height: 36px; padding: 0 11px; border: 1px solid var(--border); border-radius: 11px;
   background: var(--surface); color: var(--text); font: inherit; font-size: 0.84375rem; outline: none;
   transition: border-color 0.2s, box-shadow 0.2s;
 }
 .f textarea { height: auto; min-height: 78px; padding: 9px 11px; resize: vertical; line-height: 1.45; }
 .f input::placeholder, .f textarea::placeholder { color: var(--text-subtle); }
-.f input:hover, .f textarea:hover { border-color: var(--border-strong); }
-.f input:focus, .f textarea:focus { border-color: var(--brand-400); box-shadow: 0 0 0 4px rgba(255, 107, 26, 0.12); }
+.f input:hover, .f textarea:hover, .f select:hover { border-color: var(--border-strong); }
+.f input:focus, .f textarea:focus, .f select:focus { border-color: var(--brand-400); box-shadow: 0 0 0 4px rgba(255, 107, 26, 0.12); }
 .f input[aria-invalid='true'] { border-color: var(--danger); }
 .f .err { margin-top: 3px; }
 .note {
@@ -324,4 +324,13 @@ fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
   .x { width: 44px; height: 44px; }
   .df .btn { min-height: 44px; }
   .draft button { min-height: 32px; }
+}
+
+.tpl-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+.tpl-option {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px; border-radius: 12px; cursor: pointer;
+  border: 1.5px solid var(--border); background: var(--surface); font: inherit; color: inherit; text-align: left; min-height: 44px;
+  strong { font-size: .9rem; }
+  span { font-size: .72rem; font-weight: 700; color: var(--success-fg); }
+  &.on { border-color: var(--brand); background: var(--brand-50); }
 }

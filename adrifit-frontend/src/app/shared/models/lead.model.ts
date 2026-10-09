@@ -180,6 +180,18 @@ export interface QuestionnaireInfo {
   preferredPlanId: number | null;
   lastName: string | null;
   template: QuestionnaireTemplate | null;
+  /** Someone who is already a client: no plan to choose at the end. */
+  forClient: boolean;
+}
+
+/** Initial questionnaire of a client, for their file. */
+export interface ClientQuestionnaireStatus {
+  state: 'NONE' | 'SENT' | 'EXPIRED' | 'COMPLETED';
+  template: QuestionnaireTemplateId | null;
+  sentAt: string | null;
+  expiresAt: string | null;
+  completedAt: string | null;
+  healthFlag: boolean;
 }
 
 export interface ActivationInfo {

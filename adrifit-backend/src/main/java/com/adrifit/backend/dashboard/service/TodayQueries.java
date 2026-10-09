@@ -76,7 +76,7 @@ public class TodayQueries {
 
     /** New website requests and answered questionnaires, oldest first. */
     public List<Lead> leadsToReview(int limit) {
-        return em.createQuery("SELECT l FROM Lead l WHERE l.status IN :statuses ORDER BY l.createdAt ASC, l.id ASC", Lead.class)
+        return em.createQuery("SELECT l FROM Lead l WHERE l.status IN :statuses AND l.forClient = false ORDER BY l.createdAt ASC, l.id ASC", Lead.class)
                 .setParameter("statuses", List.of(LeadStatus.NEW, LeadStatus.QUESTIONNAIRE_COMPLETED))
                 .setMaxResults(limit).getResultList();
     }

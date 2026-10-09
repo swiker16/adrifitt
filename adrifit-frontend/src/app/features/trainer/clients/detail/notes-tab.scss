@@ -8,7 +8,20 @@
 .foot { display: flex; justify-content: flex-end; }
 .saved { display: inline-flex; align-items: center; gap: 4px; color: var(--success-fg); font-size: 0.84rem; font-weight: 600;
   mat-icon { font-size: 16px; width: 16px; height: 16px; } }
-.q-head { padding-bottom: 0; }
+.q-head { padding-bottom: 0; gap: 12px; flex-wrap: wrap; }
+.q-state { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.send-box { display: flex; flex-direction: column; gap: 10px; padding-bottom: 6px;
+  .label { font-size: 0.8rem; font-weight: 600; color: var(--text-muted); }
+  .hint { margin: 0; font-size: 0.78rem; color: var(--text-muted); }
+  .foot { gap: 8px; }
+}
+.tpl-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+.tpl-option {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px; border-radius: 12px; cursor: pointer;
+  border: 1.5px solid var(--border); background: var(--surface); font: inherit; color: inherit; text-align: left; min-height: 44px;
+  strong { font-size: .9rem; }
+  &.on { border-color: var(--brand); background: var(--brand-50); }
+}
 .q-body { padding: 0 18px 18px; }
 @media (max-width: 560px) {
   :host { gap: 14px; }

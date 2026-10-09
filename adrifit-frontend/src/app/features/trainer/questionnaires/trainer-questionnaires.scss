@@ -295,6 +295,7 @@ textarea.inp { resize: vertical; min-height: 60px; }
 .pq.cm .ph { margin: 0; }
 .pin { height: 28px; border-radius: 9px; border: 1px solid var(--border); background: var(--ink-50); }
 .pin.tall { height: 44px; }
+
 .pin.cm-in { width: 64px; flex: none; display: grid; place-items: center end; padding-right: 8px; font-size: 10.5px; color: var(--text-subtle); }
 .scale { display: flex; gap: 3px; }
 .scale i {
@@ -437,3 +438,6 @@ button.pv-next:hover { filter: brightness(1.05); }
 .pill.t-success { background: var(--success-bg); color: var(--success-fg); }
 .new-q { display: grid; gap: 14px; }
 .bt.danger { color: var(--danger-fg); }
+
+.scale.yn { max-width: 160px; }
+.scale.yn i { flex: 1; }

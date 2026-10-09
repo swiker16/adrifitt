@@ -136,6 +136,7 @@ class PlanPricingIT extends AbstractIntegrationTest {
         body.put("objective", "Fuerza");
         body.put("email", email);
         body.put("planId", planId(plan));
+        body.put("questionnaireTemplate", "BASICO");
         return body;
     }
 

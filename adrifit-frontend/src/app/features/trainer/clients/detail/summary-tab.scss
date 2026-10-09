@@ -26,6 +26,11 @@
   &.brand { background: var(--brand-50); color: var(--brand); }
   &.success { background: var(--success-bg); color: var(--success); }
   &.info { background: var(--info-bg); color: var(--info); }
+  &.warning { background: var(--warning-bg); color: var(--warning-fg); }
+}
+.q-strip { display: flex; align-items: center; gap: 12px; padding-top: 14px; padding-bottom: 14px;
+  h2.item-t { margin: 0; white-space: normal; }
+  .item-s { white-space: normal; }
 }
 
 .chart { margin-top: 8px; }

@@ -51,6 +51,7 @@ a.card:hover, .card.link:hover { transform: translateY(-2px); box-shadow: var(--
 .link-alert { align-items: center; transition: filter 0.2s var(--ease); }
 .link-alert:hover { filter: brightness(0.98); }
 .alert-cta { display: inline-flex; align-items: center; font-weight: 700; white-space: nowrap; }
+.q-alert { width: 100%; font: inherit; text-align: left; cursor: pointer; }
 
 /* ── Layout: one column on phones, two on wide screens ── */
 .dash { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }

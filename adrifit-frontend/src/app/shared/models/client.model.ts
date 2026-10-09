@@ -32,6 +32,9 @@ export interface CreateClientRequest {
   customPrice?: number | null;
   customPriceNote?: string | null;
   notes?: string;
+  /** Initial questionnaire emailed to the client (mandatory). */
+  questionnaireTemplate: string;
+  sex?: import('./lead.model').Sex | null;
 }
 
 export interface ClientCreatedResponse {

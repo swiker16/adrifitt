@@ -293,6 +293,9 @@
                       @if (q.hint?.trim()) { <div class="ph">{{ q.hint }}</div> }
                       @if (q.type === 'SCALE') {
                         <div class="scale" aria-hidden="true">@for (n of scale; track n) { <i>{{ n }}</i> }</div>
+                      } @else if (q.health) {
+                        <div class="scale yn" aria-hidden="true"><i>No</i><i>Sí</i></div>
+                        <div class="ph">Si responde «Sí», tendrá que indicar cuál.</div>
                       } @else {
                         <div class="pin" [class.tall]="q.type === 'TEXTAREA'" aria-hidden="true"></div>
                       }

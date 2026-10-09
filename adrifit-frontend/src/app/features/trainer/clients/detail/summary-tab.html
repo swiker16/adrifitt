@@ -1,3 +1,53 @@
+@let qs = s.questionnaireStatus();
+<!-- Cuestionario inicial: siempre a la vista -->
+<section class="card card-pad q-strip" aria-labelledby="sum-q">
+  @switch (qs?.state) {
+    @case ('COMPLETED') {
+      <span class="tico" [class.warning]="qs!.healthFlag" [class.success]="!qs!.healthFlag">
+        <mat-icon aria-hidden="true">{{ qs!.healthFlag ? 'health_and_safety' : 'assignment_turned_in' }}</mat-icon>
+      </span>
+      <div class="grow">
+        <h2 id="sum-q" class="item-t">Cuestionario inicial respondido</h2>
+        <div class="item-s">El {{ qs!.completedAt | date: "d 'de' MMMM" }}@if (qs!.healthFlag) { · indicó algún tema de salud }</div>
+      </div>
+      <button type="button" class="sbtn" [class.primary]="qs!.healthFlag" (click)="s.go('notas', 'cuestionario')">Ver respuestas</button>
+    }
+    @case ('SENT') {
+      <span class="tico brand"><mat-icon aria-hidden="true">hourglass_top</mat-icon></span>
+      <div class="grow">
+        <h2 id="sum-q" class="item-t">Cuestionario inicial pendiente</h2>
+        <div class="item-s">Enviado el {{ qs!.sentAt | date: "d 'de' MMMM" }} · aún no lo ha rellenado</div>
+      </div>
+      <button type="button" class="sbtn" (click)="s.go('notas', 'cuestionario')">Ver</button>
+    }
+    @case ('EXPIRED') {
+      <span class="tico warning"><mat-icon aria-hidden="true">link_off</mat-icon></span>
+      <div class="grow">
+        <h2 id="sum-q" class="item-t">El enlace del cuestionario ha caducado</h2>
+        <div class="item-s">Enviado el {{ qs!.sentAt | date: "d 'de' MMMM" }} sin respuesta</div>
+      </div>
+      <button type="button" class="sbtn primary" (click)="s.go('notas', 'cuestionario')">Reenviar</button>
+    }
+    @default {
+      @if (s.questionnaire(); as q) {
+        <span class="tico" [class.warning]="q.healthFlag" [class.success]="!q.healthFlag"><mat-icon aria-hidden="true">assignment_turned_in</mat-icon></span>
+        <div class="grow">
+          <h2 id="sum-q" class="item-t">Cuestionario inicial</h2>
+          <div class="item-s">Lo rellenó al pedir el plan@if (q.healthFlag) { · indicó algún tema de salud }</div>
+        </div>
+        <button type="button" class="sbtn" (click)="s.go('notas', 'cuestionario')">Ver respuestas</button>
+      } @else {
+        <span class="tico warning"><mat-icon aria-hidden="true">assignment_late</mat-icon></span>
+        <div class="grow">
+          <h2 id="sum-q" class="item-t">Sin cuestionario inicial</h2>
+          <div class="item-s">Envíaselo para conocer su salud, objetivos y hábitos</div>
+        </div>
+        <button type="button" class="sbtn primary" (click)="s.go('notas', 'cuestionario')">Enviar</button>
+      }
+    }
+  }
+</section>
+
 <div class="grid3">
   <!-- Último seguimiento -->
   <section class="card card-pad sum" aria-labelledby="sum-report">

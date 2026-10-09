@@ -112,8 +112,29 @@ public final class LeadDtos {
             Long preferredPlanId,
             String lastName,
             /** Questions to answer (null when the link is not open). */
-            com.adrifit.backend.lead.questionnaire.QuestionnaireTemplates.Template template
+            com.adrifit.backend.lead.questionnaire.QuestionnaireTemplates.Template template,
+            /** Questionnaire of someone who is already a client: no plan to choose at the end. */
+            boolean forClient
     ) {
+    }
+
+    /** Send (or send again) the initial questionnaire to an existing client. */
+    public record ClientQuestionnaireRequest(
+            @jakarta.validation.constraints.NotBlank(message = "Elige el cuestionario")
+            @jakarta.validation.constraints.Pattern(regexp = "[A-Z0-9_]{1,20}", message = "Cuestionario no válido") String template,
+            @jakarta.validation.constraints.Pattern(regexp = "MUJER|HOMBRE|OTRO", message = "Sexo no válido") String sex) {
+    }
+
+    /**
+     * Initial questionnaire of a client, for his file: NONE (never sent), SENT (waiting for the answers),
+     * EXPIRED (sent, link out of date) or COMPLETED.
+     */
+    public record ClientQuestionnaireStatus(String state, String template, Instant sentAt, Instant expiresAt,
+                                            Instant completedAt, boolean healthFlag) {
+    }
+
+    /** Link the client opens from the app to answer his pending questionnaire. */
+    public record QuestionnaireLink(String path) {
     }
 
     /** What the "Activar cuenta" page shows before the person chooses a password. */

@@ -26,7 +26,7 @@ import { ExerciseProgress, SetValue, WorkoutLog } from '../../../../shared/model
 import { ProgressPhoto } from '../../../../shared/models/photo.model';
 import { AtRiskClient, ReportWithoutFeedback } from '../../../../shared/models/dashboard.model';
 import { ReviewScheduleItem } from '../../../../shared/models/task.model';
-import { QuestionnaireView as QuestionnaireData } from '../../../../shared/models/lead.model';
+import { ClientQuestionnaireStatus, QuestionnaireView as QuestionnaireData } from '../../../../shared/models/lead.model';
 import { ChartPoint } from '../../../../shared/components/line-chart';
 import { saveBlob } from '../../../../shared/utils/download';
 import { drafts } from '../../../../shared/utils/drafts';
@@ -108,6 +108,8 @@ export class ClientDetailStore {
 
   /** Initial questionnaire (clients that came through a request). */
   readonly questionnaire = signal<QuestionnaireData | null>(null);
+  /** Where that questionnaire is: not sent, waiting for the answers, answered. */
+  readonly questionnaireStatus = signal<ClientQuestionnaireStatus | null>(null);
   readonly client = signal<Client | null>(null);
   /** Newest first. */
   readonly reports = signal<WeeklyReport[]>([]);
@@ -393,10 +395,7 @@ export class ClientDetailStore {
   load(clientId: number): void {
     this.clientId.set(clientId);
     this.loading.set(true);
-    this.leadService.questionnaireOfClient(clientId).subscribe({
-      next: (q) => this.questionnaire.set(q),
-      error: (err) => this.notify.error(err, 'No se pudo cargar el cuestionario inicial del cliente.'),
-    });
+    this.loadQuestionnaire(clientId);
     this.clientService.findById(clientId).subscribe({
       next: (c) => {
         this.client.set(c);
@@ -572,6 +571,18 @@ export class ClientDetailStore {
   // ── Actions shared by several tabs and the header ─────────────────────
 
   /** Opens a tab and, once shown, scrolls to one of its parts. */
+  /** The initial questionnaire and its status (again after sending it). */
+  loadQuestionnaire(clientId: number): void {
+    this.leadService.questionnaireOfClient(clientId).subscribe({
+      next: (q) => this.questionnaire.set(q),
+      error: (err) => this.notify.error(err, 'No se pudo cargar el cuestionario inicial del cliente.'),
+    });
+    this.leadService.clientQuestionnaireStatus(clientId).subscribe({
+      next: (st) => this.questionnaireStatus.set(st),
+      error: () => this.questionnaireStatus.set(null),
+    });
+  }
+
   go(tab: DetailTab, section: DetailSection | null = null): void {
     this.activeTab.set(tab);
     this.focusSection.set(section);

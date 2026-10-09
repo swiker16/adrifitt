@@ -1,3 +1,72 @@
+@let st = s.questionnaireStatus();
+<section class="card block" id="sec-cuestionario" aria-labelledby="q-title">
+  <div class="card-head card-pad q-head">
+    <div>
+      <h2 id="q-title">Cuestionario inicial</h2>
+      @switch (st?.state) {
+        @case ('COMPLETED') {
+          <p class="card-sub">{{ templateName(st!.template) }} · respondido el {{ st!.completedAt | date: "d 'de' MMMM" }}</p>
+        }
+        @case ('SENT') {
+          <p class="card-sub">{{ templateName(st!.template) }} · enviado el {{ st!.sentAt | date: "d 'de' MMMM" }},
+            el enlace vale hasta el {{ st!.expiresAt | date: "d 'de' MMMM" }}</p>
+        }
+        @case ('EXPIRED') {
+          <p class="card-sub">{{ templateName(st!.template) }} · enviado el {{ st!.sentAt | date: "d 'de' MMMM" }}; el enlace ha caducado.</p>
+        }
+        @default {
+          @if (s.questionnaire()) { <p class="card-sub">Lo que contestó al pedir el plan.</p> }
+          @else { <p class="card-sub">Aún no le has enviado ninguno.</p> }
+        }
+      }
+    </div>
+    <div class="q-state">
+      @switch (st?.state) {
+        @case ('COMPLETED') {
+          @if (st!.healthFlag) { <span class="pill warning"><span class="dot"></span>Tema de salud</span> }
+          @else { <span class="pill success"><span class="dot"></span>Respondido</span> }
+        }
+        @case ('SENT') { <span class="pill brand"><span class="dot"></span>Pendiente</span> }
+        @case ('EXPIRED') { <span class="pill danger"><span class="dot"></span>Caducado</span> }
+      }
+      @if (!picking()) {
+        <button type="button" class="sbtn" [class.primary]="!s.questionnaire()" (click)="openSend()">
+          <mat-icon aria-hidden="true">send</mat-icon>{{ st?.state === 'SENT' || st?.state === 'EXPIRED' ? 'Reenviar' : s.questionnaire() ? 'Enviar otro' : 'Enviar cuestionario' }}
+        </button>
+      }
+    </div>
+  </div>
+
+  @if (picking()) {
+    <div class="card-pad send-box">
+      <span class="label" id="ct-tpl-label">¿Qué cuestionario le envías?</span>
+      <div class="tpl-options" role="radiogroup" aria-labelledby="ct-tpl-label">
+        @for (t of templateOptions(); track t[0]) {
+          <button type="button" class="tpl-option" role="radio" [attr.aria-checked]="template === t[0]" [class.on]="template === t[0]" (click)="template = t[0]">
+            <strong>{{ t[1] }}</strong>
+          </button>
+        }
+      </div>
+      <p class="hint">Le llega un email con un enlace personal (14 días) y también lo verá en su app. Si había uno pendiente, el enlace anterior deja de funcionar.
+        <a routerLink="/trainer/questionnaires" class="link">Ver o editar las preguntas</a></p>
+      <div class="foot">
+        <button type="button" class="sbtn ghost" (click)="picking.set(false)">Cancelar</button>
+        <button type="button" class="sbtn primary" [disabled]="sending()" (click)="sendQuestionnaire()">
+          <mat-icon aria-hidden="true">send</mat-icon>{{ sending() ? 'Enviando…' : 'Enviar' }}
+        </button>
+      </div>
+    </div>
+  }
+
+  @if (s.questionnaire()) {
+    <div class="q-body"><app-questionnaire-view [q]="s.questionnaire()" /></div>
+  } @else if (st?.state === 'SENT' || st?.state === 'EXPIRED') {
+    <div class="empty-sm card-pad"><mat-icon>hourglass_top</mat-icon><p>Cuando lo rellene verás aquí todas sus respuestas.</p></div>
+  } @else if (!picking()) {
+    <div class="empty-sm card-pad"><mat-icon>assignment_ind</mat-icon><p>Envíale el cuestionario para conocer su salud, objetivos y hábitos antes de empezar.</p></div>
+  }
+</section>
+
 <section class="card card-pad block" id="sec-notas" aria-labelledby="notes-title">
   <div class="card-head">
     <div>
@@ -18,19 +87,3 @@
     </button>
   </div>
 </section>
-
-@if (s.questionnaire()) {
-  <section class="card block" id="sec-cuestionario" aria-labelledby="q-title">
-    <div class="card-head card-pad q-head">
-      <div>
-        <h2 id="q-title">Cuestionario inicial</h2>
-        <p class="card-sub">Lo que contestó al pedir el plan.</p>
-      </div>
-    </div>
-    <div class="q-body"><app-questionnaire-view [q]="s.questionnaire()" /></div>
-  </section>
-} @else {
-  <section class="card card-pad" id="sec-cuestionario">
-    <div class="empty-sm"><mat-icon>assignment_ind</mat-icon><p>Este cliente no llegó por una solicitud de la web: no tiene cuestionario inicial.</p></div>
-  </section>
-}

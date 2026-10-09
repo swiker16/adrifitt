@@ -116,7 +116,8 @@ public abstract class AbstractIntegrationTest {
                 "birthDate", "1990-01-01",
                 "objective", "Get fit",
                 "email", email,
-                "planId", planId(planName));
+                "planId", planId(planName),
+                "questionnaireTemplate", "BASICO");
         ResponseEntity<Map<String, Object>> response = rest.exchange(
                 "/api/clients", HttpMethod.POST, entity(body, trainerToken), MAP);
         if (response.getStatusCode() != HttpStatus.CREATED) {

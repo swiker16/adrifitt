@@ -23,6 +23,18 @@
     </div>
   } @else if (data(); as d) {
     <!-- ── Alerts ── -->
+    @if (questionnairePending()) {
+      <div class="alerts">
+        <button type="button" class="alert warn link-alert q-alert" (click)="openQuestionnaire()" [disabled]="openingQuestionnaire()">
+          <mat-icon>assignment</mat-icon>
+          <div class="grow">
+            <strong>Completa tu cuestionario inicial.</strong>
+            Adri lo necesita para preparar tu plan: salud, objetivos y hábitos. Son unos minutos.
+          </div>
+          <span class="alert-cta">{{ openingQuestionnaire() ? 'Abriendo…' : 'Rellenar' }} <mat-icon>chevron_right</mat-icon></span>
+        </button>
+      </div>
+    }
     @if (d.pendingPayments > 0 || (d.messagingEnabled && d.unreadMessages > 0)) {
       <div class="alerts">
         @if (d.pendingPayments > 0) {

@@ -61,6 +61,29 @@ const SLOTS: { pose: Exclude<PhotoPose, 'OTHER'>; label: string }[] = [
 const MAX_EXTRAS = MAX_PHOTOS - SLOTS.length;
 /** Same limit as the backend for each answer. */
 const ANSWER_MAX = 2000;
+/** A health question answered yes: "Sí: <which>" (the backend asks for the which). */
+const YES = 'Sí: ';
+
+/** Lowercase, without accents nor spaces around. */
+function plain(text: string): string {
+  return text.trim().normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+}
+
+/** Yes/no of a health question from its answer ("No", "Sí: …"); a free text of before counts as yes. */
+export function healthChoice(answer: string | null | undefined): 'SI' | 'NO' | null {
+  const t = (answer ?? '').trim();
+  if (!t) return null;
+  return plain(t) === 'no' ? 'NO' : 'SI';
+}
+
+/** What comes after "Sí: " (a free text of before, whole). */
+export function healthDetail(answer: string | null | undefined): string {
+  const v = answer ?? '';
+  if (v.startsWith(YES)) return v.slice(YES.length);
+  const n = plain(v);
+  if (n === 'no' || n === 'si' || n === 'si:') return '';
+  return v.replace(/^\s*s[ií]\s*[:,]\s*/i, '');
+}
 
 /**
  * The trainer's initial questionnaire (public link with a personal token). Which one (Básico,
@@ -134,7 +157,8 @@ export class QuestionnairePage implements OnInit, OnDestroy {
     const steps: Step[] = [{ kind: 'personal', title: 'Datos personales' }];
     if (t.measurements.length) steps.push({ kind: 'measures', title: 'Medidas iniciales' });
     t.sections.forEach((s) => steps.push({ kind: 'section', title: s.title, section: s }));
-    steps.push({ kind: 'final', title: t.photos ? 'Fotos y plan' : 'Tu plan' });
+    const client = !!this.info()?.forClient;
+    steps.push({ kind: 'final', title: t.photos ? (client ? 'Fotos' : 'Fotos y plan') : client ? 'Último paso' : 'Tu plan' });
     return steps;
   });
   readonly current = computed<Step | undefined>(() => this.steps()[this.step()]);
@@ -206,6 +230,24 @@ export class QuestionnairePage implements OnInit, OnDestroy {
     const i = this.step();
     if (!this.shown().has(i)) return null;
     return this.problems()[i]?.find((p) => p.id === id)?.msg ?? null;
+  }
+
+  readonly healthChoice = healthChoice;
+  readonly healthDetail = healthDetail;
+
+  /** «No» / «Sí» of a health question: no keeps nothing else, yes asks which. */
+  setHealth(id: string, choice: 'SI' | 'NO'): void {
+    const c = this.form.controls.answers.controls[id];
+    if (!c) return;
+    c.setValue(choice === 'NO' ? 'No' : YES + healthDetail(c.value === 'No' ? '' : c.value));
+    c.markAsDirty();
+  }
+
+  setHealthDetail(id: string, text: string): void {
+    const c = this.form.controls.answers.controls[id];
+    if (!c) return;
+    c.setValue(YES + text.slice(0, ANSWER_MAX - YES.length));
+    c.markAsDirty();
   }
 
   stepOk(i: number): boolean {
@@ -347,8 +389,8 @@ export class QuestionnairePage implements OnInit, OnDestroy {
       weightKg: Number(v.weightKg),
       answers,
       measurements,
-      planId: v.planId ?? null,
-      billingPeriod: v.planId ? v.billingPeriod ?? 'MONTHLY' : null,
+      planId: this.info()?.forClient ? null : v.planId ?? null,
+      billingPeriod: !this.info()?.forClient && v.planId ? v.billingPeriod ?? 'MONTHLY' : null,
       healthConsent: v.healthConsent,
     };
     // Guided slots first (front, side, back), then the extra ones.
@@ -396,6 +438,11 @@ export class QuestionnairePage implements OnInit, OnDestroy {
     } else if (step.kind === 'section') {
       for (const q of step.section.questions) {
         if (q.goal && !v.answers[q.id]?.trim()) e.push({ id: 'qa-' + q.id, msg: 'Cuéntanos tu objetivo.' });
+        if (q.health && q.type !== 'SCALE') {
+          const choice = healthChoice(v.answers[q.id]);
+          if (!choice) e.push({ id: 'qa-' + q.id, msg: 'Responde sí o no.' });
+          else if (choice === 'SI' && !healthDetail(v.answers[q.id]).trim()) e.push({ id: 'qa-' + q.id + '-d', msg: 'Indica cuál.' });
+        }
       }
     } else if (!v.healthConsent) {
       e.push({ id: 'qp-consent', msg: 'Necesitamos tu consentimiento para tratar tus datos de salud.' });

@@ -41,7 +41,8 @@ class ClientControllerIT extends AbstractIntegrationTest {
     void newClientMustChangeTemporaryPassword() {
         String token = trainerToken();
         Map<String, Object> body = Map.of("firstName", "Lucía", "lastName", "Pérez", "phone", "611111111",
-                "birthDate", "1995-03-03", "objective", "Fuerza", "email", "lucia@mail.com", "planId", planId("Básica"));
+                "birthDate", "1995-03-03", "objective", "Fuerza", "email", "lucia@mail.com", "planId", planId("Básica"),
+                "questionnaireTemplate", "BASICO");
         ResponseEntity<Map<String, Object>> created = post("/api/clients", body, token);
         assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         String username = (String) created.getBody().get("username");
@@ -52,7 +53,7 @@ class ClientControllerIT extends AbstractIntegrationTest {
         assertThat(login.get("mustChangePassword")).isEqualTo(true);
 
         // The welcome e-mail carries the temporary password; the copy kept in the outbox doesn't.
-        assertThat(lastSentEmail("lucia@mail.com")).contains(tempPassword);
+        assertThat(sentEmails.recent()).anyMatch(e -> e.to().equals("lucia@mail.com") && e.htmlBody().contains(tempPassword));
         assertThat(jdbc.queryForObject("SELECT html_body FROM email_messages WHERE to_address = ? AND type = 'WELCOME'",
                 String.class, "lucia@mail.com")).contains("[contraseña oculta]", username).doesNotContain(tempPassword);
     }
@@ -86,7 +87,8 @@ class ClientControllerIT extends AbstractIntegrationTest {
         createClient(token, "ana", "ana@mail.com", "ana12345");
 
         Map<String, Object> body = Map.of("firstName", "Ana", "lastName", "Dup", "phone", "600000001",
-                "birthDate", "1990-01-01", "objective", "x", "email", "ana@mail.com", "planId", planId("Básica"));
+                "birthDate", "1990-01-01", "objective", "x", "email", "ana@mail.com", "planId", planId("Básica"),
+                "questionnaireTemplate", "BASICO");
 
         ResponseEntity<String> response = rest.exchange("/api/clients", HttpMethod.POST, entity(body, token), String.class);
 

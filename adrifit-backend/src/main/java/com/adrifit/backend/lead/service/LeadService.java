@@ -166,7 +166,7 @@ public class LeadService {
     public QuestionnaireInfo questionnaireInfo(String token) {
         Lead lead = byToken(token);
         if (lead == null) {
-            return new QuestionnaireInfo(null, "CLOSED", null, null, null, null);
+            return new QuestionnaireInfo(null, "CLOSED", null, null, null, null, false);
         }
         String state = switch (lead.getStatus()) {
             case QUESTIONNAIRE_SENT -> isExpired(lead) ? "EXPIRED" : "OPEN";
@@ -174,7 +174,7 @@ public class LeadService {
             default -> "CLOSED";
         };
         return new QuestionnaireInfo(lead.getFirstName(), state, lead.getQuestionnaireExpiresAt(), lead.getPreferredPlanId(),
-                lead.getLastName(), "OPEN".equals(state) ? templateOf(lead) : null);
+                lead.getLastName(), "OPEN".equals(state) ? templateOf(lead) : null, lead.isForClient());
     }
 
     /**
@@ -202,7 +202,14 @@ public class LeadService {
         }
         lead.setQuestionnaireCompletedAt(Instant.now(clock));
         lead.setHealthConsentAt(Instant.now(clock));
-        lead.setStatus(LeadStatus.QUESTIONNAIRE_COMPLETED);
+        if (lead.isForClient()) {
+            // Already a client: nothing to decide, it goes straight to his file.
+            lead.setStatus(LeadStatus.ACCEPTED);
+            lead.setDecidedAt(Instant.now(clock));
+            lead.setQuestionnaireTokenHash(null);
+        } else {
+            lead.setStatus(LeadStatus.QUESTIONNAIRE_COMPLETED);
+        }
         // The link stays readable ("ya lo has enviado") until the decision, but accepts no more answers.
         repository.save(lead);
         photos.store(lead.getId(), uploads);
@@ -212,14 +219,15 @@ public class LeadService {
                 templates.questionnaireReceived(lead.getFirstName()));
         notifyTrainers(lead.isSandbox(), lead.fullName() + " ha completado el cuestionario",
                 templates.questionnaireCompletedNotification(lead.fullName(), flag));
-        events.publishEvent(new QuestionnaireCompleted(lead.getId(), lead.fullName(), flag, lead.isSandbox()));
+        events.publishEvent(new QuestionnaireCompleted(lead.getId(), lead.fullName(), flag, lead.isSandbox(),
+                lead.isForClient() ? lead.getClientId() : null));
     }
 
     // ── Trainer ─────────────────────────────────────────────────────────────
 
     public List<LeadSummary> findAll(LeadStatus status) {
-        List<Lead> leads = status == null ? repository.findAllByOrderByCreatedAtDesc()
-                : repository.findByStatusOrderByCreatedAtDesc(status);
+        List<Lead> leads = status == null ? repository.findAllByForClientFalseOrderByCreatedAtDesc()
+                : repository.findByStatusAndForClientFalseOrderByCreatedAtDesc(status);
         Map<Long, String> names = planNames(leads);
         // Many requests come without a plan: no lookup with a null key (Map.of() does not allow it).
         return leads.stream().map(l -> toSummary(l, l.getPreferredPlanId() == null ? null : names.get(l.getPreferredPlanId()))).toList();
@@ -239,14 +247,17 @@ public class LeadService {
     }
 
     public LeadCounts counts() {
-        return new LeadCounts(repository.countByStatus(LeadStatus.NEW), repository.countByStatus(LeadStatus.QUESTIONNAIRE_SENT),
-                repository.countByStatus(LeadStatus.QUESTIONNAIRE_COMPLETED), repository.countByStatus(LeadStatus.ACCEPTED),
-                repository.countByStatus(LeadStatus.REJECTED));
+        return new LeadCounts(repository.countByStatusAndForClientFalse(LeadStatus.NEW),
+                repository.countByStatusAndForClientFalse(LeadStatus.QUESTIONNAIRE_SENT),
+                repository.countByStatusAndForClientFalse(LeadStatus.QUESTIONNAIRE_COMPLETED),
+                repository.countByStatusAndForClientFalse(LeadStatus.ACCEPTED),
+                repository.countByStatusAndForClientFalse(LeadStatus.REJECTED));
     }
 
     /** Requests that need the trainer: new ones and answered questionnaires. */
     public long countPending() {
-        return repository.countByStatus(LeadStatus.NEW) + repository.countByStatus(LeadStatus.QUESTIONNAIRE_COMPLETED);
+        return repository.countByStatusAndForClientFalse(LeadStatus.NEW)
+                + repository.countByStatusAndForClientFalse(LeadStatus.QUESTIONNAIRE_COMPLETED);
     }
 
     /** First filter passed: email the questionnaire link (also used to resend a new link). */
@@ -313,7 +324,7 @@ public class LeadService {
                 lead.getPhone() != null ? lead.getPhone() : "-",
                 q != null ? q.birthDate() : LocalDate.of(1990, 1, 1),
                 objectiveOf(lead, q), lead.getEmail(), request.planId(), null, period,
-                request.customPrice(), blankToNull(request.customPriceNote()), questionnaires.clientNotes(q)), request.message());
+                request.customPrice(), blankToNull(request.customPriceNote()), questionnaires.clientNotes(q), null, null), request.message());
         // Sex decides which body measurements the check-ins ask for; the questionnaire photos go to the gallery.
         String sex = q != null && q.sex() != null ? q.sex() : lead.getSex();
         clientRepository.findById(created.client().id()).ifPresent(c -> {
@@ -370,6 +381,107 @@ public class LeadService {
     }
 
     /** Initial questionnaire of a client (shown in the client file). */
+    // ── Questionnaire of an existing client ────────────────────────────────
+
+    /**
+     * Client created by hand: account, plan and welcome email as always, plus the initial
+     * questionnaire, which can't be skipped (the trainer chooses which one).
+     */
+    @Transactional
+    public ClientCreatedResponse createClientWithQuestionnaire(CreateClientRequest request) {
+        String template = request.questionnaireTemplate();
+        if (template == null || template.isBlank() || questionnaireTemplates.byId(template).isEmpty()) {
+            throw new BusinessException("Elige el cuestionario que le envías");
+        }
+        ClientCreatedResponse created = onboarding.create(request);
+        sendToClient(created.client().id(), template, request.sex());
+        return created;
+    }
+
+    /** Emails the questionnaire to a client (a new link if one is already waiting). */
+    @Transactional
+    public com.adrifit.backend.lead.dto.LeadDtos.ClientQuestionnaireStatus sendToClient(Long clientId, String template, String sex) {
+        spaceGuard.requireClientSpace(clientId, "Cliente no encontrado");
+        Client client = clientRepository.findById(clientId).orElseThrow(() -> new ResourceNotFoundException("Cliente no encontrado"));
+        if (template == null || questionnaireTemplates.byId(template).isEmpty()) {
+            throw new BusinessException("Ese cuestionario no existe");
+        }
+        User user = userRepository.findById(client.getUserId())
+                .orElseThrow(() -> new ResourceNotFoundException("No se ha encontrado el usuario de este cliente"));
+        Lead lead = repository.findFirstByClientIdOrderByCreatedAtDesc(clientId)
+                .filter(l -> l.isForClient() && l.getStatus() == LeadStatus.QUESTIONNAIRE_SENT)
+                .orElseGet(() -> repository.save(Lead.builder()
+                        .firstName(client.getFirstName())
+                        .lastName(client.getLastName())
+                        .email(user.getEmail())
+                        .phone(client.getPhone())
+                        .objective(client.getObjective() != null && !client.getObjective().isBlank()
+                                ? client.getObjective() : "Cliente dado de alta por el entrenador")
+                        .preferredPlanId(subscriptionRepository.findByClientIdAndActiveTrue(clientId)
+                                .map(s -> s.getPlan() != null ? s.getPlan().getId() : null).orElse(null))
+                        .sex(sex)
+                        .status(LeadStatus.NEW)
+                        .clientId(clientId)
+                        .forClient(true)
+                        .consentAt(Instant.now(clock))
+                        .sandbox(client.isSandbox())
+                        .build()));
+        if (sex != null) {
+            lead.setSex(sex);
+        }
+        sendQuestionnaire(lead.getId(), null, template);
+        return clientQuestionnaireStatus(clientId);
+    }
+
+    /** Where the initial questionnaire of a client is (for his file). */
+    public com.adrifit.backend.lead.dto.LeadDtos.ClientQuestionnaireStatus clientQuestionnaireStatus(Long clientId) {
+        spaceGuard.requireClientSpace(clientId, "Cliente no encontrado");
+        return repository.findFirstByClientIdOrderByCreatedAtDesc(clientId).map(l -> {
+            Questionnaire q = questionnaires.read(l.getQuestionnaireJson());
+            String state = q != null ? "COMPLETED"
+                    : l.getStatus() == LeadStatus.QUESTIONNAIRE_SENT ? (isExpired(l) ? "EXPIRED" : "SENT") : "NONE";
+            return new com.adrifit.backend.lead.dto.LeadDtos.ClientQuestionnaireStatus(state, l.getQuestionnaireTemplate(),
+                    l.getQuestionnaireSentAt(), l.getQuestionnaireExpiresAt(), l.getQuestionnaireCompletedAt(),
+                    q != null && questionnaires.healthFlag(q));
+        }).orElse(new com.adrifit.backend.lead.dto.LeadDtos.ClientQuestionnaireStatus("NONE", null, null, null, null, false));
+    }
+
+    /** The logged-in client's pending questionnaire, if any (the app asks him to answer it). */
+    public boolean myQuestionnairePending() {
+        return myPendingLead() != null;
+    }
+
+    /**
+     * A fresh link to answer the pending questionnaire from the app (the emailed one stops working:
+     * only one link is valid at a time).
+     */
+    @Transactional
+    public com.adrifit.backend.lead.dto.LeadDtos.QuestionnaireLink myQuestionnaireLink() {
+        Lead lead = myPendingLead();
+        if (lead == null) {
+            throw new ResourceNotFoundException("No tienes ningún cuestionario pendiente");
+        }
+        String token = SecureTokens.generate();
+        lead.setQuestionnaireTokenHash(SecureTokens.hash(token));
+        Instant expires = Instant.now(clock).plus(QUESTIONNAIRE_VALIDITY);
+        if (lead.getQuestionnaireExpiresAt() == null || lead.getQuestionnaireExpiresAt().isBefore(expires)) {
+            lead.setQuestionnaireExpiresAt(expires);
+        }
+        repository.save(lead);
+        return new com.adrifit.backend.lead.dto.LeadDtos.QuestionnaireLink("/cuestionario/" + token);
+    }
+
+    private Lead myPendingLead() {
+        User user = userRepository.findByUsername(com.adrifit.backend.common.security.SecurityUtils.getCurrentUsername()).orElse(null);
+        if (user == null) {
+            return null;
+        }
+        return clientRepository.findByUserId(user.getId())
+                .flatMap(c -> repository.findFirstByClientIdOrderByCreatedAtDesc(c.getId()))
+                .filter(l -> l.isForClient() && l.getStatus() == LeadStatus.QUESTIONNAIRE_SENT)
+                .orElse(null);
+    }
+
     public com.adrifit.backend.lead.dto.QuestionnaireView questionnaireOfClient(Long clientId) {
         return repository.findFirstByClientIdOrderByCreatedAtDesc(clientId)
                 .map(this::viewOf)

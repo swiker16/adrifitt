@@ -6,6 +6,10 @@ import { A11yModule } from '@angular/cdk/a11y';
 import { ClientService } from '../../../core/services/client.service';
 import { PlanService } from '../../../core/services/plan.service';
 import { NotifyService } from '../../../core/services/notify.service';
+import { LeadService } from '../../../core/services/lead.service';
+import {
+  QUESTIONNAIRE_TEMPLATE_LABEL, QuestionnaireTemplateAdmin, QuestionnaireTemplateId, SEX_LABEL, Sex, questionnaireLabel,
+} from '../../../shared/models/lead.model';
 import { apiErrorMessage } from '../../../shared/utils/download';
 import { Client, ClientOverview, CreateClientRequest } from '../../../shared/models/client.model';
 import { BillingPeriod, Plan } from '../../../shared/models/plan.model';
@@ -38,6 +42,7 @@ export class ClientsList {
   private readonly planService = inject(PlanService);
   private readonly notify = inject(NotifyService);
   private readonly fb = inject(FormBuilder);
+  private readonly leadService = inject(LeadService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
@@ -130,7 +135,34 @@ export class ClientsList {
     email:      this.fb.nonNullable.control('', [Validators.required, Validators.email]),
     notes:      this.fb.nonNullable.control(''),
     planId:     this.fb.control<number | null>(null, Validators.required),
+    sex:        this.fb.control<Sex | null>(null),
+    /** Initial questionnaire emailed with the welcome: mandatory. */
+    questionnaireTemplate: this.fb.control<QuestionnaireTemplateId | null>(null, Validators.required),
   });
+
+  readonly sexOptions = Object.entries(SEX_LABEL) as [Sex, string][];
+  readonly questionnaires = signal<QuestionnaireTemplateAdmin[]>([]);
+  readonly templateOptions = computed<[QuestionnaireTemplateId, string][]>(() => {
+    const list = this.questionnaires();
+    return list.length
+      ? list.map((a) => [a.template.id, questionnaireLabel(a.template.id, list)] as [QuestionnaireTemplateId, string])
+      : (Object.entries(QUESTIONNAIRE_TEMPLATE_LABEL) as [QuestionnaireTemplateId, string][]);
+  });
+  /** The trainer picked a questionnaire by hand: the suggestion no longer replaces it. */
+  private templatePicked = false;
+
+  /** Premium (by sex) when the plan includes body measurements, the basic one otherwise (as for requests). */
+  suggestedTemplate(): QuestionnaireTemplateId {
+    const { planId, sex } = this.form.getRawValue();
+    const measurements = !!this.plans().find((p) => p.id === planId)?.bodyMeasurements;
+    return !measurements ? 'BASICO' : sex === 'MUJER' ? 'PREMIUM_MUJER' : 'PREMIUM_HOMBRE';
+  }
+
+  pickTemplate(id: QuestionnaireTemplateId): void {
+    this.templatePicked = true;
+    this.form.controls.questionnaireTemplate.setValue(id);
+    this.form.markAsDirty();
+  }
 
   /** When the new-client form was recovered from a draft. */
   readonly draftAt = signal<number | null>(null);
@@ -147,9 +179,20 @@ export class ClientsList {
       this.showForm.set(true);
     }
     autosaveForm(this.form, () => 'client-new', inject(DestroyRef), (at) => this.savedAt.set(at));
+    this.templatePicked = !!this.form.controls.questionnaireTemplate.value;
+    // Until the trainer picks one, the questionnaire follows the plan and the sex.
+    const suggest = () => {
+      if (!this.templatePicked) this.form.controls.questionnaireTemplate.setValue(this.suggestedTemplate(), { emitEvent: false });
+    };
+    this.form.controls.planId.valueChanges.subscribe(suggest);
+    this.form.controls.sex.valueChanges.subscribe(suggest);
+    this.leadService.questionnaires().subscribe({ next: (q) => this.questionnaires.set(q), error: () => {} });
     this.load();
     this.planService.findAll(true).subscribe({
-      next: (p) => this.plans.set([...p].sort((a, b) => a.monthlyPrice - b.monthlyPrice)),
+      next: (p) => {
+        this.plans.set([...p].sort((a, b) => a.monthlyPrice - b.monthlyPrice));
+        if (!this.templatePicked) this.form.controls.questionnaireTemplate.setValue(this.suggestedTemplate(), { emitEvent: false });
+      },
       error: (err) => this.plansError.set(apiErrorMessage(err, 'No se pudieron cargar los planes.')),
     });
 
@@ -262,6 +305,8 @@ export class ClientsList {
     this.draftAt.set(null);
     this.savedAt.set(null);
     this.form.reset();
+    this.templatePicked = false;
+    this.form.controls.questionnaireTemplate.setValue(this.suggestedTemplate(), { emitEvent: false });
     this.period.set('MONTHLY');
     this.special.set(false);
     this.customPrice.set(null);
@@ -302,6 +347,8 @@ export class ClientsList {
       customPrice: this.special() ? this.customPrice() : null,
       customPriceNote: this.special() ? this.customNote().trim() || null : null,
       notes:     raw.notes?.trim() || undefined,
+      questionnaireTemplate: raw.questionnaireTemplate!,
+      sex:       raw.sex,
     };
 
     this.clientService.create(payload).subscribe({

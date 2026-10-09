@@ -69,6 +69,7 @@ public final class NotificationEvents {
     }
 
     /** A prospect answered the questionnaire. */
-    public record QuestionnaireCompleted(Long leadId, String name, boolean healthFlag, boolean sandbox) {
+    /** {@code clientId}: set when it is the questionnaire of an existing client (not a request). */
+    public record QuestionnaireCompleted(Long leadId, String name, boolean healthFlag, boolean sandbox, Long clientId) {
     }
 }

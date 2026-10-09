@@ -18,6 +18,13 @@ public interface LeadRepository extends JpaRepository<Lead, Long> {
 
     long countByStatus(LeadStatus status);
 
+    /** Requests from the website (not the questionnaires of clients created by hand). */
+    List<Lead> findAllByForClientFalseOrderByCreatedAtDesc();
+
+    List<Lead> findByStatusAndForClientFalseOrderByCreatedAtDesc(LeadStatus status);
+
+    long countByStatusAndForClientFalse(LeadStatus status);
+
     Optional<Lead> findByQuestionnaireTokenHash(String questionnaireTokenHash);
 
     boolean existsByEmailIgnoreCaseAndStatusIn(String email, Collection<LeadStatus> statuses);

@@ -6,6 +6,7 @@ import { PhotoPose } from '../../shared/models/photo.model';
 import {
   ActivationInfo,
   ApproveLeadRequest,
+  ClientQuestionnaireStatus,
   ContactRequest,
   LeadCounts,
   LeadDetail,
@@ -121,5 +122,27 @@ export class LeadService {
   /** Initial questionnaire of a client (null if they didn't come through a request). */
   questionnaireOfClient(clientId: number): Observable<QuestionnaireView | null> {
     return this.http.get<QuestionnaireView | null>(`${this.base}/clients/${clientId}/questionnaire`);
+  }
+
+  /** Where the initial questionnaire of a client is (not sent, waiting, answered). */
+  clientQuestionnaireStatus(clientId: number): Observable<ClientQuestionnaireStatus> {
+    return this.http.get<ClientQuestionnaireStatus>(`${this.base}/clients/${clientId}/questionnaire/status`);
+  }
+
+  /** Emails the questionnaire to a client (again, with a new link, if it was waiting). */
+  sendClientQuestionnaire(clientId: number, template: QuestionnaireTemplateId, sex?: string | null): Observable<ClientQuestionnaireStatus> {
+    return this.http.post<ClientQuestionnaireStatus>(`${this.base}/clients/${clientId}/questionnaire`, { template, sex: sex || null });
+  }
+
+  // ── Client ──────────────────────────────────────────────────────────────
+
+  /** The logged-in client still has to answer their initial questionnaire. */
+  myQuestionnairePending(): Observable<{ pending: boolean }> {
+    return this.http.get<{ pending: boolean }>(`${this.base}/client/questionnaire/pending`);
+  }
+
+  /** A fresh link to answer it from the app. */
+  myQuestionnaireLink(): Observable<{ path: string }> {
+    return this.http.post<{ path: string }>(`${this.base}/client/questionnaire/link`, {});
   }
 }

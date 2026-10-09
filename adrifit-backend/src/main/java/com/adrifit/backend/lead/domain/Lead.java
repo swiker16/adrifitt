@@ -114,4 +114,12 @@ public class Lead {
     /** Test space (requests / e-mails made while testing): only the test trainer sees it. */
     @Column(nullable = false)
     private boolean sandbox;
+
+    /**
+     * Questionnaire of a client the trainer created by hand (not a request from the website): it is
+     * answered like any other but never listed as a request to decide.
+     */
+    @Column(name = "for_client", nullable = false)
+    @Builder.Default
+    private boolean forClient = false;
 }

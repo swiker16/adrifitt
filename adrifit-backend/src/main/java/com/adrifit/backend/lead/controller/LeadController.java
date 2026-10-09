@@ -94,6 +94,20 @@ public class LeadController {
         return ResponseEntity.noContent().build();
     }
 
+    /** Where the initial questionnaire of a client is: not sent, waiting, out of date or answered. */
+    @GetMapping("/api/clients/{clientId}/questionnaire/status")
+    public ResponseEntity<com.adrifit.backend.lead.dto.LeadDtos.ClientQuestionnaireStatus> questionnaireStatus(@PathVariable Long clientId) {
+        return ResponseEntity.ok(service.clientQuestionnaireStatus(clientId));
+    }
+
+    /** Sends (or sends again, with a new link) the initial questionnaire to a client. */
+    @PostMapping("/api/clients/{clientId}/questionnaire")
+    public ResponseEntity<com.adrifit.backend.lead.dto.LeadDtos.ClientQuestionnaireStatus> sendToClient(
+            @PathVariable Long clientId, @jakarta.validation.Valid @org.springframework.web.bind.annotation.RequestBody
+            com.adrifit.backend.lead.dto.LeadDtos.ClientQuestionnaireRequest request) {
+        return ResponseEntity.ok(service.sendToClient(clientId, request.template(), request.sex()));
+    }
+
     /** Initial questionnaire of a client who came through a request (204 if none). */
     @GetMapping("/api/clients/{clientId}/questionnaire")
     public ResponseEntity<com.adrifit.backend.lead.dto.QuestionnaireView> questionnaireOfClient(@PathVariable Long clientId) {

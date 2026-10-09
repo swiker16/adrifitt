@@ -172,7 +172,7 @@ class LeadIT extends AbstractIntegrationTest {
         // Already a client → no request, friendly email instead.
         createClient(trainer, "laura", "laura@mail.com", "laura12345");
         contact("Laura", "laura@mail.com", "Quiero cambiar de plan");
-        assertThat(count("SELECT COUNT(*) FROM leads WHERE email = 'laura@mail.com'")).isZero();
+        assertThat(count("SELECT COUNT(*) FROM leads WHERE email = 'laura@mail.com' AND for_client = FALSE")).isZero();
         assertThat(lastEmailBody("laura@mail.com")).contains("Ya tienes cuenta");
 
         // Consent is mandatory; rate limit per IP.

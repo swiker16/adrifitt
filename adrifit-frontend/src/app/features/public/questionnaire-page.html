@@ -11,8 +11,13 @@
       <div class="card"><div class="state" role="status">
         <div class="big-icon"><mat-icon>task_alt</mat-icon></div>
         <h2>¡Gracias, {{ info()!.firstName }}!</h2>
-        <p>Hemos recibido tu cuestionario. Adri lo revisará y te escribiremos muy pronto con la respuesta.</p>
-        <a routerLink="/" class="btn btn-outline">Ir a la web</a>
+        @if (info()!.forClient) {
+          <p>Hemos recibido tu cuestionario. Adri ya tiene tus respuestas para preparar tu plan.</p>
+          <a routerLink="/client" class="btn btn-outline">Ir a mi app</a>
+        } @else {
+          <p>Hemos recibido tu cuestionario. Adri lo revisará y te escribiremos muy pronto con la respuesta.</p>
+          <a routerLink="/" class="btn btn-outline">Ir a la web</a>
+        }
       </div></div>
     } @else {
       <div class="card"><div class="state">
@@ -152,7 +157,31 @@
           <div formGroupName="answers">
             @for (q of st.section.questions; track q.id) {
               <div class="qf">
-                @if (q.type === 'SCALE') {
+                @if (q.health && q.type !== 'SCALE') {
+                  @let choice = healthChoice(value().answers[q.id]);
+                  <span class="ql" [id]="'qa-' + q.id + '-l'">{{ q.label }}<span class="req" aria-hidden="true">*</span></span>
+                  @if (q.hint) { <small class="hint" [id]="'qa-' + q.id + '-h'">{{ q.hint }}</small> }
+                  <div class="yn" role="radiogroup" [attr.aria-labelledby]="'qa-' + q.id + '-l'" aria-required="true"
+                       [attr.aria-describedby]="err('qa-' + q.id) ? 'qa-' + q.id + '-e' : q.hint ? 'qa-' + q.id + '-h' : null">
+                    <label class="sc" [class.on]="choice === 'NO'">
+                      <input type="radio" [name]="'yn-' + q.id" [id]="'qa-' + q.id" [checked]="choice === 'NO'" (change)="setHealth(q.id, 'NO')" />
+                      <span>No</span>
+                    </label>
+                    <label class="sc" [class.on]="choice === 'SI'">
+                      <input type="radio" [name]="'yn-' + q.id" [checked]="choice === 'SI'" (change)="setHealth(q.id, 'SI')" />
+                      <span>Sí</span>
+                    </label>
+                  </div>
+                  @if (err('qa-' + q.id); as e) { <small class="err" [id]="'qa-' + q.id + '-e'">{{ e }}</small> }
+                  @if (choice === 'SI') {
+                    <label class="ql sub" [for]="'qa-' + q.id + '-d'">¿Cuál? Cuéntaselo a Adri<span class="req" aria-hidden="true">*</span></label>
+                    <textarea [id]="'qa-' + q.id + '-d'" class="ta" rows="2" [attr.maxlength]="answerMax - 4" aria-required="true"
+                              [value]="healthDetail(value().answers[q.id])" (input)="setHealthDetail(q.id, $any($event.target).value)"
+                              [attr.aria-invalid]="!!err('qa-' + q.id + '-d')"
+                              [attr.aria-describedby]="err('qa-' + q.id + '-d') ? 'qa-' + q.id + '-d-e' : null"></textarea>
+                    @if (err('qa-' + q.id + '-d'); as e) { <small class="err" [id]="'qa-' + q.id + '-d-e'">{{ e }}</small> }
+                  }
+                } @else if (q.type === 'SCALE') {
                   <span class="ql" [id]="'qa-' + q.id + '-l'">{{ q.label }}</span>
                   @if (q.hint) { <small class="hint" [id]="'qa-' + q.id + '-h'">{{ q.hint }}</small> }
                   <div class="scale" role="radiogroup" [attr.aria-labelledby]="'qa-' + q.id + '-l'"
@@ -240,7 +269,7 @@
             }
           }
 
-          @if (plans().length) {
+          @if (plans().length && !info()!.forClient) {
             <div class="sec" id="qp-plan-l"><span>¿Qué plan te interesa?</span></div>
             <div class="plans" role="radiogroup" aria-labelledby="qp-plan-l">
               @for (p of plans(); track p.id) {

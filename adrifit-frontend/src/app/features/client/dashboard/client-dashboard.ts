@@ -1,9 +1,11 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import { AuthService } from '../../../core/auth/auth.service';
 import { DashboardService } from '../../../core/services/dashboard.service';
+import { LeadService } from '../../../core/services/lead.service';
+import { NotifyService } from '../../../core/services/notify.service';
 import { WorkoutCelebration } from '../../../core/services/workout-celebration.service';
 import { apiErrorMessage, isoDate } from '../../../shared/utils/download';
 import { ClientDashboard as ClientDashboardData } from '../../../shared/models/dashboard.model';
@@ -87,6 +89,13 @@ export class ClientDashboard {
   private readonly auth = inject(AuthService);
   private readonly dashboardService = inject(DashboardService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly leadService = inject(LeadService);
+  private readonly notify = inject(NotifyService);
+  private readonly router = inject(Router);
+
+  /** The trainer sent the initial questionnaire and it is still unanswered. */
+  readonly questionnairePending = signal(false);
+  readonly openingQuestionnaire = signal(false);
 
   readonly statusLabel = SUBSCRIPTION_STATUS_LABEL;
   readonly periodSuffix = BILLING_PERIOD_SUFFIX;
@@ -118,6 +127,22 @@ export class ClientDashboard {
     if (d?.startWeight == null || d?.currentWeight == null) return null;
     return Math.round((d.currentWeight - d.startWeight) * 10) / 10;
   });
+
+  /** Opens the pending questionnaire with a fresh link (the emailed one may have expired). */
+  openQuestionnaire(): void {
+    if (this.openingQuestionnaire()) return;
+    this.openingQuestionnaire.set(true);
+    this.leadService.myQuestionnaireLink().subscribe({
+      next: (l) => {
+        this.openingQuestionnaire.set(false);
+        void this.router.navigateByUrl(l.path);
+      },
+      error: (err) => {
+        this.openingQuestionnaire.set(false);
+        this.notify.error(err, 'No se pudo abrir el cuestionario.');
+      },
+    });
+  }
 
   // ── Tu semana ─────────────────────────────────────────────────────────────
 
@@ -264,6 +289,7 @@ export class ClientDashboard {
       if (this.toastTimer) clearTimeout(this.toastTimer);
     });
     this.load();
+    this.leadService.myQuestionnairePending().subscribe({ next: (r) => this.questionnairePending.set(r.pending), error: () => {} });
   }
 
   openPhotos(photos: ProgressPhoto[], index: number): void {

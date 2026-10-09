@@ -34,14 +34,19 @@ public class ClientController {
     private final ClientService clientService;
     private final ClientOnboardingService onboardingService;
 
-    public ClientController(ClientService clientService, ClientOnboardingService onboardingService) {
+    private final com.adrifit.backend.lead.service.LeadService leadService;
+
+    public ClientController(ClientService clientService, ClientOnboardingService onboardingService,
+                            com.adrifit.backend.lead.service.LeadService leadService) {
+        this.leadService = leadService;
         this.clientService = clientService;
         this.onboardingService = onboardingService;
     }
 
     @PostMapping
     public ResponseEntity<ClientCreatedResponse> create(@Valid @RequestBody CreateClientRequest request) {
-        ClientCreatedResponse created = onboardingService.create(request);
+        // The initial questionnaire goes out with the account: a client can't be created without one.
+        ClientCreatedResponse created = leadService.createClientWithQuestionnaire(request);
         return ResponseEntity.created(URI.create("/api/clients/" + created.client().id())).body(created);
     }
 

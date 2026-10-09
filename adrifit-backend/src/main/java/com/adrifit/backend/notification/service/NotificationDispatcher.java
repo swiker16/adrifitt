@@ -145,8 +145,10 @@ public class NotificationDispatcher {
     @TransactionalEventListener(fallbackExecution = true)
     public void onQuestionnaireCompleted(QuestionnaireCompleted e) {
         safely(() -> push.sendToTrainersInSpace(e.sandbox(), new PushMessage("📋 " + e.name() + " ha completado el cuestionario",
-                e.healthFlag() ? "Indica lesiones o condiciones médicas: revísalo con atención." : "Ya puedes revisarlo y decidir.",
-                "/trainer/leads?id=" + e.leadId(), "lead-" + e.leadId())));
+                e.healthFlag() ? "Indica lesiones o condiciones médicas: revísalo con atención."
+                        : e.clientId() != null ? "Lo tienes en su ficha." : "Ya puedes revisarlo y decidir.",
+                e.clientId() != null ? "/trainer/clients/" + e.clientId() + "?tab=cuestionario" : "/trainer/leads?id=" + e.leadId(),
+                "lead-" + e.leadId())));
     }
 
     @Async
