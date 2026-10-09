@@ -17,6 +17,9 @@ public interface PlanRepository extends JpaRepository<Plan, Long> {
 
     boolean existsByNameIgnoreCase(String name);
 
+    /** Another plan already has that name (renaming one). */
+    boolean existsByNameIgnoreCaseAndIdNot(String name, Long id);
+
     @Query("SELECT COUNT(s) FROM com.adrifit.backend.subscription.domain.Subscription s WHERE s.plan.id = :planId AND s.active = true")
     long countActiveSubscriptionsByPlanId(Long planId);
 
@@ -33,6 +36,19 @@ public interface PlanRepository extends JpaRepository<Plan, Long> {
     @Query("SELECT s.plan.id, COUNT(s) FROM com.adrifit.backend.subscription.domain.Subscription s "
             + "WHERE s.plan.id IN :planIds GROUP BY s.plan.id")
     List<Object[]> countSubscriptionsByPlanIds(@Param("planIds") Collection<Long> planIds);
+
+    /**
+     * Who a price change reaches (screen 33): [billing period, subscriptions, with a special price,
+     * without a special price but ending at their renewal] for the subscriptions of the plan in those
+     * states, one row per period that has any. One query; goes through the "space" filter.
+     */
+    @Query("SELECT s.billingPeriod, COUNT(s), "
+            + "SUM(CASE WHEN s.customPrice IS NOT NULL THEN 1 ELSE 0 END), "
+            + "SUM(CASE WHEN s.customPrice IS NULL AND s.cancelAtPeriodEnd = true THEN 1 ELSE 0 END) "
+            + "FROM com.adrifit.backend.subscription.domain.Subscription s "
+            + "WHERE s.plan.id = :planId AND s.status IN :statuses GROUP BY s.billingPeriod")
+    List<Object[]> countRenewalsByPeriod(@Param("planId") Long planId,
+                                         @Param("statuses") Collection<SubscriptionStatus> statuses);
 
     /** [id, first name, last name] of those clients (not the whole client: no photo). */
     @Query("SELECT c.id, c.firstName, c.lastName FROM com.adrifit.backend.client.domain.Client c WHERE c.id IN :ids")

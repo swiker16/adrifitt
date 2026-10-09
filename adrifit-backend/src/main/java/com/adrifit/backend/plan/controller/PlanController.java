@@ -1,6 +1,7 @@
 package com.adrifit.backend.plan.controller;
 
 import com.adrifit.backend.plan.dto.CreatePlanRequest;
+import com.adrifit.backend.plan.dto.PlanImpactResponse;
 import com.adrifit.backend.plan.dto.PlanResponse;
 import com.adrifit.backend.plan.dto.UpdatePlanRequest;
 import com.adrifit.backend.plan.service.PlanService;
@@ -52,6 +53,16 @@ public class PlanController {
     public ResponseEntity<PlanResponse> update(@PathVariable Long id,
                                                @Valid @RequestBody UpdatePlanRequest request) {
         return ResponseEntity.ok(planService.update(id, request));
+    }
+
+    /**
+     * Who a price change reaches at the next renewal, per billing period (screen 33): current
+     * subscriptions of the trainer's space, those with a special price and those that won't renew.
+     */
+    @GetMapping("/{id}/impact")
+    @PreAuthorize("hasRole('TRAINER')")
+    public ResponseEntity<List<PlanImpactResponse>> impact(@PathVariable Long id) {
+        return ResponseEntity.ok(planService.impact(id));
     }
 
     @PutMapping("/{id}/deactivate")

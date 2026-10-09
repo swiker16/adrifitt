@@ -5,8 +5,10 @@
    - Neutral "ink" scale + ember orange brand (solid + gradient)
    - Layered soft shadows, generous radii, 4px spacing grid
    - Every page consumes these tokens; old names are kept as aliases.
+   - .theme-light / .theme-dark force one theme inside a box, whatever the
+     page's (e.g. the plan editor's preview of the client's card).
    ═══════════════════════════════════════════════════════════════════════ */
-html {
+html, .theme-light {
   color-scheme: light;
   @include mat.theme((
     color: (
@@ -119,7 +121,7 @@ html {
    the device preference). Only tokens change: pages keep using the same names.
    The already-dark pieces (sidebar, hero cards) keep their look.
    ═══════════════════════════════════════════════════════════════════════ */
-html[data-theme='dark'] {
+html[data-theme='dark'], .theme-dark {
   color-scheme: dark;
 
   /* Light end of the ink scale = fills and lines; mid/high = text and icons. */

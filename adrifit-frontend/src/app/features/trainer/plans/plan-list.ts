@@ -22,6 +22,7 @@ import {
   Plan,
   PlanPeriodPrice,
   PlanSampleClient,
+  planIcon,
 } from '../../../shared/models/plan.model';
 import { PlanCard } from '../../../shared/components/plan-card';
 import { BillingTabs } from '../payments/billing-tabs';
@@ -165,13 +166,7 @@ export class PlanList {
 
   /** Icon from the plan's name (there is no icon field); a premium badge by default. */
   icon(plan: Plan): string {
-    const n = plan.name.toLowerCase();
-    if (!plan.active) return 'inventory_2';
-    if (/online|remot|distancia/.test(n)) return 'wifi';
-    if (/presencial|gimnasio|personal/.test(n)) return 'sports_gymnastics';
-    if (/b[aá]sic|esencial|start|inicio/.test(n)) return 'fitness_center';
-    if (/nutri|dieta/.test(n)) return 'restaurant';
-    return 'workspace_premium';
+    return planIcon(plan);
   }
 
   priceOf(plan: Plan, period: BillingPeriod): PlanPeriodPrice | null {

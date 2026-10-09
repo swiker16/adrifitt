@@ -2,8 +2,10 @@ package com.adrifit.backend.plan.service;
 
 import com.adrifit.backend.common.exception.BusinessException;
 import com.adrifit.backend.common.exception.ResourceNotFoundException;
+import com.adrifit.backend.plan.domain.BillingPeriod;
 import com.adrifit.backend.plan.domain.Plan;
 import com.adrifit.backend.plan.dto.CreatePlanRequest;
+import com.adrifit.backend.plan.dto.PlanImpactResponse;
 import com.adrifit.backend.plan.dto.PlanResponse;
 import com.adrifit.backend.plan.dto.PlanResponse.PlanStats;
 import com.adrifit.backend.plan.dto.PlanResponse.SampleClient;
@@ -13,8 +15,10 @@ import com.adrifit.backend.plan.repository.PlanRepository;
 import com.adrifit.backend.subscription.domain.Subscription;
 import com.adrifit.backend.subscription.domain.SubscriptionStatus;
 import java.math.BigDecimal;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -115,6 +119,10 @@ public class PlanService {
     public PlanResponse update(Long id, UpdatePlanRequest request) {
         space.requireRealTrainer();
         Plan plan = getPlanOrThrow(id);
+        // Same rule as creating one (the editor shows "Ya existe un plan con ese nombre").
+        if (planRepository.existsByNameIgnoreCaseAndIdNot(request.name(), id)) {
+            throw new BusinessException("Ya existe un plan con ese nombre");
+        }
         plan.setName(request.name());
         plan.setDescription(request.description());
         plan.setMonthlyPrice(request.monthlyPrice());
@@ -157,6 +165,27 @@ public class PlanService {
 
     public Plan getEntityById(Long id) {
         return getPlanOrThrow(id);
+    }
+
+    /**
+     * Who a price change of the plan would reach at the next renewal, per billing period (every period,
+     * with zeros), counting the current subscriptions (active or paused) of the trainer's space.
+     */
+    public List<PlanImpactResponse> impact(Long id) {
+        getPlanOrThrow(id);
+        Map<BillingPeriod, PlanImpactResponse> byPeriod = new EnumMap<>(BillingPeriod.class);
+        for (Object[] row : planRepository.countRenewalsByPeriod(id,
+                List.of(SubscriptionStatus.ACTIVE, SubscriptionStatus.PAUSED))) {
+            BillingPeriod period = (BillingPeriod) row[0];
+            byPeriod.put(period, new PlanImpactResponse(period, asLong(row[1]), asLong(row[2]), asLong(row[3])));
+        }
+        return Arrays.stream(BillingPeriod.values())
+                .map(p -> byPeriod.getOrDefault(p, new PlanImpactResponse(p, 0, 0, 0)))
+                .toList();
+    }
+
+    private static long asLong(Object value) {
+        return value == null ? 0 : ((Number) value).longValue();
     }
 
     // ── Trainer's figures ─────────────────────────────────────────────────────
