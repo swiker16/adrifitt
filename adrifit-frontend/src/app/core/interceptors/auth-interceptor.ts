@@ -7,8 +7,15 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const auth = inject(AuthService);
   const token = auth.getToken();
 
-  const authReq = token
-    ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } })
+  // Uploads skip the PWA service worker: on iPhone, a request with a file (a video just recorded,
+  // a photo) that passes through it reaches the server without the file ("Falta un dato
+  // obligatorio: Archivo"). The query param is the worker's own opt-out and needs no CORS preflight.
+  const upload = req.body instanceof FormData;
+  const authReq = token || upload
+    ? req.clone({
+        setHeaders: token ? { Authorization: `Bearer ${token}` } : {},
+        setParams: upload ? { 'ngsw-bypass': 'true' } : {},
+      })
     : req;
 
   return next(authReq).pipe(
