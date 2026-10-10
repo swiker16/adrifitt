@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
-  Reminder, ReminderRequest, Supplement, SupplementRequest, WeekDayEntry, WeekKind, WeekPlan,
+  Reminder, ReminderRequest, Supplement, SupplementNotes, SupplementRequest, WeekDayEntry, WeekKind, WeekPlan,
 } from '../../shared/models/planner.model';
 import { API_BASE_URL } from '../config/api.config';
 
@@ -58,6 +58,19 @@ export class PlannerService {
 
   updateSupplement(clientId: number, id: number, request: SupplementRequest): Observable<Supplement> {
     return this.http.put<Supplement>(`${this.base}/clients/${clientId}/supplements/${id}`, request);
+  }
+
+  mySupplementNotes(): Observable<SupplementNotes> {
+    return this.http.get<SupplementNotes>(`${this.base}/client/supplements/notes`);
+  }
+
+  supplementNotesOf(clientId: number): Observable<SupplementNotes> {
+    return this.http.get<SupplementNotes>(`${this.base}/clients/${clientId}/supplements/notes`);
+  }
+
+  /** Empty removes it. */
+  saveSupplementNotes(clientId: number, notes: string): Observable<SupplementNotes> {
+    return this.http.put<SupplementNotes>(`${this.base}/clients/${clientId}/supplements/notes`, { notes });
   }
 
   deleteSupplement(clientId: number, id: number): Observable<void> {

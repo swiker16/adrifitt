@@ -101,6 +101,12 @@ export interface Supplement {
   updatedAt: string;
 }
 
+/** The trainer's description of the supplementation as a whole (notes null = none). */
+export interface SupplementNotes {
+  notes: string | null;
+  updatedAt: string | null;
+}
+
 export interface SupplementRequest {
   name: string;
   dose?: string | null;

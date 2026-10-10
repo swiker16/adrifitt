@@ -21,6 +21,14 @@ public final class SupplementDtos {
             @Pattern(regexp = TIME, message = "Hora no válida (HH:mm)") String suggestedTime) {
     }
 
+    /** The trainer's description of the supplementation as a whole (empty = none). */
+    public record SupplementNotesRequest(@Size(max = 2000, message = "La descripción es demasiado larga") String notes) {
+    }
+
+    /** {@code notes} null when the trainer wrote none. */
+    public record SupplementNotesResponse(String notes, Instant updatedAt) {
+    }
+
     public record SupplementResponse(Long id, String name, String dose, String timing, String notes, String suggestedTime,
                                      Instant updatedAt) {
     }

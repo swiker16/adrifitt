@@ -165,6 +165,22 @@ class WeekRemindersSupplementsIT extends AbstractIntegrationTest {
         assertThat(post("/api/clients/" + clientId + "/supplements", Map.of("name", "X"), client).getStatusCode())
                 .isEqualTo(HttpStatus.FORBIDDEN);
 
+        // The description of the supplementation as a whole: the trainer writes it, the client reads it.
+        assertThat(get("/api/client/supplements/notes", client).getBody()).containsEntry("notes", null);
+        Map<String, Object> notes = put("/api/clients/" + clientId + "/supplements/notes",
+                Map.of("notes", "  Tómalo todo con agua. Si la creatina te sienta mal, avísame.  "), trainer).getBody();
+        assertThat(notes).containsEntry("notes", "Tómalo todo con agua. Si la creatina te sienta mal, avísame.");
+        assertThat(get("/api/client/supplements/notes", client).getBody())
+                .containsEntry("notes", "Tómalo todo con agua. Si la creatina te sienta mal, avísame.");
+        assertThat(waitForPush("Indicaciones de suplementación")).contains("Tómalo todo con agua");
+        assertThat(put("/api/clients/" + clientId + "/supplements/notes", Map.of("notes", "X"), client).getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(message(put("/api/clients/" + clientId + "/supplements/notes", Map.of("notes", "x".repeat(2001)), trainer)))
+                .contains("demasiado larga");
+        assertThat(put("/api/clients/" + clientId + "/supplements/notes", Map.of("notes", " "), trainer).getBody())
+                .containsEntry("notes", null);
+        assertThat(count("SELECT COUNT(*) FROM client_supplement_notes WHERE client_id = ?", clientId)).isZero();
+
         assertThat(delete("/api/clients/" + clientId + "/supplements/" + id, trainer).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
         assertThat(getList("/api/clients/" + clientId + "/supplements", trainer).getBody()).extracting(s -> s.get("name"))
                 .containsExactly("Omega 3");

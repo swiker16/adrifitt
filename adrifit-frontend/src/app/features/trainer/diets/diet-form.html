@@ -12,10 +12,6 @@
       <span class="draft-t"><span class="d-long">{{ ds.text }}</span><span class="d-short">{{ ds.short }}</span>@if (ds.age) {<span class="draft-age"> · {{ ds.age }}</span>}</span>
     </span>
     <div class="hdr-actions">
-      <button type="button" class="btn btn-outline" (click)="fillMacros()" [disabled]="filling() || loading() || !days.length"
-              title="Busca en la base de alimentos los que aún no tienen macros y los calcula según la cantidad">
-        <mat-icon aria-hidden="true">calculate</mat-icon>{{ filling() && !saving() ? 'Calculando…' : 'Rellenar macros' }}
-      </button>
       <button type="button" class="btn btn-primary" (click)="save()" [disabled]="saving() || loading()">
         <mat-icon aria-hidden="true">save</mat-icon>{{ saveLabel() }}
       </button>
@@ -466,10 +462,6 @@
     <span class="save-msg" [class.err]="!!error()" aria-hidden="true">
       {{ error() || (days.length + (days.length === 1 ? ' día en la dieta' : ' días en la dieta')) }}
     </span>
-    <button type="button" class="btn btn-outline" (click)="fillMacros()" [disabled]="filling() || loading() || !days.length"
-            aria-label="Rellenar macros">
-      <mat-icon aria-hidden="true">calculate</mat-icon><span class="sb-t">{{ filling() && !saving() ? 'Calculando…' : 'Rellenar macros' }}</span>
-    </button>
     <button type="button" class="btn btn-primary" (click)="save()" [disabled]="saving() || loading()">
       <mat-icon aria-hidden="true">save</mat-icon>{{ saveLabel() }}
     </button>

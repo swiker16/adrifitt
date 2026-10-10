@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { catchError, forkJoin, of } from 'rxjs';
 import { PlannerService } from '../../../core/services/planner.service';
-import { Reminder, Supplement, weekdaysLabel } from '../../../shared/models/planner.model';
+import { Reminder, Supplement, SupplementNotes, weekdaysLabel } from '../../../shared/models/planner.model';
 
 /** "Mis suplementos": what the trainer prescribed (dose, when, notes) and a reminder for each one. */
 @Component({
@@ -26,10 +26,19 @@ import { Reminder, Supplement, weekdaysLabel } from '../../../shared/models/plan
         } @else if (loadError()) {
           <div class="card empty"><mat-icon>cloud_off</mat-icon><p>No se pudo cargar tu suplementación.</p>
             <button type="button" class="btn btn-outline" (click)="load()">Reintentar</button></div>
-        } @else if (!supplements().length) {
-          <div class="card empty"><mat-icon>medication</mat-icon>
-            <p>Tu entrenador todavía no te ha puesto suplementación. Cuando lo haga, la verás aquí y te avisaremos.</p></div>
         } @else {
+          @if (notes(); as n) {
+            <section class="card intro" aria-labelledby="sp-intro">
+              <h2 id="sp-intro"><mat-icon aria-hidden="true">sticky_note_2</mat-icon>Indicaciones de tu entrenador</h2>
+              <p>{{ n }}</p>
+            </section>
+          }
+          @if (!supplements().length) {
+            @if (!notes()) {
+              <div class="card empty"><mat-icon>medication</mat-icon>
+                <p>Tu entrenador todavía no te ha puesto suplementación. Cuando lo haga, la verás aquí y te avisaremos.</p></div>
+            }
+          } @else {
           <ul class="list">
             @for (s of supplements(); track s.id) {
               @let r = reminderOf(s.id);
@@ -59,6 +68,7 @@ import { Reminder, Supplement, weekdaysLabel } from '../../../shared/models/plan
               </li>
             }
           </ul>
+          }
         }
       </div>
     </div>
@@ -77,6 +87,10 @@ import { Reminder, Supplement, weekdaysLabel } from '../../../shared/models/plan
     .empty { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 28px 20px; text-align: center; color: var(--text-muted);
       > mat-icon { font-size: 30px; width: 30px; height: 30px; color: var(--violet); }
       p { margin: 0; max-width: 380px; line-height: 1.5; } }
+    .intro { padding: 16px; display: flex; flex-direction: column; gap: 8px; border-color: var(--violet-bg);
+      h2 { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 0.95rem;
+        mat-icon { font-size: 20px; width: 20px; height: 20px; color: var(--violet); } }
+      p { margin: 0; font-size: 0.9rem; line-height: 1.55; white-space: pre-line; } }
     .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
     .sup { padding: 16px; display: flex; flex-direction: column; gap: 10px; }
     .sup-head { display: flex; align-items: center; gap: 12px; }
@@ -100,6 +114,7 @@ export class ClientSupplements implements OnInit {
   readonly loadError = signal(false);
   readonly supplements = signal<Supplement[]>([]);
   readonly reminders = signal<Reminder[]>([]);
+  readonly notes = signal<string | null>(null);
   readonly daysLabel = weekdaysLabel;
 
   ngOnInit(): void {
@@ -112,10 +127,12 @@ export class ClientSupplements implements OnInit {
     forkJoin({
       supplements: this.planner.mySupplements(),
       reminders: this.planner.myReminders().pipe(catchError(() => of([] as Reminder[]))),
+      notes: this.planner.mySupplementNotes().pipe(catchError(() => of({ notes: null, updatedAt: null } as SupplementNotes))),
     }).subscribe({
-      next: ({ supplements, reminders }) => {
+      next: ({ supplements, reminders, notes }) => {
         this.supplements.set(supplements);
         this.reminders.set(reminders);
+        this.notes.set(notes.notes);
         this.loading.set(false);
       },
       error: () => {

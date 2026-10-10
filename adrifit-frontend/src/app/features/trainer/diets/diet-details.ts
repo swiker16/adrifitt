@@ -6,7 +6,6 @@ import { NgTemplateOutlet, formatNumber } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { Subscription } from 'rxjs';
 import { DietService } from '../../../core/services/diet.service';
 import { ClientService } from '../../../core/services/client.service';
@@ -45,7 +44,6 @@ export class DietDetails {
   private readonly dietService = inject(DietService);
   private readonly clientService = inject(ClientService);
   private readonly notify = inject(NotifyService);
-  private readonly snackBar = inject(MatSnackBar);
   private readonly router = inject(Router);
   private readonly locale = inject(LOCALE_ID);
 
@@ -59,7 +57,6 @@ export class DietDetails {
   readonly loading = signal(true);
   readonly error = signal(false);
   readonly activeDayIndex = signal(0);
-  readonly filling = signal(false);
   readonly downloading = signal(false);
   readonly duplicating = signal(false);
   readonly toggling = signal(false);
@@ -199,30 +196,6 @@ export class DietDetails {
   /** "Hacendado · Mercadona" of a food or alternative picked from the food catalog. */
   origin(x: { brand?: string; supermarket?: string }): string {
     return [x.brand, x.supermarket].filter((v) => !!v).join(' · ');
-  }
-
-  /** Fills kcal and macros from the food catalog; `overwrite` recalculates the ones already set too. */
-  fillMacros(overwrite = false): void {
-    const id = this.diet()?.id;
-    if (!id || this.filling()) return;
-    if (overwrite && !confirm('Se volverán a calcular con la base de alimentos las kcal y macros de los alimentos y alternativas, también los que escribiste a mano (los elegidos de un supermercado se mantienen). ¿Continuar?')) return;
-    this.filling.set(true);
-    this.dietService.fillMacros(id, overwrite).subscribe({
-      next: (r) => {
-        this.diet.set(r.diet);
-        this.filling.set(false);
-        const done = `${r.calculated} de ${r.total} alimentos y alternativas con macros.`;
-        if (r.missing.length) {
-          this.snackBar.open(`${done} Sin calcular: ${r.missing.join(', ')}.`, 'Cerrar', { duration: 12000 });
-        } else {
-          this.notify.success(done);
-        }
-      },
-      error: (err) => {
-        this.filling.set(false);
-        this.notify.error(err, 'No se han podido calcular los macros.');
-      },
-    });
   }
 
   /** Diet totals add up every day type; shown as the average per day. */

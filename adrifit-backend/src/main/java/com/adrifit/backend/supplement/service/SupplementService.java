@@ -5,6 +5,9 @@ import com.adrifit.backend.common.exception.BusinessException;
 import com.adrifit.backend.common.exception.ResourceNotFoundException;
 import com.adrifit.backend.notification.event.NotificationEvents.ClientNotice;
 import com.adrifit.backend.supplement.domain.ClientSupplement;
+import com.adrifit.backend.supplement.domain.ClientSupplementNotes;
+import com.adrifit.backend.supplement.dto.SupplementDtos.SupplementNotesResponse;
+import com.adrifit.backend.supplement.repository.ClientSupplementNotesRepository;
 import com.adrifit.backend.supplement.dto.SupplementDtos.SupplementRequest;
 import com.adrifit.backend.supplement.dto.SupplementDtos.SupplementResponse;
 import com.adrifit.backend.supplement.repository.ClientSupplementRepository;
@@ -24,13 +27,15 @@ public class SupplementService {
     static final int MAX_PER_CLIENT = 30;
 
     private final ClientSupplementRepository repository;
+    private final ClientSupplementNotesRepository notesRepository;
     private final ClientService clientService;
     private final ApplicationEventPublisher events;
     private final Clock clock;
 
-    public SupplementService(ClientSupplementRepository repository, ClientService clientService,
-                             ApplicationEventPublisher events, Clock clock) {
+    public SupplementService(ClientSupplementRepository repository, ClientSupplementNotesRepository notesRepository,
+                             ClientService clientService, ApplicationEventPublisher events, Clock clock) {
         this.repository = repository;
+        this.notesRepository = notesRepository;
         this.clientService = clientService;
         this.events = events;
         this.clock = clock;
@@ -79,6 +84,41 @@ public class SupplementService {
     public void delete(Long clientId, Long id) {
         clientService.assertCanAccess(clientId);
         repository.findByIdAndClientId(id, clientId).ifPresent(repository::delete);
+    }
+
+    // ── Description of the supplementation as a whole ─────────────────────────
+
+    /** The trainer (any client of its space) or the client itself. */
+    public SupplementNotesResponse notesFor(Long clientId) {
+        clientService.assertCanAccess(clientId);
+        return notesRepository.findById(clientId)
+                .map(n -> new SupplementNotesResponse(n.getNotes(), n.getUpdatedAt()))
+                .orElse(new SupplementNotesResponse(null, null));
+    }
+
+    public SupplementNotesResponse myNotes() {
+        return notesFor(clientService.getCurrentClientId());
+    }
+
+    /** Trainer: writes it (empty removes it); the client is told when there is something new to read. */
+    @Transactional
+    public SupplementNotesResponse saveNotes(Long clientId, String notes) {
+        clientService.assertCanAccess(clientId);
+        String text = blankToNull(notes);
+        java.util.Optional<ClientSupplementNotes> current = notesRepository.findById(clientId);
+        if (text == null) {
+            current.ifPresent(notesRepository::delete);
+            return new SupplementNotesResponse(null, null);
+        }
+        if (current.isPresent() && text.equals(current.get().getNotes())) {
+            return new SupplementNotesResponse(text, current.get().getUpdatedAt());
+        }
+        ClientSupplementNotes saved = notesRepository.save(ClientSupplementNotes.builder()
+                .clientId(clientId).notes(text).updatedAt(Instant.now(clock)).build());
+        String preview = text.length() > 120 ? text.substring(0, 117) + "…" : text;
+        events.publishEvent(new ClientNotice(clientId, "Indicaciones de suplementación de tu entrenador", preview,
+                "/client/supplements", "supplements"));
+        return new SupplementNotesResponse(saved.getNotes(), saved.getUpdatedAt());
     }
 
     /** A supplement of the logged-in client (for its reminders). */

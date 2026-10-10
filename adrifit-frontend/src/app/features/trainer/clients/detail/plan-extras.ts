@@ -58,6 +58,20 @@ const TIMINGS = ['En ayunas', 'Con el desayuno', 'Pre-entreno', 'Post-entreno', 
             <button type="button" class="sbtn primary" (click)="startNew()"><mat-icon aria-hidden="true">add</mat-icon>Añadir</button>
           }
         </div>
+        <div class="notes-box">
+          <label class="f" for="sup-notes">Descripción para {{ firstName() }} <span class="opt">(la verá encima de sus suplementos)</span>
+            <textarea id="sup-notes" rows="3" maxlength="2000" [ngModel]="notesText()" (ngModelChange)="notesText.set($event)"
+                      placeholder="Ej. Tómalo todo con agua. Si la creatina te sienta mal, avísame y lo ajustamos."></textarea>
+          </label>
+          @if (notesText().trim() !== savedNotes()) {
+            <div class="form-foot">
+              <button type="button" class="sbtn ghost" (click)="notesText.set(savedNotes())">Descartar</button>
+              <button type="button" class="sbtn primary" [disabled]="savingNotes()" (click)="saveNotes()">
+                {{ savingNotes() ? 'Guardando…' : 'Guardar descripción' }}
+              </button>
+            </div>
+          }
+        </div>
         @if (loadingSup()) {
           <div class="skeleton sk"></div>
         } @else if (!supplements().length && !draft()) {
@@ -159,6 +173,7 @@ const TIMINGS = ['En ayunas', 'Con el desayuno', 'Pre-entreno', 'Post-entreno', 
     .form-foot { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
     .del { margin-right: auto; }
     .hint { margin: 0; font-size: 0.75rem; color: var(--text-subtle); }
+    .notes-box { display: flex; flex-direction: column; gap: 8px; }
   `,
 })
 export class PlanExtras {
@@ -174,6 +189,10 @@ export class PlanExtras {
   readonly draft = signal<SupplementDraft | null>(null);
   readonly saving = signal(false);
   readonly confirmDelete = signal(false);
+  /** Description of the supplementation as a whole: what is typed and what is saved. */
+  readonly notesText = signal('');
+  readonly savedNotes = signal('');
+  readonly savingNotes = signal(false);
 
   constructor() {
     effect(() => {
@@ -204,6 +223,13 @@ export class PlanExtras {
 
   private load(clientId: number): void {
     this.planner.weekOfClient(clientId).subscribe({ next: (w) => this.week.set(w), error: () => this.week.set(null) });
+    this.planner.supplementNotesOf(clientId).subscribe({
+      next: (n) => {
+        this.savedNotes.set(n.notes ?? '');
+        this.notesText.set(n.notes ?? '');
+      },
+      error: () => undefined,
+    });
     this.loadingSup.set(true);
     this.planner.supplementsOf(clientId).subscribe({
       next: (list) => {
@@ -213,6 +239,24 @@ export class PlanExtras {
       error: (err) => {
         this.loadingSup.set(false);
         this.notify.error(err, 'No se pudo cargar la suplementación.');
+      },
+    });
+  }
+
+  saveNotes(): void {
+    const clientId = this.s.clientId();
+    if (!clientId || this.savingNotes()) return;
+    this.savingNotes.set(true);
+    this.planner.saveSupplementNotes(clientId, this.notesText().trim()).subscribe({
+      next: (n) => {
+        this.savedNotes.set(n.notes ?? '');
+        this.notesText.set(n.notes ?? '');
+        this.savingNotes.set(false);
+        this.notify.success(n.notes ? `Descripción guardada. ${this.firstName()} la verá en su app.` : 'Descripción quitada.');
+      },
+      error: (err) => {
+        this.savingNotes.set(false);
+        this.notify.error(err, 'No se pudo guardar la descripción.');
       },
     });
   }

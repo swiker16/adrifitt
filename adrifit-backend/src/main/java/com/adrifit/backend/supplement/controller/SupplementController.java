@@ -1,5 +1,7 @@
 package com.adrifit.backend.supplement.controller;
 
+import com.adrifit.backend.supplement.dto.SupplementDtos.SupplementNotesRequest;
+import com.adrifit.backend.supplement.dto.SupplementDtos.SupplementNotesResponse;
 import com.adrifit.backend.supplement.dto.SupplementDtos.SupplementRequest;
 import com.adrifit.backend.supplement.dto.SupplementDtos.SupplementResponse;
 import com.adrifit.backend.supplement.service.SupplementService;
@@ -30,6 +32,25 @@ public class SupplementController {
     @PreAuthorize("hasRole('CLIENT')")
     public ResponseEntity<List<SupplementResponse>> mine() {
         return ResponseEntity.ok(service.mine());
+    }
+
+    @GetMapping("/api/client/supplements/notes")
+    @PreAuthorize("hasRole('CLIENT')")
+    public ResponseEntity<SupplementNotesResponse> myNotes() {
+        return ResponseEntity.ok(service.myNotes());
+    }
+
+    @GetMapping("/api/clients/{clientId}/supplements/notes")
+    @PreAuthorize("hasRole('TRAINER')")
+    public ResponseEntity<SupplementNotesResponse> notes(@PathVariable Long clientId) {
+        return ResponseEntity.ok(service.notesFor(clientId));
+    }
+
+    @PutMapping("/api/clients/{clientId}/supplements/notes")
+    @PreAuthorize("hasRole('TRAINER')")
+    public ResponseEntity<SupplementNotesResponse> saveNotes(@PathVariable Long clientId,
+                                                             @Valid @RequestBody SupplementNotesRequest request) {
+        return ResponseEntity.ok(service.saveNotes(clientId, request.notes()));
     }
 
     @GetMapping("/api/clients/{clientId}/supplements")

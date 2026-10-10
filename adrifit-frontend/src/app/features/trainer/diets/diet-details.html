@@ -33,12 +33,6 @@
         }
       </div>
       <div class="acts">
-        @if (hasMacros()) {
-          <button type="button" class="btn btn-outline" [disabled]="filling()" (click)="fillMacros(true)"
-                  title="Vuelve a calcular todos los macros con la base de alimentos">
-            <mat-icon aria-hidden="true">calculate</mat-icon>{{ filling() ? 'Calculando…' : 'Recalcular macros' }}
-          </button>
-        }
         <button type="button" class="btn btn-outline" [disabled]="downloading()" (click)="downloadPdf()"
                 aria-label="Descargar la dieta en PDF" title="Descargar la dieta en PDF (sin datos de ningún cliente)">
           <mat-icon aria-hidden="true">picture_as_pdf</mat-icon>{{ downloading() ? 'PDF…' : 'PDF' }}
@@ -93,10 +87,7 @@
     } @else {
       <div class="notice">
         <mat-icon aria-hidden="true">info</mat-icon>
-        <span>Esta dieta aún no tiene kcal ni macros. Se calculan con la base de alimentos para cada alimento según su cantidad.</span>
-        <button type="button" class="btn btn-primary" [disabled]="filling()" (click)="fillMacros()">
-          <mat-icon aria-hidden="true">calculate</mat-icon>{{ filling() ? 'Calculando…' : 'Rellenar macros' }}
-        </button>
+        <span>Esta dieta aún no tiene kcal ni macros. Elige los alimentos de la base de alimentos en «Editar» y se calculan solos según la cantidad.</span>
       </div>
     }
 
@@ -307,6 +298,5 @@
   <div class="warn" [class]="cls">
     <mat-icon aria-hidden="true">info</mat-icon>
     <span class="warn-t">{{ missingMacros() }} {{ missingMacros() === 1 ? 'alimento aún sin macros' : 'alimentos aún sin macros' }}</span>
-    <button type="button" class="linkbtn" [disabled]="filling()" (click)="fillMacros()">{{ filling() ? 'Calculando…' : 'Rellenar' }}</button>
   </div>
 </ng-template>
