@@ -38,7 +38,14 @@ public record ClientDashboardResponse(
         /** Days of the active routine not logged this week, the due one first. */
         List<WorkoutDayResponse> remainingDays,
         /** The day of the active diet that is for today, with its totals; null without a diet. */
-        DietToday dietToday
+        DietToday dietToday,
+        /**
+         * Today is a rest day (not trained yet): by the client's training week, or without one, because
+         * today's diet day is a rest one ("Día descanso", "Días OFF").
+         */
+        boolean restToday,
+        /** Date of the next day to train, when the client set its training week; null otherwise. */
+        LocalDate nextTrainingOn
 ) {
 
     /**

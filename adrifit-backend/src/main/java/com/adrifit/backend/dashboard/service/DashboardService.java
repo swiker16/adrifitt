@@ -445,6 +445,10 @@ public class DashboardService {
                 .orElse(null);
         WeekProgress week = workoutLogService.weekProgress(clientId,
                 activeWorkout.map(ClientWorkout::getWorkout).orElse(null), today, trainingWeek);
+        ClientDashboardResponse.DietToday diet = activeDiet.map(cd -> dietToday(cd, today)).orElse(null);
+        boolean trainedToday = week.days().stream().anyMatch(d -> d.date().equals(today) && d.trained());
+        boolean restToday = week.restToday() != null ? week.restToday()
+                : !trainedToday && diet != null && isRestDayName(diet.dayName());
 
         return new ClientDashboardResponse(
                 clientMapper.toResponse(client),
@@ -470,8 +474,20 @@ public class DashboardService {
                 week.days(),
                 week.target(),
                 week.remaining(),
-                activeDiet.map(cd -> dietToday(cd, today)).orElse(null)
+                diet,
+                restToday,
+                week.nextOn()
         );
+    }
+
+    /** A diet day meant for not training: "Día descanso", "Días OFF · descanso", "Off". */
+    public static boolean isRestDayName(String name) {
+        if (name == null) {
+            return false;
+        }
+        String n = java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "").toLowerCase(java.util.Locale.ROOT);
+        return n.contains("descans") || n.matches(".*\\boff\\b.*");
     }
 
     private ClientDashboardResponse.DietToday dietToday(ClientDiet assignment, LocalDate today) {

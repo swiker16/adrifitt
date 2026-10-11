@@ -39,7 +39,7 @@ import {
   isWorkBlock,
   setSlots,
 } from '../../../shared/utils/blocks';
-import { REST_RING, clockText, exerciseIcon, fmtKg, restSecondsOf } from './workout-log.utils';
+import { REST_RING, clockText, exerciseIcon, fmtKg, miniRestSecondsOf, restSecondsOf } from './workout-log.utils';
 
 /** Editable state of one set row. Inputs are kept as raw strings and parsed on validation. */
 interface RowForm {
@@ -63,8 +63,10 @@ interface RowSlot {
   reps: string | null;
   /** Target RIR of its block (RIR, or the final RIR of a rest-pause). */
   rir: number | null;
-  /** Rest after the row, in seconds: its block's, else the exercise's, else 90 s. */
-  rest: number;
+  /** Rest after the row, in seconds: its block's, else the exercise's; null when none was set. */
+  rest: number | null;
+  /** Rest between its mini-series (rest-pause, cluster, myo-reps), timed inside the series; else null. */
+  miniRest: number | null;
 }
 
 /** One line of the blocks summary above the sets ("RP Rest-pause 2 series · 5+5+5 reps…"). */
@@ -99,7 +101,13 @@ type Tab = 'log' | 'history';
 
 /** Rest between series, shown in the dark card after ticking a set. Timed by its end, not by ticks. */
 interface RestState {
+  /** When it started: an open rest (no time set by the trainer) counts up from here. */
+  startedAt: number;
   endsAt: number;
+  /** No time set by the trainer: the card counts the time instead of a made-up countdown. */
+  open: boolean;
+  /** Between the mini-series of a row (the next is the same row), not between series. */
+  mini: boolean;
   /** Seconds the rest lasts (+15 s adds to it): the ring is the part left of it. */
   total: number;
   /** "2 min", "1 min 30 s". */
@@ -267,11 +275,17 @@ export class ClientWorkoutLog {
 
   readonly restLeftMs = computed(() => {
     const r = this.rest();
-    return r ? Math.max(0, r.endsAt - this.now()) : 0;
+    return r && !r.open ? Math.max(0, r.endsAt - this.now()) : 0;
   });
-  readonly restClock = computed(() => clockText(Math.ceil(this.restLeftMs() / 1000) * 1000));
+  /** Time left; for an open rest, the time rested so far. */
+  readonly restClock = computed(() => {
+    const r = this.rest();
+    return r?.open ? clockText(this.now() - r.startedAt) : clockText(Math.ceil(this.restLeftMs() / 1000) * 1000);
+  });
   readonly restOffset = computed(() => {
     const r = this.rest();
+    // Open rest: the ring fills once a minute.
+    if (r?.open) return this.ring * (1 - ((this.now() - r.startedAt) % 60_000) / 60_000);
     if (!r || r.total <= 0) return this.ring;
     return this.ring * (1 - Math.min(1, this.restLeftMs() / (r.total * 1000)));
   });
@@ -557,7 +571,7 @@ export class ClientWorkoutLog {
         return {
           code: 'Serie', index: i + 1, name: `Serie ${i + 1}`, cls: '',
           reps: ex.targetReps != null ? String(ex.targetReps) : ex.approxReps || null,
-          rir: ex.targetRir, rest: restSecondsOf(null, ex.restSeconds),
+          rir: ex.targetRir, rest: restSecondsOf(null, ex.restSeconds), miniRest: null,
         };
       }
       const meta = blockMeta(s.block.type);
@@ -573,6 +587,7 @@ export class ClientWorkoutLog {
       return {
         code: s.code ?? 'Serie', index: s.index, name: `${meta.label} ${s.index}`, cls: meta.cls, reps: s.reps,
         rir: s.block.rir ?? s.block.rirFinal ?? null, rest: restSecondsOf(s.block, ex.restSeconds),
+        miniRest: miniRestSecondsOf(s.block),
       };
     });
     return {
@@ -789,23 +804,56 @@ export class ClientWorkoutLog {
     const slot = list[ei]?.slots[ri];
     if (!slot) return;
     const next = this.nextPending(ei, ri);
-    if (!next || slot.rest <= 0) {
-      // Last set of the day (or a block without rest): nothing to wait for.
+    if (!next || slot.rest === 0) {
+      // Last set of the day (or a block with a rest of 0): nothing to wait for.
       this.skipRest();
       if (!next) this.announce.set('Todas las series hechas. Guarda el entreno.');
       return;
     }
     const ns = list[next.ei].slots[next.ri];
+    const nextRef = { code: ns.code, index: ns.index, cls: ns.cls, name: ns.name, ei: next.ei, exercise: list[next.ei].ex.exerciseName };
+    const after = `Después: ${ns.name}${next.ei !== ei ? ' de ' + list[next.ei].ex.exerciseName : ''}.`;
+    const now = Date.now();
     this.clearRestTimeout();
-    this.now.set(Date.now());
+    this.now.set(now);
+    if (slot.rest == null) {
+      // The trainer set no rest: count it instead of making one up.
+      this.rest.set({ startedAt: now, endsAt: now, open: true, mini: false, total: 0, label: '', next: nextRef, finished: false });
+      this.announce.set(`Descanso sin tiempo fijado. ${after}`);
+      return;
+    }
     this.rest.set({
-      endsAt: Date.now() + slot.rest * 1000,
+      startedAt: now,
+      endsAt: now + slot.rest * 1000,
+      open: false,
+      mini: false,
       total: slot.rest,
       label: durationText(slot.rest),
-      next: { code: ns.code, index: ns.index, cls: ns.cls, name: ns.name, ei: next.ei, exercise: list[next.ei].ex.exerciseName },
+      next: nextRef,
       finished: false,
     });
-    this.announce.set(`Descanso de ${durationText(slot.rest)}. Después: ${ns.name}${next.ei !== ei ? ' de ' + list[next.ei].ex.exerciseName : ''}.`);
+    this.announce.set(`Descanso de ${durationText(slot.rest)}. ${after}`);
+  }
+
+  /** Rest between the mini-series of a row (rest-pause 5+5+5 with 15 s): the next is the same row. */
+  startMiniRest(ei: number, ri: number): void {
+    const e = this.exercises()[ei];
+    const slot = e?.slots[ri];
+    if (!slot?.miniRest) return;
+    const now = Date.now();
+    this.clearRestTimeout();
+    this.now.set(now);
+    this.rest.set({
+      startedAt: now,
+      endsAt: now + slot.miniRest * 1000,
+      open: false,
+      mini: true,
+      total: slot.miniRest,
+      label: durationText(slot.miniRest),
+      next: { code: slot.code, index: slot.index, cls: slot.cls, name: slot.name, ei, exercise: e.ex.exerciseName },
+      finished: false,
+    });
+    this.announce.set(`Descanso entre mini-series de ${durationText(slot.miniRest)}. Sigue con ${slot.name}.`);
   }
 
   /** Next row not done: later in the same exercise, then in the next exercises, then from the start. */
@@ -827,7 +875,7 @@ export class ClientWorkoutLog {
 
   addRest(seconds: number): void {
     const r = this.rest();
-    if (!r) return;
+    if (!r || r.open) return;
     this.clearRestTimeout();
     const now = Date.now();
     this.now.set(now);
@@ -845,7 +893,7 @@ export class ClientWorkoutLog {
 
   private checkRestEnd(): void {
     const r = this.rest();
-    if (!r || r.finished || Date.now() < r.endsAt) return;
+    if (!r || r.open || r.finished || Date.now() < r.endsAt) return;
     this.rest.set({ ...r, finished: true });
     this.announce.set('Descanso terminado.');
     try {

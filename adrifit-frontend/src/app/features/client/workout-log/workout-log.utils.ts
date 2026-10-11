@@ -1,8 +1,5 @@
 import { ExerciseBlock } from '../../../shared/models/workout.model';
 
-/** Rest when neither the block nor the exercise says one. */
-export const DEFAULT_REST_SECONDS = 90;
-
 /** Circumference of the rest ring (r = 27 in a 64 × 64 box). */
 export const REST_RING = 2 * Math.PI * 27;
 
@@ -20,9 +17,21 @@ export function clockText(ms: number): string {
   return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${m}:${String(s).padStart(2, '0')}`;
 }
 
-/** Rest after a row: its block's rest, else the exercise's, else 90 s. */
-export function restSecondsOf(block: ExerciseBlock | null, exerciseRest: number | null | undefined): number {
-  return block?.restSeconds ?? exerciseRest ?? DEFAULT_REST_SECONDS;
+/**
+ * Rest after a row: its block's rest, else the exercise's; null when the trainer set none (the app doesn't
+ * make one up: the card counts the time instead).
+ */
+export function restSecondsOf(block: ExerciseBlock | null, exerciseRest: number | null | undefined): number | null {
+  return block?.restSeconds ?? exerciseRest ?? null;
+}
+
+/**
+ * Rest between the mini-series of a row (rest-pause, cluster, myo-reps): the client times it inside the
+ * series, before ticking the row. Null for other blocks or without a time.
+ */
+export function miniRestSecondsOf(block: ExerciseBlock | null): number | null {
+  if (!block || !['REST_PAUSE', 'CLUSTER', 'MYO_REPS'].includes(block.type)) return null;
+  return block.miniRestSeconds != null && block.miniRestSeconds > 0 ? block.miniRestSeconds : null;
 }
 
 /** Material icon of an exercise by its muscle group (the dark tile of the card). */

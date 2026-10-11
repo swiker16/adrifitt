@@ -140,6 +140,85 @@ class ClientDashboardWeekIT extends AbstractIntegrationTest {
         assertThat(list(dash, "remainingDays")).extracting(d -> d.get("dayNumber")).containsExactly(2, 3);
     }
 
+    @Test
+    void trainingWeek_restToday_saysSoAndWhenTheNextDayIs() {
+        String trainer = trainerToken();
+        Long clientId = createClient(trainer, "rocio", "rocio@mail.com", "rocio12345");
+        String client = login("rocio", "rocio12345");
+        Long workoutId = id(post("/api/workouts", workout(null), trainer));
+        post("/api/workouts/clients/" + clientId + "/assign", Map.of("workoutId", workoutId), trainer);
+        LocalDate today = LocalDate.now(MADRID);
+        int wd = today.getDayOfWeek().getValue();
+        // Today rest, tomorrow (or Monday, on Sundays: past this week) Torso A.
+        List<Map<String, Object>> week = new ArrayList<>();
+        for (int d = 1; d <= 7; d++) {
+            Map<String, Object> e = new HashMap<>();
+            e.put("weekday", d);
+            e.put("dayNumber", d == wd ? null : d == (wd % 7) + 1 ? 1 : null);
+            week.add(e);
+        }
+        assertThat(put("/api/client/week-plan/rutina", Map.of("week", week), client).getStatusCode()).isEqualTo(HttpStatus.OK);
+
+        Map<String, Object> dash = get("/api/dashboard/client", client).getBody();
+
+        assertThat(dash.get("restToday")).isEqualTo(true);
+        if (wd < 7) {
+            assertThat(list(dash, "remainingDays")).extracting(d -> d.get("dayName")).containsExactly("Torso A");
+            assertThat(dash.get("nextTrainingOn")).isEqualTo(today.plusDays(1).toString());
+        } else {
+            assertThat(list(dash, "remainingDays")).isEmpty();
+            assertThat(dash.get("nextTrainingOn")).isNull();
+        }
+
+        // Training today in the week: not a rest day.
+        week.forEach(e -> e.put("dayNumber", e.get("weekday").equals(wd) ? 2 : null));
+        assertThat(put("/api/client/week-plan/rutina", Map.of("week", week), client).getStatusCode()).isEqualTo(HttpStatus.OK);
+        dash = get("/api/dashboard/client", client).getBody();
+        assertThat(dash.get("restToday")).isEqualTo(false);
+        assertThat(dash.get("nextTrainingOn")).isEqualTo(today.toString());
+    }
+
+    @Test
+    void withoutTrainingWeek_aRestDayOfTheDiet_isARestDay() {
+        String trainer = trainerToken();
+        Long clientId = createClient(trainer, "sara", "sara@mail.com", "sara12345");
+        String client = login("sara", "sara12345");
+        Long workoutId = id(post("/api/workouts", workout(null), trainer));
+        post("/api/workouts/clients/" + clientId + "/assign", Map.of("workoutId", workoutId), trainer);
+        Long dietId = id(post("/api/trainer/diets", Map.of("name", "Entreno / descanso", "days", List.of(
+                day("Día entreno", 1, 0, meal("Comida", food("Arroz", 350, 7, 77, 1))),
+                day("Dia descanso", 2, 1, meal("Comida", food("Pollo", 165, 34, 0, 3))))), trainer));
+        post("/api/clients/" + clientId + "/diets/assign", Map.of("dietId", dietId), trainer);
+        LocalDate today = LocalDate.now(MADRID);
+
+        // Today is "Dia descanso" of the diet.
+        setStart(clientId, today.minusDays(1));
+        Map<String, Object> dash = get("/api/dashboard/client", client).getBody();
+        assertThat(dash.get("restToday")).isEqualTo(true);
+        assertThat(dash.get("nextTrainingOn")).isNull();
+        assertThat(list(dash, "remainingDays")).extracting(d -> d.get("dayName")).first().isEqualTo("Torso A");
+
+        // Today is "Día entreno": not a rest day.
+        setStart(clientId, today);
+        assertThat(get("/api/dashboard/client", client).getBody().get("restToday")).isEqualTo(false);
+
+        // Trained today anyway: no longer a rest day.
+        setStart(clientId, today.minusDays(1));
+        assertThat(post("/api/workout-logs/me", logDay(client, 1, today), client).getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(get("/api/dashboard/client", client).getBody().get("restToday")).isEqualTo(false);
+    }
+
+    @Test
+    void restDayNames() {
+        assertThat(com.adrifit.backend.dashboard.service.DashboardService.isRestDayName("Dia descanso")).isTrue();
+        assertThat(com.adrifit.backend.dashboard.service.DashboardService.isRestDayName("Días OFF · descanso")).isTrue();
+        assertThat(com.adrifit.backend.dashboard.service.DashboardService.isRestDayName("Off")).isTrue();
+        assertThat(com.adrifit.backend.dashboard.service.DashboardService.isRestDayName("DÍA DE DESCANSO")).isTrue();
+        assertThat(com.adrifit.backend.dashboard.service.DashboardService.isRestDayName("Día entreno")).isFalse();
+        assertThat(com.adrifit.backend.dashboard.service.DashboardService.isRestDayName("Coffee day")).isFalse();
+        assertThat(com.adrifit.backend.dashboard.service.DashboardService.isRestDayName(null)).isFalse();
+    }
+
     // ── helpers ─────────────────────────────────────────────────────────────
 
     private Map<String, Object> dietToday(String client) {

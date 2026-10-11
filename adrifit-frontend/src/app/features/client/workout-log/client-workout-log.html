@@ -280,6 +280,12 @@
                         <mat-icon aria-hidden="true">check</mat-icon>
                       </button>
                     </div>
+                    @if (slot.miniRest && ri === cur && !r.done && inSession()) {
+                      <button type="button" class="rw-mini" [class]="slot.cls" (click)="startMiniRest(ei, ri)"
+                        [attr.aria-label]="'Empezar el descanso de ' + slot.miniRest + ' segundos entre mini-series, ' + slot.name">
+                        <mat-icon aria-hidden="true">timer</mat-icon>{{ slot.miniRest }} s entre mini-series
+                      </button>
+                    }
                     @if (hasErr) {
                       <div class="rw-err" [id]="'err-' + ei + '-' + ri">
                         @if (err.weight) { <span class="err">{{ err.weight }}</span> }
@@ -455,18 +461,20 @@
       <span>{{ restClock() }}</span>
     </div>
     <div class="rest-txt">
-      <div class="rest-ov">{{ rs.finished ? '¡Descanso terminado!' : 'Descanso · ' + rs.label }}</div>
+      <div class="rest-ov">{{ rs.finished ? '¡Descanso terminado!' : rs.open ? 'Descanso · a tu ritmo' : (rs.mini ? 'Pausa · ' : 'Descanso · ') + rs.label }}</div>
       @if (rs.next) {
         <div class="rest-next">
           <span class="tag" [class]="rs.next.cls">{{ rs.next.code }} {{ rs.next.index }}</span>
-          <span class="rest-what">{{ rs.next.ei !== current() ? rs.next.exercise : rs.finished ? 'ahora' : 'al sonar' }}</span>
+          <span class="rest-what">{{ rs.mini ? (rs.finished ? 'ahora' : 'sigue al sonar') : rs.next.ei !== current() ? rs.next.exercise : rs.finished || rs.open ? 'cuando estés' : 'al sonar' }}</span>
         </div>
       }
-      <div class="rest-sub">{{ rs.finished ? 'A por la siguiente serie' : canVibrate ? 'Vibrará al terminar' : 'Te avisará al terminar' }}</div>
-      <span class="sr-only" role="timer">Quedan {{ restClock() }}</span>
+      <div class="rest-sub">{{ rs.open ? 'Sin descanso fijado en tu rutina' : rs.finished ? (rs.mini ? 'A por la siguiente mini-serie' : 'A por la siguiente serie') : rs.mini ? 'Entre mini-series' : canVibrate ? 'Vibrará al terminar' : 'Te avisará al terminar' }}</div>
+      <span class="sr-only" role="timer">{{ rs.open ? 'Llevas ' : 'Quedan ' }}{{ restClock() }}</span>
     </div>
-    <button type="button" class="tb" (click)="addRest(15)" aria-label="Añadir 15 segundos de descanso">+15 s</button>
-    <button type="button" class="tb skip" (click)="skipRest()" [attr.aria-label]="rs.finished ? 'Cerrar el aviso de descanso' : 'Saltar el descanso'">{{ rs.finished ? 'Cerrar' : 'Saltar' }}</button>
+    @if (!rs.open) {
+      <button type="button" class="tb" (click)="addRest(15)" aria-label="Añadir 15 segundos de descanso">+15 s</button>
+    }
+    <button type="button" class="tb skip" (click)="skipRest()" [attr.aria-label]="rs.finished ? 'Cerrar el aviso de descanso' : rs.open ? 'Cerrar el descanso' : 'Saltar el descanso'">{{ rs.finished || rs.open ? 'Cerrar' : 'Saltar' }}</button>
   </div>
 }
 <div class="sr-only" aria-live="polite">{{ announce() }}</div>

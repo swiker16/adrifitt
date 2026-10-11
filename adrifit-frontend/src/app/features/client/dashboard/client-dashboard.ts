@@ -15,6 +15,7 @@ import { REPORT_MAX_PHOTOS, REPORT_MIN_PHOTOS } from '../../../shared/models/rep
 import { ProgressPhoto } from '../../../shared/models/photo.model';
 import { SecureImg } from '../../../shared/components/secure-img';
 import { PhotoLightbox } from '../report/photo-lightbox';
+import { WeekMessage, weekMessage } from './week-message';
 
 const DAY_LETTERS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 const DAY_NAMES = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
@@ -30,13 +31,6 @@ export interface WeekDot {
   letter: string;
   /** "jueves 8: entrenado", for screen readers. */
   label: string;
-}
-
-/** Text under "3 de 4 entrenos": `pre`, the routine day in bold, `post`. */
-export interface WeekMessage {
-  pre: string;
-  day: string | null;
-  post: string;
 }
 
 export interface EmptyState {
@@ -157,7 +151,7 @@ export class ClientDashboard {
   readonly week = computed((): WeekDot[] =>
     (this.data()?.weekDays ?? []).map((d, i) => {
       const isToday = d.date === this.todayIso;
-      const state = d.trained ? 'entrenado' : isToday ? 'hoy, sin entrenar' : d.date < this.todayIso ? 'sin entrenar' : 'por llegar';
+      const state = d.trained ? 'entrenado' : isToday ? (this.data()?.restToday ? 'hoy, descanso' : 'hoy, sin entrenar') : d.date < this.todayIso ? 'sin entrenar' : 'por llegar';
       return {
         date: d.date,
         trained: d.trained,
@@ -168,28 +162,7 @@ export class ClientDashboard {
     }),
   );
 
-  readonly weekMessage = computed((): WeekMessage => {
-    const d = this.data();
-    const target = this.weekTarget();
-    const done = this.weekDone();
-    if (!d) return { pre: '', day: null, post: '' };
-    if (!target) {
-      return {
-        pre: d.activeWorkoutName ? 'Tu rutina aún no tiene ejercicios.' : 'Tu entrenador aún no te ha asignado una rutina.',
-        day: null,
-        post: '',
-      };
-    }
-    if (done >= target) return { pre: '¡Semana completada! Buen trabajo.', day: null, post: '' };
-    const left = target - done;
-    const next = d.remainingDays?.[0]?.dayName ?? null;
-    if (!next) {
-      return { pre: left === 1 ? 'Te queda 1 entreno para cerrarla' : `Te quedan ${left} entrenos para cerrarla`, day: null, post: '' };
-    }
-    if (done === 0) return { pre: 'Te toca ', day: next, post: ' para empezar' };
-    if (left === 1) return { pre: 'Te queda ', day: next, post: ' para cerrarla' };
-    return { pre: 'Toca ', day: next, post: ` · te quedan ${left}` };
-  });
+  readonly weekMessage = computed((): WeekMessage => weekMessage(this.data(), this.todayIso));
 
   // ── Próxima revisión ─────────────────────────────────────────────────────
 
