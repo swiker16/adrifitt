@@ -6,17 +6,7 @@
 .head-t { min-width: 0; }
 .topbar .page-title { font-size: 1.75rem; margin: 0; }
 .topbar .subtitle { font-size: .875rem; margin-top: 2px; }
-.lib-tabs {
-  display: inline-flex; padding: 3px; margin-bottom: 10px; border-radius: 12px; background: var(--ink-100);
-  font-size: 13px; font-weight: 600;
-}
-.lib-tabs a {
-  display: grid; place-items: center; padding: 7px 14px; border-radius: 9px; color: var(--text-muted); text-decoration: none;
-  white-space: nowrap; transition: color .15s, background .15s;
-}
-.lib-tabs a:hover { color: var(--text); }
-.lib-tabs a.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm); }
-:host-context(html[data-theme='dark']) .lib-tabs a.on { background: var(--ink-150); }
+.lib-tabs { margin-bottom: 10px; }
 .send-btn { min-height: 38px; padding: 0 16px; border-radius: 12px; font-size: 14px; gap: 7px; }
 .send-btn mat-icon { font-size: 18px; width: 18px; height: 18px; }
 
@@ -276,8 +266,6 @@ button.ph:hover { border-style: solid; }
 
 @media (max-width: 640px) {
   .topbar .page-title { font-size: 1.4rem; }
-  .lib-tabs { display: flex; width: 100%; }
-  .lib-tabs a { flex: 1 1 0; min-height: 44px; }
   .send-btn { min-height: 44px; width: 100%; }
   .has-detail { padding-top: 12px; }
   .chips { padding: 10px 10px 4px; }

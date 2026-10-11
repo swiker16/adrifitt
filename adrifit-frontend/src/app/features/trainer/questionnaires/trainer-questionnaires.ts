@@ -1,7 +1,6 @@
 import { Component, DoCheck, ElementRef, HostListener, inject, signal, viewChild } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterLink, RouterLinkActive } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
 import { CdkScrollable } from '@angular/cdk/scrolling';
@@ -21,6 +20,7 @@ import {
 import { apiErrorMessage } from '../../../shared/utils/download';
 import { drafts as draftStore } from '../../../shared/utils/drafts';
 import { DraftNotice } from '../../../shared/components/draft-notice';
+import { LibraryTabs } from '../library/library-tabs';
 
 /** Editable copy of a questionnaire. */
 interface Draft extends QuestionnaireTemplateRequest {
@@ -57,14 +57,6 @@ const CARDS: Record<string, { icon: string; tone: string; who: string; usage: st
   },
 };
 
-/** Tabs of the trainer's library (the questionnaires live next to the routines, diets and videos). */
-const LIBRARY = [
-  { label: 'Rutinas', link: '/trainer/workouts' },
-  { label: 'Dietas', link: '/trainer/diets' },
-  { label: 'Vídeos', link: '/trainer/videos' },
-  { label: 'Cuestionarios', link: '/trainer/questionnaires' },
-];
-
 /** What the editor column shows. */
 type Block = { kind: 'intro' } | { kind: 'section'; s: TemplateSection } | { kind: 'measures' } | { kind: 'photos' };
 
@@ -93,8 +85,7 @@ interface Problem {
     FormsModule,
     MatIconModule,
     NgTemplateOutlet,
-    RouterLink,
-    RouterLinkActive,
+    LibraryTabs,
     CdkDropList,
     CdkDrag,
     CdkDragHandle,
@@ -124,7 +115,6 @@ export class TrainerQuestionnaires implements DoCheck {
   readonly createError = signal<string | null>(null);
   newTitle = '';
   newCopyOf: QuestionnaireTemplateId = 'BASICO';
-  readonly library = LIBRARY;
   readonly labels = QUESTIONNAIRE_TEMPLATE_LABEL;
   readonly scale = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
   /** Touch: hold a moment before a section starts moving (so the list still scrolls). */
