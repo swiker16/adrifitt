@@ -96,6 +96,24 @@ class WorkoutLogBlocksIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void chainedSets_logOneRowPerStretch() {
+        ResponseEntity<Map<String, Object>> changed = put("/api/workouts/" + workoutId, workout(
+                exercise("Press banca", 0, List.of(
+                        block("CHAINED", "restSeconds", 120, "segments", List.of(
+                                Map.of("reps", "10", "restSeconds", 10), Map.of("reps", "3", "restSeconds", 15), Map.of("reps", "8"))),
+                        block("NORMAL", "sets", 1, "reps", "12", "restSeconds", 90))),
+                legacyExercise("Remo", 1, 3)), trainer);
+        assertThat(changed.getStatusCode()).isEqualTo(HttpStatus.OK);
+
+        Map<String, Object> template = get("/api/workout-logs/me/template?dayNumber=1", client).getBody();
+        assertThat(list(template, "exercises").get(0)).containsEntry("sets", 4).containsEntry("targetReps", 10);
+        ResponseEntity<Map<String, Object>> created = post("/api/workout-logs/me", logAll(LocalDate.now()), client);
+        assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(labels(list(list(created.getBody(), "exercises").get(0), "sets")))
+                .containsExactly("CHAINED 1", "CHAINED 2", "CHAINED 3", "NORMAL 1");
+    }
+
+    @Test
     void setsLoggedBeforeTheBlocksWereStored_comeWithoutThem() {
         Long logId = id(post("/api/workout-logs/me", logAll(LocalDate.now()), client));
         // As a set saved before V30: no block columns.

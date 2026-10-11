@@ -2,10 +2,12 @@ package com.adrifit.backend.workout.service;
 
 import com.adrifit.backend.workout.domain.WorkoutExercise;
 import com.adrifit.backend.workout.dto.BlockType;
+import com.adrifit.backend.workout.dto.ChainSegment;
 import com.adrifit.backend.workout.dto.CustomField;
 import com.adrifit.backend.workout.dto.ExerciseBlock;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -63,6 +65,7 @@ public final class ExerciseBlocks {
                 t.uses("holdSeconds") ? b.holdSeconds() : null,
                 t.uses("durationSeconds") ? b.durationSeconds() : null,
                 t.uses("minReps") ? b.minReps() : null,
+                t.uses("segments") ? segments(b.segments(), Boolean.TRUE.equals(b.sameWeight())) : null,
                 t.uses("fields") ? fields(b.fields()) : null,
                 text(b.note()));
     }
@@ -70,7 +73,8 @@ public final class ExerciseBlocks {
     /**
      * Fills the legacy columns from the (sanitized) blocks. Warm-ups don't count as series:
      * <ul>
-     *   <li>sets: sum of the series of the other blocks (a block without series counts as one; at least 1);</li>
+     *   <li>sets: sum of the series of the other blocks (a block without series counts as one, a chain
+ *       counts its stretches; at least 1);</li>
      *   <li>reps: first number of the first working block's reps (rest-pause: its first mini-set;
      *       myo-reps: the activation; cluster: the reps per mini-set);</li>
      *   <li>rir / rest: those of the first working block (rest-pause: its final RIR);</li>
@@ -80,7 +84,7 @@ public final class ExerciseBlocks {
     public static void deriveLegacyColumns(WorkoutExercise e, List<ExerciseBlock> blocks) {
         List<ExerciseBlock> work = blocks.stream().filter(b -> b.type() != BlockType.WARMUP).toList();
         ExerciseBlock first = work.isEmpty() ? null : work.get(0);
-        e.setSets(Math.max(1, work.stream().mapToInt(ExerciseBlock::setsOrOne).sum()));
+        e.setSets(Math.max(1, work.stream().mapToInt(ExerciseBlock::loggedSets).sum()));
         e.setReps(first == null ? null : targetReps(first));
         e.setRir(first == null ? null : first.rir() != null ? first.rir() : first.rirFinal());
         e.setRestSeconds(first == null ? null : first.restSeconds());
@@ -140,6 +144,7 @@ public final class ExerciseBlocks {
             case REST_PAUSE -> b.miniSets() != null && !b.miniSets().isEmpty() ? b.miniSets().get(0) : null;
             case MYO_REPS -> firstInt(b.activationReps());
             case CLUSTER -> firstInt(b.miniReps());
+            case CHAINED -> b.segments() != null && !b.segments().isEmpty() ? firstInt(b.segments().get(0).reps()) : null;
             case ISOMETRIC, AMRAP, OTHER -> null;
             default -> firstInt(b.reps());
         };
@@ -155,6 +160,8 @@ public final class ExerciseBlocks {
                     + (b.miniSetCount() != null && b.miniReps() != null ? " + " + b.miniSetCount() + "×" + b.miniReps() : "");
             case CLUSTER -> b.miniSetCount() != null && b.miniReps() != null ? b.miniSetCount() + "×" + b.miniReps() : b.miniReps();
             case ISOMETRIC -> b.holdSeconds() != null ? b.holdSeconds() + " s" : null;
+            case CHAINED -> b.segments() == null ? null
+                    : b.segments().stream().map(ChainSegment::reps).collect(Collectors.joining("+"));
             case AMRAP -> b.durationSeconds() != null ? "AMRAP " + BlockText.duration(b.durationSeconds()) : "AMRAP";
             case OTHER -> null;
             default -> b.reps();
@@ -170,6 +177,24 @@ public final class ExerciseBlocks {
             return b.rir() != null ? sr + " · RIR " + b.rir() : sr;
         }).collect(Collectors.joining(" + "));
         return joined.isEmpty() ? null : joined;
+    }
+
+    /**
+     * Stretches with their texts trimmed (reps without spaces). The last one has no rest after it, and
+     * with the same load throughout only the first stretch keeps one.
+     */
+    private static List<ChainSegment> segments(List<ChainSegment> segments, boolean sameWeight) {
+        if (segments == null) {
+            return null;
+        }
+        List<ChainSegment> in = segments.stream().filter(Objects::nonNull).toList();
+        List<ChainSegment> out = new ArrayList<>(in.size());
+        for (int i = 0; i < in.size(); i++) {
+            ChainSegment s = in.get(i);
+            out.add(new ChainSegment(reps(s.reps()), i < in.size() - 1 ? s.restSeconds() : null,
+                    sameWeight && i > 0 ? null : text(s.load()), s.rir(), s.tempoUp(), s.tempoDown(), text(s.note())));
+        }
+        return out.isEmpty() ? null : List.copyOf(out);
     }
 
     private static List<CustomField> fields(List<CustomField> fields) {

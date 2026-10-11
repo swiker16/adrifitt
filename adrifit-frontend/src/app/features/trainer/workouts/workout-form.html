@@ -243,6 +243,109 @@
                                       @if (e) { <span class="err">{{ e }}</span> }
                                     </div>
                                   }
+                                  @case ('segments') {
+                                    @let segs = segmentsOf(bg);
+                                    @let sameLoad = bg.value.loadMode === 'same';
+                                    <div class="f wide chain-ed" formArrayName="segments">
+                                      <span class="lbl" [id]="fid(bg, 'segments')">{{ f.label }} · {{ segs.length }}</span>
+                                      <ol class="sg-list" [attr.aria-labelledby]="fid(bg, 'segments')">
+                                        @for (sc of segs.controls; track sc; let si = $index; let lastSeg = $last) {
+                                          @let more = isSegMore(sc);
+                                          @let eReps = err(bg, 'segments.' + si + '.reps');
+                                          <li class="sg" [class.last]="lastSeg" [formGroupName]="si" [attr.data-seg]="fid(sc, 'row')"
+                                              [attr.aria-label]="'Tramo ' + (si + 1) + (lastSeg ? ', último' : '')">
+                                            <div class="sg-row">
+                                              <span class="sg-num" aria-hidden="true">{{ si + 1 }}</span>
+                                              <div class="sg-f sg-reps">
+                                                <label class="lbl" [for]="fid(sc, 'reps')">Reps</label>
+                                                <div class="fv">
+                                                  <input [id]="fid(sc, 'reps')" type="text" inputmode="numeric" autocomplete="off" maxlength="30"
+                                                         formControlName="reps" placeholder="10" [class.invalid]="!!eReps" [attr.aria-invalid]="!!eReps">
+                                                </div>
+                                                @if (eReps) { <span class="err">{{ eReps }}</span> }
+                                              </div>
+                                              @if (!sameLoad || si === 0) {
+                                                <div class="sg-f sg-load">
+                                                  <label class="lbl" [for]="fid(sc, 'load')">{{ sameLoad ? 'Carga (todos)' : 'Carga' }}</label>
+                                                  <div class="fv">
+                                                    <input [id]="fid(sc, 'load')" type="text" autocomplete="off" maxlength="30"
+                                                           formControlName="load" placeholder="Opcional">
+                                                  </div>
+                                                </div>
+                                              } @else {
+                                                <span class="sg-same">Misma carga</span>
+                                              }
+                                              <div class="sg-act">
+                                                <button type="button" class="ib sg-more" [class.on]="more" (click)="toggleSegMore(sc)" [attr.aria-expanded]="more"
+                                                        [attr.aria-label]="'RIR, tempo y nota del tramo ' + (si + 1)" title="RIR, tempo y nota"><mat-icon>tune</mat-icon></button>
+                                                <button type="button" class="ib sg-up" [disabled]="si === 0" (click)="moveSegment(bg, si, -1)"
+                                                        [attr.aria-label]="'Subir el tramo ' + (si + 1)" title="Subir"><mat-icon>arrow_upward</mat-icon></button>
+                                                <button type="button" class="ib sg-down" [disabled]="lastSeg" (click)="moveSegment(bg, si, 1)"
+                                                        [attr.aria-label]="'Bajar el tramo ' + (si + 1)" title="Bajar"><mat-icon>arrow_downward</mat-icon></button>
+                                                <button type="button" class="ib dg" [disabled]="segs.length <= minSegments" (click)="removeSegment(bg, si)"
+                                                        [attr.aria-label]="'Eliminar el tramo ' + (si + 1)" title="Eliminar tramo"><mat-icon>delete</mat-icon></button>
+                                              </div>
+                                            </div>
+                                            @if (more) {
+                                              <div class="sg-adv">
+                                                @for (a of [{ k: 'rir', l: 'RIR', min: 0, max: 10, u: '' }, { k: 'tempoUp', l: 'Concéntrica ↑', min: 0, max: 20, u: 's' }, { k: 'tempoDown', l: 'Excéntrica ↓', min: 0, max: 20, u: 's' }]; track a.k) {
+                                                  @let eAdv = err(bg, 'segments.' + si + '.' + a.k);
+                                                  <div class="sg-f">
+                                                    <label class="lbl" [for]="fid(sc, a.k)">{{ a.l }}</label>
+                                                    <div class="fv" [class.has-unit]="!!a.u">
+                                                      <input [id]="fid(sc, a.k)" type="number" inputmode="numeric" [attr.min]="a.min" [attr.max]="a.max" step="1"
+                                                             [formControlName]="a.k" placeholder="—" [class.invalid]="!!eAdv" [attr.aria-invalid]="!!eAdv">
+                                                      @if (a.u) { <span class="unit" aria-hidden="true">{{ a.u }}</span> }
+                                                    </div>
+                                                    @if (eAdv) { <span class="err">{{ eAdv }}</span> }
+                                                  </div>
+                                                }
+                                                <div class="sg-f sg-note">
+                                                  <label class="lbl" [for]="fid(sc, 'note')">Indicaciones</label>
+                                                  <div class="fv">
+                                                    <input [id]="fid(sc, 'note')" type="text" autocomplete="off" maxlength="200" formControlName="note"
+                                                           placeholder="Opcional (ej. pausa de 1 s abajo)">
+                                                  </div>
+                                                </div>
+                                              </div>
+                                            }
+                                            @if (lastSeg) {
+                                              <div class="sg-end"><mat-icon aria-hidden="true">flag</mat-icon>Último tramo · sin descanso posterior</div>
+                                            } @else {
+                                              @let eRest = err(bg, 'segments.' + si + '.restSeconds');
+                                              <div class="sg-rest">
+                                                <mat-icon aria-hidden="true">hourglass_bottom</mat-icon>
+                                                <label [for]="fid(sc, 'restSeconds')">Descanso antes del tramo {{ si + 2 }}</label>
+                                                <div class="fv has-unit">
+                                                  <input [id]="fid(sc, 'restSeconds')" type="number" inputmode="numeric" min="0" max="900" step="1"
+                                                         formControlName="restSeconds" placeholder="—" [class.invalid]="!!eRest" [attr.aria-invalid]="!!eRest">
+                                                  <span class="unit" aria-hidden="true">s</span>
+                                                </div>
+                                                @if (eRest) { <span class="err">{{ eRest }}</span> }
+                                              </div>
+                                            }
+                                          </li>
+                                        }
+                                      </ol>
+                                      @if (segs.length < maxSegments) {
+                                        <button type="button" class="btn-g add-field" (click)="addSegment(bg)"><mat-icon aria-hidden="true">add</mat-icon> Añadir tramo</button>
+                                      }
+                                      @if (e) { <span class="err">{{ e }}</span> }
+                                    </div>
+                                  }
+                                  @case ('load') {
+                                    <div class="f" [style.--fw]="(f.w ?? 72) + 'px'">
+                                      <label class="lbl" [for]="fid(bg, f.key)" [title]="f.label">{{ f.label }}</label>
+                                      <div class="sel sg-sel">
+                                        <select [id]="fid(bg, f.key)" formControlName="loadMode">
+                                          <option value="">Sin indicar</option>
+                                          <option value="same">Se mantiene</option>
+                                          <option value="varies">Cambia entre tramos</option>
+                                        </select>
+                                        <mat-icon class="sel-dd" aria-hidden="true">expand_more</mat-icon>
+                                      </div>
+                                    </div>
+                                  }
                                   @default {
                                     <div class="f" [class.wide]="f.wide" [style.--fw]="(f.w ?? 72) + 'px'">
                                       <label class="lbl" [for]="fid(bg, f.key)" [title]="f.label">{{ f.label }}</label>
