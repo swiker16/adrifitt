@@ -3,14 +3,15 @@ import { Observable } from 'rxjs';
 /**
  * Phones record technique videos at 1080p–4K and 20–40 Mbit/s (a 12 s iPhone clip is ~57 MB), which
  * takes minutes to upload on mobile data. Before uploading, the video is re-encoded in the browser
- * (WebCodecs, hardware-accelerated on phones) to H.264 MP4 at most 1280 px on its long side and
- * ~2.5 Mbit/s: plenty to correct technique, and ~10× smaller. The frame rate is kept (slow motion
- * review). When the browser can't do it, or it doesn't pay off, the original is uploaded as before.
+ * (WebCodecs, hardware-accelerated on phones) to H.264 MP4 at most 1920 px on its long side (1080p)
+ * and ~8 Mbit/s: sharp enough to correct technique, and ~4× smaller. The frame rate is kept (60 fps
+ * recordings stay at 60 fps, for slow motion review). When the browser can't do it, or it doesn't pay
+ * off, the original is uploaded as before.
  */
 
-/** Long side of the optimized video (720p). */
-export const OPTIMIZED_VIDEO_SIDE = 1280;
-const VIDEO_BITRATE = 2_500_000;
+/** Long side of the optimized video (1080p). */
+export const OPTIMIZED_VIDEO_SIDE = 1920;
+const VIDEO_BITRATE = 8_000_000;
 /** Below this the upload is already quick: not worth re-encoding. */
 const MIN_BYTES_TO_OPTIMIZE = 10 * 1024 * 1024;
 /** The optimized file must save at least this share of the original, or the original is sent. */

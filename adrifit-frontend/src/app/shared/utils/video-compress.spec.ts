@@ -2,13 +2,13 @@ import { firstValueFrom, toArray } from 'rxjs';
 import { OPTIMIZED_VIDEO_SIDE, canOptimizeVideo, optimizeVideo, targetWidth } from './video-compress';
 
 describe('video-compress', () => {
-  it('scales the long side down to 1280 px, keeping the aspect ratio', () => {
+  it('scales the long side down to 1920 px (1080p), keeping the aspect ratio', () => {
     expect(targetWidth(3840, 2160)).toBe(OPTIMIZED_VIDEO_SIDE);
-    expect(targetWidth(1080, 1920)).toBe(720); // portrait iPhone video
-    expect(targetWidth(2160, 3840)).toBe(720);
+    expect(targetWidth(2160, 3840)).toBe(1080); // portrait 4K iPhone video
   });
 
-  it('keeps videos that are already small', () => {
+  it('keeps videos that are already 1080p or smaller', () => {
+    expect(targetWidth(1080, 1920)).toBeUndefined();
     expect(targetWidth(1280, 720)).toBeUndefined();
     expect(targetWidth(640, 480)).toBeUndefined();
     expect(targetWidth(0, 0)).toBeUndefined();

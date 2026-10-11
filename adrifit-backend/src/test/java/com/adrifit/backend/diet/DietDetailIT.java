@@ -200,7 +200,8 @@ class DietDetailIT extends AbstractIntegrationTest {
         assertThat(text).contains("Definición 1.950 kcal").contains("Plan de nutrición").contains("1 día")
                 .contains("Déficit moderado con 2 días tipo.").contains("Objetivo: Pérdida de grasa")
                 .contains("DÍA 1 — Entreno").contains("08:00 — Desayuno")
-                .contains("Copos de avena integral").contains("Hacendado · Mercadona").contains("Pan integral de centeno 70 g")
+                .contains("Copos de avena integral").contains("Pan integral de centeno 70 g")
+                .doesNotContain("Hacendado").doesNotContain("Mercadona")   // no brand or supermarket in the PDF
                 .contains("Contiene información de Open Food Facts (ODbL). Valores orientativos.")
                 .doesNotContain("Cliente:").doesNotContain("personalizado");
     }

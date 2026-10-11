@@ -315,7 +315,7 @@ class FoodIT extends AbstractIntegrationTest {
     }
 
     @Test
-    void dietPdf_showsBrandsAlternativesAndTheAttribution() throws IOException {
+    void dietPdf_showsAlternativesAndTheAttribution_butNoBrand() throws IOException {
         String trainer = trainerToken();
         Long clientId = createClient(trainer, "pdf", "pdf@mail.com", "pdf12345");
         Map<String, Object> rice = new HashMap<>(Map.of("foodName", "Arroz largo", "brand", "Hacendado", "supermarket", "Mercadona",
@@ -332,7 +332,7 @@ class FoodIT extends AbstractIntegrationTest {
         assertThat(new String(pdf.getBody(), 0, 4, StandardCharsets.ISO_8859_1)).isEqualTo("%PDF");
         // Table cells wrap: compare with the line breaks as spaces.
         String text = new PdfTextExtractor(new PdfReader(pdf.getBody())).getTextFromPage(1).replaceAll("\\s+", " ");
-        assertThat(text).contains("Hacendado · Mercadona")
+        assertThat(text).contains("Arroz largo").doesNotContain("Hacendado").doesNotContain("Mercadona")   // the client sees neither
                 .contains("Patata 300 g · 231 kcal · P 6 · HC 51 · G 0.3")
                 .contains("Contiene información de Open Food Facts (ODbL). Valores orientativos.");
     }
