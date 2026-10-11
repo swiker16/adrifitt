@@ -17,6 +17,12 @@ public enum BlockType {
     SUPERSET("Superset", "partnerExercise", "sets", "reps", "partnerReps", "restSeconds"),
     ISOMETRIC("Isométrica", "holdSeconds", "sets", "restSeconds"),
     AMRAP("AMRAP", "durationSeconds", "minReps", "restSeconds"),
+    /**
+     * Stretches done one after another with their own short rest ("10 reps, 10 s, 3 reps, 15 s…"):
+     * each stretch is a {@link ChainSegment}; sameWeight says whether the load stays (null: not said);
+     * restSeconds is the rest after the whole chain.
+     */
+    CHAINED("Series encadenadas", "segments", "sameWeight", "restSeconds"),
     /** Free method: label/value pairs (and optionally the number of series it counts for). */
     OTHER("Otro", "sets", "fields");
 

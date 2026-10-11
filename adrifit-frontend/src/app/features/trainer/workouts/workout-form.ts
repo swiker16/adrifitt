@@ -17,11 +17,13 @@ import {
 import { Router, RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { WorkoutService } from '../../../core/services/workout.service';
-import { BlockType, ExerciseBlock, Workout, WorkoutExercise, WorkoutLevel } from '../../../shared/models/workout.model';
+import { BlockType, ChainSegment, ExerciseBlock, Workout, WorkoutExercise, WorkoutLevel } from '../../../shared/models/workout.model';
 import {
   BLOCK_TYPE_LIST,
   BlockTypeMeta,
   MAX_BLOCKS,
+  MAX_SEGMENTS,
+  MIN_SEGMENTS,
   MUSCLE_GROUPS,
   REPS_PATTERN,
   blockChip,
@@ -38,6 +40,20 @@ import {
 } from '../../../shared/utils/blocks';
 import { CatalogItem, ExerciseCatalog, fold } from './exercise-catalog';
 import { MuscleVolume } from './muscle-volume';
+
+/** Editable stretch of a "Series encadenadas": everything but the reps can stay empty. */
+interface SegmentForm {
+  reps: string;
+  restSeconds: number | null;
+  load: string;
+  rir: number | null;
+  tempoUp: number | null;
+  tempoDown: number | null;
+  note: string;
+}
+
+/** Load of a chain: '' not said, 'same' kept in every stretch, 'varies' changes (each stretch its own). */
+type LoadMode = '' | 'same' | 'varies';
 
 /** Editable value of a block: numbers as numbers, mini-series as "5+5+5", AMRAP time in minutes. */
 interface BlockForm {
@@ -65,6 +81,8 @@ interface BlockForm {
   holdSeconds: number | null;
   durationMin: number | null;
   minReps: number | null;
+  segments: SegmentForm[];
+  loadMode: LoadMode;
   fields: { label: string; value: string }[];
   note: string;
 }
@@ -92,7 +110,7 @@ interface RoutineForm {
   days: DayForm[];
 }
 
-type FieldKind = 'int' | 'reps' | 'text' | 'mini' | 'switch' | 'minutes' | 'fields';
+type FieldKind = 'int' | 'reps' | 'text' | 'mini' | 'switch' | 'minutes' | 'fields' | 'segments' | 'load';
 
 /** A type-specific input of a block card. */
 interface FieldSpec {
@@ -168,6 +186,11 @@ const FIELDS: Record<BlockType, FieldSpec[]> = {
     { key: 'minReps', label: 'Reps mínimas', kind: 'int', min: 1, max: 200, w: 92 },
     REST,
   ],
+  CHAINED: [
+    { key: 'segments', label: 'Tramos', kind: 'segments', wide: true },
+    { key: 'loadMode', label: 'Carga entre tramos', kind: 'load', w: 196 },
+    { ...REST, label: 'Descanso al terminar', w: 128 },
+  ],
   OTHER: [{ ...SETS, label: 'Series (opcional)', w: 104 }, { key: 'fields', label: 'Campos personalizados', kind: 'fields', wide: true }],
 };
 
@@ -181,6 +204,18 @@ const blank = (v: unknown) => v === null || v === undefined || (typeof v === 'st
 
 function parseMini(v: string): number[] {
   return String(v ?? '').split(/[+,\s]+/).filter(Boolean).map(Number);
+}
+
+function segmentToForm(s: Partial<ChainSegment>): SegmentForm {
+  return {
+    reps: s.reps ?? '',
+    restSeconds: s.restSeconds ?? null,
+    load: s.load ?? '',
+    rir: s.rir ?? null,
+    tempoUp: s.tempoUp ?? null,
+    tempoDown: s.tempoDown ?? null,
+    note: s.note ?? '',
+  };
 }
 
 function toForm(b: ExerciseBlock): BlockForm {
@@ -209,6 +244,8 @@ function toForm(b: ExerciseBlock): BlockForm {
     holdSeconds: b.holdSeconds ?? null,
     durationMin: b.durationSeconds != null ? Math.round((b.durationSeconds / 60) * 100) / 100 : null,
     minReps: b.minReps ?? null,
+    segments: (b.segments ?? []).map(segmentToForm),
+    loadMode: b.type !== 'CHAINED' || b.sameWeight == null ? '' : b.sameWeight ? 'same' : 'varies',
     fields: (b.fields ?? []).map((f) => ({ label: f.label ?? '', value: f.value ?? '' })),
     note: b.note ?? '',
   };
@@ -230,7 +267,8 @@ function fromForm(v: BlockForm): ExerciseBlock {
     tempoDown: num(v.tempoDown),
     miniSets: mini.length ? mini : null,
     miniRestSeconds: num(v.miniRestSeconds),
-    sameWeight: v.type === 'REST_PAUSE' ? !!v.sameWeight : null,
+    sameWeight: v.type === 'REST_PAUSE' ? !!v.sameWeight
+      : v.type === 'CHAINED' && v.loadMode ? v.loadMode === 'same' : null,
     rirFinal: num(v.rirFinal),
     dropPercent: num(v.dropPercent),
     drops: num(v.drops),
@@ -243,6 +281,12 @@ function fromForm(v: BlockForm): ExerciseBlock {
     holdSeconds: num(v.holdSeconds),
     durationSeconds: blank(v.durationMin) ? null : Math.round(Number(v.durationMin) * 60),
     minReps: num(v.minReps),
+    segments: v.type === 'CHAINED'
+      ? (v.segments ?? []).map((sg) => ({
+          reps: sg.reps ?? '', restSeconds: num(sg.restSeconds), load: sg.load, rir: num(sg.rir),
+          tempoUp: num(sg.tempoUp), tempoDown: num(sg.tempoDown), note: sg.note,
+        }))
+      : null,
     fields: v.fields,
     note: v.note,
   });
@@ -287,6 +331,26 @@ function blockValidator(ctrl: AbstractControl): ValidationErrors | null {
     case 'SUPERSET': required('partnerExercise', 'Indica el ejercicio B'); break;
     case 'ISOMETRIC': required('holdSeconds'); break;
     case 'AMRAP': required('durationMin'); break;
+    case 'CHAINED': {
+      const segs = v.segments ?? [];
+      if (segs.length < MIN_SEGMENTS) e['segments'] = `Añade al menos ${MIN_SEGMENTS} tramos`;
+      const int = (key: string, val: unknown, min: number, max: number) => {
+        if (blank(val)) return;
+        const n = Number(val);
+        if (!Number.isInteger(n) || n < min || n > max) e[key] = `Entre ${min} y ${max}`;
+      };
+      segs.forEach((sg, i) => {
+        const at = `segments.${i}.`;
+        if (blank(sg.reps)) e[at + 'reps'] = 'Obligatorio';
+        else if (!REPS_PATTERN.test(String(sg.reps)) || String(sg.reps).length > 30) e[at + 'reps'] = 'Ej. 10 u 8-10';
+        // The last stretch has no rest after it (its value, if any, is not saved).
+        if (i < segs.length - 1) int(at + 'restSeconds', sg.restSeconds, 0, 900);
+        int(at + 'rir', sg.rir, 0, 10);
+        int(at + 'tempoUp', sg.tempoUp, 0, 20);
+        int(at + 'tempoDown', sg.tempoDown, 0, 20);
+      });
+      break;
+    }
     case 'OTHER':
       if (blank(v.title) && !(v.fields ?? []).some((f) => !blank(f.label))) e['fields'] = 'Pon un título o añade al menos un campo';
       if ((v.fields ?? []).some((f) => blank(f.label) && !blank(f.value))) e['fields'] = 'Cada valor necesita su nombre';
@@ -388,6 +452,8 @@ export class WorkoutForm {
   private nextId = 1;
   /** Exercises whose notes are unfolded. */
   private readonly notesOpen = new WeakSet<AbstractControl>();
+  /** Stretches of a chain with their RIR, tempo and note unfolded. */
+  private readonly segMore = new WeakSet<AbstractControl>();
   /** Button that opened the picker / a menu, to give the focus back. */
   private returnFocus: HTMLElement | null = null;
 
@@ -468,6 +534,10 @@ export class WorkoutForm {
 
   fieldsOf(block: AbstractControl): FormArray {
     return block.get('fields') as FormArray;
+  }
+
+  segmentsOf(block: AbstractControl): FormArray {
+    return block.get('segments') as FormArray;
   }
 
   ctrl(group: AbstractControl, key: string): FormControl {
@@ -728,12 +798,31 @@ export class WorkoutForm {
         holdSeconds: [b.holdSeconds ?? null],
         durationMin: [b.durationMin ?? null],
         minReps: [b.minReps ?? null],
+        segments: this.fb.array((b.segments ?? []).map((sg) => this.buildSegmentGroup(sg))),
+        loadMode: [b.loadMode ?? ''],
         fields: this.fb.array((b.fields ?? []).map((f) => this.buildFieldGroup(f.label, f.value))),
         note: [b.note ?? '', Validators.maxLength(300)],
       },
       { validators: blockValidator },
     );
     this.ids.set(group, this.nextId++);
+    return group;
+  }
+
+  private buildSegmentGroup(sg: Partial<SegmentForm> = {}): FormGroup {
+    const v = segmentToForm(sg as Partial<ChainSegment>);
+    const group = this.fb.group({
+      reps: [v.reps],
+      restSeconds: [v.restSeconds],
+      load: [v.load, Validators.maxLength(30)],
+      rir: [v.rir],
+      tempoUp: [v.tempoUp],
+      tempoDown: [v.tempoDown],
+      note: [v.note, Validators.maxLength(200)],
+    });
+    this.ids.set(group, this.nextId++);
+    // RIR, tempo and note stay folded unless the stretch already has some.
+    if (v.rir != null || v.tempoUp != null || v.tempoDown != null || !blank(v.note)) this.segMore.add(group);
     return group;
   }
 
@@ -1014,7 +1103,10 @@ export class WorkoutForm {
     const fields = this.fieldsOf(block);
     fields.clear();
     next.fields.forEach((f) => fields.push(this.buildFieldGroup(f.label, f.value)));
-    block.patchValue({ ...next, fields: next.fields });
+    const segments = this.segmentsOf(block);
+    segments.clear();
+    next.segments.forEach((sg) => segments.push(this.buildSegmentGroup(sg)));
+    block.patchValue({ ...next, fields: next.fields, segments: next.segments });
     block.markAsDirty();
   }
 
@@ -1094,6 +1186,49 @@ export class WorkoutForm {
     block.markAsDirty();
   }
 
+  // ── Series encadenadas: stretches ───────────────────────────────────────
+
+  /** New stretch at the end, its reps input focused. */
+  addSegment(block: AbstractControl): void {
+    const segs = this.segmentsOf(block);
+    if (segs.length >= MAX_SEGMENTS) return;
+    segs.push(this.buildSegmentGroup());
+    segs.markAsDirty();
+    const added = segs.at(segs.length - 1);
+    this.afterRender(() => this.host.nativeElement.querySelector<HTMLElement>(`#${this.fid(added, 'reps')}`)?.focus());
+  }
+
+  removeSegment(block: AbstractControl, i: number): void {
+    const segs = this.segmentsOf(block);
+    if (segs.length <= MIN_SEGMENTS) return;
+    segs.removeAt(i);
+    segs.markAsDirty();
+  }
+
+  /** Up/down: the stretch moves with its own reps, load and rest after it. */
+  moveSegment(block: AbstractControl, i: number, delta: number): void {
+    const segs = this.segmentsOf(block);
+    const moved = segs.at(i);
+    this.swap(segs, i, i + delta);
+    this.afterRender(() => {
+      const row = this.host.nativeElement.querySelector<HTMLElement>(`[data-seg="${this.fid(moved, 'row')}"]`);
+      const btn = row?.querySelector<HTMLButtonElement>(delta < 0 ? '.sg-up' : '.sg-down');
+      (btn && !btn.disabled ? btn : row?.querySelector<HTMLElement>(delta < 0 ? '.sg-down' : '.sg-up'))?.focus({ preventScroll: true });
+    });
+  }
+
+  isSegMore(seg: AbstractControl): boolean {
+    return this.segMore.has(seg);
+  }
+
+  toggleSegMore(seg: AbstractControl): void {
+    if (this.segMore.has(seg)) this.segMore.delete(seg);
+    else this.segMore.add(seg);
+  }
+
+  readonly maxSegments = MAX_SEGMENTS;
+  readonly minSegments = MIN_SEGMENTS;
+
   // ── Template helpers ────────────────────────────────────────────────────
 
   meta(block: AbstractControl): BlockTypeMeta {
@@ -1107,7 +1242,7 @@ export class WorkoutForm {
   /** Placeholder of the subtitle input: the type's own subtitle. */
   defaultSubtitle(block: AbstractControl): string {
     const v = block.getRawValue() as BlockForm;
-    return blockSubtitle({ type: v.type, sameWeight: v.sameWeight });
+    return blockSubtitle({ type: v.type, sameWeight: fromForm(v).sameWeight });
   }
 
   /** What the client will read for this block (same line as the PDF): "Drop final:" + "2 × 10 · −20 % × 2…". */

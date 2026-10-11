@@ -76,6 +76,10 @@ public record ExerciseBlock(
         @Min(value = 1, message = "Las reps mínimas van de 1 a 200")
         @Max(value = 200, message = "Las reps mínimas van de 1 a 200") Integer minReps,
 
+        /* Series encadenadas: the stretches, in order. */
+        @Size(max = 20, message = "Series encadenadas: 20 tramos como máximo")
+        List<@NotNull(message = "Tramo vacío") @Valid ChainSegment> segments,
+
         @Size(max = 6, message = "Máximo 6 campos personalizados por bloque")
         List<@NotNull @Valid CustomField> fields,
         @Size(max = 300, message = "La nota de un bloque admite 300 caracteres como máximo") String note
@@ -87,5 +91,16 @@ public record ExerciseBlock(
     /** Series of the block for the routine totals: a missing count is one series. */
     public int setsOrOne() {
         return sets != null ? sets : 1;
+    }
+
+    /**
+     * Rows the client logs for the block: one per stretch of a "Series encadenadas" (each with its own
+     * weight, reps and rest timer), else its series ({@link #setsOrOne()}).
+     */
+    public int loggedSets() {
+        if (type == BlockType.CHAINED) {
+            return segments != null && !segments.isEmpty() ? segments.size() : 1;
+        }
+        return setsOrOne();
     }
 }

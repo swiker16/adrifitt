@@ -43,6 +43,27 @@ import { blockDetails, blockLabel, blockMeta, blockView } from '../utils/blocks'
               </div>
             }
             @for (s of v.subs; track $index) { <div class="line">{{ s }}</div> }
+            @if (v.segments.length) {
+              <ol class="chain" aria-label="Tramos">
+                @for (s of v.segments; track $index; let si = $index) {
+                  <li class="tramo" [class.last]="s.last">
+                    <span class="tnum" aria-hidden="true">{{ si + 1 }}</span>
+                    <div class="tbody">
+                      <div class="treps"><span class="sr-only">Tramo {{ si + 1 }}: </span>{{ s.reps }}</div>
+                      @if (s.extras.length) {
+                        <div class="textras">@for (x of s.extras; track $index) { <span class="tx">{{ x }}</span> }</div>
+                      }
+                      @if (s.note) { <div class="tnote">{{ s.note }}</div> }
+                      @if (s.last) {
+                        <div class="tend"><mat-icon aria-hidden="true">flag</mat-icon>Último tramo</div>
+                      } @else if (s.rest) {
+                        <div class="trest"><mat-icon aria-hidden="true">hourglass_bottom</mat-icon>Descanso: <b>{{ s.rest }}</b></div>
+                      }
+                    </div>
+                  </li>
+                }
+              </ol>
+            }
             @if (v.tempo || v.rest) {
               <div class="foot">
                 @if (v.tempo) { <span><mat-icon aria-hidden="true">speed</mat-icon>Tempo <b>{{ v.tempo }}</b></span> }
@@ -58,6 +79,7 @@ import { blockDetails, blockLabel, blockMeta, blockView } from '../utils/blocks'
   styles: `
     :host { display: block; min-width: 0; }
     ol { list-style: none; margin: 0; padding: 0; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
     .num {
       width: 26px; height: 26px; border-radius: 50%; flex-shrink: 0; display: grid; place-items: center;
       background: var(--blk); color: #fff; font-family: 'Sora', sans-serif; font-weight: 700; font-size: 0.78rem;
@@ -107,6 +129,31 @@ import { blockDetails, blockLabel, blockMeta, blockView } from '../utils/blocks'
     .note { display: flex; gap: 6px; align-items: flex-start; margin-top: 7px; font-size: 0.78rem; color: var(--text-muted); }
     .note mat-icon { margin-top: 1px; }
 
+    /* Series encadenadas: numbered stretches joined by a line, the rest after each one under it. */
+    .chain { display: flex; flex-direction: column; margin-top: 8px; }
+    .tramo { position: relative; display: flex; gap: 10px; min-width: 0; padding-bottom: 8px; }
+    .tramo:not(.last)::before {
+      content: ''; position: absolute; left: 10px; top: 24px; bottom: 0; width: 2px; background: var(--blk-border);
+    }
+    .tnum {
+      width: 22px; height: 22px; border-radius: 50%; flex-shrink: 0; display: grid; place-items: center;
+      background: var(--blk-bg); color: var(--blk-fg); border: 1.5px solid var(--blk);
+      font-family: 'Sora', sans-serif; font-weight: 700; font-size: 0.72rem;
+    }
+    .tramo.last .tnum { background: var(--blk); color: #fff; }
+    .tbody { min-width: 0; flex: 1; padding-top: 1px; }
+    .treps { font-family: 'Sora', sans-serif; font-weight: 700; font-size: 0.95rem; color: var(--text); line-height: 1.3; }
+    .textras { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+    .tx {
+      padding: 1px 8px; border-radius: 999px; background: var(--blk-bg); color: var(--blk-fg);
+      font-size: 0.72rem; font-weight: 700; line-height: 1.6;
+    }
+    .tnote { margin-top: 3px; font-size: 0.78rem; color: var(--text-muted); overflow-wrap: anywhere; }
+    .trest, .tend { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; font-size: 0.78rem; color: var(--text-muted); }
+    .trest b { color: var(--text); font-weight: 700; }
+    .tend { padding: 1px 9px 1px 6px; border-radius: 999px; border: 1px dashed var(--blk-border); color: var(--blk-fg); font-weight: 700; }
+    .trest mat-icon, .tend mat-icon { font-size: 15px; width: 15px; height: 15px; color: var(--blk-fg); }
+
     /* Compact rows */
     .clist { display: flex; flex-direction: column; gap: 6px; }
     .crow { display: flex; align-items: flex-start; gap: 8px; min-width: 0; font-size: 0.86rem; line-height: 1.4; }
@@ -124,6 +171,8 @@ import { blockDetails, blockLabel, blockMeta, blockView } from '../utils/blocks'
       .sub { font-size: 0.8rem; }
       .main { margin-top: 9px; font-size: 1.08rem; }
       .line, .note { font-size: 0.84rem; }
+      .treps { font-size: 1rem; }
+      .trest, .tend, .tnote { font-size: 0.82rem; }
       .foot { margin-top: 9px; padding-top: 8px; font-size: 0.8rem; }
     }
     /* Narrow cards (smallest phones): the "N series" badge goes under the title so words are not cut. */

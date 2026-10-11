@@ -233,6 +233,10 @@ export interface ClientDashboard {
   remainingDays: WorkoutDay[];
   /** Today's day of the active diet (days follow one another from its start date); null without a diet. */
   dietToday: DietToday | null;
+  /** Today is a rest day (not trained yet): by the client's training week, or today's diet day is a rest one. */
+  restToday?: boolean;
+  /** Date (yyyy-MM-dd) of the next day to train, when the client set its training week; else null. */
+  nextTrainingOn?: string | null;
 }
 
 export interface WeekDay {

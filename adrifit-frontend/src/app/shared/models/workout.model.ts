@@ -11,12 +11,29 @@ export type BlockType =
   | 'SUPERSET'
   | 'ISOMETRIC'
   | 'AMRAP'
+  | 'CHAINED'
   | 'OTHER';
 
 /** Label/value pair of an "Otro" block. */
 export interface CustomField {
   label: string;
   value?: string | null;
+}
+
+/**
+ * One stretch ("tramo") of a "Series encadenadas" block, in the order the client does them. The rest
+ * is the one after this stretch (the last one has none); everything but the reps is optional.
+ */
+export interface ChainSegment {
+  /** "10", "8-10". */
+  reps: string;
+  restSeconds?: number | null;
+  /** Free text: "60 kg", "−10 %"… */
+  load?: string | null;
+  rir?: number | null;
+  tempoUp?: number | null;
+  tempoDown?: number | null;
+  note?: string | null;
 }
 
 /**
@@ -55,6 +72,8 @@ export interface ExerciseBlock {
   /** AMRAP time. */
   durationSeconds?: number | null;
   minReps?: number | null;
+  /** Series encadenadas: the stretches, in order (sameWeight: the load stays; null: not said). */
+  segments?: ChainSegment[] | null;
   fields?: CustomField[] | null;
   note?: string | null;
 }

@@ -1,4 +1,4 @@
-import { DEFAULT_REST_SECONDS, clockText, exerciseIcon, fmtKg, restSecondsOf } from './workout-log.utils';
+import { clockText, exerciseIcon, fmtKg, miniRestSecondsOf, restSecondsOf } from './workout-log.utils';
 
 describe('Registrar entreno · helpers', () => {
   it('writes weights the Spanish way', () => {
@@ -16,12 +16,24 @@ describe('Registrar entreno · helpers', () => {
     expect(clockText(-5_000)).toBe('0:00');
   });
 
-  it('rests the time of the block just done, else the exercise, else 90 s', () => {
+  it('rests the time of the block just done, else the exercise, and never makes one up', () => {
     expect(restSecondsOf({ type: 'REST_PAUSE', restSeconds: 120 }, 90)).toBe(120);
     expect(restSecondsOf({ type: 'NORMAL', restSeconds: 0 }, 90)).toBe(0);
     expect(restSecondsOf({ type: 'MYO_REPS' }, 75)).toBe(75);
     expect(restSecondsOf(null, 60)).toBe(60);
-    expect(restSecondsOf(null, null)).toBe(DEFAULT_REST_SECONDS);
+    expect(restSecondsOf(null, null)).toBeNull();
+    // A rest-pause with only "15 s entre mini-series": no rest between series was set.
+    expect(restSecondsOf({ type: 'REST_PAUSE', miniSets: [5, 5, 5], miniRestSeconds: 15 }, null)).toBeNull();
+  });
+
+  it('times the mini-series of rest-pause, cluster and myo-reps only', () => {
+    expect(miniRestSecondsOf({ type: 'REST_PAUSE', miniRestSeconds: 15, restSeconds: 120 })).toBe(15);
+    expect(miniRestSecondsOf({ type: 'CLUSTER', miniRestSeconds: 20 })).toBe(20);
+    expect(miniRestSecondsOf({ type: 'MYO_REPS', miniRestSeconds: 5 })).toBe(5);
+    expect(miniRestSecondsOf({ type: 'REST_PAUSE', miniRestSeconds: 0 })).toBeNull();
+    expect(miniRestSecondsOf({ type: 'REST_PAUSE' })).toBeNull();
+    expect(miniRestSecondsOf({ type: 'NORMAL', miniRestSeconds: 15 })).toBeNull();
+    expect(miniRestSecondsOf(null)).toBeNull();
   });
 
   it('picks the tile icon by muscle group', () => {

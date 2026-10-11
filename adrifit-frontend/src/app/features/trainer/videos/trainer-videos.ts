@@ -1,6 +1,6 @@
 import { Component, DestroyRef, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { forkJoin } from 'rxjs';
 import { ClientService } from '../../../core/services/client.service';
@@ -13,6 +13,7 @@ import { VideoClientOption, VideoUploadDialog } from '../../../shared/components
 import { TechniqueVideo } from '../../../shared/models/video.model';
 import { apiErrorMessage } from '../../../shared/utils/download';
 import { drafts as draftStore } from '../../../shared/utils/drafts';
+import { LibraryTabs } from '../library/library-tabs';
 import { ReviewPlayer } from './review-player';
 import { VideoShareDialog } from './video-share-dialog';
 import {
@@ -41,7 +42,7 @@ const AVATAR_TONES = ['brand', 'success', 'info', 'violet', 'warning'];
 /** Trainer inbox of technique videos: correct the clients' executions one at a time and send demonstrations. */
 @Component({
   selector: 'app-trainer-videos',
-  imports: [FormsModule, RouterLink, RouterLinkActive, MatIconModule, ReviewPlayer, VideoUploadDialog, VideoShareDialog],
+  imports: [FormsModule, RouterLink, MatIconModule, LibraryTabs, ReviewPlayer, VideoUploadDialog, VideoShareDialog],
   templateUrl: './trainer-videos.html',
   styleUrl: './trainer-videos.scss',
   host: { '[class.detail-open]': 'detailOpen()' },
@@ -55,11 +56,6 @@ export class TrainerVideos implements OnInit {
   private readonly dashboard = inject(DashboardService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-
-  readonly tabs = [
-    { label: 'Vídeos', link: '/trainer/videos' },
-    { label: 'Cuestionarios', link: '/trainer/questionnaires' },
-  ];
 
   readonly videos = signal<TechniqueVideo[]>([]);
   readonly clients = signal<VideoClientOption[]>([]);

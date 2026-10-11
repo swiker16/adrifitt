@@ -162,15 +162,20 @@ public class WorkoutLogService {
         routineDays.forEach(d -> byNumber.put(d.dayNumber(), d));
         List<WorkoutDayResponse> remaining = new ArrayList<>();
         Set<Integer> added = new java.util.HashSet<>();
+        LocalDate nextOn = null;
         for (int i = today.getDayOfWeek().getValue(); i <= 7; i++) {
             Integer number = week.get(i);
             WorkoutDayResponse day = number != null ? byNumber.get(number) : null;
             boolean trainedThatDay = i == today.getDayOfWeek().getValue() && trainedOn.contains(today);
             if (day != null && !done.contains(number) && !trainedThatDay && added.add(number)) {
                 remaining.add(day);
+                if (nextOn == null) {
+                    nextOn = monday.plusDays(i - 1L);
+                }
             }
         }
-        return new WeekProgress(days, logged.size(), target, remaining);
+        boolean restToday = week.get(today.getDayOfWeek().getValue()) == null && !trainedOn.contains(today);
+        return new WeekProgress(days, logged.size(), target, remaining, restToday, nextOn);
     }
 
     public LogTemplateResponse getMyTemplate(Integer dayNumber) {

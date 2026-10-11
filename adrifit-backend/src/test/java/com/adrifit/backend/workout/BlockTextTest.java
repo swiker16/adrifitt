@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.adrifit.backend.workout.domain.WorkoutExercise;
 import com.adrifit.backend.workout.dto.BlockType;
+import com.adrifit.backend.workout.dto.ChainSegment;
 import com.adrifit.backend.workout.dto.CustomField;
 import com.adrifit.backend.workout.dto.ExerciseBlock;
 import com.adrifit.backend.workout.service.BlockText;
@@ -45,6 +46,25 @@ class BlockTextTest {
                 .isEqualTo("AMRAP: 5 min · mín. 30 reps · 120 s");
         assertThat(BlockText.describe(of(BlockType.OTHER).fields(List.of(new CustomField("Etiqueta", "valor"))).build()))
                 .isEqualTo("Otro: Etiqueta: valor");
+    }
+
+    @Test
+    void chainedSetsReadStretchByStretch() {
+        List<ChainSegment> chain = List.of(
+                ChainSegment.builder().reps("10").restSeconds(10).build(),
+                ChainSegment.builder().reps("3").restSeconds(15).load("50 kg").rir(1).build(),
+                ChainSegment.builder().reps("8").tempoUp(1).tempoDown(3).note("al fallo técnico").build());
+        ExerciseBlock b = of(BlockType.CHAINED).segments(chain).sameWeight(false).restSeconds(150).build();
+        assertThat(BlockText.describe(b))
+                .isEqualTo("Series encadenadas: 10 (10 s) → 3 @ 50 kg RIR 1 (15 s) → 8 tempo 1″↑ 3″↓ · carga variable · 2 min 30 s al terminar");
+        assertThat(BlockText.chainHeader(b)).isEqualTo("3 tramos · carga variable · 2 min 30 s al terminar");
+        assertThat(BlockText.segment(chain.get(0), 1, false)).isEqualTo("Tramo 1: 10 reps · descanso 10 s");
+        assertThat(BlockText.segment(chain.get(1), 2, false)).isEqualTo("Tramo 2: 3 reps · 50 kg · RIR 1 · descanso 15 s");
+        assertThat(BlockText.segment(chain.get(2), 3, true)).isEqualTo("Tramo 3: 8 reps · tempo 1″↑ 3″↓ · último tramo · al fallo técnico");
+        // Nothing said about the load, no rest at the end: nothing invented.
+        assertThat(BlockText.describe(of(BlockType.CHAINED).segments(chain.subList(0, 1)).build())).isEqualTo("Series encadenadas: 10");
+        assertThat(of(BlockType.CHAINED).segments(chain).build().loggedSets()).isEqualTo(3);
+        assertThat(of(BlockType.NORMAL).sets(4).build().loggedSets()).isEqualTo(4);
     }
 
     @Test

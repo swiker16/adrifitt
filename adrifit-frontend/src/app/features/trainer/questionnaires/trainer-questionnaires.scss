@@ -15,17 +15,7 @@
 .topbar .page-title { font-size: 1.875rem; margin: 2px 0 0; }
 .topbar .subtitle { font-size: .875rem; margin-top: 2px; }
 
-.lib-tabs {
-  display: inline-flex; flex: none; padding: 3px; border-radius: 12px; background: var(--ink-100);
-  font-size: 13px; font-weight: 600;
-}
-.lib-tabs a {
-  display: grid; place-items: center; padding: 7px 14px; border-radius: 9px; color: var(--text-muted);
-  white-space: nowrap; transition: color .15s, background .15s;
-}
-.lib-tabs a:hover { color: var(--text); }
-.lib-tabs a.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm); }
-.lib-tabs a:focus-visible { border-radius: 9px; }
+.lib-tabs { flex: none; }
 
 /* ── Shared bits ────────────────────────────────────────────────────────── */
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-sm); min-width: 0; }
@@ -426,8 +416,7 @@ button.pv-next:hover { filter: brightness(1.05); }
 }
 
 @media (max-width: 640px) {
-  .lib-tabs { display: flex; width: 100%; }
-  .lib-tabs a { flex: 1 1 auto; min-height: 44px; padding: 7px 8px; font-size: 12.5px; }
+  .lib-tabs { flex: 1 1 100%; }
 }
 
 /* "Nuevo cuestionario" card and dialog */

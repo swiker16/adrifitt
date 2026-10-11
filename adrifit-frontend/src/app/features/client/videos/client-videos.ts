@@ -6,7 +6,7 @@ import {
 } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
-import { Subscription } from 'rxjs';
+import { EMPTY, Subscription, concatMap } from 'rxjs';
 import { DashboardService } from '../../../core/services/dashboard.service';
 import { NotifyService } from '../../../core/services/notify.service';
 import { VideoService } from '../../../core/services/video.service';
@@ -15,6 +15,7 @@ import { VideoPlayer } from '../../../shared/components/video-player';
 import { MAX_VIDEO_MB, QueuedVideoUpload, VideoUploadDialog } from '../../../shared/components/video-upload-dialog';
 import { TechniqueVideo, VideoUpload } from '../../../shared/models/video.model';
 import { apiErrorMessage } from '../../../shared/utils/download';
+import { optimizeVideo } from '../../../shared/utils/video-compress';
 import { VideoFilter, duration, matchesFilter, rowMeta, summary, uploadedLabel, videoStatus, whenLabel } from './video-utils';
 
 /** A video being sent in the background: shown in the list with its progress. */
@@ -26,6 +27,8 @@ interface PendingUpload {
   loaded: number;
   /** All sent, waiting for the server's answer. */
   processing: boolean;
+  /** Percent of the re-encoding done before uploading (see optimizeVideo), or null when not optimizing. */
+  optimizing: number | null;
   error: string | null;
 }
 
@@ -190,7 +193,7 @@ export class ClientVideos implements OnInit, OnDestroy {
     if (picker) this.holder()?.nativeElement.appendChild(picker);
     this.showUpload.set(false);
     if (this.filter() === 'TRAINER') this.filter.set('ALL');
-    const item: PendingUpload = { key: this.nextKey++, upload, picker, loaded: 0, processing: false, error: null };
+    const item: PendingUpload = { key: this.nextKey++, upload, picker, loaded: 0, processing: false, optimizing: null, error: null };
     this.uploads.update((list) => [item, ...list]);
     this.say(`Subiendo el vídeo de ${upload.exerciseName}. Puedes seguir usando la página.`);
     this.start(item.key);
@@ -199,13 +202,25 @@ export class ClientVideos implements OnInit, OnDestroy {
   private start(key: number): void {
     const item = this.uploads().find((u) => u.key === key);
     if (!item) return;
-    this.patch(key, { loaded: 0, processing: false, error: null });
-    const sub = this.videoService.uploadMine(item.upload).subscribe({
+    this.patch(key, { loaded: 0, processing: false, optimizing: 0, error: null });
+    const sub = optimizeVideo(item.upload.file).pipe(
+      concatMap((step) => {
+        if (step.type === 'progress') {
+          this.patch(key, { optimizing: step.progress });
+          return EMPTY;
+        }
+        // The smaller file replaces the original, so a retry uploads it without optimizing again.
+        const upload = { ...item.upload, file: step.file };
+        this.patch(key, { upload, optimizing: null });
+        return this.videoService.uploadMine(upload);
+      }),
+    ).subscribe({
       next: (event) => {
         if (event.type === HttpEventType.UploadProgress) {
-          const total = event.total ?? item.upload.file.size;
+          const size = this.uploads().find((u) => u.key === key)?.upload.file.size ?? 0;
+          const total = event.total ?? size;
           const done = event.loaded >= total;
-          this.patch(key, { loaded: Math.min(event.loaded, item.upload.file.size), processing: done });
+          this.patch(key, { loaded: Math.min(event.loaded, size), processing: done });
         } else if (event.type === HttpEventType.Response && event.body) {
           this.finish(key, event.body);
         }
@@ -215,7 +230,7 @@ export class ClientVideos implements OnInit, OnDestroy {
         const message = err?.status === 413
           ? `El vídeo supera el máximo de ${MAX_VIDEO_MB} MB.`
           : apiErrorMessage(err, 'No se pudo enviar. Revisa tu conexión.');
-        this.patch(key, { processing: false, error: message });
+        this.patch(key, { processing: false, optimizing: null, error: message });
         this.say(`No se pudo subir el vídeo de ${item.upload.exerciseName}.`);
       },
     });
@@ -247,11 +262,13 @@ export class ClientVideos implements OnInit, OnDestroy {
   }
 
   uploadLabel(item: PendingUpload): string {
+    if (item.optimizing != null) return `Preparando el vídeo · ${item.optimizing} %`;
     if (item.processing) return 'Procesando…';
     return `Subiendo · ${uploadedLabel(item.loaded, item.upload.file.size)}`;
   }
 
   uploadPercent(item: PendingUpload): number {
+    if (item.optimizing != null) return item.optimizing;
     const size = item.upload.file.size || 1;
     return Math.min(100, Math.round((item.loaded / size) * 100));
   }

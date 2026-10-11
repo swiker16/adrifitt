@@ -1,6 +1,7 @@
 package com.adrifit.backend.workout.service;
 
 import com.adrifit.backend.workout.dto.BlockType;
+import com.adrifit.backend.workout.dto.ChainSegment;
 import com.adrifit.backend.workout.dto.ExerciseBlock;
 import java.util.ArrayList;
 import java.util.List;
@@ -101,6 +102,11 @@ public final class BlockText {
                 add(p, b.minReps() != null ? "mín. " + b.minReps() + " reps" : null);
                 add(p, rest(b.restSeconds()));
             }
+            case CHAINED -> {
+                add(p, chain(b.segments()));
+                add(p, load(b.sameWeight()));
+                add(p, b.restSeconds() != null ? rest(b.restSeconds()) + " al terminar" : null);
+            }
             case OTHER -> {
                 add(p, series(b.sets()));
                 if (b.fields() != null) {
@@ -109,6 +115,65 @@ public final class BlockText {
             }
         }
         return String.join(SEP, p);
+    }
+
+    /**
+     * The stretches of a chain in one line: reps, then any load / RIR / tempo, then the rest after it in
+     * brackets: "10 (10 s) → 3 @ 50 kg (15 s) → 8 RIR 1".
+     */
+    static String chain(List<ChainSegment> segments) {
+        if (segments == null || segments.isEmpty()) {
+            return null;
+        }
+        List<String> out = new ArrayList<>();
+        for (int i = 0; i < segments.size(); i++) {
+            ChainSegment s = segments.get(i);
+            StringBuilder t = new StringBuilder(s.reps() != null ? s.reps() : "?");
+            if (ExerciseBlocks.text(s.load()) != null) {
+                t.append(" @ ").append(s.load().trim());
+            }
+            if (s.rir() != null) {
+                t.append(" RIR ").append(s.rir());
+            }
+            String tempo = tempo(s.tempoUp(), s.tempoDown());
+            if (tempo != null) {
+                t.append(' ').append(tempo);
+            }
+            if (i < segments.size() - 1 && s.restSeconds() != null) {
+                t.append(" (").append(rest(s.restSeconds())).append(')');
+            }
+            out.add(t.toString());
+        }
+        return String.join(" → ", out);
+    }
+
+    /**
+     * One stretch on its own line (routine PDF): "Tramo 2: 3 reps · 50 kg · RIR 1 · descanso 15 s", the
+     * last one "… · último tramo". Only what the trainer filled in.
+     */
+    public static String segment(ChainSegment s, int number, boolean last) {
+        List<String> p = new ArrayList<>();
+        add(p, s.reps() != null ? s.reps() + " reps" : null);
+        add(p, ExerciseBlocks.text(s.load()));
+        add(p, s.rir() != null ? "RIR " + s.rir() : null);
+        add(p, tempo(s.tempoUp(), s.tempoDown()));
+        add(p, last ? "último tramo" : s.restSeconds() != null ? "descanso " + rest(s.restSeconds()) : null);
+        add(p, ExerciseBlocks.text(s.note()));
+        return "Tramo " + number + ": " + String.join(SEP, p);
+    }
+
+    /** A chain without its stretches (they go on lines of their own): "6 tramos · misma carga · 2 min al terminar". */
+    public static String chainHeader(ExerciseBlock b) {
+        List<String> p = new ArrayList<>();
+        int n = b.segments() != null ? b.segments().size() : 0;
+        add(p, n > 0 ? n + (n == 1 ? " tramo" : " tramos") : null);
+        add(p, load(b.sameWeight()));
+        add(p, b.restSeconds() != null ? rest(b.restSeconds()) + " al terminar" : null);
+        return String.join(SEP, p);
+    }
+
+    private static String load(Boolean sameWeight) {
+        return sameWeight == null ? null : sameWeight ? "misma carga" : "carga variable";
     }
 
     /** Rest between series: "90 s" up to two minutes, then "3 min", "2 min 30 s". */
