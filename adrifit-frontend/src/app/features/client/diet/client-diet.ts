@@ -339,11 +339,6 @@ export class ClientDietView {
     return eatenOf(food, this.swaps().get(food.id));
   }
 
-  /** "Hacendado · Mercadona": brand and supermarket of the product the trainer picked. */
-  origin(x: { brand?: string; supermarket?: string }): string {
-    return [x.brand, x.supermarket].filter((v) => !!v).join(' · ');
-  }
-
   qty(x: { quantity?: number; unit?: string }): string {
     if (x.quantity == null) return '';
     const n = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1 }).format(Number(x.quantity));
