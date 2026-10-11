@@ -4,11 +4,7 @@
     <h1 class="page-title">Cuestionarios</h1>
     <div class="subtitle">Lo que rellenan las personas que piden entrenar contigo. Los cambios solo afectan a los próximos envíos.</div>
   </div>
-  <nav class="lib-tabs" aria-label="Biblioteca">
-    @for (t of library; track t.link) {
-      <a [routerLink]="t.link" routerLinkActive="on" ariaCurrentWhenActive="page">{{ t.label }}</a>
-    }
-  </nav>
+  <app-library-tabs class="lib-tabs" />
 </div>
 
 <div class="content">

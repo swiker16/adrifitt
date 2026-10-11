@@ -1,10 +1,6 @@
 <div class="topbar">
   <div class="head-t">
-    <nav class="lib-tabs" aria-label="Vídeos y cuestionarios">
-      @for (t of tabs; track t.link) {
-        <a [routerLink]="t.link" routerLinkActive="on" ariaCurrentWhenActive="page">{{ t.label }}</a>
-      }
-    </nav>
+    <app-library-tabs class="lib-tabs" />
     <h1 class="page-title">Vídeos de técnica</h1>
     <div class="subtitle">
       @if (loading()) { Cargando tus vídeos… } @else if (!loadError()) { {{ summary() }} }
