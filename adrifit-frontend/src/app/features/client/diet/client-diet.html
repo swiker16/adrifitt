@@ -192,7 +192,7 @@
                     <div class="fi">
                       <div class="n">
                         <b class="fname">{{ it.name }}</b>
-                        @if (origin(it); as o) { <span class="o"><mat-icon aria-hidden="true">storefront</mat-icon>{{ o }}</span> }
+                        @if (origin(it); as o) { <span class="o"><mat-icon aria-hidden="true">sell</mat-icon>{{ o }}</span> }
                         @if (it.notes) { <span class="fnote">{{ it.notes }}</span> }
                         @if (it.alternative) {
                           <button type="button" class="swapped" [id]="'undo-' + food.id" [attr.aria-busy]="fbusy || null"

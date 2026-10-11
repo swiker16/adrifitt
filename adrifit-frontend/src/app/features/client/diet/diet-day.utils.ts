@@ -15,7 +15,6 @@ export const NO_TOTALS: Totals = { kcal: 0, protein: 0, carbs: 0, fat: 0, known:
 export interface Eaten {
   name: string;
   brand?: string;
-  supermarket?: string;
   quantity?: number;
   unit?: string;
   calories?: number;
@@ -32,13 +31,13 @@ export function eatenOf(food: DietFood, alternativeId: number | undefined): Eate
   const alt = alternativeId == null ? null : food.alternatives.find((a) => a.id === alternativeId) ?? null;
   if (!alt) {
     return {
-      name: food.foodName, brand: food.brand, supermarket: food.supermarket, quantity: food.quantity, unit: food.unit,
+      name: food.foodName, brand: food.brand, quantity: food.quantity, unit: food.unit,
       calories: food.calories, proteinGrams: food.proteinGrams, carbsGrams: food.carbsGrams, fatGrams: food.fatGrams,
       notes: food.notes, alternative: null,
     };
   }
   return {
-    name: alt.alternativeName, brand: alt.brand, supermarket: alt.supermarket, quantity: alt.quantity, unit: alt.unit,
+    name: alt.alternativeName, brand: alt.brand, quantity: alt.quantity, unit: alt.unit,
     calories: alt.calories, proteinGrams: alt.proteinGrams, carbsGrams: alt.carbsGrams, fatGrams: alt.fatGrams,
     notes: alt.notes, alternative: alt,
   };

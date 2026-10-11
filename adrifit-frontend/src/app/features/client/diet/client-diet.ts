@@ -339,9 +339,12 @@ export class ClientDietView {
     return eatenOf(food, this.swaps().get(food.id));
   }
 
-  /** "Hacendado · Mercadona": brand and supermarket of the product the trainer picked. */
-  origin(x: { brand?: string; supermarket?: string }): string {
-    return [x.brand, x.supermarket].filter((v) => !!v).join(' · ');
+  /**
+   * "Hacendado": brand of the product the trainer picked. Not the supermarket: the kcal are the same
+   * wherever it is bought, and showing it made clients think they had to buy it there.
+   */
+  origin(x: { brand?: string }): string {
+    return x.brand?.trim() ?? '';
   }
 
   qty(x: { quantity?: number; unit?: string }): string {

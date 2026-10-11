@@ -226,7 +226,7 @@ public class DietPdfService {
         boolean alt = false;
         for (DietFood food : meal.getFoods()) {
             Color bg = alt ? LIGHT : Color.WHITE;
-            addCell(table, nameWithOrigin(food.getFoodName(), food.getBrand(), food.getSupermarket(), rowFont, subFont), bg);
+            addCell(table, nameWithOrigin(food.getFoodName(), food.getBrand(), rowFont, subFont), bg);
             addCell(table, fmtQty(food.getQuantity(), food.getUnit()), rowFont, bg);
             addCell(table, fmtNum(food.getCalories()), rowFont, bg);
             addCell(table, fmtNum(food.getProteinGrams()), rowFont, bg);
@@ -238,24 +238,25 @@ public class DietPdfService {
         doc.add(table);
     }
 
-    /** "Arroz largo" and, below in small gray, "Hacendado · Mercadona" when it was picked from the catalog. */
-    private Phrase nameWithOrigin(String name, String brand, String supermarket, Font font, Font subFont) {
+    /** "Arroz largo" and, below in small gray, "Hacendado" when it was picked from the catalog. */
+    private Phrase nameWithOrigin(String name, String brand, Font font, Font subFont) {
         Phrase p = new Phrase(name != null ? name : "—", font);
-        String origin = origin(brand, supermarket);
+        String origin = origin(brand);
         if (origin != null) {
             p.add(new Chunk("\n" + origin, subFont));
         }
         return p;
     }
 
-    private static String origin(String brand, String supermarket) {
-        String b = brand == null || brand.isBlank() ? null : brand.strip();
-        String s = supermarket == null || supermarket.isBlank() ? null : supermarket.strip();
-        if (b == null && s == null) return null;
-        return b == null ? s : s == null ? b : b + " · " + s;
+    /**
+     * The brand only. The PDF is the client's copy of the diet, and the client doesn't see the
+     * supermarket: the kcal are the same wherever the product is bought.
+     */
+    private static String origin(String brand) {
+        return brand == null || brand.isBlank() ? null : brand.strip();
     }
 
-    /** Notes, then each alternative with its quantity, kcal and macros (and brand · supermarket below). */
+    /** Notes, then each alternative with its quantity, kcal and macros (and its brand below). */
     private Phrase buildAltNotes(DietFood food, Font font, Font subFont) {
         Phrase p = new Phrase();
         p.setFont(font);
@@ -269,7 +270,7 @@ public class DietPdfService {
                 String macros = altMacros(a);
                 if (macros != null) sb.append(" · ").append(macros);
                 p.add(new Chunk(sb.toString(), font));
-                String origin = origin(a.getBrand(), a.getSupermarket());
+                String origin = origin(a.getBrand());
                 if (origin != null) p.add(new Chunk("\n   " + origin, subFont));
             }
         }
