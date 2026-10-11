@@ -7,6 +7,7 @@ import { VideoService } from '../../core/services/video.service';
 import { TechniqueVideo, VideoUpload } from '../models/video.model';
 import { apiErrorMessage } from '../utils/download';
 import { optimizeVideo } from '../utils/video-compress';
+import { RecordedVideo, VideoRecorder, recordingSupported } from './video-recorder';
 
 export const MAX_VIDEO_MB = 200;
 
@@ -31,7 +32,7 @@ export interface VideoClientOption {
  */
 @Component({
   selector: 'app-video-upload-dialog',
-  imports: [FormsModule, MatIconModule],
+  imports: [FormsModule, MatIconModule, VideoRecorder],
   template: `
     <div class="modal-backdrop" (click)="close()">
       <div class="modal" role="dialog" aria-modal="true" aria-labelledby="video-upload-title" (click)="$event.stopPropagation()">
@@ -57,11 +58,18 @@ export interface VideoClientOption {
             }
             <div class="pickers">
               @if (touch) {
-                <label class="picker primary">
-                  <input type="file" accept="video/*" capture="environment" (change)="onFile($event)" />
-                  <mat-icon>videocam</mat-icon>
-                  <span>Grabar vídeo</span>
-                </label>
+                @if (canRecord()) {
+                  <button type="button" class="picker primary" (click)="recording.set(true)">
+                    <mat-icon>videocam</mat-icon>
+                    <span>Grabar vídeo</span>
+                  </button>
+                } @else {
+                  <label class="picker primary">
+                    <input type="file" accept="video/*" capture="environment" (change)="onFile($event)" />
+                    <mat-icon>videocam</mat-icon>
+                    <span>Grabar vídeo</span>
+                  </label>
+                }
               }
               <label class="picker">
                 <input type="file" accept="video/mp4,video/quicktime,video/webm,video/*" (change)="onFile($event)" data-testid="video-file" />
@@ -134,6 +142,9 @@ export interface VideoClientOption {
         </div>
       </div>
     </div>
+    @if (recording()) {
+      <app-video-recorder (recorded)="onRecorded($event)" (closed)="recording.set(false)" (unavailable)="onRecorderUnavailable()" />
+    }
   `,
   styles: `
     .modal-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
@@ -142,7 +153,7 @@ export interface VideoClientOption {
     .tips li { margin: 2px 0; }
     .pickers { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
     .picker {
-      position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+      position: relative; font: inherit; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
       min-height: 130px; border: 2px dashed var(--border-strong); border-radius: 16px; cursor: pointer;
       font-weight: 600; color: var(--text); background: var(--surface-2); transition: border-color .2s, background .2s;
     }
@@ -196,6 +207,10 @@ export class VideoUploadDialog implements OnInit, OnDestroy {
   readonly error = signal<string | null>(null);
   readonly uploading = signal(false);
   readonly progress = signal(0);
+  /** The in-app recorder is open (better quality than the phone's quick camera of an <input capture>). */
+  readonly recording = signal(false);
+  /** The browser can record inside the app; false once the camera couldn't be opened here. */
+  readonly canRecord = signal(recordingSupported());
   /** Re-encoding the video smaller before uploading it (see optimizeVideo). */
   readonly optimizing = signal(false);
 
@@ -259,8 +274,30 @@ export class VideoUploadDialog implements OnInit, OnDestroy {
   }
 
   onMeta(event: Event): void {
+    // Recordings made in the browser may not carry their duration: keep the one the recorder measured.
     const d = (event.target as HTMLVideoElement).duration;
-    this.duration.set(Number.isFinite(d) ? d : null);
+    if (Number.isFinite(d)) this.duration.set(d);
+  }
+
+  onRecorded({ file, durationSeconds }: RecordedVideo): void {
+    this.recording.set(false);
+    this.releasePicker();
+    this.error.set(null);
+    this.fileError.set(null);
+    this.revoke();
+    if (file.size > MAX_VIDEO_MB * 1024 * 1024) {
+      this.fileError.set(`El vídeo pesa ${(file.size / 1024 / 1024).toFixed(0)} MB y el máximo son ${MAX_VIDEO_MB} MB. Grábalo más corto.`);
+      return;
+    }
+    this.file.set(file);
+    this.duration.set(durationSeconds);
+    this.previewUrl.set(URL.createObjectURL(file));
+  }
+
+  /** The camera can't be opened here: "Grabar vídeo" goes back to the phone's own camera. */
+  onRecorderUnavailable(): void {
+    this.recording.set(false);
+    this.canRecord.set(false);
   }
 
   private releasePicker(): void {
