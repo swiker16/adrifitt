@@ -18,11 +18,31 @@ export function clockText(ms: number): string {
 }
 
 /**
- * Rest after a row: its block's rest, else the exercise's; null when the trainer set none (the app doesn't
- * make one up: the card counts the time instead).
+ * Rest after a row, from what the trainer wrote: its block's rest, else the exercise's, else the only rest
+ * the block has (the one between mini-series of a rest-pause / cluster / myo-reps, a "Descanso" field of an
+ * "Otro" block). Null when there is none at all (the app doesn't make one up: the card counts the time).
  */
 export function restSecondsOf(block: ExerciseBlock | null, exerciseRest: number | null | undefined): number | null {
-  return block?.restSeconds ?? exerciseRest ?? null;
+  return block?.restSeconds ?? exerciseRest ?? miniRestSecondsOf(block) ?? customRestOf(block);
+}
+
+/** "Descanso: 15 s", "Descanso 1:30", "Descanso: 2 min" in the fields of an "Otro" block, in seconds. */
+function customRestOf(block: ExerciseBlock | null): number | null {
+  if (block?.type !== 'OTHER') return null;
+  const f = (block.fields ?? []).find((x) => /descans/i.test(x.label ?? '') && (x.value ?? '').trim() !== '');
+  return f ? secondsIn(f.value!) : null;
+}
+
+/** Seconds in a short text: "15", "15 s", "15″", "1:30", "2 min", "1 min 30 s"; null if it says no time. */
+export function secondsIn(text: string): number | null {
+  const t = text.trim().toLowerCase().replace(',', '.').replace(/''/g, '"');
+  const clock = /^(\d{1,2}):(\d{2})$/.exec(t);
+  if (clock) return Number(clock[1]) * 60 + Number(clock[2]);
+  const min = /(\d+(?:\.\d+)?)\s*(?:min|m\b|['’′])/.exec(t);
+  const sec = /(\d+)\s*(?:s\b|seg|["”″]|$)/.exec(min ? t.slice(min.index + min[0].length) : t);
+  if (!min && !sec) return null;
+  const total = Math.round((min ? Number(min[1]) * 60 : 0) + (sec ? Number(sec[1]) : 0));
+  return total > 0 && total <= 900 ? total : null;
 }
 
 /**

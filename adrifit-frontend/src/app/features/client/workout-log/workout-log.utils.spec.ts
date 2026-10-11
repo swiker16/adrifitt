@@ -1,4 +1,4 @@
-import { clockText, exerciseIcon, fmtKg, miniRestSecondsOf, restSecondsOf } from './workout-log.utils';
+import { clockText, exerciseIcon, fmtKg, miniRestSecondsOf, restSecondsOf, secondsIn } from './workout-log.utils';
 
 describe('Registrar entreno · helpers', () => {
   it('writes weights the Spanish way', () => {
@@ -22,8 +22,25 @@ describe('Registrar entreno · helpers', () => {
     expect(restSecondsOf({ type: 'MYO_REPS' }, 75)).toBe(75);
     expect(restSecondsOf(null, 60)).toBe(60);
     expect(restSecondsOf(null, null)).toBeNull();
-    // A rest-pause with only "15 s entre mini-series": no rest between series was set.
-    expect(restSecondsOf({ type: 'REST_PAUSE', miniSets: [5, 5, 5], miniRestSeconds: 15 }, null)).toBeNull();
+    // A rest-pause with only "15 s entre mini-series": that is the rest the trainer wrote.
+    expect(restSecondsOf({ type: 'REST_PAUSE', miniSets: [5, 5, 5], miniRestSeconds: 15 }, null)).toBe(15);
+    expect(restSecondsOf({ type: 'REST_PAUSE', miniRestSeconds: 15, restSeconds: 120 }, null)).toBe(120);
+    expect(restSecondsOf({ type: 'MYO_REPS', miniRestSeconds: 5 }, null)).toBe(5);
+    expect(restSecondsOf({ type: 'OTHER', fields: [{ label: 'Método', value: 'FST-7' }, { label: 'Descanso', value: '15″' }] }, null)).toBe(15);
+    expect(restSecondsOf({ type: 'OTHER', fields: [{ label: 'Método', value: 'FST-7' }] }, null)).toBeNull();
+    expect(restSecondsOf({ type: 'NORMAL', sets: 3, reps: '10' }, null)).toBeNull();
+  });
+
+  it('reads rests written as text', () => {
+    expect(secondsIn('15')).toBe(15);
+    expect(secondsIn('15 s')).toBe(15);
+    expect(secondsIn('15 seg')).toBe(15);
+    expect(secondsIn('15″')).toBe(15);
+    expect(secondsIn('1:30')).toBe(90);
+    expect(secondsIn('2 min')).toBe(120);
+    expect(secondsIn("1' 30''")).toBe(90);
+    expect(secondsIn('1 min 30 s')).toBe(90);
+    expect(secondsIn('al fallo')).toBeNull();
   });
 
   it('times the mini-series of rest-pause, cluster and myo-reps only', () => {
