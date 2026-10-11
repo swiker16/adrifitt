@@ -222,42 +222,24 @@ public class DietPdfService {
         }
 
         Font rowFont = FontFactory.getFont(FontFactory.HELVETICA, 8, DARK);
-        Font subFont = FontFactory.getFont(FontFactory.HELVETICA, 7, GRAY);
         boolean alt = false;
         for (DietFood food : meal.getFoods()) {
             Color bg = alt ? LIGHT : Color.WHITE;
-            addCell(table, nameWithOrigin(food.getFoodName(), food.getBrand(), rowFont, subFont), bg);
+            // The client sees neither the brand nor the supermarket: the kcal are the same wherever it is bought.
+            addCell(table, new Phrase(food.getFoodName() != null ? food.getFoodName() : "—", rowFont), bg);
             addCell(table, fmtQty(food.getQuantity(), food.getUnit()), rowFont, bg);
             addCell(table, fmtNum(food.getCalories()), rowFont, bg);
             addCell(table, fmtNum(food.getProteinGrams()), rowFont, bg);
             addCell(table, fmtNum(food.getCarbsGrams()), rowFont, bg);
             addCell(table, fmtNum(food.getFatGrams()), rowFont, bg);
-            addCell(table, buildAltNotes(food, rowFont, subFont), bg);
+            addCell(table, buildAltNotes(food, rowFont), bg);
             alt = !alt;
         }
         doc.add(table);
     }
 
-    /** "Arroz largo" and, below in small gray, "Hacendado" when it was picked from the catalog. */
-    private Phrase nameWithOrigin(String name, String brand, Font font, Font subFont) {
-        Phrase p = new Phrase(name != null ? name : "—", font);
-        String origin = origin(brand);
-        if (origin != null) {
-            p.add(new Chunk("\n" + origin, subFont));
-        }
-        return p;
-    }
-
-    /**
-     * The brand only. The PDF is the client's copy of the diet, and the client doesn't see the
-     * supermarket: the kcal are the same wherever the product is bought.
-     */
-    private static String origin(String brand) {
-        return brand == null || brand.isBlank() ? null : brand.strip();
-    }
-
-    /** Notes, then each alternative with its quantity, kcal and macros (and its brand below). */
-    private Phrase buildAltNotes(DietFood food, Font font, Font subFont) {
+    /** Notes, then each alternative with its quantity, kcal and macros. */
+    private Phrase buildAltNotes(DietFood food, Font font) {
         Phrase p = new Phrase();
         p.setFont(font);
         if (food.getNotes() != null && !food.getNotes().isBlank()) p.add(new Chunk(food.getNotes(), font));
@@ -270,8 +252,6 @@ public class DietPdfService {
                 String macros = altMacros(a);
                 if (macros != null) sb.append(" · ").append(macros);
                 p.add(new Chunk(sb.toString(), font));
-                String origin = origin(a.getBrand());
-                if (origin != null) p.add(new Chunk("\n   " + origin, subFont));
             }
         }
         if (p.isEmpty()) p.add(new Chunk("—", font));

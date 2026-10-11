@@ -339,14 +339,6 @@ export class ClientDietView {
     return eatenOf(food, this.swaps().get(food.id));
   }
 
-  /**
-   * "Hacendado": brand of the product the trainer picked. Not the supermarket: the kcal are the same
-   * wherever it is bought, and showing it made clients think they had to buy it there.
-   */
-  origin(x: { brand?: string }): string {
-    return x.brand?.trim() ?? '';
-  }
-
   qty(x: { quantity?: number; unit?: string }): string {
     if (x.quantity == null) return '';
     const n = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1 }).format(Number(x.quantity));

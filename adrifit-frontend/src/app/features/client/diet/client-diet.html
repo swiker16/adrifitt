@@ -192,7 +192,6 @@
                     <div class="fi">
                       <div class="n">
                         <b class="fname">{{ it.name }}</b>
-                        @if (origin(it); as o) { <span class="o"><mat-icon aria-hidden="true">sell</mat-icon>{{ o }}</span> }
                         @if (it.notes) { <span class="fnote">{{ it.notes }}</span> }
                         @if (it.alternative) {
                           <button type="button" class="swapped" [id]="'undo-' + food.id" [attr.aria-busy]="fbusy || null"
@@ -263,7 +262,7 @@
         <mat-icon aria-hidden="true">restaurant</mat-icon>
         <div class="or-main">
           <span><b>{{ f.foodName }}</b>@if (qty(f)) { · {{ qty(f) }}}</span>
-          <small>Original@if (origin(f); as o) { · {{ o }}}@if (macroLine(f); as m) { · {{ m }}}</small>
+          <small>Original@if (macroLine(f); as m) { · {{ m }}}</small>
         </div>
         @if (f.calories != null) { <b class="or-kcal">{{ f.calories | number: '1.0-0' }} kcal</b> }
       </div>
@@ -278,9 +277,7 @@
             <span class="radio" aria-hidden="true"></span>
             <span class="opt-main">
               <span class="opt-name"><b>{{ alt.alternativeName }}</b>@if (qty(alt)) { · {{ qty(alt) }}}</span>
-              @if (origin(alt) || macroLine(alt)) {
-                <span class="d">{{ origin(alt) }}@if (origin(alt) && macroLine(alt)) { · }{{ macroLine(alt) }}</span>
-              }
+              @if (macroLine(alt); as m) { <span class="d">{{ m }}</span> }
               @if (alt.notes) { <span class="d">{{ alt.notes }}</span> }
             </span>
             @if (alt.calories != null) {
