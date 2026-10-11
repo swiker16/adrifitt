@@ -32,9 +32,15 @@ public final class WorkoutLogDtos {
      * This week's training for the client panel: the seven days, the sessions logged, the target (the
      * routine's days per week, or its number of days) and the days of the active routine not logged yet,
      * starting with the one that is due (the day after the last one logged, as in "Mi rutina").
+     * With the client's week (weekday → day): whether today is a rest day in it and the date of the first
+     * day left; both null when the client didn't set its week (the days rotate).
      */
     public record WeekProgress(List<WeekDayResponse> days, long sessions, Integer target,
-                               List<WorkoutDayResponse> remaining) {
+                               List<WorkoutDayResponse> remaining, Boolean restToday, LocalDate nextOn) {
+
+        public WeekProgress(List<WeekDayResponse> days, long sessions, Integer target, List<WorkoutDayResponse> remaining) {
+            this(days, sessions, target, remaining, null, null);
+        }
     }
 
     /** Pre-filled form for logging a day: one row per set of every exercise of that day. */
