@@ -2,10 +2,11 @@ import { HttpEventType } from '@angular/common/http';
 import { Component, OnDestroy, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
-import { Subscription } from 'rxjs';
+import { Subscription, concatMap, EMPTY } from 'rxjs';
 import { VideoService } from '../../core/services/video.service';
 import { TechniqueVideo, VideoUpload } from '../models/video.model';
 import { apiErrorMessage } from '../utils/download';
+import { optimizeVideo } from '../utils/video-compress';
 
 export const MAX_VIDEO_MB = 200;
 
@@ -117,7 +118,7 @@ export interface VideoClientOption {
           @if (uploading()) {
             <div class="upload-progress" role="status" aria-live="polite">
               <div class="progress"><span [style.width.%]="progress()"></span></div>
-              <span>{{ progress() < 100 ? 'Subiendo… ' + progress() + ' %' : 'Procesando…' }}</span>
+              <span>{{ optimizing() ? 'Preparando el vídeo… ' + progress() + ' %' : progress() < 100 ? 'Subiendo… ' + progress() + ' %' : 'Procesando…' }}</span>
             </div>
           }
           @if (error()) {
@@ -195,6 +196,8 @@ export class VideoUploadDialog implements OnInit, OnDestroy {
   readonly error = signal<string | null>(null);
   readonly uploading = signal(false);
   readonly progress = signal(0);
+  /** Re-encoding the video smaller before uploading it (see optimizeVideo). */
+  readonly optimizing = signal(false);
 
   exercise = '';
   note = '';
@@ -292,13 +295,24 @@ export class VideoUploadDialog implements OnInit, OnDestroy {
       this.queued.emit({ upload: payload, picker });
       return;
     }
-    const request = this.mode() === 'client'
-      ? this.videos.uploadMine(payload)
-      : this.videos.uploadForClient(this.clientId!, payload);
     this.uploading.set(true);
+    this.optimizing.set(true);
     this.progress.set(0);
     this.error.set(null);
-    this.upload = request.subscribe({
+    this.upload = optimizeVideo(file).pipe(
+      concatMap((step) => {
+        if (step.type === 'progress') {
+          this.progress.set(step.progress);
+          return EMPTY;
+        }
+        this.optimizing.set(false);
+        this.progress.set(0);
+        const upload = { ...payload, file: step.file };
+        return this.mode() === 'client'
+          ? this.videos.uploadMine(upload)
+          : this.videos.uploadForClient(this.clientId!, upload);
+      }),
+    ).subscribe({
       next: (event) => {
         if (event.type === HttpEventType.UploadProgress && event.total) {
           this.progress.set(Math.min(100, Math.round((event.loaded / event.total) * 100)));
@@ -309,6 +323,7 @@ export class VideoUploadDialog implements OnInit, OnDestroy {
       },
       error: (err) => {
         this.uploading.set(false);
+        this.optimizing.set(false);
         this.error.set(err?.status === 413
           ? `El vídeo supera el máximo de ${MAX_VIDEO_MB} MB.`
           : apiErrorMessage(err, 'No se pudo enviar el vídeo. Revisa tu conexión e inténtalo de nuevo.'));
@@ -320,6 +335,7 @@ export class VideoUploadDialog implements OnInit, OnDestroy {
     // Closing while uploading cancels the request (unsubscribing aborts the XHR).
     this.upload?.unsubscribe();
     this.uploading.set(false);
+    this.optimizing.set(false);
     this.closed.emit();
   }
 
