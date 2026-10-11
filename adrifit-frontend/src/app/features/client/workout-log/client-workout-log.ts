@@ -561,6 +561,15 @@ export class ClientWorkoutLog {
         };
       }
       const meta = blockMeta(s.block.type);
+      if (s.segment) {
+        // A stretch of a chain: its own RIR, and its own short rest before the next stretch (none set: go
+        // straight on); after the last one, the chain's rest as for any series.
+        return {
+          code: s.code ?? 'Serie', index: s.index, name: `Tramo ${s.index}`, cls: meta.cls, reps: s.reps,
+          rir: s.segment.rir ?? null,
+          rest: s.lastSegment ? restSecondsOf(s.block, ex.restSeconds) : s.segment.restSeconds ?? 0,
+        };
+      }
       return {
         code: s.code ?? 'Serie', index: s.index, name: `${meta.label} ${s.index}`, cls: meta.cls, reps: s.reps,
         rir: s.block.rir ?? s.block.rirFinal ?? null, rest: restSecondsOf(s.block, ex.restSeconds),

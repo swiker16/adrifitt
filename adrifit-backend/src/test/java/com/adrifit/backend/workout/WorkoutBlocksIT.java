@@ -240,6 +240,86 @@ class WorkoutBlocksIT extends AbstractIntegrationTest {
         assertThat(blocks.get(1)).containsEntry("sets", 7);
     }
 
+    // ── Series encadenadas ──────────────────────────────────────────────────
+
+    @Test
+    void chainedSets_keepTheirStretchesInOrder_throughSaveReloadEditAndPdf() throws Exception {
+        List<Map<String, Object>> chain = List.of(
+                segment("reps", "10", "restSeconds", 10, "load", "60 kg"),
+                segment("reps", "3", "restSeconds", 15),
+                segment("reps", " 8 ", "restSeconds", 10, "load", "50 kg", "note", "  "),
+                segment("reps", "3", "restSeconds", 15),
+                segment("reps", "6", "restSeconds", 30, "rir", 1, "tempoDown", 3, "note", "Controla la bajada"),
+                // A rest after the last stretch means nothing: it is dropped.
+                segment("reps", "8", "restSeconds", 45));
+        Long clientId = createClient(trainer, "lucia", "lucia@mail.com", "lucia12345");
+        Long workoutId = id(post("/api/workouts", workout(
+                exercise("Prensa", 0, 1, "Cuádriceps", List.of(
+                        block("WARMUP", "sets", 1, "reps", "12", "rir", 3, "restSeconds", 90),
+                        block("CHAINED", "segments", chain, "sameWeight", false, "restSeconds", 120, "sets", 4, "reps", "10"))),
+                exercise("Jalón al pecho", 1, 1, "Espalda", firstFive())), trainer));
+
+        Map<String, Object> got = get("/api/workouts/" + workoutId, trainer).getBody();
+        Map<String, Object> prensa = list(got, "exercises").get(0);
+        Map<String, Object> chained = list(prensa, "blocks").get(1);
+        assertThat(chained).containsEntry("type", "CHAINED").containsEntry("sameWeight", false).containsEntry("restSeconds", 120)
+                .doesNotContainKeys("sets", "reps");
+        List<Map<String, Object>> segments = list(chained, "segments");
+        assertThat(segments).extracting(m -> m.get("reps")).containsExactly("10", "3", "8", "3", "6", "8");
+        assertThat(segments).extracting(m -> m.get("restSeconds")).containsExactly(10, 15, 10, 15, 30, null);
+        assertThat(segments).extracting(m -> m.get("load")).containsExactly("60 kg", null, "50 kg", null, null, null);
+        assertThat(segments.get(4)).containsEntry("rir", 1).containsEntry("tempoDown", 3).containsEntry("note", "Controla la bajada")
+                .doesNotContainKey("tempoUp");
+        assertThat(segments.get(2)).doesNotContainKey("note");
+        // One logged row per stretch; reps and approximate reps from the chain.
+        assertThat(prensa).containsEntry("sets", 6);
+        assertThat(row("Prensa")).containsEntry("reps", 10).containsEntry("rest_seconds", 120).containsEntry("approx_reps", "10+3+8+3+6+8");
+
+        // Saved again as it came (what the editor does): nothing changes, the other exercise neither.
+        List<String> before = blocksJson();
+        ResponseEntity<Map<String, Object>> same = put("/api/workouts/" + workoutId, workout(
+                exercise("Prensa", 0, 1, "Cuádriceps", list(prensa, "blocks")),
+                exercise("Jalón al pecho", 1, 1, "Espalda", list(list(got, "exercises").get(1), "blocks"))), trainer);
+        assertThat(same.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(blocksJson()).isEqualTo(before);
+
+        // Same load throughout: only the first stretch keeps one.
+        Map<String, Object> sameLoad = new LinkedHashMap<>(chained);
+        sameLoad.put("sameWeight", true);
+        Map<String, Object> edited = list(put("/api/workouts/" + workoutId, workout(
+                exercise("Prensa", 0, 1, "Cuádriceps", List.of(sameLoad))), trainer).getBody(), "exercises").get(0);
+        assertThat(list(list(edited, "blocks").get(0), "segments")).extracting(m -> m.get("load"))
+                .containsExactly("60 kg", null, null, null, null, null);
+
+        ResponseEntity<byte[]> pdf = rest.exchange("/api/workouts/" + workoutId + "/pdf/" + clientId, HttpMethod.GET, auth(trainer), byte[].class);
+        assertThat(pdf.getStatusCode()).isEqualTo(HttpStatus.OK);
+        PdfReader reader = new PdfReader(pdf.getBody());
+        String text = new PdfTextExtractor(reader).getTextFromPage(1).replaceAll("\\s+", "");
+        reader.close();
+        assertThat(text).contains(noSpaces("Series encadenadas: 6 tramos · misma carga · 120 s al terminar"))
+                .contains(noSpaces("Tramo 1: 10 reps · 60 kg · descanso 10 s"))
+                .contains(noSpaces("Tramo 5: 6 reps · RIR 1"))
+                .contains(noSpaces("descanso 30 s · Controla la bajada"))
+                .contains(noSpaces("Tramo 6: 8 reps · último tramo"));
+    }
+
+    @Test
+    void chainedSets_needTwoStretchesWithTheirReps() {
+        assertBadRequest(List.of(block("CHAINED", "segments", List.of(segment("reps", "10")))),
+                "exercises[0].blocks[0].segments", "Series encadenadas: añade al menos dos tramos");
+        assertBadRequest(List.of(block("CHAINED", "segments", List.of(segment("reps", "10", "restSeconds", 10), segment("restSeconds", 5)))),
+                "exercises[0].blocks[0].segments[1].reps", "Series encadenadas: indica las repeticiones de cada tramo");
+        assertBadRequest(List.of(block("CHAINED", "segments", List.of(segment("reps", "10", "restSeconds", 1000), segment("reps", "8")))),
+                "exercises[0].blocks[0].segments[0].restSeconds", "El descanso de un tramo va de 0 a 900 segundos");
+        List<Map<String, Object>> many = new ArrayList<>();
+        for (int i = 0; i < 21; i++) {
+            many.add(segment("reps", "5"));
+        }
+        assertBadRequest(List.of(block("CHAINED", "segments", many)),
+                "exercises[0].blocks[0].segments", "Series encadenadas: 20 tramos como máximo");
+        assertThat(count("SELECT COUNT(*) FROM workouts")).isZero();
+    }
+
     // ── Client: routine, log template, logging and PDF ──────────────────────
 
     @Test
@@ -336,7 +416,19 @@ class WorkoutBlocksIT extends AbstractIntegrationTest {
         return b;
     }
 
-    private static Map<String, Object> exercise(String name, int order, Integer day, String muscle, List<Map<String, Object>> blocks) {
+    private List<String> blocksJson() {
+        return jdbc.queryForList("SELECT blocks_json FROM workout_exercises ORDER BY exercise_name", String.class);
+    }
+
+    private static Map<String, Object> segment(Object... kv) {
+        Map<String, Object> s = new LinkedHashMap<>();
+        for (int i = 0; i < kv.length; i += 2) {
+            s.put((String) kv[i], kv[i + 1]);
+        }
+        return s;
+    }
+
+        private static Map<String, Object> exercise(String name, int order, Integer day, String muscle, List<Map<String, Object>> blocks) {
         Map<String, Object> e = new HashMap<>();
         e.put("exerciseName", name);
         e.put("orderIndex", order);

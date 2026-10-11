@@ -201,7 +201,8 @@ public class WorkoutPdfService {
             PdfPCell series = cell(bg);
             for (ExerciseBlock block : workoutMapper.blocks(ex)) {
                 Font labelFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 8.5f, blockColor(block.type()));
-                String details = BlockText.details(block);
+                // A chain prints its stretches on lines of their own (below), so its first line just sums it up.
+                String details = block.type() == BlockType.CHAINED ? BlockText.chainHeader(block) : BlockText.details(block);
                 Paragraph line = paragraph(text(BlockText.label(block) + (details.isEmpty() ? "" : ": "), labelFont));
                 line.add(text(details, rowFont));
                 if (block.note() != null && !block.note().isBlank()) {
@@ -209,6 +210,16 @@ public class WorkoutPdfService {
                 }
                 line.setSpacingAfter(2);
                 series.addElement(line);
+                if (block.type() == BlockType.CHAINED && block.segments() != null) {
+                    // Each stretch on its own line, so its rest (or "último tramo") reads at a glance.
+                    for (int i = 0; i < block.segments().size(); i++) {
+                        Paragraph seg = paragraph(text(BlockText.segment(block.segments().get(i), i + 1,
+                                i == block.segments().size() - 1), rowFont));
+                        seg.setIndentationLeft(8);
+                        seg.setSpacingAfter(1);
+                        series.addElement(seg);
+                    }
+                }
             }
             table.addCell(series);
 
@@ -261,6 +272,7 @@ public class WorkoutPdfService {
             case SUPERSET -> new Color(0xA1, 0x62, 0x07);
             case ISOMETRIC -> new Color(0x43, 0x38, 0xCA);
             case AMRAP -> new Color(0xB9, 0x1C, 0x1C);
+            case CHAINED -> new Color(0x4D, 0x7C, 0x0F);
             case OTHER -> new Color(0x47, 0x55, 0x69);
         };
     }

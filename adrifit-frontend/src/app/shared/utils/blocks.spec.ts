@@ -5,6 +5,7 @@ import {
   blockSeconds,
   blockSummary,
   blockView,
+  chainText,
   cleanBlock,
   defaultBlock,
   estimatedMinutes,
@@ -13,6 +14,12 @@ import {
   weeklySetsByMuscle,
   workSets,
 } from './blocks';
+
+/** The real example: 10, 3, 8, 3, 6 and 8 reps with 10, 15, 10, 15 and 30 s between them. */
+const CHAIN = [
+  { reps: '10', restSeconds: 10 }, { reps: '3', restSeconds: 15 }, { reps: '8', restSeconds: 10 },
+  { reps: '3', restSeconds: 15 }, { reps: '6', restSeconds: 30 }, { reps: '8' },
+];
 
 /** Same lines as the routine PDF (backend BlockTextTest): keep both in step. */
 describe('blocks', () => {
@@ -46,6 +53,14 @@ describe('blocks', () => {
       [{ type: 'ISOMETRIC', holdSeconds: 30, sets: 3, restSeconds: 60 }, 'Isométrica: 3 × 30 s · 60 s'],
       [{ type: 'AMRAP', durationSeconds: 300, minReps: 30, restSeconds: 120 }, 'AMRAP: 5 min · mín. 30 reps · 120 s'],
       [{ type: 'OTHER', fields: [{ label: 'Etiqueta', value: 'valor' }] }, 'Otro: Etiqueta: valor'],
+      [
+        { type: 'CHAINED', segments: CHAIN, sameWeight: true, restSeconds: 120 },
+        'Series encadenadas: 10 (10 s) → 3 (15 s) → 8 (10 s) → 3 (15 s) → 6 (30 s) → 8 · misma carga · 120 s al terminar',
+      ],
+      [
+        { type: 'CHAINED', segments: [{ reps: '10', load: '60 kg', rir: 2, restSeconds: 10 }, { reps: '6', load: '50 kg', tempoUp: 1, tempoDown: 3 }], sameWeight: false },
+        'Series encadenadas: 10 @ 60 kg RIR 2 (10 s) → 6 @ 50 kg tempo 1″↑ 3″↓ · carga variable',
+      ],
       [{ type: 'NORMAL', title: 'Serie top', sets: 1, reps: '6' }, 'Serie top: 1 × 6'],
     ];
     for (const [block, line] of lines) expect(blockSummary(block)).toBe(line);
@@ -88,7 +103,7 @@ describe('blocks', () => {
   });
 
   it('has sensible defaults and a picker entry for every type', () => {
-    expect(BLOCK_TYPE_LIST.length).toBe(10);
+    expect(BLOCK_TYPE_LIST.length).toBe(11);
     for (const meta of BLOCK_TYPE_LIST) {
       const block = defaultBlock(meta.type);
       expect(block.type).toBe(meta.type);
@@ -137,6 +152,7 @@ describe('blocks', () => {
       [{ type: 'SUPERSET', sets: 3, reps: '10', partnerReps: '12', partnerExercise: 'Curl' }, '3 × 10+12'],
       [{ type: 'ISOMETRIC', sets: 3, holdSeconds: 30 }, '3 × 30 s'],
       [{ type: 'AMRAP', durationSeconds: 300, minReps: 30 }, '5 min'],
+      [{ type: 'CHAINED', segments: CHAIN }, '10+3+8+3+6+8'],
       [{ type: 'OTHER', title: 'Movilidad' }, 'Movilidad'],
       [{ type: 'OTHER', sets: 2 }, '2 series'],
       [{ type: 'NORMAL' }, ''],
@@ -159,5 +175,63 @@ describe('blocks', () => {
     ]);
     expect(week.ungrouped).toBe(2);
     expect(weeklySetsByMuscle([])).toEqual({ rows: [], ungrouped: 0 });
+  });
+
+  describe('series encadenadas', () => {
+    it('counts and logs one row per stretch, each with its reps', () => {
+      const blocks: ExerciseBlock[] = [{ type: 'WARMUP', sets: 1 }, { type: 'CHAINED', segments: CHAIN }, { type: 'NORMAL', sets: 2, reps: '12' }];
+      expect(workSets(blocks)).toBe(8);
+      const slots = setSlots(blocks, 8);
+      expect(slots.map((s) => `${s.code} ${s.index}`)).toEqual(['SE 1', 'SE 2', 'SE 3', 'SE 4', 'SE 5', 'SE 6', 'S 1', 'S 2']);
+      expect(slots.map((s) => s.reps)).toEqual(['10', '3', '8', '3', '6', '8', '12', '12']);
+      expect(slots.slice(0, 6).map((s) => s.segment?.restSeconds ?? null)).toEqual([10, 15, 10, 15, 30, null]);
+      expect(slots.map((s) => !!s.lastSegment)).toEqual([false, false, false, false, false, true, false, false]);
+    });
+
+    it('keeps the stretches in order, drops empty values and the rest after the last one', () => {
+      const clean = cleanBlock({
+        type: 'CHAINED', sameWeight: null, restSeconds: 90, sets: 3, reps: '12',
+        segments: [
+          { reps: ' 10 ', restSeconds: 10, load: ' ', note: '' },
+          { reps: '3', restSeconds: 15, load: '50 kg', rir: 1, tempoUp: null },
+          { reps: '8', restSeconds: 45, note: ' pausa abajo ' },
+        ],
+      });
+      expect(clean).toEqual({
+        type: 'CHAINED', restSeconds: 90,
+        segments: [{ reps: '10', restSeconds: 10 }, { reps: '3', restSeconds: 15, load: '50 kg', rir: 1 }, { reps: '8', note: 'pausa abajo' }],
+      });
+    });
+
+    it('with the same load throughout, only the first stretch keeps one', () => {
+      const clean = cleanBlock({ type: 'CHAINED', sameWeight: true, segments: [{ reps: '10', load: '60 kg' }, { reps: '3', load: '40 kg' }] });
+      expect(clean).toEqual({ type: 'CHAINED', sameWeight: true, segments: [{ reps: '10', load: '60 kg' }, { reps: '3' }] });
+      expect(cleanBlock({ type: 'CHAINED', sameWeight: false, segments: CHAIN }).sameWeight).toBeFalse();
+    });
+
+    it('shows each stretch with its rest, only what is set, and marks the last one', () => {
+      const v = blockView({ type: 'CHAINED', segments: [...CHAIN.slice(0, 5), { reps: '8', load: '40 kg', rir: 0, note: 'al fallo técnico' }], restSeconds: 120 });
+      expect(v.label).toBe('Series encadenadas');
+      expect(v.badge).toBe('6 tramos');
+      expect(v.rest).toBe('120 s al terminar');
+      expect(v.segments.map((s) => s.reps)).toEqual(
+        ['10 repeticiones', '3 repeticiones', '8 repeticiones', '3 repeticiones', '6 repeticiones', '8 repeticiones']);
+      expect(v.segments.map((s) => s.rest)).toEqual(['10 s', '15 s', '10 s', '15 s', '30 s', null]);
+      expect(v.segments.map((s) => s.last)).toEqual([false, false, false, false, false, true]);
+      expect(v.segments[0].extras).toEqual([]);
+      expect(v.segments[0].note).toBeNull();
+      expect(v.segments[5].extras).toEqual(['40 kg', 'RIR 0']);
+      expect(v.segments[5].note).toBe('al fallo técnico');
+      expect(v.subs).toEqual([]);
+      expect(blockView({ type: 'CHAINED', segments: CHAIN, sameWeight: true }).subs).toEqual(['Misma carga en todos los tramos']);
+    });
+
+    it('defaults to three stretches and estimates its time from reps and rests', () => {
+      const d = defaultBlock('CHAINED');
+      expect(d.segments?.length).toBe(3);
+      expect(chainText(d.segments)).toBe('10 (10 s) → 3 (15 s) → 8');
+      // (10 + 3 + 8 + 3 + 6 + 8) reps × 3 s + 80 s of rests + 120 s at the end.
+      expect(blockSeconds({ type: 'CHAINED', segments: CHAIN, restSeconds: 120 })).toBe(38 * 3 + 80 + 120);
+    });
   });
 });

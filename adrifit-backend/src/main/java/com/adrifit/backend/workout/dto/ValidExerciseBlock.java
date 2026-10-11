@@ -59,6 +59,8 @@ public @interface ValidExerciseBlock {
                         "Isométrica: indica el tiempo de contracción");
                 case AMRAP -> ok &= require(ctx, b.durationSeconds() != null, "durationSeconds",
                         "AMRAP: indica el tiempo");
+                case CHAINED -> ok &= require(ctx, b.segments() != null && b.segments().size() >= 2, "segments",
+                        "Series encadenadas: añade al menos dos tramos");
                 case OTHER -> ok &= require(ctx, !blank(b.title()) || (b.fields() != null && !b.fields().isEmpty()), "fields",
                         "Otro: pon un título o añade al menos un campo");
                 default -> {

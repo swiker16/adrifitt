@@ -458,6 +458,7 @@ input[type='checkbox'], input[type='radio'], input[type='range'] { accent-color:
 .blk-superset { --blk: #A16207; }
 .blk-isometric { --blk: #4F46E5; }
 .blk-amrap { --blk: #DC2626; }
+.blk-chained { --blk: #4D7C0F; }
 .blk-other { --blk: #64748B; }
 html[data-theme='dark'] .blk {
   --blk-bg: color-mix(in srgb, var(--blk) 22%, var(--surface));

@@ -1,4 +1,4 @@
-import { BlockType, ExerciseBlock } from '../models/workout.model';
+import { BlockType, ChainSegment, ExerciseBlock } from '../models/workout.model';
 
 /**
  * Blocks (series types) of a routine exercise: names, colours, defaults and the Spanish texts shown in
@@ -25,7 +25,7 @@ export interface BlockTypeMeta {
 }
 
 export const BLOCK_TYPE_ORDER: BlockType[] = [
-  'WARMUP', 'NORMAL', 'REST_PAUSE', 'DROP_SET', 'MYO_REPS', 'CLUSTER', 'SUPERSET', 'ISOMETRIC', 'AMRAP', 'OTHER',
+  'WARMUP', 'NORMAL', 'REST_PAUSE', 'DROP_SET', 'MYO_REPS', 'CLUSTER', 'SUPERSET', 'ISOMETRIC', 'AMRAP', 'CHAINED', 'OTHER',
 ];
 
 export const BLOCK_TYPES: Record<BlockType, BlockTypeMeta> = {
@@ -77,6 +77,12 @@ export const BLOCK_TYPES: Record<BlockType, BlockTypeMeta> = {
     icon: 'all_inclusive', cls: 'blk blk-amrap', fieldsText: 'Tiempo · Reps mínimas · Descanso',
     fields: ['durationSeconds', 'minReps', 'restSeconds'],
   },
+  CHAINED: {
+    type: 'CHAINED', label: 'Series encadenadas', subtitle: 'Tramos con descansos cortos', code: 'SE',
+    icon: 'linear_scale', cls: 'blk blk-chained',
+    fieldsText: 'Tramos (reps · descanso · carga, RIR, tempo y nota opcionales) · Carga · Descanso al terminar',
+    fields: ['segments', 'sameWeight', 'restSeconds'],
+  },
   OTHER: {
     type: 'OTHER', label: 'Otro', subtitle: 'Método personalizado', code: 'O',
     icon: 'tune', cls: 'blk blk-other', fieldsText: 'Campos personalizados (nombre y valor)',
@@ -93,6 +99,10 @@ export const MUSCLE_GROUPS = [
 
 export const MAX_BLOCKS = 8;
 
+/** Stretches of a "Series encadenadas" block (same limits as the API). */
+export const MIN_SEGMENTS = 2;
+export const MAX_SEGMENTS = 20;
+
 /** Reps as the trainer writes them: "12", "8-10", "12/10/8". */
 export const REPS_PATTERN = /^\s*(\d{1,3}(\s*[-/]\s*\d{1,3})*)?\s*$/;
 
@@ -104,9 +114,18 @@ export function isWorkBlock(b: ExerciseBlock): boolean {
   return b.type !== 'WARMUP';
 }
 
+/**
+ * Rows the client logs for a block: one per stretch of a "Series encadenadas" (each with its weight and
+ * rest timer), else its series (a block without series counts as one).
+ */
+export function loggedSets(b: ExerciseBlock): number {
+  if (b.type === 'CHAINED') return Math.max(1, b.segments?.length ?? 0);
+  return b.sets ?? 1;
+}
+
 /** Series that are logged: the warm-ups don't count, a block without series counts as one (at least 1). */
 export function workSets(blocks: ExerciseBlock[] | null | undefined): number {
-  const n = (blocks ?? []).filter(isWorkBlock).reduce((sum, b) => sum + (b.sets ?? 1), 0);
+  const n = (blocks ?? []).filter(isWorkBlock).reduce((sum, b) => sum + loggedSets(b), 0);
   return Math.max(1, n);
 }
 
@@ -118,6 +137,15 @@ export const WORK_SECONDS_PER_SET = 45;
  * without series counts as one, an isometric uses its hold time and an AMRAP its duration.
  */
 export function blockSeconds(b: ExerciseBlock): number {
+  if (b.type === 'CHAINED') {
+    // Each stretch is a short series: its reps (~3 s each, 20 s if unknown) plus the rest after it.
+    const segs = b.segments ?? [];
+    const work = segs.reduce((sum, s) => {
+      const reps = Number(String(s.reps ?? '').match(/\d+/)?.[0]);
+      return sum + (reps ? reps * 3 : 20) + (s.restSeconds ?? 0);
+    }, 0);
+    return Math.max(WORK_SECONDS_PER_SET, work) + (b.restSeconds ?? 0);
+  }
   const work = b.type === 'ISOMETRIC' && b.holdSeconds != null ? b.holdSeconds
     : b.type === 'AMRAP' && b.durationSeconds != null ? b.durationSeconds
     : WORK_SECONDS_PER_SET;
@@ -144,6 +172,11 @@ export function defaultBlock(type: BlockType): ExerciseBlock {
     case 'SUPERSET': return { type, partnerExercise: '', sets: 3, reps: '10', partnerReps: '12', restSeconds: 90 };
     case 'ISOMETRIC': return { type, holdSeconds: 30, sets: 3, restSeconds: 60 };
     case 'AMRAP': return { type, durationSeconds: 300, minReps: 30, restSeconds: 120 };
+    case 'CHAINED':
+      return {
+        type, restSeconds: 120,
+        segments: [{ reps: '10', restSeconds: 10 }, { reps: '3', restSeconds: 15 }, { reps: '8' }],
+      };
     case 'OTHER': return { type, fields: [{ label: '', value: '' }] };
   }
 }
@@ -161,6 +194,10 @@ export function cleanBlock(b: ExerciseBlock): ExerciseBlock {
     if (Array.isArray(v) && v.length === 0) continue;
     (out as unknown as Record<string, unknown>)[f] = typeof v === 'string' ? v.trim() : v;
   }
+  if (out.segments) {
+    out.segments = cleanSegments(out.segments, out.sameWeight === true);
+    if (!out.segments.length) delete out.segments;
+  }
   if (out.fields) {
     out.fields = out.fields
       .filter((f) => (f.label ?? '').trim() !== '')
@@ -169,6 +206,27 @@ export function cleanBlock(b: ExerciseBlock): ExerciseBlock {
   }
   if (text(b.note)) out.note = text(b.note);
   return out;
+}
+
+/**
+ * Stretches as the API stores them: texts trimmed (reps without spaces), empty values out, no rest after
+ * the last one, and with the same load throughout only the first stretch keeps one.
+ */
+export function cleanSegments(segments: ChainSegment[], sameWeight: boolean): ChainSegment[] {
+  const text = (v: unknown) => (typeof v === 'string' && v.trim() !== '' ? v.trim() : null);
+  const num = (v: unknown) => (v === null || v === undefined || v === '' || Number.isNaN(Number(v)) ? null : Number(v));
+  return segments.filter(Boolean).map((s, i, all) => {
+    const out: ChainSegment = { reps: String(s.reps ?? '').replace(/\s+/g, '') };
+    const rest = i < all.length - 1 ? num(s.restSeconds) : null;
+    const load = sameWeight && i > 0 ? null : text(s.load);
+    if (rest != null) out.restSeconds = rest;
+    if (load) out.load = load;
+    if (num(s.rir) != null) out.rir = num(s.rir);
+    if (num(s.tempoUp) != null) out.tempoUp = num(s.tempoUp);
+    if (num(s.tempoDown) != null) out.tempoDown = num(s.tempoDown);
+    if (text(s.note)) out.note = text(s.note);
+    return out;
+  });
 }
 
 // ── Texts ─────────────────────────────────────────────────────────────────
@@ -209,6 +267,63 @@ function has(s: string | null | undefined): s is string {
   return !!s && s.trim() !== '';
 }
 
+/** "misma carga" / "carga variable" (nothing when the trainer didn't say). */
+function loadText(sameWeight: boolean | null | undefined): string | null {
+  return sameWeight == null ? null : sameWeight ? 'misma carga' : 'carga variable';
+}
+
+/**
+ * The stretches of a chain in one line (same as the PDF): reps, any load / RIR / tempo, and the rest
+ * after it in brackets: "10 (10 s) → 3 @ 50 kg (15 s) → 8 RIR 1".
+ */
+export function chainText(segments: ChainSegment[] | null | undefined): string | null {
+  if (!segments?.length) return null;
+  return segments
+    .map((s, i) => {
+      let t = has(s.reps) ? s.reps.trim() : '?';
+      if (has(s.load)) t += ` @ ${s.load.trim()}`;
+      if (s.rir != null) t += ` RIR ${s.rir}`;
+      const tp = tempo(s.tempoUp, s.tempoDown);
+      if (tp) t += ` ${tp}`;
+      if (i < segments.length - 1 && s.restSeconds != null) t += ` (${restText(s.restSeconds)})`;
+      return t;
+    })
+    .join(' → ');
+}
+
+/** One stretch as the client reads it: its reps, then only what the trainer filled in. */
+export interface SegmentView {
+  reps: string;
+  /** "60 kg", "RIR 2", "Tempo 3″ ↑ · 1″ ↓". */
+  extras: string[];
+  note: string | null;
+  /** "10 s" after it; null when not set (or the last one). */
+  rest: string | null;
+  last: boolean;
+}
+
+export function segmentViews(segments: ChainSegment[] | null | undefined): SegmentView[] {
+  const list = segments ?? [];
+  return list.map((s, i) => {
+    const last = i === list.length - 1;
+    const extras: string[] = [];
+    if (has(s.load)) extras.push(s.load.trim());
+    if (s.rir != null) extras.push(`RIR ${s.rir}`);
+    if (s.tempoUp != null || s.tempoDown != null) {
+      extras.push('Tempo ' + [s.tempoUp != null ? `${s.tempoUp}″ ↑` : '', s.tempoDown != null ? `${s.tempoDown}″ ↓` : '']
+        .filter(Boolean).join(' · '));
+    }
+    const n = has(s.reps) ? s.reps.trim() : '';
+    return {
+      reps: n ? `${n} ${n === '1' ? 'repetición' : 'repeticiones'}` : 'Repeticiones sin indicar',
+      extras,
+      note: has(s.note) ? s.note.trim() : null,
+      rest: !last && s.restSeconds != null ? restText(s.restSeconds) : null,
+      last,
+    };
+  });
+}
+
 /** The block's title, else its type ("Superset con Curl martillo" for a superset without title). */
 export function blockLabel(b: ExerciseBlock): string {
   if (has(b.title)) return b.title.trim();
@@ -220,6 +335,7 @@ export function blockLabel(b: ExerciseBlock): string {
 export function blockSubtitle(b: ExerciseBlock): string {
   if (has(b.subtitle)) return b.subtitle.trim();
   const meta = blockMeta(b.type);
+  if (b.type === 'CHAINED' && b.sameWeight != null) return `${meta.subtitle} · ${b.sameWeight ? 'Misma carga' : 'Carga variable'}`;
   return b.type === 'REST_PAUSE' && b.sameWeight ? `${meta.subtitle} · Mismo peso` : meta.subtitle;
 }
 
@@ -291,6 +407,9 @@ export function blockDetails(b: ExerciseBlock): string {
         rest,
       );
       break;
+    case 'CHAINED':
+      p.push(chainText(b.segments), loadText(b.sameWeight), rest ? `${rest} al terminar` : null);
+      break;
     case 'OTHER':
       p.push(series(b.sets));
       for (const f of b.fields ?? []) p.push(has(f.value) ? `${f.label}: ${f.value.trim()}` : f.label);
@@ -341,6 +460,9 @@ export function blockCodeChip(b: ExerciseBlock): string {
     case 'AMRAP':
       detail = durationText(b.durationSeconds);
       break;
+    case 'CHAINED':
+      detail = b.segments?.length ? b.segments.map((s) => txt(s.reps)).join('+') : '';
+      break;
     case 'OTHER':
       return join(' ', blockLabel(b), b.sets);
   }
@@ -375,6 +497,8 @@ export function blockChip(b: ExerciseBlock): string {
       return b.holdSeconds != null ? `${b.sets != null ? b.sets + ' × ' : ''}${b.holdSeconds} s` : b.sets != null ? String(b.sets) : '';
     case 'AMRAP':
       return durationText(b.durationSeconds);
+    case 'CHAINED':
+      return b.segments?.length ? b.segments.map((s) => (s.reps ?? '').trim()).join('+') : '';
     case 'OTHER':
       return has(b.title) ? b.title.trim() : series(b.sets) ?? '';
   }
@@ -430,6 +554,8 @@ export interface BlockView {
   /** Footer: tempo and rest between series. */
   tempo: string | null;
   rest: string | null;
+  /** Series encadenadas: one numbered row per stretch (empty for other types). */
+  segments: SegmentView[];
 }
 
 export function blockView(b: ExerciseBlock): BlockView {
@@ -437,7 +563,7 @@ export function blockView(b: ExerciseBlock): BlockView {
   const v: BlockView = {
     label: blockLabel(b), subtitle: blockSubtitle(b), cls: meta.cls, icon: meta.icon,
     badge: series(b.sets), main: [], mainIcon: null, subs: [], tempo: null,
-    rest: b.restSeconds != null ? restText(b.restSeconds) : null,
+    rest: b.restSeconds != null ? restText(b.restSeconds) : null, segments: [],
   };
   const push = (arr: string[], ...items: (string | null | undefined | false)[]) =>
     items.forEach((i) => { if (i) arr.push(i); });
@@ -490,6 +616,15 @@ export function blockView(b: ExerciseBlock): BlockView {
       v.mainIcon = 'timer';
       push(v.main, b.durationSeconds != null && durationText(b.durationSeconds), b.minReps != null && `mín. ${b.minReps} reps`);
       break;
+    case 'CHAINED': {
+      const n = b.segments?.length ?? 0;
+      v.badge = n ? `${n} ${n === 1 ? 'tramo' : 'tramos'}` : null;
+      v.segments = segmentViews(b.segments);
+      // Said once for the whole chain; "carga variable" is what the stretches' own loads show.
+      push(v.subs, b.sameWeight === true && 'Misma carga en todos los tramos');
+      if (v.rest) v.rest = `${v.rest} al terminar`;
+      break;
+    }
     case 'OTHER':
       for (const f of b.fields ?? []) push(v.subs, has(f.value) ? `${f.label}: ${f.value.trim()}` : f.label);
       break;
@@ -507,10 +642,14 @@ export interface SetSlot {
   block: ExerciseBlock | null;
   /** Target reps of that row for the input placeholder ("12", "8-10"…). */
   reps: string | null;
+  /** Series encadenadas: the stretch of this row and whether it is the chain's last one. */
+  segment?: ChainSegment | null;
+  lastSegment?: boolean;
 }
 
 /**
- * One slot per logged row: the working blocks expanded in order (RP 1, RP 2, S 1, S 2…). Always
+ * One slot per logged row: the working blocks expanded in order (RP 1, RP 2, S 1, S 2…; a chain gives one
+ * row per stretch: SE 1, SE 2…). Always
  * `total` slots (the series the server counts), padded with plain "Serie n" if needed.
  */
 export function setSlots(blocks: ExerciseBlock[] | null | undefined, total: number): SetSlot[] {
@@ -518,10 +657,14 @@ export function setSlots(blocks: ExerciseBlock[] | null | undefined, total: numb
   const perCode = new Map<string, number>();
   for (const b of (blocks ?? []).filter(isWorkBlock)) {
     const code = blockMeta(b.type).code;
-    for (let i = 0; i < (b.sets ?? 1); i++) {
+    const rows = loggedSets(b);
+    for (let i = 0; i < rows; i++) {
       const n = (perCode.get(code) ?? 0) + 1;
       perCode.set(code, n);
-      slots.push({ code, index: n, block: b, reps: rowReps(b, i) });
+      const segment = b.type === 'CHAINED' ? b.segments?.[i] ?? null : null;
+      slots.push(segment
+        ? { code, index: n, block: b, reps: has(segment.reps) ? segment.reps.trim() : null, segment, lastSegment: i === rows - 1 }
+        : { code, index: n, block: b, reps: rowReps(b, i) });
     }
   }
   const out = slots.slice(0, total);

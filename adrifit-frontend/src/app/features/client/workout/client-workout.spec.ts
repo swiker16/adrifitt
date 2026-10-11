@@ -13,6 +13,7 @@ describe('Mi rutina · chips of a done exercise', () => {
       [{ type: 'SUPERSET', partnerExercise: 'Face pull', sets: 3, reps: '10', partnerReps: '12' }, 'SS 3 × 10+12'],
       [{ type: 'ISOMETRIC', holdSeconds: 30, sets: 3 }, 'ISO 3 × 30 s'],
       [{ type: 'AMRAP', durationSeconds: 300, minReps: 30 }, 'AMRAP 5 min'],
+      [{ type: 'CHAINED', segments: [{ reps: '10', restSeconds: 10 }, { reps: '3', restSeconds: 15 }, { reps: '8' }] }, 'SE 10+3+8'],
       [{ type: 'OTHER', title: 'FST-7', sets: 7 }, 'FST-7 7'],
       [{ type: 'OTHER', fields: [{ label: 'Tiempo', value: '10 min' }] }, 'Otro'],
     ];

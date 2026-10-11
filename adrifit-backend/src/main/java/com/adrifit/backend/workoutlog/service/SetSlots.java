@@ -8,7 +8,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Block of each logged row of an exercise: the working blocks expanded in order (RP 1, RP 2, S 1, S 2…).
+ * Block of each logged row of an exercise: the working blocks expanded in order (RP 1, RP 2, S 1, S 2…;
+ * a "Series encadenadas" gives one row per stretch: SE 1, SE 2…).
  * Warm-ups are not logged. Same rule as the app (shared/utils/blocks.ts, setSlots): keep both in step.
  */
 final class SetSlots {
@@ -28,7 +29,7 @@ final class SetSlots {
             if (b == null || b.type() == null || b.type() == BlockType.WARMUP) {
                 continue;
             }
-            for (int i = 0; i < b.setsOrOne() && slots.size() < total; i++) {
+            for (int i = 0; i < b.loggedSets() && slots.size() < total; i++) {
                 slots.add(new Slot(b.type(), perType.merge(b.type(), 1, Integer::sum)));
             }
         }
