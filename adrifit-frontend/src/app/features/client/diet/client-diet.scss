@@ -183,10 +183,19 @@
 .mealc:not(.open) .mname { color: var(--text-muted); }
 
 /* Recipes for the meal: a row of photo cards under its header, open or folded (they scroll sideways). */
-.recs { margin: 10px 0 2px 40px; min-width: 0; }
+.recipes {
+  min-width: 0; padding: 14px 14px 12px; margin-bottom: 4px;
+  border: 1px solid var(--border); border-radius: 18px; background: var(--surface);
+}
+.rs-h {
+  display: flex; align-items: center; gap: 6px; margin: 0; font-size: 1rem; font-weight: 700;
+  mat-icon { font-size: 20px; width: 20px; height: 20px; color: var(--warning); }
+}
+.rs-sub { margin: 2px 0 0; font-size: 0.75rem; color: var(--text-subtle); }
+.recs { margin-top: 12px; min-width: 0; }
 .recs-l {
-  display: flex; align-items: center; gap: 5px; margin: 0 0 6px; font-size: 0.72rem; font-weight: 600; color: var(--warning-fg);
-  mat-icon { font-size: 15px; width: 15px; height: 15px; }
+  margin: 0 0 6px; font-size: 0.78rem; font-weight: 700;
+  .tm { font-weight: 500; color: var(--text-subtle); }
 }
 .recs-row {
   display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
@@ -213,8 +222,6 @@
   }
   small { font-size: 0.6875rem; color: var(--text-subtle); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
-.mealc.done .recs { opacity: 0.75; }
-.recs + .body > .mm:first-child { margin-top: 8px; }
 
 .body { animation: rise 0.25s var(--ease) both; }
 .mm { margin: 2px 0 0 40px; font-size: 0.72rem; line-height: 1.45; color: var(--text-subtle); }

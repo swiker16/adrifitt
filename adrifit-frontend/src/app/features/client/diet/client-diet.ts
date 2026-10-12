@@ -78,7 +78,7 @@ export class ClientDietView {
   /** Minutes after midnight, refreshed every minute: the meal that is due moves on with the clock. */
   readonly nowMinutes = signal(minutesNow());
 
-  /** Recipe opened from a meal's strip, with "Desayuno · opción 1 de 2". */
+  /** Recipe opened from the recipes section, with "Desayuno · opción 1 de 2". */
   readonly openedRecipe = signal<{ recipe: Recipe; context: string } | null>(null);
 
   /** The food whose alternatives are shown (sheet) and the one chosen in it. */
@@ -370,6 +370,9 @@ export class ClientDietView {
   }
 
   // ── Recipes ─────────────────────────────────────────────────────────────
+
+  /** Meals of the shown day with recipes, for the section above the meals. */
+  readonly recipeMeals = computed((): DietMeal[] => (this.day()?.meals ?? []).filter((m) => m.recipes?.length));
 
   /** "420 kcal · 15 min" under a recipe card. */
   recipeLine(r: Recipe): string {
