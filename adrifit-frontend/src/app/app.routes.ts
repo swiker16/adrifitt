@@ -116,7 +116,7 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/trainer/leads/trainer-leads').then((m) => m.TrainerLeads),
       },
-      // Library (mockup 07): one child route per segment (Rutinas · Dietas · Vídeos · Cuestionarios).
+      // Library (mockup 07): one child route per segment (Rutinas · Dietas · Recetas · Vídeos · Cuestionarios).
       {
         path: 'biblioteca',
         children: [
@@ -130,6 +130,11 @@ export const routes: Routes = [
             path: 'dietas',
             loadComponent: () =>
               import('./features/trainer/diets/diet-list').then((m) => m.DietList),
+          },
+          {
+            path: 'recetas',
+            loadComponent: () =>
+              import('./features/trainer/recipes/recipe-list').then((m) => m.RecipeList),
           },
           {
             path: 'videos',
@@ -174,6 +179,17 @@ export const routes: Routes = [
         path: 'plans/:id',
         loadComponent: () =>
           import('./features/trainer/plans/plan-details').then((m) => m.PlanDetails),
+      },
+      { path: 'recipes', pathMatch: 'full', redirectTo: 'biblioteca/recetas' },
+      {
+        path: 'recipes/new',
+        loadComponent: () =>
+          import('./features/trainer/recipes/recipe-form').then((m) => m.RecipeForm),
+      },
+      {
+        path: 'recipes/:id/edit',
+        loadComponent: () =>
+          import('./features/trainer/recipes/recipe-form').then((m) => m.RecipeForm),
       },
       {
         path: 'diets/new',

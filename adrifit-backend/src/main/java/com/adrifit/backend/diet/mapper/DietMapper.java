@@ -14,6 +14,7 @@ import com.adrifit.backend.diet.dto.DietMealResponse;
 import com.adrifit.backend.diet.dto.DietResponse;
 import com.adrifit.backend.diet.dto.DietSummaryResponse;
 import com.adrifit.backend.common.library.TemplateAssignees;
+import com.adrifit.backend.recipe.mapper.RecipeMapper;
 import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.List;
@@ -21,6 +22,12 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class DietMapper {
+
+    private final RecipeMapper recipeMapper;
+
+    public DietMapper(RecipeMapper recipeMapper) {
+        this.recipeMapper = recipeMapper;
+    }
 
     public DietResponse toResponse(Diet diet) {
         List<DietDayResponse> days = diet.getDays() == null ? Collections.emptyList()
@@ -139,7 +146,9 @@ public class DietMapper {
                 totalCal,
                 totalProt,
                 totalCarbs,
-                totalFat
+                totalFat,
+                meal.getRecipes() == null ? Collections.emptyList()
+                        : meal.getRecipes().stream().map(r -> recipeMapper.toResponse(r.getRecipe())).toList()
         );
     }
 

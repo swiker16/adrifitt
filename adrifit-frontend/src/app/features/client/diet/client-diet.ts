@@ -6,6 +6,10 @@ import { RouterLink } from '@angular/router';
 import { PlannerService } from '../../../core/services/planner.service';
 import { WeekPlan, dayForWeekday, weekdayOf } from '../../../shared/models/planner.model';
 import { WeekEditor } from '../week/week-editor';
+import { RecipeSheet } from '../../../shared/components/recipe-sheet';
+import { SecureImg } from '../../../shared/components/secure-img';
+import { Recipe } from '../../../shared/models/recipe.model';
+import { recipeMeta } from '../../../shared/utils/recipe-format';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MatIconModule } from '@angular/material/icon';
 import { catchError, forkJoin, map, of } from 'rxjs';
@@ -39,7 +43,7 @@ interface SwapSheet {
  */
 @Component({
   selector: 'app-client-diet',
-  imports: [DecimalPipe, MatIconModule, RouterLink, WeekEditor],
+  imports: [DecimalPipe, MatIconModule, RouterLink, WeekEditor, RecipeSheet, SecureImg],
   templateUrl: './client-diet.html',
   styleUrl: './client-diet.scss',
 })
@@ -73,6 +77,9 @@ export class ClientDietView {
   readonly opened = signal<ReadonlyMap<number, boolean>>(new Map());
   /** Minutes after midnight, refreshed every minute: the meal that is due moves on with the clock. */
   readonly nowMinutes = signal(minutesNow());
+
+  /** Recipe opened from a meal's strip, with "Desayuno · opción 1 de 2". */
+  readonly openedRecipe = signal<{ recipe: Recipe; context: string } | null>(null);
 
   /** The food whose alternatives are shown (sheet) and the one chosen in it. */
   readonly sheet = signal<SwapSheet | null>(null);
@@ -360,6 +367,18 @@ export class ClientDietView {
 
   diff(food: DietFood, alt: DietAlternative): { text: string; more: boolean } | null {
     return kcalDiff(food.calories, alt.calories);
+  }
+
+  // ── Recipes ─────────────────────────────────────────────────────────────
+
+  /** "420 kcal · 15 min" under a recipe card. */
+  recipeLine(r: Recipe): string {
+    return recipeMeta({ ...r, servings: 1 }).replace(' kcal/ración', ' kcal');
+  }
+
+  openRecipe(meal: DietMeal, recipe: Recipe, index: number): void {
+    const n = meal.recipes?.length ?? 1;
+    this.openedRecipe.set({ recipe, context: n > 1 ? `${meal.name} · opción ${index + 1} de ${n}` : meal.name });
   }
 
   openSwap(meal: DietMeal, food: DietFood, event: Event): void {

@@ -43,14 +43,14 @@ export interface PickerItem {
                 <mat-icon class="tick" aria-hidden="true">check_circle</mat-icon>
               </label>
             } @empty {
-              <p class="none">Ninguna coincide con «{{ query() }}».</p>
+              <p class="none">{{ query() || !emptyText() ? 'Ninguna coincide con «' + query() + '».' : emptyText() }}</p>
             }
           </div>
         </div>
         <div class="modal-foot">
           <button type="button" class="btn btn-outline" (click)="cancel()">Cancelar</button>
           <button type="button" class="btn btn-primary" [disabled]="!selected() || busy()" (click)="confirm()">
-            <mat-icon aria-hidden="true">content_copy</mat-icon>{{ busy() ? 'Duplicando…' : 'Duplicar y editar' }}
+            <mat-icon aria-hidden="true">{{ confirmIcon() }}</mat-icon>{{ busy() ? 'Duplicando…' : confirmLabel() }}
           </button>
         </div>
       </div>
@@ -96,6 +96,11 @@ export class TemplatePicker implements AfterViewInit, OnDestroy {
   readonly title = input('Duplicar plantilla');
   readonly description = input('Elige de cuál partir: se crea una copia y se abre en el editor.');
   readonly searchLabel = input('Buscar');
+  /** The confirm button (the diet editor also picks recipes with it). */
+  readonly confirmLabel = input('Duplicar y editar');
+  readonly confirmIcon = input('content_copy');
+  /** Shown when there is nothing to pick. */
+  readonly emptyText = input('');
   /** True while the page makes the copy. */
   readonly busy = input(false);
   readonly picked = output<number>();

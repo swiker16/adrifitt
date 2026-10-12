@@ -10,5 +10,7 @@ public record DietMealRequest(
         @Size(max = 50) String time,
         @Size(max = 1000) String notes,
         Integer orderIndex,
-        List<DietFoodRequest> foods
+        List<DietFoodRequest> foods,
+        /* Recipes suggested for the meal, in order (ids of the trainer's recipe book). */
+        @Size(max = 30) List<Long> recipeIds
 ) {}

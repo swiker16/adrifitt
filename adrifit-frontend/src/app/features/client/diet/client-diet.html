@@ -177,6 +177,28 @@
                 </button>
               </div>
 
+              <!-- Recipes the trainer suggests for this meal: always in sight, a tap opens the steps -->
+              @if (meal.recipes?.length) {
+                @let nr = meal.recipes!.length;
+                <div class="recs" role="group" [attr.aria-label]="'Recetas para ' + meal.name">
+                  <p class="recs-l"><mat-icon aria-hidden="true">menu_book</mat-icon>{{ nr === 1 ? 'Receta para esta comida' : nr + ' recetas para esta comida' }}</p>
+                  <div class="recs-row">
+                    @for (r of meal.recipes!; track r.id; let ri = $index) {
+                      <button type="button" class="rcard" (click)="openRecipe(meal, r, ri)" aria-haspopup="dialog"
+                        [attr.aria-label]="'Ver la receta ' + r.name + (recipeLine(r) ? ', ' + recipeLine(r) : '')">
+                        <span class="rph" aria-hidden="true">
+                          @if (r.photoUrl) { <app-secure-img [src]="r.photoUrl" alt="" /> } @else { <mat-icon>restaurant</mat-icon> }
+                        </span>
+                        <span class="rt" aria-hidden="true">
+                          <b>{{ r.name }}</b>
+                          @if (recipeLine(r); as l) { <small>{{ l }}</small> }
+                        </span>
+                      </button>
+                    }
+                  </div>
+                </div>
+              }
+
               @if (open) {
                 <div class="body" [id]="'meal-body-' + meal.id">
                   @if (t.known || meal.notes) {
@@ -297,6 +319,10 @@
       <p class="sw-attr">Datos de <a routerLink="/datos-alimentos">Open Food Facts (ODbL)</a> · valores orientativos</p>
     </div>
   </div>
+}
+
+@if (openedRecipe(); as or) {
+  <app-recipe-sheet [recipe]="or.recipe" [context]="or.context" (closed)="openedRecipe.set(null)" />
 }
 
 @if (editingWeek() && weekSection(); as ws) {

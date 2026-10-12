@@ -1,0 +1,24 @@
+@use '../library/library-list';
+
+/* Recipe cards: the photo on top (or the plate icon), then name, kcal per serving and macros. */
+.rcard { padding: 0; gap: 10px; overflow: hidden; }
+.rcard > .top, .rcard > .macros, .rcard > .foot { margin: 0 16px; }
+.rcard > .foot { margin-bottom: 14px; }
+.ph {
+  position: relative; aspect-ratio: 16 / 9; background: var(--warning-bg); color: var(--warning);
+  display: grid; place-items: center; border-bottom: 1px solid var(--border);
+  app-secure-img { position: absolute; inset: 0; }
+  > mat-icon { font-size: 40px; width: 40px; height: 40px; opacity: 0.7; }
+}
+.cat {
+  position: absolute; left: 10px; top: 10px; padding: 3px 9px; border-radius: 999px; background: var(--surface);
+  color: var(--text); font-size: 0.71875rem; font-weight: 600; box-shadow: var(--shadow-sm);
+}
+.macros { margin: 0; font-size: 0.78125rem; color: var(--text-muted); }
+.used {
+  display: inline-flex; align-items: center; gap: 5px; color: var(--success-fg); font-weight: 600;
+  mat-icon { font-size: 16px; width: 16px; height: 16px; }
+  &.none { color: var(--text-subtle); font-weight: 500; }
+}
+.sk.rec { height: 280px; }
+.empty p { max-width: 46ch; }

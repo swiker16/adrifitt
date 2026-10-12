@@ -176,6 +176,13 @@ mat-icon { flex-shrink: 0; }
 .fo.alt .n { font-weight: 500; }
 .fo.alt .mc { color: var(--text-muted); font-size: 0.75rem; }
 .alt-ic { position: absolute; left: 9px; top: 10px; font-size: 16px; width: 16px; height: 16px; color: var(--info); }
+.recs {
+  display: flex; align-items: flex-start; gap: 6px; margin: 0; padding: 7px 12px; border-top: 1px dashed var(--border);
+  font-size: 0.75rem; line-height: 1.45; color: var(--text-muted);
+  mat-icon { font-size: 14px; width: 14px; height: 14px; margin-top: 2px; color: var(--warning); }
+  span { min-width: 0; overflow-wrap: anywhere; }
+  a { color: var(--text); font-weight: 600; &:hover { color: var(--brand-fg); text-decoration: underline; } }
+}
 .note {
   display: flex; align-items: flex-start; gap: 6px; margin: 0; padding: 7px 12px; border-top: 1px dashed var(--border);
   font-size: 0.75rem; line-height: 1.45; color: var(--text-muted);

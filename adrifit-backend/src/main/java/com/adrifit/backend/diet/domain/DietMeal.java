@@ -54,4 +54,10 @@ public class DietMeal {
     @OneToMany(mappedBy = "dietMeal", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     @OrderBy("orderIndex ASC")
     private List<DietFood> foods = new ArrayList<>();
+
+    /** Recipes suggested for this meal (options, not counted in the totals). */
+    @Builder.Default
+    @OneToMany(mappedBy = "dietMeal", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    @OrderBy("orderIndex ASC")
+    private List<DietMealRecipe> recipes = new ArrayList<>();
 }
