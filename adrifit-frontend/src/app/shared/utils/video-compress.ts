@@ -26,6 +26,11 @@ export type VideoOptimizeEvent =
 /** Files this module produced: retrying an upload doesn't optimize them again. */
 const produced = new WeakSet<File>();
 
+/** A file that is already at the upload quality (e.g. recorded in the app): it is uploaded as is. */
+export function markOptimized(file: File): void {
+  produced.add(file);
+}
+
 export function canOptimizeVideo(file: File): boolean {
   return file.size >= MIN_BYTES_TO_OPTIMIZE
     && !produced.has(file)

@@ -581,7 +581,8 @@ export class ClientWorkoutLog {
         return {
           code: s.code ?? 'Serie', index: s.index, name: `Tramo ${s.index}`, cls: meta.cls, reps: s.reps,
           rir: s.segment.rir ?? null,
-          rest: s.lastSegment ? restSecondsOf(s.block, ex.restSeconds) : s.segment.restSeconds ?? 0, miniRest: null,
+          rest: s.lastSegment ? restSecondsOf(s.block, ex.restSeconds) ?? s.segment.restSeconds ?? null : s.segment.restSeconds ?? 0,
+          miniRest: null,
         };
       }
       return {
