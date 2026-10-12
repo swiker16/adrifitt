@@ -129,3 +129,17 @@ adrifit:
     rp-id: ${WEBAUTHN_RP_ID:localhost}
     rp-name: AdriFitt
     origins: ${WEBAUTHN_ORIGINS:http://localhost:4200,http://localhost:4300}
+
+# Logs. With LOG_FORMAT=ecs every line is one JSON object on the standard output (ECS fields: @timestamp,
+# log.level, message, error.stack_trace, requestId, http.method, url.path…). That is what Cloudflare and
+# AWS CloudWatch (Docker awslogs driver, CloudWatch agent) read: there they can be filtered by level,
+# e.g. CloudWatch Logs Insights `filter `log.level` = "ERROR"`. Empty (default) = readable text, for
+# running it on a PC. Nothing in the code depends on where the logs end up.
+logging:
+  structured:
+    format:
+      console: ${LOG_FORMAT:}
+    ecs:
+      service:
+        name: adrifit-backend
+        environment: ${LOG_ENVIRONMENT:}

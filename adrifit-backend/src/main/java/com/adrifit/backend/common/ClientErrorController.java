@@ -39,8 +39,13 @@ public class ClientErrorController {
     @PostMapping("/api/public/client-errors")
     public ResponseEntity<Void> report(@RequestBody ClientError e, HttpServletRequest request) {
         if (perIp.tryAcquire(IpKeys.of(request.getRemoteAddr()))) {
-            log.warn("App error on {} [{}]: {}\n{}", clip(e.url(), 300), clip(e.userAgent(), 400), clip(e.message(), 600),
-                    clip(e.stack(), 2100));
+            // ERROR: a screen crashed on someone's phone. Separate fields in the JSON logs (source=frontend).
+            log.atError()
+                    .addKeyValue("source", "frontend")
+                    .addKeyValue("url.path", clip(e.url(), 300))
+                    .addKeyValue("user_agent.original", clip(e.userAgent(), 400))
+                    .log("App error on {} [{}]: {}\n{}", clip(e.url(), 300), clip(e.userAgent(), 400), clip(e.message(), 600),
+                            clip(e.stack(), 2100));
         }
         return ResponseEntity.noContent().build();
     }

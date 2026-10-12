@@ -15,8 +15,11 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authorization.AuthorizationDeniedException;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.validation.FieldError;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -164,7 +167,7 @@ public class GlobalExceptionHandler {
     /** Internal problem (storage, e-mail, keys…): logged, never shown as-is to the user. */
     @ExceptionHandler(IllegalStateException.class)
     public ResponseEntity<ApiError> handleIllegalState(IllegalStateException ex, HttpServletRequest request) {
-        log.error("Internal error on {} {}", request.getMethod(), request.getRequestURI(), ex);
+        logError("Internal error", request, ex);
         return build(HttpStatus.INTERNAL_SERVER_ERROR, "Ha ocurrido un error inesperado. Inténtalo de nuevo.", request, null);
     }
 
@@ -183,12 +186,29 @@ public class GlobalExceptionHandler {
             log.debug("Client disconnected during {} {}", request.getMethod(), request.getRequestURI());
             return null;
         }
-        log.error("Unexpected error on {} {}", request.getMethod(), request.getRequestURI(), ex);
+        logError("Unexpected error", request, ex);
         if (response.isCommitted()) {
             // Part of a file was already sent: an error body can't be added any more.
             return null;
         }
         return build(HttpStatus.INTERNAL_SERVER_ERROR, "Ha ocurrido un error inesperado. Inténtalo de nuevo.", request, null);
+    }
+
+    /**
+     * Server errors (500) at ERROR level, with the request as separate fields in the JSON logs
+     * (http.method, url.path, user.name) so they can be filtered in Cloudflare or CloudWatch.
+     */
+    private static void logError(String what, HttpServletRequest request, Exception ex) {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        String user = auth != null && auth.isAuthenticated() && !(auth instanceof AnonymousAuthenticationToken)
+                ? auth.getName() : "-";
+        log.atError()
+                .addKeyValue("http.method", request.getMethod())
+                .addKeyValue("url.path", request.getRequestURI())
+                .addKeyValue("http.status", 500)
+                .addKeyValue("user.name", user)
+                .setCause(ex)
+                .log("{} on {} {}", what, request.getMethod(), request.getRequestURI());
     }
 
     /** Broken pipe / connection reset while streaming a response (Tomcat's ClientAbortException). */
