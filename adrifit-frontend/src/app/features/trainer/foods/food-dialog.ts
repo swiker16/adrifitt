@@ -4,6 +4,9 @@ import { DecimalPipe } from '@angular/common';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { FoodService, TrainerFood, TrainerFoodRequest } from '../../../core/services/food.service';
+
+/** What the dialog edits: a food of the trainer (id 0 = a new one, prefilled from a copy or a catalog product). */
+export type EditableFood = TrainerFoodRequest & { id: number };
 import { NotifyService } from '../../../core/services/notify.service';
 import { DecimalInput } from '../diets/decimal-input';
 
@@ -12,7 +15,8 @@ let nextId = 0;
 /**
  * New / edit form of one of the trainer's foods (values per 100 g, as on the label). Dialog on desktop,
  * bottom sheet on phones (global .modal styles); Escape and the backdrop close it, Tab stays inside and
- * the focus goes back to the button that opened it. A food with id 0 is a copy: it is saved as a new one.
+ * the focus goes back to the button that opened it. A food with id 0 (a copy, or an Open Food Facts product
+ * to correct) is saved as a new one.
  */
 @Component({
   selector: 'app-food-dialog',
@@ -26,8 +30,7 @@ let nextId = 0;
           <button type="button" class="modal-close" aria-label="Cerrar" (click)="cancel()"><mat-icon>close</mat-icon></button>
         </div>
         <div class="modal-body">
-          <p class="desc">Para productos que no salen al buscar en el editor de dietas. Copia los valores de la etiqueta, <b>por 100 g</b>
-            (o 100 ml si es bebida).</p>
+          <p class="desc">Copia los valores de la etiqueta, <b>por 100 g</b> (o 100 ml si es bebida). Saldrá el primero al buscar en el editor de dietas.</p>
           <div class="form-grid">
             <div class="field full">
               <label [for]="uid + '-name'">Nombre</label>
@@ -122,8 +125,8 @@ export class FoodDialog implements AfterViewInit, OnDestroy {
   private readonly notify = inject(NotifyService);
   private readonly opener = document.activeElement as HTMLElement | null;
 
-  /** The food to edit (id 0: a copy to save as new), or null for a new one. */
-  readonly food = input<TrainerFood | null>(null);
+  /** The food to edit (id 0: prefilled, saved as new), or null for an empty new one. */
+  readonly food = input<EditableFood | null>(null);
   /** Supermarket chains to suggest. */
   readonly chains = input<string[]>([]);
   readonly saved = output<TrainerFood>();

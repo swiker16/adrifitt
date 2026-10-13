@@ -48,6 +48,20 @@ export interface TrainerFood {
 
 export type TrainerFoodRequest = Omit<TrainerFood, 'id' | 'createdAt' | 'updatedAt'>;
 
+/** Which foods the inventory lists: all, only the trainer's own, or only Open Food Facts. */
+export type InventorySource = 'all' | 'mine' | 'off';
+
+/** A page of the inventory (Biblioteca › Alimentos): the trainer's foods first, then the catalog's. */
+export interface InventoryPage {
+  items: FoodProduct[];
+  /** Foods that match, from the chosen source. */
+  total: number;
+  /** The trainer's own foods that match (whatever the source). */
+  mine: number;
+  page: number;
+  size: number;
+}
+
 export interface Supermarket { name: string; products: number; }
 
 export interface FoodMacrosItem {
@@ -112,6 +126,13 @@ export class FoodService {
   supermarkets(): Observable<Supermarket[]> {
     this.supermarkets$ ??= this.http.get<Supermarket[]>(`${API_BASE_URL}/foods/supermarkets`).pipe(shareReplay(1));
     return this.supermarkets$;
+  }
+
+  /** Inventory page: the trainer's own foods and the Open Food Facts products. */
+  inventory(q: string, source: InventorySource, supermarket: string | null, page: number, size = 24): Observable<InventoryPage> {
+    let params = new HttpParams().set('q', q).set('source', source).set('page', page).set('size', size);
+    if (supermarket) params = params.set('supermarket', supermarket);
+    return this.http.get<InventoryPage>(`${API_BASE_URL}/trainer/foods/inventory`, { params });
   }
 
   /** The trainer's own foods (Biblioteca › Alimentos), by name. */

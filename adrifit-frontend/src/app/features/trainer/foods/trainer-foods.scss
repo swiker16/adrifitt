@@ -1,22 +1,83 @@
 @use '../library/library-list';
 
-/* The name opens the editor; the whole card is its target (the menu stays above). */
-.name button {
-  all: unset; cursor: pointer; color: var(--text); overflow-wrap: anywhere;
-  &::after { content: ''; position: absolute; inset: 0; border-radius: inherit; z-index: 1; }
+.filters { margin-top: 12px; justify-content: space-between; }
+.store { position: relative; display: block; flex: 0 1 260px; min-width: 200px; }
+.store mat-icon {
+  position: absolute; left: 12px; top: 50%; transform: translateY(-50%); font-size: 18px; width: 18px; height: 18px;
+  color: var(--text-subtle); pointer-events: none;
 }
-.lcard:has(.name button:focus-visible) { box-shadow: var(--ring); border-color: var(--brand); }
-.tag { display: inline-flex; align-items: center; gap: 4px; }
-.tag mat-icon { font-size: 14px; width: 14px; height: 14px; }
+.store select {
+  width: 100%; height: 38px; padding: 0 12px 0 38px; border: 1px solid var(--border); border-radius: 12px;
+  background: var(--surface); color: var(--text); font: inherit; font-size: 0.84375rem; outline: none;
+}
+.store select:focus { border-color: var(--brand); box-shadow: var(--ring); }
 
-/* Values per 100 g of the label. */
-.macros {
-  margin: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;
-  div { min-width: 0; padding: 7px 8px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--ink-100); }
-  dt { font-size: 0.6875rem; font-weight: 600; color: var(--text-subtle); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  dd { margin: 1px 0 0; font-size: 0.875rem; font-weight: 700; color: var(--text); white-space: nowrap; }
-  .kcal dd { color: var(--brand-fg); }
+/* ─── Inventory table ──────────────────────────────────────────────────── */
+.inv { margin-top: 16px; transition: opacity 0.15s; scroll-margin-top: 16px; }
+.inv.loading .table { opacity: 0.55; }
+.table {
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-sm); overflow: hidden;
 }
-.per { color: var(--text-muted); }
-.sk.food { height: 206px; }
+.tr {
+  display: grid; grid-template-columns: minmax(0, 2.4fr) minmax(0, 1.2fr) 80px 70px 70px 70px 84px;
+  gap: 12px; align-items: center; padding: 10px 16px; border-top: 1px solid var(--ink-100); font-size: 0.84375rem;
+}
+.tr.th {
+  border-top: 0; padding-top: 11px; padding-bottom: 11px; background: var(--surface-2);
+  font-size: 0.71875rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-subtle);
+}
+.tr.own { background: color-mix(in srgb, var(--brand-50) 45%, transparent); }
+.tr.busy { opacity: 0.5; pointer-events: none; }
+.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.num small { color: var(--text-subtle); font-size: 0.72rem; }
+.num .lbl { display: none; }
+.kcal b { color: var(--brand-fg); }
+.food { min-width: 0; }
+.nm { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.name { font-weight: 700; overflow-wrap: anywhere; }
+.mt { margin-top: 2px; font-size: 0.76rem; color: var(--text-muted); overflow-wrap: anywhere; }
+.store-c { color: var(--text-muted); font-size: 0.8rem; overflow-wrap: anywhere; }
+.badge-own, .badge-rev {
+  flex-shrink: 0; padding: 1px 7px; border-radius: 999px; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.02em;
+}
+.badge-own { background: var(--brand-50); color: var(--brand-fg); border: 1px solid var(--brand); }
+.badge-rev { background: var(--warning-bg); color: var(--warning-fg); border: 1px solid var(--warning-border); cursor: help; }
+.acts { display: flex; justify-content: flex-end; gap: 2px; }
+.icon {
+  display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 10px; background: transparent;
+  color: var(--text-muted); cursor: pointer; transition: background 0.2s, color 0.2s;
+  mat-icon { font-size: 19px; width: 19px; height: 19px; }
+}
+.icon:hover { background: var(--ink-100); color: var(--text); }
+.icon.danger:hover { background: var(--danger-bg); color: var(--danger); }
+.icon:focus-visible { outline: none; box-shadow: var(--ring); }
+
+.pager { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; margin-top: 12px; font-size: 0.8125rem; }
+.pager .per { margin-right: auto; color: var(--text-subtle); font-size: 0.75rem; }
+.pager .per a { color: var(--text-muted); text-decoration: underline; text-underline-offset: 2px; }
+.pager .range { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.pager .btn { gap: 2px; mat-icon { font-size: 18px; width: 18px; height: 18px; } }
+
+.rows { display: flex; flex-direction: column; gap: 8px; }
+.sk-row { height: 54px; border-radius: 12px; }
 .empty-sub { max-width: 460px; margin: 6px auto 0; font-size: 0.875rem; line-height: 1.5; color: var(--text-muted); }
+.empty-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+
+/* Phones: each food is a small card: name and actions, chain, then the macros in one line. */
+@container lib (max-width: 760px) {
+  .tr.th { display: none; }
+  .tr { position: relative; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 12px 14px; }
+  .tr.th + .tr { border-top: 0; }
+  .food { flex: 1 1 100%; padding-right: 92px; }
+  .tr:not(.own) .food { padding-right: 48px; }
+  .acts { position: absolute; top: 6px; right: 6px; }
+  .store-c { flex: 1 1 100%; font-size: 0.76rem; }
+  .num { text-align: left; }
+  .num .lbl { display: inline; }
+  .filters .store { flex: 1 1 100%; }
+  .pager .per { flex: 1 1 100%; }
+}
+@media (pointer: coarse) {
+  .icon { width: 44px; height: 44px; }
+  .store select { height: 44px; }
+}

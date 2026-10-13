@@ -3,7 +3,7 @@
     <div class="head-t">
       <div class="overline">Biblioteca</div>
       <h1>Alimentos</h1>
-      <p class="sub">@if (!loading() && !error()) { {{ summary() }} }</p>
+      <p class="sub">{{ summary() }}</p>
     </div>
     <div class="head-actions">
       <button type="button" class="btn btn-primary" (click)="openNew()"><mat-icon aria-hidden="true">add</mat-icon>Nuevo alimento</button>
@@ -15,82 +15,107 @@
     <label class="search">
       <mat-icon aria-hidden="true">search</mat-icon>
       <span class="sr-only">Buscar alimento</span>
-      <input #q type="search" placeholder="Buscar alimento…" autocomplete="off" [value]="search()" (input)="search.set(q.value)">
+      <input #q type="search" placeholder="Buscar alimento, marca…" autocomplete="off" [value]="search()" (input)="onSearch(q.value)">
     </label>
-    @if (chains().length > 1) {
-      <div class="chips" role="group" aria-label="Filtrar por supermercado">
-        <button type="button" class="chip" [class.on]="chain() === null" [attr.aria-pressed]="chain() === null" (click)="chain.set(null)">Todos</button>
-        @for (c of chains(); track c.key) {
-          <button type="button" class="chip" [class.on]="chain() === c.key" [attr.aria-pressed]="chain() === c.key"
-                  (click)="chain.set(chain() === c.key ? null : c.key)">{{ c.name }}</button>
-        }
-      </div>
-    }
+  </div>
+  <div class="bar filters">
+    <div class="chips" role="group" aria-label="Qué alimentos ver">
+      @for (s of sources; track s.key) {
+        <button type="button" class="chip" [class.on]="source() === s.key" [attr.aria-pressed]="source() === s.key"
+                (click)="setSource(s.key)">{{ s.label }}</button>
+      }
+    </div>
+    <label class="store">
+      <mat-icon aria-hidden="true">storefront</mat-icon>
+      <span class="sr-only">Supermercado</span>
+      <select #st [value]="supermarket() ?? ''" (change)="setSupermarket(st.value)">
+        <option value="">Todos los supermercados</option>
+        @for (c of chains(); track c.name) { <option [value]="c.name">{{ c.name }}</option> }
+      </select>
+    </label>
   </div>
 
-  @if (loading()) {
-    <div class="grid" aria-hidden="true">
-      @for (i of [1, 2, 3, 4, 5, 6]; track i) { <div class="skeleton sk food"></div> }
-    </div>
-    <span class="sr-only" role="status">Cargando los alimentos…</span>
-  } @else if (error()) {
-    <div class="alert error state">
-      <mat-icon aria-hidden="true">error_outline</mat-icon>
-      <span class="grow">No se pudieron cargar los alimentos.</span>
-      <button type="button" class="btn btn-sm btn-outline" (click)="load()">Reintentar</button>
-    </div>
-  } @else if (!foods().length) {
-    <div class="card-empty">
-      <div class="empty">
-        <mat-icon>egg_alt</mat-icon>
-        <p>Aún no has añadido ningún alimento.</p>
-        <p class="empty-sub">Añade aquí los productos que no aparecen al buscar en el editor de dietas (Open Food Facts):
-          su supermercado, la marca y los valores de la etiqueta. Después saldrán los primeros al buscarlos.</p>
-        <button type="button" class="btn btn-primary empty-cta" (click)="openNew()"><mat-icon aria-hidden="true">add</mat-icon>Añadir el primero</button>
+  <section class="inv" [class.loading]="loading()" [attr.aria-busy]="loading()">
+    @if (error()) {
+      <div class="alert error state">
+        <mat-icon aria-hidden="true">error_outline</mat-icon>
+        <span class="grow">No se pudieron cargar los alimentos.</span>
+        <button type="button" class="btn btn-sm btn-outline" (click)="reload()">Reintentar</button>
       </div>
-    </div>
-  } @else if (!shown().length) {
-    <div class="card-empty" role="status">
-      <div class="empty">
-        <mat-icon>search_off</mat-icon>
-        <p>Ningún alimento coincide con la búsqueda o el filtro.</p>
-        <button type="button" class="btn btn-outline empty-cta" (click)="clearFilters()">Ver todos</button>
+    } @else if (!result()) {
+      <div class="rows" aria-hidden="true">
+        @for (i of [1, 2, 3, 4, 5, 6, 7, 8]; track i) { <div class="skeleton sk-row"></div> }
       </div>
-    </div>
-  } @else {
-    <ul class="grid" aria-label="Alimentos">
-      @for (c of shown(); track c.f.id) {
-        <li class="lcard" [class.raised]="menuId() === c.f.id" [class.busy]="busyId() === c.f.id" [attr.aria-busy]="busyId() === c.f.id">
-          <div class="top">
-            <span class="lic tone-success" aria-hidden="true"><mat-icon>egg_alt</mat-icon></span>
-            <div class="tt">
-              <h2 class="name"><button type="button" (click)="openEdit(c.f)">{{ c.f.name }}</button></h2>
-              <div class="meta">{{ c.meta }}</div>
-            </div>
-            <app-library-menu [label]="'Acciones de «' + c.f.name + '»'" [actions]="actions"
-                              (picked)="onMenu(c.f, $event)" (openChange)="menuId.set($event ? c.f.id : null)" />
-          </div>
-          @if (c.f.supermarket) {
-            <div class="tags">
-              @for (s of c.chains; track s) { <span class="tag"><mat-icon aria-hidden="true">storefront</mat-icon>{{ s }}</span> }
+      <span class="sr-only" role="status">Cargando los alimentos…</span>
+    } @else if (!items().length) {
+      <div class="card-empty" role="status">
+        <div class="empty">
+          <mat-icon>{{ source() === 'mine' && !search() && !supermarket() ? 'egg_alt' : 'search_off' }}</mat-icon>
+          @if (source() === 'mine' && !search() && !supermarket()) {
+            <p>Aún no has añadido ningún alimento.</p>
+            <p class="empty-sub">Añade los productos que no están en Open Food Facts, o copia uno del catálogo para corregir su etiqueta.</p>
+            <button type="button" class="btn btn-primary empty-cta" (click)="openNew()"><mat-icon aria-hidden="true">add</mat-icon>Añadir el primero</button>
+          } @else {
+            <p>Ningún alimento coincide con la búsqueda o los filtros.</p>
+            <div class="empty-actions">
+              <button type="button" class="btn btn-outline empty-cta" (click)="clearFilters()">Quitar filtros</button>
+              <button type="button" class="btn btn-primary empty-cta" (click)="openNew()"><mat-icon aria-hidden="true">add</mat-icon>Añadirlo tú</button>
             </div>
           }
-          <dl class="macros" [attr.aria-label]="'Valores por 100 g de ' + c.f.name">
-            <div class="kcal"><dt>kcal</dt><dd>{{ c.f.kcal | number:'1.0-0' }}</dd></div>
-            <div><dt>Proteínas</dt><dd>{{ c.f.protein | number:'1.0-1' }} g</dd></div>
-            <div><dt>Hidratos</dt><dd>{{ c.f.carbs | number:'1.0-1' }} g</dd></div>
-            <div><dt>Grasas</dt><dd>{{ c.f.fat | number:'1.0-1' }} g</dd></div>
-          </dl>
-          <div class="foot">
-            <span class="per">Por 100 g@if (c.f.unitGrams) { · 1 ud = {{ c.f.unitGrams | number:'1.0-1' }} g }</span>
-            <span class="when" [title]="c.editedTitle">{{ c.edited }}</span>
+        </div>
+      </div>
+    } @else {
+      <div class="table" role="table" aria-label="Inventario de alimentos">
+        <div class="tr th" role="row">
+          <span role="columnheader">Alimento</span>
+          <span role="columnheader">Supermercado</span>
+          <span role="columnheader" class="num">kcal</span>
+          <span role="columnheader" class="num">Prot.</span>
+          <span role="columnheader" class="num">HC</span>
+          <span role="columnheader" class="num">Grasas</span>
+          <span role="columnheader" class="sr-only">Acciones</span>
+        </div>
+        @for (p of items(); track (p.custom ? 'm' : 'o') + p.id) {
+          <div class="tr" role="row" [class.own]="p.custom" [class.busy]="busyId() === p.id && p.custom">
+            <div class="food" role="cell">
+              <div class="nm">
+                <span class="name">{{ p.name }}</span>
+                @if (p.custom) { <span class="badge-own">Tuyo</span> }
+                @if (p.needsReview) { <span class="badge-rev" title="Las kcal no cuadran con los macros: compruébalo en la etiqueta">Revisar</span> }
+              </div>
+              @if (meta(p); as m) { <div class="mt">{{ m }}</div> }
+            </div>
+            <div class="store-c" role="cell">{{ p.supermarket || '—' }}</div>
+            <div class="num kcal" role="cell"><b>{{ p.kcal | number:'1.0-0' }}</b><small> kcal</small></div>
+            <div class="num" role="cell"><small class="lbl">P </small>{{ p.protein | number:'1.0-1' }}<small> g</small></div>
+            <div class="num" role="cell"><small class="lbl">HC </small>{{ p.carbs | number:'1.0-1' }}<small> g</small></div>
+            <div class="num" role="cell"><small class="lbl">G </small>{{ p.fat | number:'1.0-1' }}<small> g</small></div>
+            <div class="acts" role="cell">
+              @if (p.custom) {
+                <button type="button" class="icon" (click)="edit(p)" [attr.aria-label]="'Editar «' + p.name + '»'" title="Editar"><mat-icon>edit</mat-icon></button>
+                <button type="button" class="icon danger" (click)="delete(p)" [attr.aria-label]="'Eliminar «' + p.name + '»'" title="Eliminar"><mat-icon>delete</mat-icon></button>
+              } @else {
+                <button type="button" class="icon" (click)="copy(p)" [attr.aria-label]="'Copiar «' + p.name + '» a tus alimentos'"
+                        title="Copiar a tus alimentos (para corregirlo o poner dónde lo compras)"><mat-icon>content_copy</mat-icon></button>
+              }
+            </div>
           </div>
-        </li>
-      }
-    </ul>
-  }
+        }
+      </div>
+      <nav class="pager" aria-label="Páginas">
+        <span class="per">Valores por 100 g · <a href="https://es.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a> (ODbL)</span>
+        <span class="range" role="status">{{ range() }}</span>
+        <button type="button" class="btn btn-sm btn-outline" [disabled]="page() === 0 || loading()" (click)="goTo(page() - 1)">
+          <mat-icon aria-hidden="true">chevron_left</mat-icon>Anterior
+        </button>
+        <button type="button" class="btn btn-sm btn-outline" [disabled]="page() >= pages() - 1 || loading()" (click)="goTo(page() + 1)">
+          Siguiente<mat-icon aria-hidden="true">chevron_right</mat-icon>
+        </button>
+      </nav>
+    }
+  </section>
 </div>
 
 @if (editing(); as e) {
-  <app-food-dialog [food]="e === 'new' ? null : e" [chains]="allChains()" (saved)="onSaved($event)" (closed)="editing.set(null)" />
+  <app-food-dialog [food]="e === 'new' ? null : e" [chains]="chainNames()" (saved)="onSaved()" (closed)="editing.set(null)" />
 }

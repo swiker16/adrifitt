@@ -106,6 +106,92 @@ public class FoodCatalog {
         return jdbc.query(sql.toString(), (rs, n) -> toOwnFood(rs), args.toArray());
     }
 
+    /** Which foods the inventory lists. */
+    public enum Source { ALL, MINE, OFF }
+
+    /** A page of the inventory and how many foods match in all. */
+    public record InventoryPage(List<FoodResponse> items, long total, long mine, int page, int size) {
+    }
+
+    public static final int INVENTORY_MAX_SIZE = 100;
+
+    /**
+     * Library › Alimentos: the trainer's own foods (of his space) and the Open Food Facts products, page by
+     * page. Without text, by name; with text, the same words and ranking as the search (best name
+     * match first). The trainer's own foods always come before the catalog's; {@code mine} counts the
+     * ones that match, whatever the source.
+     */
+    public InventoryPage inventory(String text, String supermarket, Source source, int page, int size) {
+        String q = FoodSearchTerms.normalize(text);
+        List<String> tokens = q.isEmpty() ? List.of() : Arrays.stream(q.split(" ")).distinct().limit(MAX_TOKENS).toList();
+        String chain = FoodSearchTerms.normalize(supermarket);
+        int pageSize = Math.max(1, Math.min(size, INVENTORY_MAX_SIZE));
+        long offset = (long) Math.max(0, page) * pageSize;
+        boolean sandbox = space.trainerSpace().orElse(false);
+
+        long mine = countInventory("trainer_foods", tokens, chain, sandbox);
+        long catalog = source == Source.MINE ? 0 : countInventory("food_products", tokens, chain, null);
+        long ownTotal = source == Source.OFF ? 0 : mine;
+        List<FoodResponse> items = new ArrayList<>();
+        if (offset < ownTotal) {
+            items.addAll(inventoryRows("trainer_foods", q, tokens, chain, sandbox, offset, pageSize));
+        }
+        int left = pageSize - items.size();
+        if (left > 0 && catalog > 0) {
+            long catalogOffset = Math.max(0, offset - ownTotal);
+            items.addAll(inventoryRows("food_products", q, tokens, chain, null, catalogOffset, left));
+        }
+        return new InventoryPage(items, ownTotal + catalog, mine, Math.max(0, page), pageSize);
+    }
+
+    private long countInventory(String table, List<String> tokens, String chain, Boolean sandbox) {
+        List<Object> args = new ArrayList<>();
+        String sql = "SELECT COUNT(*) FROM " + table + inventoryWhere(args, tokens, chain, sandbox);
+        Long n = jdbc.queryForObject(sql, Long.class, args.toArray());
+        return n == null ? 0 : n;
+    }
+
+    private List<FoodResponse> inventoryRows(String table, String q, List<String> tokens, String chain, Boolean sandbox,
+                                             long offset, int limit) {
+        boolean own = "trainer_foods".equals(table);
+        List<Object> args = new ArrayList<>();
+        StringBuilder sql = new StringBuilder("SELECT ").append(own ? OWN_COLUMNS : COLUMNS).append(" FROM ").append(table)
+                .append(inventoryWhere(args, tokens, chain, sandbox)).append(" ORDER BY ");
+        if (!own) {
+            sql.append("needs_review, ");
+        }
+        if (tokens.isEmpty()) {
+            // By name: PostgreSQL's collation (es/en_US) already leaves accents, case and quotes aside and
+            // puts names in other alphabets after the Latin ones (search_text would lose those names).
+            sql.append("name, id");
+        } else {
+            nameRank(sql, args, q, tokens);
+            sql.append(", LENGTH(name), name, id");
+        }
+        sql.append(" LIMIT ? OFFSET ?");
+        args.add(limit);
+        args.add(offset);
+        return jdbc.query(sql.toString(), (rs, n) -> own ? toOwnFood(rs) : toFood(rs), args.toArray());
+    }
+
+    /** " WHERE ..." for the inventory: every word, the chain, and the space for the trainer's own foods. */
+    private static String inventoryWhere(List<Object> args, List<String> tokens, String chain, Boolean sandbox) {
+        List<String> conditions = new ArrayList<>();
+        if (sandbox != null) {
+            conditions.add("sandbox = ?");
+            args.add(sandbox);
+        }
+        for (String token : tokens) {
+            conditions.add("search_text LIKE ?");
+            args.add("%" + token + "%");
+        }
+        if (!chain.isEmpty()) {
+            conditions.add("supermarket_keys LIKE ?");
+            args.add("%|" + chain + "|%");
+        }
+        return conditions.isEmpty() ? "" : " WHERE " + String.join(" AND ", conditions);
+    }
+
     /**
      * The trainer's own food (of his space) called exactly like that, accents, case and punctuation aside;
      * the most recently edited one if he wrote it twice.
