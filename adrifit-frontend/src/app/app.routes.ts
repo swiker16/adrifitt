@@ -141,6 +141,11 @@ export const routes: Routes = [
             loadComponent: () =>
               import('./features/trainer/questionnaires/trainer-questionnaires').then((m) => m.TrainerQuestionnaires),
           },
+          {
+            path: 'alimentos',
+            loadComponent: () =>
+              import('./features/trainer/foods/trainer-foods').then((m) => m.TrainerFoods),
+          },
         ],
       },
       // Old addresses of the lists (links, notifications, bookmarks); relative, so ?clientId= is kept.

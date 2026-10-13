@@ -1,0 +1,22 @@
+@use '../library/library-list';
+
+/* The name opens the editor; the whole card is its target (the menu stays above). */
+.name button {
+  all: unset; cursor: pointer; color: var(--text); overflow-wrap: anywhere;
+  &::after { content: ''; position: absolute; inset: 0; border-radius: inherit; z-index: 1; }
+}
+.lcard:has(.name button:focus-visible) { box-shadow: var(--ring); border-color: var(--brand); }
+.tag { display: inline-flex; align-items: center; gap: 4px; }
+.tag mat-icon { font-size: 14px; width: 14px; height: 14px; }
+
+/* Values per 100 g of the label. */
+.macros {
+  margin: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;
+  div { min-width: 0; padding: 7px 8px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--ink-100); }
+  dt { font-size: 0.6875rem; font-weight: 600; color: var(--text-subtle); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  dd { margin: 1px 0 0; font-size: 0.875rem; font-weight: 700; color: var(--text); white-space: nowrap; }
+  .kcal dd { color: var(--brand-fg); }
+}
+.per { color: var(--text-muted); }
+.sk.food { height: 206px; }
+.empty-sub { max-width: 460px; margin: 6px auto 0; font-size: 0.875rem; line-height: 1.5; color: var(--text-muted); }

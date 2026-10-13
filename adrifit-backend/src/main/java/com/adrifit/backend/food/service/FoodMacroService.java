@@ -13,8 +13,8 @@ import java.util.Optional;
 import org.springframework.stereotype.Service;
 
 /**
- * Finds each diet food in the local food catalog (Open Food Facts data, see FoodCatalog) and
- * calculates kcal and macros for its quantity. Nothing is stored: the caller writes the macros into
+ * Finds each diet food in the trainer's own foods or the local food catalog (Open Food Facts data, see
+ * FoodCatalog) and calculates kcal and macros for its quantity. Nothing is stored: the caller writes the macros into
  * the diet food.
  *
  * <p>The catalog has many products per food and some labels are loaded wrong, so the values are
@@ -74,9 +74,18 @@ public class FoodMacroService {
                 f.fat().multiply(r).setScale(1, RoundingMode.HALF_UP)));
     }
 
-    /** The catalog product (or median of products) for a diet food name. */
+    /**
+     * The product for a diet food name: one of the trainer's own foods called exactly like that (with or
+     * without what goes in brackets), else the catalog product (or median of products).
+     */
     public Optional<Match> lookup(String name) {
         FoodSearchTerms.Term term = FoodSearchTerms.forFood(name);
+        Optional<FoodResponse> own = catalog.ownByName(name)
+                .or(() -> name.contains("(") ? catalog.ownByName(name.replaceAll("\\([^)]*\\)", " ")) : Optional.empty());
+        if (own.isPresent()) {
+            FoodResponse f = own.get();
+            return Optional.of(new Match(f, f.unitGrams() != null ? f.unitGrams() : term.unitGrams()));
+        }
         return pick(term.query(), catalog.search(term.query(), null, PAGE_SIZE)).map(f -> new Match(f, term.unitGrams()));
     }
 
@@ -104,7 +113,7 @@ public class FoodMacroService {
         }
         // Median of each value: a wrongly loaded label (or a cooked / fried variant) among the
         // first products does not move the result.
-        return Optional.of(new FoodResponse(null, top.get(0).name(), "Mediana de " + top.size() + " productos", null, null,
+        return Optional.of(FoodResponse.catalog(null, top.get(0).name(), "Mediana de " + top.size() + " productos", null, null,
                 median(top, FoodResponse::kcal), median(top, FoodResponse::protein),
                 median(top, FoodResponse::carbs), median(top, FoodResponse::fat), false));
     }

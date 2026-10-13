@@ -36,6 +36,7 @@ const PAGES: { label: string; icon: string; link: string; also?: string }[] = [
   { label: 'Dietas', icon: 'restaurant', link: '/trainer/biblioteca/dietas', also: 'biblioteca nutricion' },
   { label: 'Vídeos de técnica', icon: 'videocam', link: '/trainer/biblioteca/videos' },
   { label: 'Cuestionarios', icon: 'quiz', link: '/trainer/biblioteca/cuestionarios' },
+  { label: 'Alimentos', icon: 'egg_alt', link: '/trainer/biblioteca/alimentos', also: 'biblioteca productos supermercado macros' },
   { label: 'Cobros', icon: 'payments', link: '/trainer/payments', also: 'pagos' },
   { label: 'Planes', icon: 'workspace_premium', link: '/trainer/plans', also: 'tarifas precios' },
   { label: 'Solicitudes', icon: 'person_add', link: '/trainer/leads', also: 'leads web' },
