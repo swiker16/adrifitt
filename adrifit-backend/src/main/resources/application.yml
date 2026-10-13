@@ -84,8 +84,15 @@ adrifit:
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:[*],http://127.0.0.1:[*]}
   storage:
+    # Disk by default; with the Spring profile "s3" (SPRING_PROFILES_ACTIVE=s3) files go to a private
+    # S3 bucket instead (S3FileStorageService). Credentials come from the AWS default chain (the EC2
+    # instance role), never from here.
     local:
       base-dir: ${STORAGE_BASE_DIR:uploads}
+    s3:
+      bucket: ${STORAGE_S3_BUCKET:}
+      # Empty = the AWS default (AWS_REGION, or the EC2 instance's region).
+      region: ${STORAGE_S3_REGION:}
   security:
     jwt:
       # Base64 HMAC key (256+ bits). Never hardcoded: without JWT_SECRET a random key is used
