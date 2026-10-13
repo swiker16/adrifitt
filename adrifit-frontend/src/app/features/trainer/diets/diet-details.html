@@ -177,6 +177,11 @@
                       } @else {
                         <p class="nofoods">Sin alimentos</p>
                       }
+                      @if (meal.recipes?.length) {
+                        <p class="recs"><mat-icon aria-hidden="true">menu_book</mat-icon>
+                          <span>Recetas: @for (r of meal.recipes; track r.id; let last = $last) {<a [routerLink]="['/trainer/recipes', r.id, 'edit']">{{ r.name }}</a>@if (!last) {<span aria-hidden="true"> · </span>}}</span>
+                        </p>
+                      }
                       @if (meal.notes) {
                         <p class="note"><mat-icon aria-hidden="true">info</mat-icon><span>{{ meal.notes }}</span></p>
                       }

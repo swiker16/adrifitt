@@ -1,0 +1,87 @@
+<div class="content page">
+  <header class="head">
+    <div class="head-t">
+      <div class="overline">Biblioteca</div>
+      <h1>Recetas</h1>
+      <p class="sub">@if (!loading() && !error()) { {{ summary() }} }</p>
+    </div>
+    <div class="head-actions">
+      <a routerLink="/trainer/recipes/new" class="btn btn-primary"><mat-icon aria-hidden="true">add</mat-icon>Nueva receta</a>
+    </div>
+  </header>
+
+  <div class="bar">
+    <app-library-tabs />
+    <label class="search">
+      <mat-icon aria-hidden="true">search</mat-icon>
+      <span class="sr-only">Buscar receta</span>
+      <input #q type="search" placeholder="Buscar receta…" autocomplete="off" [value]="search()" (input)="search.set(q.value)">
+    </label>
+    <div class="chips" role="group" aria-label="Filtrar recetas por comida">
+      <button type="button" class="chip" [class.on]="category() === null" [attr.aria-pressed]="category() === null"
+              (click)="category.set(null)">Todas</button>
+      @for (c of categories; track c) {
+        <button type="button" class="chip" [class.on]="category() === c" [attr.aria-pressed]="category() === c"
+                (click)="toggleCategory(c)">{{ c }}</button>
+      }
+    </div>
+  </div>
+
+  @if (loading()) {
+    <div class="grid" aria-hidden="true">
+      @for (i of [1, 2, 3, 4, 5, 6]; track i) { <div class="skeleton sk rec"></div> }
+    </div>
+    <span class="sr-only" role="status">Cargando las recetas…</span>
+  } @else if (error()) {
+    <div class="alert error state">
+      <mat-icon aria-hidden="true">error_outline</mat-icon>
+      <span class="grow">No se pudieron cargar las recetas.</span>
+      <button type="button" class="btn btn-sm btn-outline" (click)="load()">Reintentar</button>
+    </div>
+  } @else if (!recipes().length) {
+    <div class="card-empty">
+      <div class="empty">
+        <mat-icon>menu_book</mat-icon>
+        <p>Aún no tienes recetas. Créalas aquí y sugiérelas en cada comida de tus dietas: tus clientes las verán en «Mi dieta».</p>
+        <a routerLink="/trainer/recipes/new" class="btn btn-primary empty-cta"><mat-icon aria-hidden="true">add</mat-icon>Crear la primera</a>
+      </div>
+    </div>
+  } @else if (!shown().length) {
+    <div class="card-empty" role="status">
+      <div class="empty">
+        <mat-icon>search_off</mat-icon>
+        <p>Ninguna receta coincide con la búsqueda o los filtros.</p>
+        <button type="button" class="btn btn-outline empty-cta" (click)="clearFilters()">Ver todas</button>
+      </div>
+    </div>
+  } @else {
+    <ul class="grid" aria-label="Recetas">
+      @for (c of shown(); track c.r.id) {
+        <li class="lcard rcard" [class.raised]="menuId() === c.r.id" [class.busy]="busyId() === c.r.id"
+            [attr.aria-busy]="busyId() === c.r.id">
+          <div class="ph" aria-hidden="true">
+            @if (c.r.photoUrl) {
+              <app-secure-img [src]="c.r.photoUrl" alt="" />
+            } @else {
+              <mat-icon>restaurant</mat-icon>
+            }
+            @if (c.r.category) { <span class="cat">{{ c.r.category }}</span> }
+          </div>
+          <div class="top">
+            <div class="tt">
+              <h2 class="name"><a [routerLink]="['/trainer/recipes', c.r.id, 'edit']">{{ c.r.name }}</a></h2>
+              @if (c.meta) { <div class="meta">{{ c.meta }}</div> }
+            </div>
+            <app-library-menu [label]="'Acciones de «' + c.r.name + '»'" [actions]="c.actions"
+                              (picked)="onMenu(c.r, $event)" (openChange)="menuId.set($event ? c.r.id : null)" />
+          </div>
+          @if (c.macros) { <p class="macros">{{ c.macros }}</p> }
+          <div class="foot">
+            <span class="used" [class.none]="!c.r.dietCount"><mat-icon aria-hidden="true">restaurant_menu</mat-icon>{{ c.used }}</span>
+            <span class="when" [title]="c.editedTitle">{{ c.edited }}</span>
+          </div>
+        </li>
+      }
+    </ul>
+  }
+</div>

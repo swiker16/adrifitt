@@ -190,15 +190,19 @@ class WeekRemindersSupplementsIT extends AbstractIntegrationTest {
 
     @Test
     void aMealReminder_ringsAtItsHour_canBeSnoozed_andHechoMarksTheMeal() {
-        Long id = id(post("/api/client/reminders", Map.of("kind", "MEAL", "title", "Desayuno", "time", "09:00",
+        // At the current hour: the buttons only work for a while after the real sending time.
+        LocalTime hour = LocalTime.now(MADRID).truncatedTo(java.time.temporal.ChronoUnit.MINUTES);
+        hour = hour.isBefore(LocalTime.of(0, 1)) ? LocalTime.of(0, 1) : hour.isAfter(LocalTime.of(23, 58)) ? LocalTime.of(23, 58) : hour;
+        String time = hour.toString();
+        Long id = id(post("/api/client/reminders", Map.of("kind", "MEAL", "title", "Desayuno", "time", time,
                 "weekdays", List.of(weekday), "mealName", "Desayuno"), client));
         backdate(id);
 
-        assertThat(reminders.tick(at("08:59:30"))).isZero();
-        assertThat(reminders.tick(at("09:00:20"))).isEqualTo(1);
-        assertThat(reminders.tick(at("09:01:00"))).isZero();   // once per day
+        assertThat(reminders.tick(at(hour.minusSeconds(30).toString()))).isZero();
+        assertThat(reminders.tick(at(hour.plusSeconds(20).toString()))).isEqualTo(1);
+        assertThat(reminders.tick(at(hour.plusSeconds(60).toString()))).isZero();   // once per day
         String first = SENT.get(SENT.size() - 1);
-        assertThat(first).contains("Desayuno · 09:00", "Posponer 15 min", "Hecho", "sendRequest", "/client/diet");
+        assertThat(first).contains("Desayuno · " + time, "Posponer 15 min", "Hecho", "sendRequest", "/client/diet");
 
         // "Posponer": again 15 minutes later.
         assertThat(rest.getForEntity("/api/public/reminders/" + token(first) + "/snooze", String.class).getStatusCode())

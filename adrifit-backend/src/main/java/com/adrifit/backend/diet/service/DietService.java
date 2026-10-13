@@ -13,6 +13,9 @@ import com.adrifit.backend.diet.domain.DietAlternative;
 import com.adrifit.backend.diet.domain.DietDay;
 import com.adrifit.backend.diet.domain.DietFood;
 import com.adrifit.backend.diet.domain.DietMeal;
+import com.adrifit.backend.diet.domain.DietMealRecipe;
+import com.adrifit.backend.recipe.domain.Recipe;
+import com.adrifit.backend.recipe.service.RecipeService;
 import com.adrifit.backend.diet.dto.ActiveDietAssignmentResponse;
 import com.adrifit.backend.diet.dto.AssignDietRequest;
 import com.adrifit.backend.diet.dto.ClientDietResponse;
@@ -58,6 +61,7 @@ public class DietService {
     private final com.adrifit.backend.common.space.SpaceGuard spaceGuard;
     private final com.adrifit.backend.common.space.SpaceContext space;
     private final Clock clock;
+    private final RecipeService recipeService;
 
     public DietService(DietRepository dietRepository,
                        ClientDietRepository clientDietRepository,
@@ -66,8 +70,10 @@ public class DietService {
                        UserService userService,
                        com.adrifit.backend.common.space.SpaceGuard spaceGuard,
                        com.adrifit.backend.common.space.SpaceContext space,
-                       Clock clock) {
+                       Clock clock,
+                       RecipeService recipeService) {
         this.clock = clock;
+        this.recipeService = recipeService;
         this.space = space;
         this.spaceGuard = spaceGuard;
         this.dietRepository = dietRepository;
@@ -189,6 +195,10 @@ public class DietService {
                         newFood.getAlternatives().add(newAlt);
                     }
                     newMeal.getFoods().add(newFood);
+                }
+                for (DietMealRecipe srcRecipe : srcMeal.getRecipes()) {
+                    newMeal.getRecipes().add(DietMealRecipe.builder()
+                            .dietMeal(newMeal).recipe(srcRecipe.getRecipe()).orderIndex(srcRecipe.getOrderIndex()).build());
                 }
                 newDay.getMeals().add(newMeal);
             }
@@ -373,6 +383,7 @@ public class DietService {
                     .orderIndex(mr.orderIndex() != null ? mr.orderIndex() : mi)
                     .build();
             applyFoods(meal, mr.foods());
+            applyRecipes(meal, mr.recipeIds());
             day.getMeals().add(meal);
         }
     }
@@ -397,6 +408,14 @@ public class DietService {
                     .build();
             applyAlternatives(food, fr.alternatives());
             meal.getFoods().add(food);
+        }
+    }
+
+    /** Recipes suggested for the meal (each of the trainer's space, each once, in the order given). */
+    private void applyRecipes(DietMeal meal, List<Long> recipeIds) {
+        List<Recipe> recipes = recipeService.getForDiet(recipeIds);
+        for (int ri = 0; ri < recipes.size(); ri++) {
+            meal.getRecipes().add(DietMealRecipe.builder().dietMeal(meal).recipe(recipes.get(ri)).orderIndex(ri).build());
         }
     }
 

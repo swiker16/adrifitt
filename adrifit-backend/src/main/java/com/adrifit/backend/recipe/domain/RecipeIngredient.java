@@ -1,0 +1,69 @@
+package com.adrifit.backend.recipe.domain;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+import java.math.BigDecimal;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+/** An ingredient of a recipe, with its kcal and macros for the quantity of the whole recipe. */
+@Entity
+@Table(name = "recipe_ingredients")
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+public class RecipeIngredient {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "recipe_id", nullable = false)
+    private Recipe recipe;
+
+    @Column(name = "food_name", nullable = false, length = 200)
+    private String foodName;
+
+    /** Brand of the catalog product it was picked from (none when written by hand). */
+    @Column(length = 200)
+    private String brand;
+
+    /** Where that product was seen ("Mercadona"); only the trainer sees it. */
+    @Column(length = 200)
+    private String supermarket;
+
+    @Column(precision = 8, scale = 2)
+    private BigDecimal quantity;
+
+    @Column(length = 50)
+    private String unit;
+
+    @Column(precision = 7, scale = 2)
+    private BigDecimal calories;
+
+    @Column(name = "protein_grams", precision = 6, scale = 2)
+    private BigDecimal proteinGrams;
+
+    @Column(name = "carbs_grams", precision = 6, scale = 2)
+    private BigDecimal carbsGrams;
+
+    @Column(name = "fat_grams", precision = 6, scale = 2)
+    private BigDecimal fatGrams;
+
+    @Column(name = "order_index", nullable = false)
+    @Builder.Default
+    private Integer orderIndex = 0;
+}

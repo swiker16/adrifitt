@@ -70,6 +70,9 @@
       <a routerLink="/trainer/biblioteca/dietas" [class.active]="inDiets()" [attr.aria-current]="inDiets() ? 'page' : null" (click)="closeMenu()">
         <mat-icon>restaurant</mat-icon> <span>Dietas</span>
       </a>
+      <a routerLink="/trainer/biblioteca/recetas" [class.active]="inRecipes()" [attr.aria-current]="inRecipes() ? 'page' : null" (click)="closeMenu()">
+        <mat-icon>menu_book</mat-icon> <span>Recetas</span>
+      </a>
       <a routerLink="/trainer/biblioteca/videos" [class.active]="inVideos()" [attr.aria-current]="inVideos() ? 'page' : null" (click)="closeMenu()">
         <mat-icon>videocam</mat-icon> <span>Vídeos y cuestionarios</span>
         @if (pendingVideos() > 0) { <span class="nav-badge" [attr.aria-label]="pendingVideos() + ' vídeos por corregir'">{{ pendingVideos() }}</span> }

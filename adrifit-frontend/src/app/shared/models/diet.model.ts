@@ -1,3 +1,4 @@
+import { Recipe } from './recipe.model';
 import { AssignedClient } from './library.model';
 
 export interface DietAlternative {
@@ -45,6 +46,8 @@ export interface DietMeal {
   totalProtein?: number;
   totalCarbs?: number;
   totalFat?: number;
+  /** Recipes suggested for the meal: options, not counted in the totals. */
+  recipes?: Recipe[];
 }
 
 export interface DietDay {
@@ -141,6 +144,8 @@ export interface CreateDietMealRequest {
   notes?: string;
   orderIndex?: number;
   foods?: CreateDietFoodRequest[];
+  /** Recipes suggested for the meal, in order. */
+  recipeIds?: number[];
 }
 
 export interface CreateDietFoodRequest {

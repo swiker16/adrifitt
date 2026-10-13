@@ -8,6 +8,7 @@ import com.adrifit.backend.common.exception.ResourceNotFoundException;
 import com.adrifit.backend.common.security.SecurityUtils;
 import com.adrifit.backend.common.space.SpaceGuard;
 import com.adrifit.backend.common.storage.FileStorageService;
+import com.adrifit.backend.common.storage.ImageFiles;
 import com.adrifit.backend.photo.domain.PhotoPose;
 import com.adrifit.backend.photo.domain.ProgressPhoto;
 import com.adrifit.backend.photo.dto.PhotoDtos.PhotoResponse;
@@ -92,12 +93,7 @@ public class ProgressPhotoService {
     private ProgressPhoto store(Long clientId, Long reportId, MultipartFile file, String contentType,
                                 LocalDate takenOn, PhotoPose pose, String notes) {
 
-        String extension = switch (contentType) {
-            case "image/png" -> ".png";
-            case "image/webp" -> ".webp";
-            default -> ".jpg";
-        };
-        String key = "photos/" + clientId + "/" + UUID.randomUUID() + extension;
+        String key = "photos/" + clientId + "/" + UUID.randomUUID() + ImageFiles.extension(contentType);
         try (InputStream in = file.getInputStream()) {
             storage.store(key, in, file.getSize(), contentType);
         } catch (IOException e) {
@@ -167,36 +163,8 @@ public class ProgressPhotoService {
         photos.forEach(p -> storage.delete(p.getStorageKey()));
     }
 
-    /**
-     * Trusts the file signature, not the declared content type.
-     */
     private String detectImageType(MultipartFile file) {
-        if (file == null || file.isEmpty()) {
-            throw new BusinessException("Selecciona una imagen");
-        }
-        if (file.getSize() > MAX_SIZE) {
-            throw new BusinessException("La imagen no puede superar los 10 MB");
-        }
-        byte[] head = new byte[12];
-        try (InputStream in = file.getInputStream()) {
-            int read = in.readNBytes(head, 0, head.length);
-            if (read < 12) {
-                throw new BusinessException("El archivo no es una imagen válida");
-            }
-        } catch (IOException e) {
-            throw new BusinessException("No se pudo leer la imagen");
-        }
-        if ((head[0] & 0xFF) == 0xFF && (head[1] & 0xFF) == 0xD8 && (head[2] & 0xFF) == 0xFF) {
-            return "image/jpeg";
-        }
-        if ((head[0] & 0xFF) == 0x89 && head[1] == 'P' && head[2] == 'N' && head[3] == 'G') {
-            return "image/png";
-        }
-        if (head[0] == 'R' && head[1] == 'I' && head[2] == 'F' && head[3] == 'F'
-                && head[8] == 'W' && head[9] == 'E' && head[10] == 'B' && head[11] == 'P') {
-            return "image/webp";
-        }
-        throw new BusinessException("Formato no soportado. Usa JPG, PNG o WEBP");
+        return ImageFiles.detectType(file, MAX_SIZE);
     }
 
     private ProgressPhoto getOrThrow(Long id) {
