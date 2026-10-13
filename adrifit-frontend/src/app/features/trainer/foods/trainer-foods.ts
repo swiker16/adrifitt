@@ -78,7 +78,7 @@ export class TrainerFoods {
     f,
     meta: [f.brand, f.quantity].filter((x) => !!x).join(' · ') || 'Sin marca',
     chains: splitChains(f.supermarket),
-    edited: editedAgo(f.updatedAt ?? f.createdAt),
+    edited: editedAgo(f.updatedAt ?? f.createdAt).replace(/^Editada/, 'Editado'),
     editedTitle: 'Última edición: ' + fullDate(f.updatedAt ?? f.createdAt),
   })));
 

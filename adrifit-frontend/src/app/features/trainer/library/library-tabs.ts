@@ -30,8 +30,10 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
     :host-context(html[data-theme='dark']) a.on { background: var(--ink-200); }
     @media (max-width: 640px) {
       :host { width: 100%; }
-      .seg { display: flex; width: 100%; }
-      a { flex: 1 1 auto; padding: 0 8px; }
+      /* Too many sections for a phone: they scroll sideways instead of being cut. */
+      .seg { display: flex; width: 100%; overflow-x: auto; scrollbar-width: none; }
+      .seg::-webkit-scrollbar { display: none; }
+      a { flex: 1 0 auto; padding: 0 10px; }
     }
     @media (pointer: coarse) {
       a { min-height: 44px; }
