@@ -34,6 +34,7 @@ const PAGES: { label: string; icon: string; link: string; also?: string }[] = [
   { label: 'Mensajes', icon: 'chat_bubble', link: '/trainer/messages', also: 'chat' },
   { label: 'Rutinas', icon: 'fitness_center', link: '/trainer/biblioteca/rutinas', also: 'biblioteca entrenamientos' },
   { label: 'Dietas', icon: 'restaurant', link: '/trainer/biblioteca/dietas', also: 'biblioteca nutricion' },
+  { label: 'Recetas', icon: 'menu_book', link: '/trainer/biblioteca/recetas', also: 'biblioteca cocina platos' },
   { label: 'Vídeos de técnica', icon: 'videocam', link: '/trainer/biblioteca/videos' },
   { label: 'Cuestionarios', icon: 'quiz', link: '/trainer/biblioteca/cuestionarios' },
   { label: 'Alimentos', icon: 'egg_alt', link: '/trainer/biblioteca/alimentos', also: 'biblioteca productos supermercado macros' },

@@ -282,13 +282,17 @@ la zona horaria del servidor: los servicios usan el `Clock` de `ClockConfig`.
 |---|---|---|
 | `DB_URL` / `DB_USERNAME` / `DB_PASSWORD` | `jdbc:postgresql://localhost:5432/adrifit` / `adrifit` / *(sin valor)* | Base de datos |
 | `SERVER_PORT` | `8080` | |
+| `LOG_FORMAT` | *(vacío: texto legible)* | `ecs` en producción: cada línea del log es un JSON (nivel, mensaje, traza, `requestId`, ruta, usuario) que Cloudflare y AWS CloudWatch leen y filtran por nivel (`log.level` = `ERROR`). El `requestId` es el CF-Ray de Cloudflare o el X-Amzn-Trace-Id de AWS, y vuelve al navegador en la cabecera `X-Request-Id` |
+| `LOG_ENVIRONMENT` | (vacío) | Nombre del entorno en los logs JSON (`produccion`, `pruebas`…) |
 | `JWT_SECRET` | *(aleatoria en cada arranque)* | **Obligatoria en producción** (Base64, 256+ bits) |
 | `TRAINER_USERNAME` / `TRAINER_EMAIL` / `TRAINER_PASSWORD` | `trainer` / `trainer@adrifit.com` / *(aleatoria, en el log)* | Primer entrenador (solo si no existe) |
 | `DEMO_PASSWORD` | *(aleatoria, en el log)* | Clientes de demo del perfil `local` |
 | `JWT_EXPIRATION_MS` | `86400000` | 24 h |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:[*],http://127.0.0.1:[*]` | Orígenes del frontend |
 | `PUBLIC_URL` | `http://localhost:4200` | URL del frontend (enlaces de los emails) |
-| `STORAGE_BASE_DIR` | `uploads` | Fotos y analíticas |
+| `STORAGE_BASE_DIR` | `uploads` | Carpeta de los ficheros subidos (fotos, analíticas, vídeos) cuando no se usa S3 |
+| `STORAGE_S3_BUCKET` | — | Con el perfil `s3` (`SPRING_PROFILES_ACTIVE=s3`), bucket privado de S3 donde van los ficheros. Las credenciales salen del rol de la instancia EC2 (o de `AWS_*` / `~/.aws`) |
+| `STORAGE_S3_REGION` | región por defecto de AWS | Región del bucket, si no es la de `AWS_REGION` o la de la instancia |
 | `MAIL_MODE` | `test` | `test` o `smtp` |
 | `MAIL_FROM`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` | | SMTP |
 | `PAYMENTS_MODE` | `transfer` (`test` en perfil `local`) | `transfer`: solo transferencia (sin pasarela). `test`: tarjeta y Bizum simulados, solo en los perfiles `local` y `test` (en otro perfil la app no arranca) |

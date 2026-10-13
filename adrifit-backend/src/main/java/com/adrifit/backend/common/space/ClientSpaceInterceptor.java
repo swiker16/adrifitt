@@ -3,6 +3,7 @@ package com.adrifit.backend.common.space;
 import com.adrifit.backend.client.repository.ClientRepository;
 import com.adrifit.backend.diet.repository.DietRepository;
 import com.adrifit.backend.lead.repository.LeadRepository;
+import com.adrifit.backend.recipe.repository.RecipeRepository;
 import com.adrifit.backend.workout.repository.WorkoutRepository;
 import com.adrifit.backend.common.exception.ResourceNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -27,15 +28,18 @@ public class ClientSpaceInterceptor implements WebMvcConfigurer, HandlerIntercep
     private static final Pattern WORKOUT_IN_PATH = Pattern.compile("^/api/workouts/(\\d+)(?:/.*)?$");
     private static final Pattern LEAD_IN_PATH = Pattern.compile("^/api/leads/(\\d+)(?:/.*)?$");
     private static final Pattern DIET_IN_PATH = Pattern.compile("^/api/trainer/diets/(\\d+)(?:/.*)?$");
+    private static final Pattern RECIPE_IN_PATH = Pattern.compile("^/api/(?:trainer/)?recipes/(\\d+)(?:/.*)?$");
 
     private final SpaceContext space;
     private final ClientRepository clients;
     private final WorkoutRepository workouts;
     private final DietRepository diets;
     private final LeadRepository leads;
+    private final RecipeRepository recipes;
 
     public ClientSpaceInterceptor(SpaceContext space, ClientRepository clients, WorkoutRepository workouts, DietRepository diets,
-                                  LeadRepository leads) {
+                                  LeadRepository leads, RecipeRepository recipes) {
+        this.recipes = recipes;
         this.leads = leads;
         this.space = space;
         this.clients = clients;
@@ -66,6 +70,10 @@ public class ClientSpaceInterceptor implements WebMvcConfigurer, HandlerIntercep
         m = DIET_IN_PATH.matcher(uri);
         if (m.matches() && !diets.existsById(Long.valueOf(m.group(1)))) {
             throw new ResourceNotFoundException("No se ha encontrado la dieta (puede que se haya eliminado)");
+        }
+        m = RECIPE_IN_PATH.matcher(uri);
+        if (m.matches() && !recipes.existsById(Long.valueOf(m.group(1)))) {
+            throw new ResourceNotFoundException("No se ha encontrado la receta (puede que se haya eliminado)");
         }
         m = LEAD_IN_PATH.matcher(uri);
         if (m.matches() && !leads.existsById(Long.valueOf(m.group(1)))) {

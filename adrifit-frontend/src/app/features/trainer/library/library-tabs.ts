@@ -2,8 +2,8 @@ import { Component } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 
 /**
- * Segmented control of the trainer's library: Rutinas · Dietas · Alimentos · Vídeos · Cuestionarios. Each segment
- * is a child route of /trainer/biblioteca; the page of each one places it in its toolbar.
+ * Segmented control of the trainer's library: Rutinas · Dietas · Alimentos · Recetas · Vídeos · Cuestionarios. Each
+ * segment is a child route of /trainer/biblioteca; the page of each one places it in its toolbar.
  */
 @Component({
   selector: 'app-library-tabs',
@@ -45,6 +45,7 @@ export class LibraryTabs {
     { path: 'rutinas', label: 'Rutinas' },
     { path: 'dietas', label: 'Dietas' },
     { path: 'alimentos', label: 'Alimentos' },
+    { path: 'recetas', label: 'Recetas' },
     { path: 'videos', label: 'Vídeos' },
     { path: 'cuestionarios', label: 'Cuestionarios' },
   ];

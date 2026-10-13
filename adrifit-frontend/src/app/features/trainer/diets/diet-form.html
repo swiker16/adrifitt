@@ -135,7 +135,7 @@
                           <span class="nm" [class.ph]="!meal.value.name?.trim()">{{ mname }}</span>
                           @if (meal.value.time?.trim()) { <span class="t">{{ meal.value.time }}</span> }
                           @if (mealInvalid(meal)) { <span class="m-err"><mat-icon aria-hidden="true">error</mat-icon>Revisar</span> }
-                          <span class="sum"><b>{{ mt.calories | number:'1.0-0' }} kcal</b> · P {{ mt.protein | number:'1.0-0' }} · HC {{ mt.carbs | number:'1.0-0' }} · G {{ mt.fat | number:'1.0-0' }}<span class="sum-n"> · {{ mt.foods }} {{ mt.foods === 1 ? 'alimento' : 'alimentos' }}</span></span>
+                          <span class="sum"><b>{{ mt.calories | number:'1.0-0' }} kcal</b> · P {{ mt.protein | number:'1.0-0' }} · HC {{ mt.carbs | number:'1.0-0' }} · G {{ mt.fat | number:'1.0-0' }}<span class="sum-n"> · {{ mt.foods }} {{ mt.foods === 1 ? 'alimento' : 'alimentos' }}@if (recipeIdsOf(meal).length; as nr) { · {{ nr }} {{ nr === 1 ? 'receta' : 'recetas' }}}</span></span>
                           <mat-icon class="chev" aria-hidden="true">expand_more</mat-icon>
                         </button>
                       }
@@ -326,6 +326,19 @@
                         <button type="button" class="add-alt" (click)="addAlternativeToMeal(meal)" [disabled]="!foodsOf(meal).length"
                                 title="Alternativa del último alimento que has tocado"><mat-icon aria-hidden="true">swap_horiz</mat-icon>Alternativa</button>
                       </div>
+                      <!-- Recipes suggested for this meal: the client sees them with their photo in "Mi dieta" -->
+                      <div class="mrec" role="group" [attr.aria-label]="'Recetas sugeridas para ' + mname">
+                        <span class="mrec-l"><mat-icon aria-hidden="true">menu_book</mat-icon>Recetas sugeridas</span>
+                        @for (r of mealRecipes(meal); track r.id) {
+                          <span class="rchip">
+                            <span class="rc-t"><b>{{ r.name }}</b>@if (r.meta) { <small>{{ r.meta }}</small> }</span>
+                            <button type="button" class="rc-x" (click)="removeRecipe(meal, r.id)" [attr.aria-label]="'Quitar la receta ' + r.name" title="Quitar">
+                              <mat-icon>close</mat-icon>
+                            </button>
+                          </span>
+                        }
+                        <button type="button" class="add-rec" (click)="openRecipePicker(meal)"><mat-icon aria-hidden="true">add</mat-icon>Receta</button>
+                      </div>
                     }
                   </article>
                 } @empty {
@@ -503,4 +516,12 @@
       </div>
     }
   </ng-template>
+}
+
+@if (recipePickerMeal()) {
+  <app-template-picker [items]="recipePickerItems()" title="Añadir receta" searchLabel="Buscar receta"
+                       description="Tu cliente la verá con su foto y sus pasos en esta comida, como opción: no suma a los totales."
+                       confirmLabel="Añadir a la comida" confirmIcon="add"
+                       [emptyText]="recipeBook().length ? 'Ya están todas tus recetas en esta comida.' : 'Aún no tienes recetas: créalas en Biblioteca › Recetas.'"
+                       (picked)="addRecipe($event)" (closed)="recipePickerMeal.set(null)" />
 }

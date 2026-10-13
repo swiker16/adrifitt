@@ -150,6 +150,34 @@
           [attr.role]="days().length > 1 ? 'tabpanel' : null"
           [attr.aria-labelledby]="days().length > 1 ? 'diet-day-' + sel : null"
           [attr.aria-label]="days().length > 1 ? null : 'Comidas del día'">
+          <!-- Recipes the trainer suggests for the day's meals: one section above the diet, which stays as it is -->
+          @let rm = recipeMeals();
+          @if (rm.length) {
+            <section class="recipes" aria-labelledby="recipes-title">
+              <h2 class="rs-h" id="recipes-title"><mat-icon aria-hidden="true">menu_book</mat-icon>Recetas</h2>
+              <p class="rs-sub">Ideas para preparar tus comidas. Son opciones: no cambian tu dieta.</p>
+              @for (meal of rm; track meal.id) {
+                <div class="recs" role="group" [attr.aria-label]="'Recetas para ' + meal.name">
+                  <p class="recs-l">{{ meal.name }}@if (meal.time) { <span class="tm"> · {{ meal.time }}</span> }</p>
+                  <div class="recs-row">
+                    @for (r of meal.recipes!; track r.id; let ri = $index) {
+                      <button type="button" class="rcard" (click)="openRecipe(meal, r, ri)" aria-haspopup="dialog"
+                        [attr.aria-label]="'Ver la receta ' + r.name + (recipeLine(r) ? ', ' + recipeLine(r) : '')">
+                        <span class="rph" aria-hidden="true">
+                          @if (r.photoUrl) { <app-secure-img [src]="r.photoUrl" alt="" /> } @else { <mat-icon>restaurant</mat-icon> }
+                        </span>
+                        <span class="rt" aria-hidden="true">
+                          <b>{{ r.name }}</b>
+                          @if (recipeLine(r); as l) { <small>{{ l }}</small> }
+                        </span>
+                      </button>
+                    }
+                  </div>
+                </div>
+              }
+            </section>
+          }
+
           @for (meal of d.meals; track meal.id) {
             @let done = isDone(meal);
             @let open = isOpen(meal);
@@ -297,6 +325,10 @@
       <p class="sw-attr">Datos de <a routerLink="/datos-alimentos">Open Food Facts (ODbL)</a> · valores orientativos</p>
     </div>
   </div>
+}
+
+@if (openedRecipe(); as or) {
+  <app-recipe-sheet [recipe]="or.recipe" [context]="or.context" (closed)="openedRecipe.set(null)" />
 }
 
 @if (editingWeek() && weekSection(); as ws) {

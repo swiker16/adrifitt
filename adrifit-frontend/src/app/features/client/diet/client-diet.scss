@@ -182,6 +182,47 @@
 /* Folded: quieter */
 .mealc:not(.open) .mname { color: var(--text-muted); }
 
+/* Recipes for the meal: a row of photo cards under its header, open or folded (they scroll sideways). */
+.recipes {
+  min-width: 0; padding: 14px 14px 12px; margin-bottom: 4px;
+  border: 1px solid var(--border); border-radius: 18px; background: var(--surface);
+}
+.rs-h {
+  display: flex; align-items: center; gap: 6px; margin: 0; font-size: 1rem; font-weight: 700;
+  mat-icon { font-size: 20px; width: 20px; height: 20px; color: var(--warning); }
+}
+.rs-sub { margin: 2px 0 0; font-size: 0.75rem; color: var(--text-subtle); }
+.recs { margin-top: 12px; min-width: 0; }
+.recs-l {
+  margin: 0 0 6px; font-size: 0.78rem; font-weight: 700;
+  .tm { font-weight: 500; color: var(--text-subtle); }
+}
+.recs-row {
+  display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
+  margin: -4px -12px -4px -4px; padding: 4px 12px 4px 4px;
+}
+.recs-row::-webkit-scrollbar { display: none; }
+.rcard {
+  flex: 0 0 152px; display: flex; flex-direction: column; min-width: 0; padding: 0; overflow: hidden; scroll-snap-align: start;
+  border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text);
+  font: inherit; text-align: left; cursor: pointer; transition: transform 0.15s var(--ease), box-shadow 0.2s, border-color 0.2s;
+}
+.rcard:hover { border-color: var(--border-strong); box-shadow: var(--shadow-sm); }
+.rcard:active { transform: scale(0.98); }
+.rph {
+  position: relative; display: grid; place-items: center; height: 84px; background: var(--warning-bg); color: var(--warning);
+  app-secure-img { position: absolute; inset: 0; }
+  > mat-icon { font-size: 28px; width: 28px; height: 28px; opacity: 0.7; }
+}
+.rt {
+  display: flex; flex-direction: column; gap: 1px; padding: 7px 9px 8px; min-width: 0;
+  b {
+    font-size: 0.78rem; font-weight: 700; line-height: 1.3;
+    display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  small { font-size: 0.6875rem; color: var(--text-subtle); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+
 .body { animation: rise 0.25s var(--ease) both; }
 .mm { margin: 2px 0 0 40px; font-size: 0.72rem; line-height: 1.45; color: var(--text-subtle); }
 .mnote { white-space: pre-line; overflow-wrap: anywhere; }

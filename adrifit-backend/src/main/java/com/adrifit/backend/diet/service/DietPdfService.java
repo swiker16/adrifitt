@@ -201,6 +201,13 @@ public class DietPdfService {
                 if (meal.getFoods() != null && !meal.getFoods().isEmpty()) {
                     addFoodTable(doc, meal);
                 }
+
+                if (meal.getRecipes() != null && !meal.getRecipes().isEmpty()) {
+                    // Only the names: the steps are in the app ("Mi dieta").
+                    String names = meal.getRecipes().stream().map(r -> r.getRecipe().getName())
+                            .collect(java.util.stream.Collectors.joining(" · "));
+                    doc.add(new Paragraph("Recetas sugeridas: " + names, noteFont));
+                }
             }
         }
     }

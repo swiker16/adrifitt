@@ -18,6 +18,10 @@ import { autosaveForm, drafts, savedAgo } from '../../../shared/utils/drafts';
 import { FoodProduct, FoodService, Supermarket } from '../../../core/services/food.service';
 import { calculateMacros, per100From, Per100, toGrams } from '../../../shared/utils/macros';
 import { DecimalInput } from './decimal-input';
+import { RecipeService } from '../../../core/services/recipe.service';
+import { RecipeSummary } from '../../../shared/models/recipe.model';
+import { recipeMeta } from '../../../shared/utils/recipe-format';
+import { PickerItem, TemplatePicker } from '../library/template-picker';
 
 export interface Totals { calories: number; protein: number; carbs: number; fat: number; }
 /** A macro of the "Total del día" panel: bar against the day's target (or its share of the energy). */
@@ -82,7 +86,7 @@ const integer = (c: AbstractControl) => (c.value == null || c.value === '' || Nu
   selector: 'app-diet-form',
   imports: [
     RouterLink, ReactiveFormsModule, MatIconModule, DecimalPipe, DraftNotice, FoodCombobox, DecimalInput,
-    CdkDropList, CdkDrag, CdkDragHandle, CdkConnectedOverlay,
+    CdkDropList, CdkDrag, CdkDragHandle, CdkConnectedOverlay, TemplatePicker,
   ],
   templateUrl: './diet-form.html',
   styleUrl: './diet-form.scss',
@@ -93,6 +97,7 @@ export class DietForm {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly foodService = inject(FoodService);
+  private readonly recipeService = inject(RecipeService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly zone = inject(NgZone);
@@ -143,6 +148,18 @@ export class DietForm {
   readonly draftFailed = signal(false);
   private readonly now = signal(Date.now());
   private readonly draftName = () => `diet-${this.editId() ?? 'new'}`;
+
+  /** The trainer's recipe book (chips of the suggested recipes and the picker). */
+  readonly recipeBook = signal<RecipeSummary[]>([]);
+  private readonly recipeById = computed(() => new Map(this.recipeBook().map((r) => [r.id, r])));
+  /** Meal whose "Añadir receta" picker is open. */
+  readonly recipePickerMeal = signal<AbstractControl | null>(null);
+  readonly recipePickerItems = computed((): PickerItem[] => {
+    const meal = this.recipePickerMeal();
+    const taken = new Set<number>(meal ? this.recipeIdsOf(meal) : []);
+    return this.recipeBook().filter((r) => !taken.has(r.id))
+      .map((r) => ({ id: r.id, name: r.name, meta: [r.category, recipeMeta(r)].filter((x) => !!x).join(' · '), extra: r.category }));
+  });
 
   /** "⋯" menu open and the button that opened it. */
   readonly menu = signal<MenuState | null>(null);
@@ -225,6 +242,12 @@ export class DietForm {
     this.foodService.datasetInfo().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (info) => this.catalogSize.set(info.products),
       error: () => this.catalogSize.set(null),
+    });
+
+    this.recipeService.findAll().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (list) => this.recipeBook.set(list),
+      // Without the book the saved suggestions still show (by the names the diet brought).
+      error: () => this.recipeBook.set([]),
     });
 
     this.form.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
@@ -1119,6 +1142,7 @@ export class DietForm {
           time: m.time || undefined,
           notes: m.notes || undefined,
           orderIndex: mi,
+          recipeIds: m.recipeIds ?? [],
           foods: m.foods?.map((f: any, fi: number) => ({
             foodName: f.foodName.trim(),
             brand: f.brand || undefined,
@@ -1151,6 +1175,43 @@ export class DietForm {
     };
   }
 
+  // ── Suggested recipes ───────────────────────────────────────────────────
+
+  /** Names of the recipes the diet came with (shown even if the book can't be loaded). */
+  private readonly recipeNames = new Map<number, string>();
+
+  recipeIdsOf(meal: AbstractControl): number[] {
+    return (meal.get('recipeIds')?.value as number[] | null) ?? [];
+  }
+
+  /** Chips of a meal: name and "420 kcal/ración · 15 min" (deleted recipes are dropped on save by the server). */
+  mealRecipes(meal: AbstractControl): { id: number; name: string; meta: string }[] {
+    const book = this.recipeById();
+    return this.recipeIdsOf(meal).map((id) => {
+      const r = book.get(id);
+      return { id, name: r?.name ?? this.recipeNames.get(id) ?? 'Receta', meta: r ? recipeMeta(r) : '' };
+    });
+  }
+
+  openRecipePicker(meal: AbstractControl): void {
+    this.recipePickerMeal.set(meal);
+  }
+
+  addRecipe(id: number): void {
+    const meal = this.recipePickerMeal();
+    this.recipePickerMeal.set(null);
+    if (!meal) return;
+    const ids = this.recipeIdsOf(meal);
+    if (ids.includes(id)) return;
+    meal.get('recipeIds')!.setValue([...ids, id]);
+    meal.markAsDirty();
+  }
+
+  removeRecipe(meal: AbstractControl, id: number): void {
+    meal.get('recipeIds')!.setValue(this.recipeIdsOf(meal).filter((x) => x !== id));
+    meal.markAsDirty();
+  }
+
   // ── Form groups ─────────────────────────────────────────────────────────
 
   private buildDay(d: Partial<DietDay> = {}): FormGroup {
@@ -1172,12 +1233,15 @@ export class DietForm {
     return fg;
   }
 
-  private buildMeal(m: Partial<DietMeal> = {}): FormGroup {
+  /** A meal from the server (its `recipes`) or from a draft / copy (its `recipeIds`). */
+  private buildMeal(m: Partial<DietMeal> & { recipeIds?: number[] } = {}): FormGroup {
+    m.recipes?.forEach((r) => this.recipeNames.set(r.id, r.name));
     return this.fb.group({
       name: [m.name ?? '', [Validators.required, notBlank, Validators.maxLength(200)]],
       time: [m.time ?? '', Validators.maxLength(50)],
       notes: [m.notes ?? '', Validators.maxLength(1000)],
       foods: this.fb.array([]),
+      recipeIds: [m.recipeIds ?? m.recipes?.map((r) => r.id) ?? []],
     });
   }
 

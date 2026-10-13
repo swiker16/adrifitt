@@ -1,0 +1,194 @@
+<div class="topbar">
+  <div class="head">
+    <nav class="crumb" aria-label="Ruta">
+      <a routerLink="/trainer/biblioteca/recetas">Recetas</a>
+      <mat-icon aria-hidden="true">chevron_right</mat-icon>
+      <span class="here" aria-current="page">{{ id() ? (saved()?.name ?? 'Receta') : 'Nueva' }}</span>
+    </nav>
+    <h1 class="page-title">{{ title() }}</h1>
+  </div>
+  <div class="topbar-actions">
+    <a routerLink="/trainer/biblioteca/recetas" class="btn btn-outline tb-btn">Cancelar</a>
+    <button type="submit" form="recipe-form" class="btn btn-primary tb-btn" [disabled]="saving() || loading() || photoBusy()">
+      <mat-icon aria-hidden="true">check</mat-icon>{{ saving() ? 'Guardando…' : (id() ? 'Guardar cambios' : 'Crear receta') }}
+    </button>
+  </div>
+</div>
+
+<div class="content">
+  @if (error()) {
+    <div class="alert error" role="alert"><mat-icon aria-hidden="true">error_outline</mat-icon> {{ error() }}</div>
+  }
+
+  <form id="recipe-form" class="lay" [formGroup]="form" (ngSubmit)="save()" novalidate [attr.aria-busy]="loading()">
+    <div class="main">
+      <!-- Datos -->
+      <section class="card sec" aria-labelledby="rf-h-data">
+        <div class="sh">
+          <span class="ti t-brand" aria-hidden="true"><mat-icon>menu_book</mat-icon></span>
+          <h2 id="rf-h-data">La receta</h2>
+          <p>Lo que verá el cliente en «Mi dieta»</p>
+        </div>
+        <div class="g-data">
+          <div class="f f-name">
+            <label for="rf-name">Nombre *</label>
+            <div class="in" [class.bad]="invalid(form.controls.name)">
+              <input id="rf-name" formControlName="name" maxlength="200" autocomplete="off" placeholder="Tortitas de avena y claras"
+                     [attr.aria-invalid]="invalid(form.controls.name)" aria-describedby="rf-name-err" />
+            </div>
+            <small class="err" id="rf-name-err">@if (invalid(form.controls.name)) { Ponle nombre a la receta. }</small>
+          </div>
+          <div class="f">
+            <label for="rf-cat">Comida</label>
+            <div class="in">
+              <input id="rf-cat" formControlName="category" maxlength="50" autocomplete="off" list="rf-cats" placeholder="Desayuno" />
+              <datalist id="rf-cats">@for (c of categories; track c) { <option [value]="c"></option> }</datalist>
+            </div>
+          </div>
+          <div class="f">
+            <label for="rf-serv">Raciones *</label>
+            <div class="in" [class.bad]="invalid(form.controls.servings)">
+              <input id="rf-serv" type="number" inputmode="numeric" min="1" max="50" step="1" formControlName="servings"
+                     [attr.aria-invalid]="invalid(form.controls.servings)" />
+            </div>
+            <small class="err">@if (invalid(form.controls.servings)) { Entre 1 y 50. }</small>
+          </div>
+          <div class="f">
+            <label for="rf-min">Tiempo</label>
+            <div class="in pin-min">
+              <input id="rf-min" type="number" inputmode="numeric" min="0" max="1440" step="1" formControlName="prepMinutes" placeholder="15" />
+              <span class="suf" aria-hidden="true">min</span>
+            </div>
+          </div>
+          <div class="f f-desc">
+            <label for="rf-desc">Descripción</label>
+            <textarea id="rf-desc" class="ta" rows="2" formControlName="description" maxlength="1000"
+                      placeholder="Ej. Desayuno rápido y saciante, ideal antes de entrenar."></textarea>
+          </div>
+        </div>
+      </section>
+
+      <!-- Ingredientes -->
+      <section class="card sec" aria-labelledby="rf-h-ing">
+        <div class="sh">
+          <span class="ti t-success" aria-hidden="true"><mat-icon>shopping_basket</mat-icon></span>
+          <h2 id="rf-h-ing">Ingredientes</h2>
+          <p>Cantidades de la receta entera · kcal y macros se calculan solos</p>
+        </div>
+        <div class="ing-head" aria-hidden="true">
+          <span>Ingrediente</span><span class="r">Cant.</span><span>Unidad</span>
+          <span class="r">Kcal</span><span class="r">P</span><span class="r">HC</span><span class="r">G</span><span></span>
+        </div>
+        <div class="ings" formArrayName="ingredients">
+          @for (ing of ingredients.controls; track ing; let i = $index) {
+            @let o = origin(ing);
+            @let iname = ing.value.foodName?.trim() || 'ingrediente ' + (i + 1);
+            <div class="ing" [formGroup]="g(ing)">
+              <div class="c-name">
+                <app-food-combobox [compact]="true" [class.invalid]="invalid(ing.get('foodName'))" [control]="nameControl(ing)"
+                  [inputId]="uid(ing) + '-name'" [ariaLabel]="'Ingrediente ' + (i + 1)" placeholder="Busca o escribe un ingrediente"
+                  (picked)="pick(ing, $event)" (typed)="typedName(ing)" />
+                @if (o) { <small class="org">{{ o }}</small> }
+              </div>
+              <label class="cl" [for]="uid(ing) + '-q'">Cant.</label>
+              <input class="mc" [id]="uid(ing) + '-q'" appDecimal="2" inputmode="decimal" autocomplete="off" formControlName="quantity"
+                     placeholder="—" [attr.aria-label]="'Cantidad de ' + iname">
+              <label class="cl" [for]="uid(ing) + '-u'">Unidad</label>
+              <input class="mu" [id]="uid(ing) + '-u'" formControlName="unit" maxlength="50" autocomplete="off" placeholder="g"
+                     [attr.aria-label]="'Unidad de ' + iname">
+              <label class="cl" [for]="uid(ing) + '-k'">Kcal</label>
+              <input class="mc" [id]="uid(ing) + '-k'" appDecimal="0" inputmode="decimal" autocomplete="off" formControlName="calories"
+                     placeholder="—" [attr.aria-label]="'Kcal de ' + iname">
+              <label class="cl" [for]="uid(ing) + '-p'">P</label>
+              <input class="mc" [id]="uid(ing) + '-p'" appDecimal="1" inputmode="decimal" autocomplete="off" formControlName="proteinGrams"
+                     placeholder="—" [attr.aria-label]="'Proteína (g) de ' + iname">
+              <label class="cl" [for]="uid(ing) + '-c'">HC</label>
+              <input class="mc" [id]="uid(ing) + '-c'" appDecimal="1" inputmode="decimal" autocomplete="off" formControlName="carbsGrams"
+                     placeholder="—" [attr.aria-label]="'Hidratos (g) de ' + iname">
+              <label class="cl" [for]="uid(ing) + '-g'">G</label>
+              <input class="mc" [id]="uid(ing) + '-g'" appDecimal="1" inputmode="decimal" autocomplete="off" formControlName="fatGrams"
+                     placeholder="—" [attr.aria-label]="'Grasas (g) de ' + iname">
+              <button type="button" class="ib rm" (click)="removeIngredient(i)" [attr.aria-label]="'Quitar ' + iname" title="Quitar">
+                <mat-icon>close</mat-icon>
+              </button>
+            </div>
+          }
+        </div>
+        <button type="button" class="add" (click)="addIngredient()"><mat-icon aria-hidden="true">add</mat-icon>Ingrediente</button>
+        <p class="hint">Si escribes un ingrediente a mano sin kcal, se buscan en la base de alimentos al guardar.</p>
+      </section>
+
+      <!-- Pasos -->
+      <section class="card sec" aria-labelledby="rf-h-steps">
+        <div class="sh">
+          <span class="ti t-info" aria-hidden="true"><mat-icon>format_list_numbered</mat-icon></span>
+          <h2 id="rf-h-steps">Pasos</h2>
+          <p>Intro pasa al siguiente</p>
+        </div>
+        <ol class="steps" formArrayName="steps">
+          @for (step of steps.controls; track step; let i = $index; let last = $last) {
+            <li class="step">
+              <span class="sn" aria-hidden="true">{{ i + 1 }}</span>
+              <textarea class="ta" [id]="uid(step)" [formControl]="step" rows="1" maxlength="1000"
+                        [attr.aria-label]="'Paso ' + (i + 1)" [placeholder]="i === 0 ? 'Ej. Bate las claras con la avena y la canela.' : 'Siguiente paso'"
+                        (keydown)="stepKey($event, i)"></textarea>
+              <span class="sact">
+                <button type="button" class="ib" (click)="moveStep(i, -1)" [disabled]="i === 0" [attr.aria-label]="'Subir el paso ' + (i + 1)" title="Subir">
+                  <mat-icon>arrow_upward</mat-icon>
+                </button>
+                <button type="button" class="ib" (click)="moveStep(i, 1)" [disabled]="last" [attr.aria-label]="'Bajar el paso ' + (i + 1)" title="Bajar">
+                  <mat-icon>arrow_downward</mat-icon>
+                </button>
+                <button type="button" class="ib" (click)="removeStep(i)" [attr.aria-label]="'Quitar el paso ' + (i + 1)" title="Quitar">
+                  <mat-icon>close</mat-icon>
+                </button>
+              </span>
+            </li>
+          }
+        </ol>
+        <button type="button" class="add" (click)="addStep()"><mat-icon aria-hidden="true">add</mat-icon>Paso</button>
+      </section>
+    </div>
+
+    <!-- Foto y totales -->
+    <aside class="side">
+      <section class="card sec photo" aria-labelledby="rf-h-photo">
+        <h2 id="rf-h-photo" class="side-h">Foto</h2>
+        <div class="pbox" [class.empty]="!currentPhoto()">
+          @if (photoPreview(); as p) {
+            <img [src]="p" alt="Foto de la receta" />
+          } @else if (currentPhoto(); as url) {
+            <app-secure-img [src]="url" alt="Foto de la receta" />
+          } @else {
+            <mat-icon aria-hidden="true">add_a_photo</mat-icon>
+            <span>Una foto del plato hace la receta mucho más apetecible</span>
+          }
+        </div>
+        <div class="pact">
+          <label class="btn btn-outline btn-sm" [class.disabled]="photoBusy()">
+            <mat-icon aria-hidden="true">{{ photoBusy() ? 'hourglass_top' : 'photo_camera' }}</mat-icon>
+            {{ currentPhoto() ? 'Cambiar' : 'Añadir foto' }}
+            <input #file type="file" accept="image/*" class="sr-only" [disabled]="photoBusy()" (change)="onPhoto(file)" />
+          </label>
+          @if (currentPhoto()) {
+            <button type="button" class="btn btn-outline btn-sm" (click)="clearPhoto()"><mat-icon aria-hidden="true">delete</mat-icon>Quitar</button>
+          }
+        </div>
+      </section>
+
+      @let t = totals();
+      <section class="card sec tot" aria-labelledby="rf-h-tot">
+        <h2 id="rf-h-tot" class="side-h">Por ración</h2>
+        <p class="kcal"><b>{{ t.perServing.calories | number: '1.0-0' }}</b> kcal</p>
+        <dl class="mac">
+          <div><dt>Proteína</dt><dd>{{ t.perServing.protein | number: '1.0-1' }} g</dd></div>
+          <div><dt>Hidratos</dt><dd>{{ t.perServing.carbs | number: '1.0-1' }} g</dd></div>
+          <div><dt>Grasas</dt><dd>{{ t.perServing.fat | number: '1.0-1' }} g</dd></div>
+        </dl>
+        @if (t.servings > 1) {
+          <p class="whole">Receta entera ({{ t.servings }} raciones): {{ t.total.calories | number: '1.0-0' }} kcal</p>
+        }
+      </section>
+    </aside>
+  </form>
+</div>
