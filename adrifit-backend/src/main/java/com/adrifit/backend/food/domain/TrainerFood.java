@@ -68,6 +68,13 @@ public class TrainerFood {
     @Column(name = "unit_grams", precision = 7, scale = 2)
     private BigDecimal unitGrams;
 
+    /**
+     * The Open Food Facts product ({@code food_products.id}) this food corrects: the catalog product is
+     * then left out of the inventory and the search of this space. Null for the trainer's own products.
+     */
+    @Column(name = "replaces_food_id")
+    private Long replacesFoodId;
+
     /** Name + brand + supermarket as FoodSearchTerms.normalize writes them (like the catalog's). */
     @Column(name = "search_text", nullable = false, length = 700)
     private String searchText;

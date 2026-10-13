@@ -53,7 +53,7 @@
           <mat-icon>{{ source() === 'mine' && !search() && !supermarket() ? 'egg_alt' : 'search_off' }}</mat-icon>
           @if (source() === 'mine' && !search() && !supermarket()) {
             <p>Aún no has añadido ningún alimento.</p>
-            <p class="empty-sub">Añade los productos que no están en Open Food Facts, o copia uno del catálogo para corregir su etiqueta.</p>
+            <p class="empty-sub">Añade los productos que no están en Open Food Facts, o corrige uno del catálogo que tenga la etiqueta mal.</p>
             <button type="button" class="btn btn-primary empty-cta" (click)="openNew()"><mat-icon aria-hidden="true">add</mat-icon>Añadir el primero</button>
           } @else {
             <p>Ningún alimento coincide con la búsqueda o los filtros.</p>
@@ -80,7 +80,9 @@
             <div class="food" role="cell">
               <div class="nm">
                 <span class="name">{{ p.name }}</span>
-                @if (p.custom) { <span class="badge-own">Tuyo</span> }
+                @if (p.replacesFoodId) {
+                  <span class="badge-own" title="Tu corrección de un producto de Open Food Facts: sustituye al original">Corregido</span>
+                } @else if (p.custom) { <span class="badge-own">Tuyo</span> }
                 @if (p.needsReview) { <span class="badge-rev" title="Las kcal no cuadran con los macros: compruébalo en la etiqueta">Revisar</span> }
               </div>
               @if (meta(p); as m) { <div class="mt">{{ m }}</div> }
@@ -93,10 +95,17 @@
             <div class="acts" role="cell">
               @if (p.custom) {
                 <button type="button" class="icon" (click)="edit(p)" [attr.aria-label]="'Editar «' + p.name + '»'" title="Editar"><mat-icon>edit</mat-icon></button>
-                <button type="button" class="icon danger" (click)="delete(p)" [attr.aria-label]="'Eliminar «' + p.name + '»'" title="Eliminar"><mat-icon>delete</mat-icon></button>
+                @if (p.replacesFoodId) {
+                  <button type="button" class="icon" (click)="delete(p)" [attr.aria-label]="'Restaurar el original de «' + p.name + '»'"
+                          title="Restaurar el original de Open Food Facts"><mat-icon>restore</mat-icon></button>
+                } @else {
+                  <button type="button" class="icon danger" (click)="delete(p)" [attr.aria-label]="'Eliminar «' + p.name + '»'" title="Eliminar"><mat-icon>delete</mat-icon></button>
+                }
               } @else {
+                <button type="button" class="icon" (click)="correct(p)" [attr.aria-label]="'Corregir «' + p.name + '»'"
+                        title="Corregir (tu versión sustituye a la de Open Food Facts)"><mat-icon>edit</mat-icon></button>
                 <button type="button" class="icon" (click)="copy(p)" [attr.aria-label]="'Copiar «' + p.name + '» a tus alimentos'"
-                        title="Copiar a tus alimentos (para corregirlo o poner dónde lo compras)"><mat-icon>content_copy</mat-icon></button>
+                        title="Copiar a tus alimentos como uno nuevo (el original sigue saliendo)"><mat-icon>content_copy</mat-icon></button>
               }
             </div>
           </div>

@@ -74,7 +74,11 @@ function cacheKey(q: Query): string {
                   <div class="fc-name">
                     <span>{{ p.name }}</span>
                     @if (p.custom) {
-                      <span class="fc-own" title="Alimento tuyo, de Biblioteca › Alimentos">Tuyo</span>
+                      @if (p.replacesFoodId) {
+                        <span class="fc-own" title="Tu corrección de un producto de Open Food Facts (Biblioteca › Alimentos)">Corregido</span>
+                      } @else {
+                        <span class="fc-own" title="Alimento tuyo, de Biblioteca › Alimentos">Tuyo</span>
+                      }
                     }
                     @if (p.needsReview) {
                       <span class="fc-flag" title="Las kcal no cuadran con los macros: compruébalo en la etiqueta">Revisar</span>

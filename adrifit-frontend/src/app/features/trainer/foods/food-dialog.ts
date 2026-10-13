@@ -26,11 +26,15 @@ let nextId = 0;
       <form class="modal food" role="dialog" aria-modal="true" [attr.aria-labelledby]="uid + '-title'" tabindex="-1"
             [formGroup]="form" (ngSubmit)="save()" (click)="$event.stopPropagation()" (keydown)="onKey($event)" novalidate>
         <div class="modal-head">
-          <h2 [id]="uid + '-title'">{{ isNew() ? 'Nuevo alimento' : 'Editar alimento' }}</h2>
+          <h2 [id]="uid + '-title'">{{ correcting() ? 'Corregir alimento' : isNew() ? 'Nuevo alimento' : 'Editar alimento' }}</h2>
           <button type="button" class="modal-close" aria-label="Cerrar" (click)="cancel()"><mat-icon>close</mat-icon></button>
         </div>
         <div class="modal-body">
-          <p class="desc">Copia los valores de la etiqueta, <b>por 100 g</b> (o 100 ml si es bebida). Saldrá el primero al buscar en el editor de dietas.</p>
+          @if (correcting()) {
+            <p class="desc">Corrige lo que esté mal, con los valores de la etiqueta <b>por 100 g</b>. Tu versión sustituye a la de Open Food Facts en el inventario y en el editor de dietas; puedes restaurar el original cuando quieras.</p>
+          } @else {
+            <p class="desc">Copia los valores de la etiqueta, <b>por 100 g</b> (o 100 ml si es bebida). Saldrá el primero al buscar en el editor de dietas.</p>
+          }
           <div class="form-grid">
             <div class="field full">
               <label [for]="uid + '-name'">Nombre</label>
@@ -158,6 +162,8 @@ export class FoodDialog implements AfterViewInit, OnDestroy {
   private readonly v = toSignal(this.form.valueChanges, { initialValue: this.form.getRawValue() });
 
   readonly isNew = computed(() => !this.food()?.id);
+  /** A new correction of an Open Food Facts product. */
+  readonly correcting = computed(() => this.isNew() && !!this.food()?.replacesFoodId);
   readonly valuesMissing = computed(() => {
     const v = this.v();
     return this.submitted() && [v.kcal, v.protein, v.carbs, v.fat].some((x) => x == null);
@@ -207,13 +213,16 @@ export class FoodDialog implements AfterViewInit, OnDestroy {
       name: v.name.trim(), brand: v.brand?.trim() || null, supermarket: v.supermarket?.trim() || null,
       quantity: v.quantity?.trim() || null, unitGrams: v.unitGrams || null,
       kcal: v.kcal!, protein: v.protein!, carbs: v.carbs!, fat: v.fat!,
+      replacesFoodId: this.correcting() ? this.food()!.replacesFoodId : null,
     };
     const id = this.food()?.id;
     this.saving.set(true);
     (id ? this.foodService.update(id, body) : this.foodService.create(body)).subscribe({
       next: (food) => {
         this.saving.set(false);
-        this.notify.success(id ? 'Alimento guardado.' : `«${food.name}» añadido: ya sale al buscar en el editor de dietas.`);
+        this.notify.success(id ? 'Alimento guardado.'
+          : food.replacesFoodId ? `Corrección guardada: «${food.name}» sustituye al original de Open Food Facts.`
+          : `«${food.name}» añadido: ya sale al buscar en el editor de dietas.`);
         this.saved.emit(food);
       },
       error: (err) => {

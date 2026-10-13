@@ -26,6 +26,8 @@ export interface FoodProduct {
   custom?: boolean;
   /** Weight of one unit, when the trainer wrote it for one of his foods. */
   unitGrams?: number | null;
+  /** One of his foods that corrects this Open Food Facts product (its id in the catalog). */
+  replacesFoodId?: number | null;
 }
 
 /** A food of the trainer's library (not in Open Food Facts), values per 100 g. */
@@ -42,11 +44,14 @@ export interface TrainerFood {
   fat: number;
   /** Weight of one unit (a bar, a slice…), so "2 ud" can be calculated. */
   unitGrams: number | null;
+  /** The Open Food Facts product this food corrects (it replaces it in the inventory and the search). */
+  replacesFoodId: number | null;
   createdAt: string;
   updatedAt: string;
 }
 
-export type TrainerFoodRequest = Omit<TrainerFood, 'id' | 'createdAt' | 'updatedAt'>;
+/** replacesFoodId only counts on create: correcting the same product again changes the correction he has. */
+export type TrainerFoodRequest = Omit<TrainerFood, 'id' | 'createdAt' | 'updatedAt' | 'replacesFoodId'> & { replacesFoodId?: number | null };
 
 /** Which foods the inventory lists: all, only the trainer's own, or only Open Food Facts. */
 export type InventorySource = 'all' | 'mine' | 'off';

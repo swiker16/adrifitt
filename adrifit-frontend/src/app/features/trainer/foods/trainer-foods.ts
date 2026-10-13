@@ -19,7 +19,9 @@ const thousands = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!
 /**
  * Library › Alimentos: the inventory of every food the diet editor can use. The trainer's own foods
  * (marked «Tuyo», which he can edit or delete) come first, then the Open Food Facts catalog, page by page.
- * A catalog product can be copied to his foods to correct its label or add where he buys it. Diets copy
+ * A catalog product with a wrong label can be corrected: his version (marked «Corregido») replaces it in
+ * the inventory and the diet editor's search until he restores the original; the catalog is never changed.
+ * A product can also be copied as a new food of his (the original stays). Diets copy
  * the values when a food is picked, so editing or deleting one here never changes a diet already written.
  */
 @Component({
@@ -158,6 +160,12 @@ export class TrainerFoods {
     this.editing.set(this.editable(p, p.id ?? 0, p.name));
   }
 
+  /** An Open Food Facts product with a wrong label: his corrected version will replace it. */
+  correct(p: FoodProduct): void {
+    if (p.custom || p.id == null) return;
+    this.editing.set({ ...this.editable(p, 0, p.name.slice(0, 200)), replacesFoodId: p.id });
+  }
+
   /** A catalog product (or one of his) as the start of a new food of his. */
   copy(p: FoodProduct): void {
     this.editing.set(this.editable(p, 0, p.custom ? `${p.name} (copia)`.slice(0, 200) : p.name.slice(0, 200)));
@@ -171,19 +179,22 @@ export class TrainerFoods {
 
   delete(p: FoodProduct): void {
     if (!p.custom || p.id == null) return;
-    if (!confirm(`¿Eliminar «${p.name}»? Las dietas donde ya lo usaste no cambian.`)) return;
+    const restore = !!p.replacesFoodId;
+    if (!confirm(restore
+      ? `¿Quitar tu corrección de «${p.name}» y volver al original de Open Food Facts? Las dietas donde ya lo usaste no cambian.`
+      : `¿Eliminar «${p.name}»? Las dietas donde ya lo usaste no cambian.`)) return;
     this.busyId.set(p.id);
     this.foodService.remove(p.id).subscribe({
       next: () => {
         this.busyId.set(null);
-        this.notify.success('Alimento eliminado.');
+        this.notify.success(restore ? 'Original de Open Food Facts restaurado.' : 'Alimento eliminado.');
         if (this.items().length === 1 && this.page() > 0) this.page.update((x) => x - 1);
         this.loadChains(true);
         this.reload();
       },
       error: (err) => {
         this.busyId.set(null);
-        this.notify.error(err, 'No se pudo eliminar el alimento.');
+        this.notify.error(err, restore ? 'No se pudo restaurar el original.' : 'No se pudo eliminar el alimento.');
       },
     });
   }
