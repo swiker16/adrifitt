@@ -3,8 +3,9 @@ package com.adrifit.backend.food.dto;
 import java.math.BigDecimal;
 
 /**
- * A product of the local food catalog (Open Food Facts) with its label values per 100 g (100 ml for
- * drinks). The diet copies the macros for the chosen quantity into the diet food.
+ * A product of the local food catalog (Open Food Facts) or one of the trainer's own foods ({@code custom}),
+ * with its label values per 100 g (100 ml for drinks). The diet copies the macros for the chosen quantity
+ * into the diet food.
  */
 public record FoodResponse(
         Long id,
@@ -19,5 +20,16 @@ public record FoodResponse(
         BigDecimal carbs,
         BigDecimal fat,
         /** The kcal don't match the macros on the label: check it on the package. */
-        boolean needsReview
-) {}
+        boolean needsReview,
+        /** One of the trainer's own foods (library › Alimentos), not an Open Food Facts product. */
+        boolean custom,
+        /** Weight of one unit, when the trainer wrote it for one of his foods. */
+        BigDecimal unitGrams
+) {
+
+    /** An Open Food Facts product (or the median of several). */
+    public static FoodResponse catalog(Long id, String name, String brand, String supermarket, String quantity, BigDecimal kcal,
+                                       BigDecimal protein, BigDecimal carbs, BigDecimal fat, boolean needsReview) {
+        return new FoodResponse(id, name, brand, supermarket, quantity, kcal, protein, carbs, fat, needsReview, false, null);
+    }
+}

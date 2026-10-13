@@ -19,7 +19,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Food data for the diet editor, from the local food catalog (Open Food Facts data, nothing is asked outside). */
+/**
+ * Food data for the diet editor, from the local food catalog (Open Food Facts data, nothing is asked outside)
+ * and the trainer's own foods (library › Alimentos).
+ */
 @RestController
 @RequestMapping("/api/foods")
 @PreAuthorize("hasRole('TRAINER')")
@@ -41,10 +44,10 @@ public class FoodController {
         return ResponseEntity.ok(catalog.search(q, supermarket, limit));
     }
 
-    /** Supermarket chains of the catalog, for the search filter. */
+    /** Supermarket chains of the catalog and of the trainer's own foods, for the search filter. */
     @GetMapping("/supermarkets")
     public ResponseEntity<List<SupermarketResponse>> supermarkets() {
-        return ResponseEntity.ok(catalog.supermarkets());
+        return ResponseEntity.ok(catalog.supermarketsWithOwn());
     }
 
     /** Macros from the food catalog for diet foods (name + quantity + unit). */

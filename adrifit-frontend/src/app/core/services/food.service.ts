@@ -1,9 +1,12 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { Observable, shareReplay } from 'rxjs';
+import { Observable, shareReplay, tap } from 'rxjs';
 import { API_BASE_URL } from '../config/api.config';
 
-/** Product of the food catalog (Open Food Facts data, ODbL) with its label values per 100 g. */
+/**
+ * Product of the food catalog (Open Food Facts data, ODbL) or one of the trainer's own foods (`custom`),
+ * with its label values per 100 g.
+ */
 export interface FoodProduct {
   /** null for the median of several products (macros filled automatically). */
   id: number | null;
@@ -19,7 +22,31 @@ export interface FoodProduct {
   fat: number;
   /** The kcal don't match the macros on the label. */
   needsReview: boolean;
+  /** One of the trainer's own foods (Biblioteca › Alimentos). */
+  custom?: boolean;
+  /** Weight of one unit, when the trainer wrote it for one of his foods. */
+  unitGrams?: number | null;
 }
+
+/** A food of the trainer's library (not in Open Food Facts), values per 100 g. */
+export interface TrainerFood {
+  id: number;
+  name: string;
+  brand: string | null;
+  supermarket: string | null;
+  /** Package size ("500 g"). */
+  quantity: string | null;
+  kcal: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  /** Weight of one unit (a bar, a slice…), so "2 ud" can be calculated. */
+  unitGrams: number | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type TrainerFoodRequest = Omit<TrainerFood, 'id' | 'createdAt' | 'updatedAt'>;
 
 export interface Supermarket { name: string; products: number; }
 
@@ -58,6 +85,13 @@ export interface FoodDatasetSample {
 /** The ODbL download of the catalog. ngsw-bypass: the service worker must not cache a file of several MB. */
 export const FOOD_DATASET_URL = `${API_BASE_URL}/public/foods/dataset?ngsw-bypass=1`;
 
+/** Results already asked for, shared by every food combobox of the page (the diet editor has dozens). */
+export const FOOD_SEARCH_CACHE = new Map<string, FoodProduct[]>();
+
+export function clearFoodSearchCache(): void {
+  FOOD_SEARCH_CACHE.clear();
+}
+
 /** Food catalog searched in our own backend (no query ever goes to Open Food Facts). */
 @Injectable({ providedIn: 'root' })
 export class FoodService {
@@ -71,10 +105,36 @@ export class FoodService {
     return this.http.get<FoodProduct[]>(`${API_BASE_URL}/foods/search`, { params });
   }
 
-  /** Supermarket chains of the catalog (asked once per session; the catalog only changes on deploys). */
+  /**
+   * Supermarket chains of the catalog and of the trainer's own foods (asked once per session, and again
+   * after one of his foods changes).
+   */
   supermarkets(): Observable<Supermarket[]> {
     this.supermarkets$ ??= this.http.get<Supermarket[]>(`${API_BASE_URL}/foods/supermarkets`).pipe(shareReplay(1));
     return this.supermarkets$;
+  }
+
+  /** The trainer's own foods (Biblioteca › Alimentos), by name. */
+  mine(): Observable<TrainerFood[]> {
+    return this.http.get<TrainerFood[]>(`${API_BASE_URL}/trainer/foods`);
+  }
+
+  create(food: TrainerFoodRequest): Observable<TrainerFood> {
+    return this.http.post<TrainerFood>(`${API_BASE_URL}/trainer/foods`, food).pipe(tap(() => this.changed()));
+  }
+
+  update(id: number, food: TrainerFoodRequest): Observable<TrainerFood> {
+    return this.http.put<TrainerFood>(`${API_BASE_URL}/trainer/foods/${id}`, food).pipe(tap(() => this.changed()));
+  }
+
+  remove(id: number): Observable<void> {
+    return this.http.delete<void>(`${API_BASE_URL}/trainer/foods/${id}`).pipe(tap(() => this.changed()));
+  }
+
+  /** One of the trainer's foods changed: searches and chains already asked for are out of date. */
+  private changed(): void {
+    this.supermarkets$ = undefined;
+    clearFoodSearchCache();
   }
 
   /** Macros from the food catalog for diet foods (name + quantity + unit). */

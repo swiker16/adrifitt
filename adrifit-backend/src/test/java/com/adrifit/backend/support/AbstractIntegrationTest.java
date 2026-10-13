@@ -30,7 +30,7 @@ public abstract class AbstractIntegrationTest {
 
     /** Child tables first so foreign keys never block the cleanup. */
     private static final List<String> TABLES = List.of(
-            "reminder_deliveries", "client_reminders", "client_supplement_notes", "client_supplements", "client_week_days",
+            "trainer_foods", "reminder_deliveries", "client_reminders", "client_supplement_notes", "client_supplements", "client_week_days",
             "review_reminders", "lead_photos", "leads", "technique_videos", "push_subscriptions", "passkey_credentials", "messages", "payment_reminders", "payments", "daily_job_runs", "email_messages", "trainer_tasks", "testimonials", "progress_photos",
             "workout_log_sets", "workout_logs", "client_analyses", "weekly_reports", "diet_food_swaps", "diet_meal_logs", "client_diets",
             "client_workouts", "subscriptions", "workout_exercises", "workouts", "diet_meal_recipes", "diet_alternatives",

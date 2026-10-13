@@ -9,12 +9,11 @@ import { MatIconModule } from '@angular/material/icon';
 import { CdkConnectedOverlay, CdkOverlayOrigin, ConnectedPosition } from '@angular/cdk/overlay';
 import { Observable, Subject, of } from 'rxjs';
 import { catchError, debounceTime, distinctUntilChanged, map, switchMap, tap } from 'rxjs/operators';
-import { FoodProduct, FoodService } from '../../core/services/food.service';
+import { FOOD_SEARCH_CACHE, FoodProduct, FoodService } from '../../core/services/food.service';
 
 interface Query { q: string; supermarket: string | null; }
 
-/** Results already asked for, shared by every combobox of the page (the diet editor has dozens). */
-const CACHE = new Map<string, FoodProduct[]>();
+const CACHE = FOOD_SEARCH_CACHE;
 const CACHE_SIZE = 150;
 const MIN_CHARS = 2;
 const LIMIT = 12;
@@ -27,8 +26,8 @@ function cacheKey(q: Query): string {
 }
 
 /**
- * Text input for a food name with a type-ahead of the food catalog (Open Food Facts data, searched in
- * our backend). Writing is free: a name that isn't in the catalog is fine. Picking a product emits
+ * Text input for a food name with a type-ahead of the trainer's own foods (Biblioteca › Alimentos, listed
+ * first and marked «Tuyo») and the food catalog (Open Food Facts data, searched in our backend). Writing is free: a name that isn't in the catalog is fine. Picking a product emits
  * `picked` (the form copies its values); editing the text by hand emits `typed`.
  *
  * Keyboard: ↓/↑ move through the results, Enter picks the highlighted one (the first, with a mouse; on
@@ -74,6 +73,9 @@ function cacheKey(q: Query): string {
                 <div class="fc-text">
                   <div class="fc-name">
                     <span>{{ p.name }}</span>
+                    @if (p.custom) {
+                      <span class="fc-own" title="Alimento tuyo, de Biblioteca › Alimentos">Tuyo</span>
+                    }
                     @if (p.needsReview) {
                       <span class="fc-flag" title="Las kcal no cuadran con los macros: compruébalo en la etiqueta">Revisar</span>
                     }
@@ -89,7 +91,8 @@ function cacheKey(q: Query): string {
             }
           </ul>
         } @else {
-          <p class="fc-empty" role="status">Sin resultados en la base de alimentos. Puedes escribirlo a mano y poner los macros.</p>
+          <p class="fc-empty" role="status">Sin resultados en la base de alimentos. Puedes escribirlo a mano y poner los macros,
+            o añadirlo a tus alimentos en Biblioteca › Alimentos para tenerlo siempre.</p>
         }
         <div class="fc-foot">
           @if (keysHint() && panelWidth() >= 430) {
@@ -161,6 +164,10 @@ function cacheKey(q: Query): string {
     .fc-flag {
       flex-shrink: 0; padding: 1px 7px; border-radius: 999px; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.02em;
       background: var(--warning-bg); color: var(--warning-fg); border: 1px solid var(--warning-border); cursor: help;
+    }
+    .fc-own {
+      flex-shrink: 0; padding: 1px 7px; border-radius: 999px; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.02em;
+      background: var(--brand-50); color: var(--brand-fg); border: 1px solid var(--brand); cursor: help;
     }
     .fc-meta { margin-top: 2px; font-size: 0.76rem; color: var(--text-muted); overflow-wrap: anywhere; }
     .fc-macros {
@@ -312,9 +319,11 @@ export class FoodCombobox {
     return `${this.listId}-opt-${i}`;
   }
 
-  /** "Hacendado · Visto en Mercadona · 500 g" */
+  /** "Hacendado · Visto en Mercadona · 500 g" (the trainer's own foods: "Gadis · En Gadis · 1 ud = 150 g"). */
   meta(p: FoodProduct): string {
-    return [p.brand, p.supermarket ? `Visto en ${p.supermarket}` : null, p.quantity].filter((x) => !!x).join(' · ');
+    const where = p.supermarket ? (p.custom ? `En ${p.supermarket}` : `Visto en ${p.supermarket}`) : null;
+    const unit = p.custom && p.unitGrams ? `1 ud = ${+p.unitGrams} g` : null;
+    return [p.brand, where, p.quantity, unit].filter((x) => !!x).join(' · ');
   }
 
   onInput(): void {

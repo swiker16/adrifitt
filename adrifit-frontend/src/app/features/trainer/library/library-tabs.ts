@@ -2,8 +2,8 @@ import { Component } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 
 /**
- * Segmented control of the trainer's library: Rutinas · Dietas · Recetas · Vídeos · Cuestionarios. Each segment
- * is a child route of /trainer/biblioteca; the page of each one places it in its toolbar.
+ * Segmented control of the trainer's library: Rutinas · Dietas · Alimentos · Recetas · Vídeos · Cuestionarios. Each
+ * segment is a child route of /trainer/biblioteca; the page of each one places it in its toolbar.
  */
 @Component({
   selector: 'app-library-tabs',
@@ -30,8 +30,10 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
     :host-context(html[data-theme='dark']) a.on { background: var(--ink-200); }
     @media (max-width: 640px) {
       :host { width: 100%; }
-      .seg { display: flex; width: 100%; }
-      a { flex: 1 1 auto; padding: 0 8px; }
+      /* Too many sections for a phone: they scroll sideways instead of being cut. */
+      .seg { display: flex; width: 100%; overflow-x: auto; scrollbar-width: none; }
+      .seg::-webkit-scrollbar { display: none; }
+      a { flex: 1 0 auto; padding: 0 10px; }
     }
     @media (pointer: coarse) {
       a { min-height: 44px; }
@@ -42,6 +44,7 @@ export class LibraryTabs {
   readonly tabs = [
     { path: 'rutinas', label: 'Rutinas' },
     { path: 'dietas', label: 'Dietas' },
+    { path: 'alimentos', label: 'Alimentos' },
     { path: 'recetas', label: 'Recetas' },
     { path: 'videos', label: 'Vídeos' },
     { path: 'cuestionarios', label: 'Cuestionarios' },

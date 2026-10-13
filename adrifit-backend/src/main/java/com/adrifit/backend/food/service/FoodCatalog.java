@@ -1,5 +1,6 @@
 package com.adrifit.backend.food.service;
 
+import com.adrifit.backend.common.space.SpaceContext;
 import com.adrifit.backend.food.dto.FoodResponse;
 import com.adrifit.backend.food.dto.SupermarketResponse;
 import java.sql.ResultSet;
@@ -14,15 +15,16 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 /**
- * Search in the local food catalog ({@code food_products}, from Open Food Facts; see V17). Portable
- * SQL: every word of the text must appear in {@code search_text} (already without accents), and the
- * results come in this order:
+ * Search in the local food catalog ({@code food_products}, from Open Food Facts; see V17) and in the
+ * trainer's own foods ({@code trainer_foods}, V67), which come first. Portable SQL: every word of the
+ * text must appear in {@code search_text} (already without accents), and the results come in this order:
  * <ol>
  *   <li>labels whose kcal match their macros before the ones to check ({@code needs_review});</li>
  *   <li>name starting with the whole text, then with the first word at the start of a word, then the rest;</li>
@@ -38,19 +40,23 @@ public class FoodCatalog {
     static final int MAX_TOKENS = 6;
     static final int MIN_QUERY = 2;
     private static final String COLUMNS = "id, name, brand, supermarket, quantity, kcal, protein, carbs, fat, needs_review";
+    private static final String OWN_COLUMNS = "id, name, brand, supermarket, quantity, kcal, protein, carbs, fat, unit_grams";
 
     private final JdbcTemplate jdbc;
+    private final SpaceContext space;
     private volatile Boolean trigram;
     private volatile List<SupermarketResponse> supermarkets;
     private volatile Long count;
 
-    public FoodCatalog(JdbcTemplate jdbc) {
+    public FoodCatalog(JdbcTemplate jdbc, SpaceContext space) {
         this.jdbc = jdbc;
+        this.space = space;
     }
 
     /**
      * Products for the text (at least {@value #MIN_QUERY} letters or digits, accents and case don't
-     * matter), optionally only the ones seen in a supermarket chain.
+     * matter), optionally only the ones seen in a supermarket chain. The trainer's own foods (library ›
+     * Alimentos, of his space) come first, then the Open Food Facts products.
      */
     public List<FoodResponse> search(String text, String supermarket, int limit) {
         String q = FoodSearchTerms.normalize(text);
@@ -58,20 +64,17 @@ public class FoodCatalog {
             return List.of();
         }
         List<String> tokens = Arrays.stream(q.split(" ")).distinct().limit(MAX_TOKENS).toList();
+        String chain = FoodSearchTerms.normalize(supermarket);
+        int max = Math.max(1, Math.min(limit, MAX_LIMIT));
+        List<FoodResponse> own = searchOwn(q, tokens, chain, max);
+        if (own.size() >= max) {
+            return own;
+        }
         List<Object> args = new ArrayList<>();
         StringBuilder sql = new StringBuilder("SELECT ").append(COLUMNS).append(" FROM food_products WHERE ");
-        for (int i = 0; i < tokens.size(); i++) {
-            sql.append(i == 0 ? "" : " AND ").append("search_text LIKE ?");
-            args.add("%" + tokens.get(i) + "%");
-        }
-        String chain = FoodSearchTerms.normalize(supermarket);
-        if (!chain.isEmpty()) {
-            sql.append(" AND supermarket_keys LIKE ?");
-            args.add("%|" + chain + "|%");
-        }
-        sql.append(" ORDER BY needs_review, CASE WHEN search_text LIKE ? THEN 0 WHEN (' ' || search_text) LIKE ? THEN 1 ELSE 2 END");
-        args.add(q + "%");
-        args.add("% " + tokens.get(0) + "%");
+        where(sql, args, tokens, chain);
+        sql.append(" ORDER BY needs_review, ");
+        nameRank(sql, args, q, tokens);
         // Products seen in a known chain first on every database; similarity only breaks ties after that
         // (search_text includes brand and chain, so on its own it would favour products without them).
         sql.append(", CASE WHEN supermarket IS NULL THEN 1 ELSE 0 END");
@@ -80,8 +83,93 @@ public class FoodCatalog {
             args.add(q);
         }
         sql.append(", LENGTH(name), name, id LIMIT ?");
-        args.add(Math.max(1, Math.min(limit, MAX_LIMIT)));
-        return jdbc.query(sql.toString(), (rs, n) -> toFood(rs), args.toArray());
+        args.add(max - own.size());
+        List<FoodResponse> catalog = jdbc.query(sql.toString(), (rs, n) -> toFood(rs), args.toArray());
+        if (own.isEmpty()) {
+            return catalog;
+        }
+        List<FoodResponse> all = new ArrayList<>(own);
+        all.addAll(catalog);
+        return all;
+    }
+
+    /** The trainer's own foods for the search (same words and chain rules), best name match first. */
+    private List<FoodResponse> searchOwn(String q, List<String> tokens, String chain, int limit) {
+        List<Object> args = new ArrayList<>();
+        StringBuilder sql = new StringBuilder("SELECT ").append(OWN_COLUMNS).append(" FROM trainer_foods WHERE sandbox = ? AND ");
+        args.add(space.trainerSpace().orElse(false));
+        where(sql, args, tokens, chain);
+        sql.append(" ORDER BY ");
+        nameRank(sql, args, q, tokens);
+        sql.append(", LENGTH(name), name, id LIMIT ?");
+        args.add(limit);
+        return jdbc.query(sql.toString(), (rs, n) -> toOwnFood(rs), args.toArray());
+    }
+
+    /**
+     * The trainer's own food (of his space) called exactly like that, accents, case and punctuation aside;
+     * the most recently edited one if he wrote it twice.
+     */
+    public Optional<FoodResponse> ownByName(String name) {
+        String key = FoodSearchTerms.normalize(name);
+        if (key.isEmpty()) {
+            return Optional.empty();
+        }
+        return jdbc.query("SELECT " + OWN_COLUMNS + " FROM trainer_foods WHERE sandbox = ? AND search_text LIKE ? "
+                        + "ORDER BY updated_at DESC, id DESC",
+                        (rs, n) -> toOwnFood(rs), space.trainerSpace().orElse(false), key + "%").stream()
+                .filter(f -> FoodSearchTerms.normalize(f.name()).equals(key))
+                .findFirst();
+    }
+
+    /** Every word in {@code search_text}, and the chain in {@code supermarket_keys} when there is one. */
+    private static void where(StringBuilder sql, List<Object> args, List<String> tokens, String chain) {
+        for (int i = 0; i < tokens.size(); i++) {
+            sql.append(i == 0 ? "" : " AND ").append("search_text LIKE ?");
+            args.add("%" + tokens.get(i) + "%");
+        }
+        if (!chain.isEmpty()) {
+            sql.append(" AND supermarket_keys LIKE ?");
+            args.add("%|" + chain + "|%");
+        }
+    }
+
+    /** Name starting with the whole text, then with the first word at the start of a word, then the rest. */
+    private static void nameRank(StringBuilder sql, List<Object> args, String q, List<String> tokens) {
+        sql.append("CASE WHEN search_text LIKE ? THEN 0 WHEN (' ' || search_text) LIKE ? THEN 1 ELSE 2 END");
+        args.add(q + "%");
+        args.add("% " + tokens.get(0) + "%");
+    }
+
+    /**
+     * The catalog's chains plus the ones of the trainer's own foods (a local chain may only be there),
+     * alphabetically, for the search filter of the diet editor.
+     */
+    public List<SupermarketResponse> supermarketsWithOwn() {
+        Map<String, String> spelling = new LinkedHashMap<>();
+        Map<String, Long> totals = new HashMap<>();
+        for (SupermarketResponse s : supermarkets()) {
+            String key = FoodSearchTerms.normalize(s.name());
+            spelling.put(key, s.name());
+            totals.put(key, s.products());
+        }
+        jdbc.query("SELECT supermarket FROM trainer_foods WHERE sandbox = ? AND supermarket IS NOT NULL", rs -> {
+            Set<String> seen = new LinkedHashSet<>();
+            for (String part : rs.getString(1).split(",")) {
+                String name = part.strip();
+                String key = FoodSearchTerms.normalize(name);
+                if (!key.isEmpty() && seen.add(key)) {
+                    spelling.putIfAbsent(key, name);
+                    totals.merge(key, 1L, Long::sum);
+                }
+            }
+        }, space.trainerSpace().orElse(false));
+        Collator spanish = Collator.getInstance(Locale.forLanguageTag("es-ES"));
+        spanish.setStrength(Collator.PRIMARY);
+        return spelling.entrySet().stream()
+                .map(e -> new SupermarketResponse(e.getValue(), totals.get(e.getKey())))
+                .sorted(Comparator.comparing(SupermarketResponse::name, spanish))
+                .toList();
     }
 
     /**
@@ -152,8 +240,14 @@ public class FoodCatalog {
     }
 
     private static FoodResponse toFood(ResultSet rs) throws SQLException {
-        return new FoodResponse(rs.getLong("id"), rs.getString("name"), rs.getString("brand"), rs.getString("supermarket"),
+        return FoodResponse.catalog(rs.getLong("id"), rs.getString("name"), rs.getString("brand"), rs.getString("supermarket"),
                 rs.getString("quantity"), rs.getBigDecimal("kcal"), rs.getBigDecimal("protein"), rs.getBigDecimal("carbs"),
                 rs.getBigDecimal("fat"), rs.getBoolean("needs_review"));
+    }
+
+    private static FoodResponse toOwnFood(ResultSet rs) throws SQLException {
+        return new FoodResponse(rs.getLong("id"), rs.getString("name"), rs.getString("brand"), rs.getString("supermarket"),
+                rs.getString("quantity"), rs.getBigDecimal("kcal"), rs.getBigDecimal("protein"), rs.getBigDecimal("carbs"),
+                rs.getBigDecimal("fat"), false, true, rs.getBigDecimal("unit_grams"));
     }
 }

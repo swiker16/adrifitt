@@ -726,7 +726,7 @@ export class DietForm {
    */
   pick(fg: AbstractControl, key: NameKey, p: FoodProduct): void {
     const group = fg as FormGroup;
-    this.refs.set(group, { kcal: p.kcal, protein: p.protein, carbs: p.carbs, fat: p.fat });
+    this.refs.set(group, { kcal: p.kcal, protein: p.protein, carbs: p.carbs, fat: p.fat, unitGrams: p.unitGrams ?? null });
     this.pickedRows.add(group);
     const v = group.getRawValue();
     const patch: Record<string, unknown> = {
@@ -735,7 +735,7 @@ export class DietForm {
       supermarket: this.chainFor(p),
     };
     const unit = (v.unit ?? '').trim();
-    if (!unit || toGrams(1, unit) == null) {
+    if (!unit || toGrams(1, unit, p.unitGrams) == null) {
       // "2 ud" of a product without a known unit weight: grams, from 100.
       patch['unit'] = 'g';
       if (unit) patch['quantity'] = 100;

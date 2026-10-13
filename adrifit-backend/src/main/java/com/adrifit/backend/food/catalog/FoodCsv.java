@@ -314,7 +314,7 @@ public final class FoodCsv {
     }
 
     /** {@code "Consum, Alcampo"} → {@code |consum|alcampo|}; null without a supermarket. */
-    static String supermarketKeys(String supermarket) {
+    public static String supermarketKeys(String supermarket) {
         if (supermarket == null) {
             return null;
         }

@@ -52,7 +52,7 @@ export class TrainerLayout {
   readonly inHoy = computed(() => under(this.url(), '/trainer/hoy', '/trainer/dashboard', '/trainer/tasks') || path(this.url()) === '/trainer');
   readonly inClients = computed(() => under(this.url(), '/trainer/clients', '/trainer/reports', '/trainer/analyses'));
   readonly inWorkouts = computed(() => under(this.url(), '/trainer/biblioteca/rutinas', '/trainer/workouts'));
-  readonly inDiets = computed(() => under(this.url(), '/trainer/biblioteca/dietas', '/trainer/diets'));
+  readonly inDiets = computed(() => under(this.url(), '/trainer/biblioteca/dietas', '/trainer/biblioteca/alimentos', '/trainer/diets'));
   readonly inRecipes = computed(() => under(this.url(), '/trainer/biblioteca/recetas', '/trainer/recipes'));
   readonly inVideos = computed(() =>
     under(this.url(), '/trainer/biblioteca/videos', '/trainer/biblioteca/cuestionarios', '/trainer/videos', '/trainer/questionnaires'));
