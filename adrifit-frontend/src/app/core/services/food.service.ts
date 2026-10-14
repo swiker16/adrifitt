@@ -24,7 +24,7 @@ export interface FoodProduct {
   needsReview: boolean;
   /** One of the trainer's own foods (Biblioteca › Alimentos). */
   custom?: boolean;
-  /** Weight of one unit, when the trainer wrote it for one of his foods. */
+  /** Weight of one unit: the one the trainer wrote for his foods, the usual one for fruit, eggs… of the catalog. */
   unitGrams?: number | null;
   /** One of his foods that corrects this Open Food Facts product (its id in the catalog). */
   replacesFoodId?: number | null;

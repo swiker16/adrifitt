@@ -148,7 +148,7 @@ export class TrainerFoods {
 
   /** "Hacendado · 500 g · 1 ud = 40 g". */
   meta(p: FoodProduct): string {
-    const unit = p.unitGrams ? `1 ud = ${+p.unitGrams} g` : null;
+    const unit = p.unitGrams ? `1 ud ${p.custom ? '=' : '≈'} ${+p.unitGrams} g` : null;
     return [p.brand, p.quantity, unit].filter((x) => !!x).join(' · ');
   }
 

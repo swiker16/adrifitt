@@ -330,10 +330,15 @@ public class FoodCatalog {
         return cached;
     }
 
+    /**
+     * A catalog product, with the usual weight of one unit when its name is a food counted by units
+     * (plátano, manzana, huevo, yogur…), so "1 ud" can be calculated after picking it in the diet editor.
+     */
     private static FoodResponse toFood(ResultSet rs) throws SQLException {
-        return FoodResponse.catalog(rs.getLong("id"), rs.getString("name"), rs.getString("brand"), rs.getString("supermarket"),
+        String name = rs.getString("name");
+        return new FoodResponse(rs.getLong("id"), name, rs.getString("brand"), rs.getString("supermarket"),
                 rs.getString("quantity"), rs.getBigDecimal("kcal"), rs.getBigDecimal("protein"), rs.getBigDecimal("carbs"),
-                rs.getBigDecimal("fat"), rs.getBoolean("needs_review"));
+                rs.getBigDecimal("fat"), rs.getBoolean("needs_review"), false, FoodSearchTerms.forFood(name).unitGrams(), null);
     }
 
     private static FoodResponse toOwnFood(ResultSet rs) throws SQLException {

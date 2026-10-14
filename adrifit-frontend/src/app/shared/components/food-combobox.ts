@@ -323,10 +323,13 @@ export class FoodCombobox {
     return `${this.listId}-opt-${i}`;
   }
 
-  /** "Hacendado · Visto en Mercadona · 500 g" (the trainer's own foods: "Gadis · En Gadis · 1 ud = 150 g"). */
+  /**
+   * "Hacendado · Visto en Mercadona · 500 g" (the trainer's own foods: "Gadis · En Gadis · 1 ud = 150 g"; fruit,
+   * eggs… of the catalog: "1 ud ≈ 120 g", the usual weight).
+   */
   meta(p: FoodProduct): string {
     const where = p.supermarket ? (p.custom ? `En ${p.supermarket}` : `Visto en ${p.supermarket}`) : null;
-    const unit = p.custom && p.unitGrams ? `1 ud = ${+p.unitGrams} g` : null;
+    const unit = p.unitGrams ? `1 ud ${p.custom ? '=' : '≈'} ${+p.unitGrams} g` : null;
     return [p.brand, where, p.quantity, unit].filter((x) => !!x).join(' · ');
   }
 

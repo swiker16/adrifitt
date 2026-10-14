@@ -121,6 +121,10 @@ class TrainerFoodIT extends AbstractIntegrationTest {
         assertThat(num(r.get(2), "calories")).isEqualTo(165.0);
         assertThat(((Map<String, Object>) r.get(2).get("food"))).containsEntry("brand", "Coren");
         assertThat(num(r.get(3), "carbs")).isEqualTo(41.1);
+        // Catalog products counted by units carry their usual weight, so "1 ud" works after picking one.
+        List<Map<String, Object>> eggs = getList("/api/foods/search?q=huevos frescos", trainer).getBody();
+        assertThat(eggs).isNotEmpty().allSatisfy(f -> assertThat(num(f, "unitGrams")).isEqualTo(55.0));
+        assertThat(getList("/api/foods/search?q=avena", trainer).getBody()).allSatisfy(f -> assertThat(f.get("unitGrams")).isNull());
     }
 
     @Test
