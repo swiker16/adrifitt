@@ -262,4 +262,6 @@
 
 /* "Instalar la app" (shown until the PWA is installed) */
 .nav .install-link { cursor: pointer; color: var(--brand-400); }
+/* Entries that open something instead of a page ("Reportar un error"). */
+.nav a[role='button'] { cursor: pointer; }
 .nav .install-link mat-icon { color: var(--brand-400); }

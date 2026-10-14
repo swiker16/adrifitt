@@ -103,6 +103,7 @@
             Testimonios @if (pendingTestimonials() > 0) { <b>· {{ pendingTestimonials() }}</b> }
           </a>
           <a routerLink="/trainer/settings" routerLinkActive="on" ariaCurrentWhenActive="page" (click)="closeMenu()">Ajustes</a>
+          <a role="button" tabindex="0" (click)="closeMenu(); bugReports.show()" (keydown.enter)="closeMenu(); bugReports.show()">Reportar un error</a>
         </div>
       }
       @if (install.available()) {
@@ -120,8 +121,6 @@
           <span class="name">{{ username() }}</span>
           <span class="role">{{ isTest() ? 'Cuenta de pruebas' : 'Entrenador' }}</span>
         </div>
-        <button type="button" class="foot-btn" (click)="closeMenu(); bugReports.show()" aria-label="Reportar un error"
-                title="Reportar un error"><mat-icon>bug_report</mat-icon></button>
         <a class="foot-btn" routerLink="/trainer/settings" routerLinkActive="on" ariaCurrentWhenActive="page" (click)="closeMenu()"
            aria-label="Ajustes" title="Ajustes"><mat-icon>settings</mat-icon></a>
         <button type="button" class="foot-btn danger" (click)="logout()" aria-label="Cerrar sesión" title="Cerrar sesión">

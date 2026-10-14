@@ -5,6 +5,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { AuthService } from '../../../core/auth/auth.service';
 import { ClientService } from '../../../core/services/client.service';
 import { ClientBadgesService } from '../../../core/services/client-badges.service';
+import { BugReportService } from '../../../core/services/bug-report.service';
 import { apiErrorMessage } from '../../../shared/utils/download';
 import { Client } from '../../../shared/models/client.model';
 import { MeResponse } from '../../../shared/models/auth.model';
@@ -36,6 +37,7 @@ export class ClientProfile {
   private readonly location = inject(Location);
   private readonly router = inject(Router);
   private readonly badgesService = inject(ClientBadgesService);
+  readonly bugReports = inject(BugReportService);
 
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
