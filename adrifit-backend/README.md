@@ -298,6 +298,7 @@ la zona horaria del servidor: los servicios usan el `Clock` de `ClockConfig`.
 | `PAYMENTS_MODE` | `transfer` (`test` en perfil `local`) | `transfer`: solo transferencia (sin pasarela). `test`: tarjeta y Bizum simulados, solo en los perfiles `local` y `test` (en otro perfil la app no arranca) |
 | `JOBS_DAILY_CRON` | `0 0 6 * * *` | Tareas diarias |
 | `LEADS_NOTIFY_EMAIL` | (vacío) | Email que recibe los avisos de solicitudes nuevas |
+| `BUG_REPORTS_EMAIL` | (vacío) | Email(s), separados por comas, que reciben los «Reportar un error» de la app (con la pantalla, el dispositivo, el último error y la captura si la hay). Vacío = solo quedan en el log |
 | `VIDEOS_MAX_SIZE_MB` | `200` | Tamaño máximo de un vídeo de técnica |
 | `PUSH_ENABLED` | `true` | Notificaciones push |
 | `PUSH_SUBJECT` | `mailto:hola@adrifitt.app` | Contacto VAPID |

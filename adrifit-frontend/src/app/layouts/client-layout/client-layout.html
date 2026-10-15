@@ -92,6 +92,9 @@
       <a routerLink="/client/settings" routerLinkActive="active" (click)="closeMenu()">
         <mat-icon>settings</mat-icon> <span>Ajustes</span>
       </a>
+      <a role="button" tabindex="0" (click)="closeMenu(); bugReports.show()" (keydown.enter)="closeMenu(); bugReports.show()">
+        <mat-icon>bug_report</mat-icon> <span>Reportar un error</span>
+      </a>
       @if (install.available()) {
         <a class="install-link" role="button" tabindex="0" (click)="closeMenu(); installer.start()" (keydown.enter)="installer.start()">
           <mat-icon>install_mobile</mat-icon> <span>Instalar la app</span>
@@ -119,6 +122,7 @@
   </section>
 
   <app-device-setup-prompt />
+  <app-bug-report-dialog />
   <app-install-button #installer variant="none" />
 
   <!-- ── Barra inferior (móvil / PWA): se puede quitar en Ajustes; los mismos accesos están en el menú ── -->

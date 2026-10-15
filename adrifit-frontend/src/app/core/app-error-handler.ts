@@ -2,6 +2,8 @@ import { ErrorHandler, Injectable, Injector, NgZone, inject } from '@angular/cor
 import { HttpErrorResponse } from '@angular/common/http';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { apiErrorMessage } from '../shared/utils/download';
+import { AuthService } from './auth/auth.service';
+import { BugReportService } from './services/bug-report.service';
 
 /**
  * Last line of defence: errors no screen handled still tell the user something.
@@ -35,15 +37,22 @@ export class AppErrorHandler implements ErrorHandler {
     // or of a connection that dropped: not our screen, the user isn't told.
     if (!isOurs(stack)) return;
     report(message, stack);
+    // Signed in: the message offers to tell us what happened ("Reportar un error", emailed with this error).
+    if (this.injector.get(AuthService).isAuthenticated()) {
+      this.show('Algo ha fallado en esta pantalla. Si se repite, cuéntanos qué ha pasado.', 'Reportar',
+        () => this.injector.get(BugReportService).show(true), false, false);
+      return;
+    }
     this.show('Algo ha fallado en esta pantalla. Si se repite, cierra y vuelve a abrir la app.');
   }
 
-  private show(message: string, action = 'Cerrar', onAction?: () => void, force = false): void {
+  /** `sticky`: stays until the action is pressed (an action that can't wait, like updating). */
+  private show(message: string, action = 'Cerrar', onAction?: () => void, force = false, sticky = !!onAction): void {
     const now = Date.now();
     if (!force && now - this.lastShown < 5000) return;
     this.lastShown = now;
     this.zone.run(() => {
-      const ref = this.injector.get(MatSnackBar).open(message, action, { duration: onAction ? 0 : 7000, panelClass: 'snack-error' });
+      const ref = this.injector.get(MatSnackBar).open(message, action, { duration: sticky ? 0 : 7000, panelClass: 'snack-error' });
       if (onAction) ref.onAction().subscribe(onAction);
     });
   }

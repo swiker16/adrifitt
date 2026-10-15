@@ -6,6 +6,8 @@ import { EMPTY, catchError, filter, interval, map, merge, startWith, switchMap }
 import { AuthService } from '../../core/auth/auth.service';
 import { DashboardService } from '../../core/services/dashboard.service';
 import { DeviceSetupPrompt } from '../../shared/components/device-setup-prompt';
+import { BugReportDialog } from '../../shared/components/bug-report-dialog';
+import { BugReportService } from '../../core/services/bug-report.service';
 import { ThemeToggle } from '../../shared/components/theme-toggle';
 import { InstallButton } from '../../shared/components/install-button';
 import { InstallService } from '../../core/services/install.service';
@@ -20,7 +22,7 @@ const under = (url: string, ...prefixes: string[]) => prefixes.some((p) => path(
 
 @Component({
   selector: 'app-trainer-layout',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, MatIconModule, DeviceSetupPrompt, ThemeToggle, InstallButton, QuickSearch],
+  imports: [RouterLink, RouterLinkActive, RouterOutlet, MatIconModule, DeviceSetupPrompt, BugReportDialog, ThemeToggle, InstallButton, QuickSearch],
   templateUrl: './trainer-layout.html',
   styleUrl: './trainer-layout.scss',
 })
@@ -29,6 +31,7 @@ export class TrainerLayout {
   /** Chat in real time (new messages, read receipts, "escribiendo…", who is connected) while the area is open. */
   readonly chatStream = inject(MessageStreamService).start(inject(DestroyRef));
   readonly install = inject(InstallService);
+  readonly bugReports = inject(BugReportService);
   private readonly dashboardService = inject(DashboardService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
