@@ -23,13 +23,25 @@ public class TestEmailSender implements EmailSender {
     private static final int KEPT = 50;
 
     /** A message as it would have been sent. */
-    public record Delivered(String to, String subject, String htmlBody) {
+    public record Delivered(String to, String replyTo, String subject, String htmlBody, List<String> attachments) {
     }
 
     private final Deque<Delivered> recent = new ConcurrentLinkedDeque<>();
 
     @Override
     public void deliver(String from, String to, String subject, String htmlBody) {
+        logDelivery(to, subject, htmlBody);
+        keep(new Delivered(to, null, subject, htmlBody, List.of()));
+    }
+
+    @Override
+    public void deliver(String from, String to, String replyTo, String subject, String htmlBody,
+                        List<EmailAttachment> attachments) {
+        log.info("[MAIL TEST MODE] to={} subject=\"{}\" attachments={} (not sent)", to, subject, attachments.size());
+        keep(new Delivered(to, replyTo, subject, htmlBody, attachments.stream().map(EmailAttachment::filename).toList()));
+    }
+
+    private void logDelivery(String to, String subject, String htmlBody) {
         List<String> links = EmailSecrets.links(htmlBody);
         if (links.isEmpty()) {
             log.info("[MAIL TEST MODE] to={} subject=\"{}\" (not sent, stored in outbox)", to, subject);
@@ -37,7 +49,10 @@ public class TestEmailSender implements EmailSender {
             log.info("[MAIL TEST MODE] to={} subject=\"{}\" (not sent, stored in outbox without its links) links={}",
                     to, subject, links);
         }
-        recent.addFirst(new Delivered(to, subject, htmlBody));
+    }
+
+    private void keep(Delivered message) {
+        recent.addFirst(message);
         while (recent.size() > KEPT) {
             recent.pollLast();
         }

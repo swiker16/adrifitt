@@ -11,11 +11,13 @@ import com.adrifit.backend.food.repository.TrainerFoodRepository;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The trainer's own foods (library › Alimentos): products that are not in the Open Food Facts catalog.
+ * The trainer's own foods (library › Alimentos): products that are not in the Open Food Facts catalog, and
+ * his corrections of catalog products (deleting one brings the original back).
  * Diets copy the values of a food when it is picked, so editing or deleting one never changes a diet.
  */
 @Service
@@ -27,10 +29,12 @@ public class TrainerFoodService {
 
     private final TrainerFoodRepository repository;
     private final SpaceGuard spaceGuard;
+    private final JdbcTemplate jdbc;
 
-    public TrainerFoodService(TrainerFoodRepository repository, SpaceGuard spaceGuard) {
+    public TrainerFoodService(TrainerFoodRepository repository, SpaceGuard spaceGuard, JdbcTemplate jdbc) {
         this.repository = repository;
         this.spaceGuard = spaceGuard;
+        this.jdbc = jdbc;
     }
 
     /** The foods of the trainer's space, by name. */
@@ -38,9 +42,22 @@ public class TrainerFoodService {
         return repository.findAllByOrderByNameAscIdAsc().stream().map(TrainerFoodService::toResponse).toList();
     }
 
+    /**
+     * A new food of the trainer. With {@code replacesFoodId} it is his correction of that Open Food Facts
+     * product; correcting the same product again changes the correction he already has.
+     */
     @Transactional
     public TrainerFoodResponse create(TrainerFoodRequest request) {
+        Long replaces = request.replacesFoodId();
         TrainerFood food = new TrainerFood();
+        if (replaces != null) {
+            Long found = jdbc.queryForObject("SELECT COUNT(*) FROM food_products WHERE id = ?", Long.class, replaces);
+            if (found == null || found == 0) {
+                throw new ResourceNotFoundException("No se ha encontrado ese producto de Open Food Facts");
+            }
+            food = repository.findFirstByReplacesFoodId(replaces).orElseGet(TrainerFood::new);
+            food.setReplacesFoodId(replaces);
+        }
         apply(food, request);
         return toResponse(repository.save(food));
     }
@@ -99,6 +116,6 @@ public class TrainerFoodService {
 
     static TrainerFoodResponse toResponse(TrainerFood f) {
         return new TrainerFoodResponse(f.getId(), f.getName(), f.getBrand(), f.getSupermarket(), f.getQuantity(), f.getKcal(),
-                f.getProtein(), f.getCarbs(), f.getFat(), f.getUnitGrams(), f.getCreatedAt(), f.getUpdatedAt());
+                f.getProtein(), f.getCarbs(), f.getFat(), f.getUnitGrams(), f.getReplacesFoodId(), f.getCreatedAt(), f.getUpdatedAt());
     }
 }

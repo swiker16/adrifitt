@@ -5,6 +5,8 @@ import { MatIconModule } from '@angular/material/icon';
 import { AuthService } from '../../core/auth/auth.service';
 import { ClientBadgesService } from '../../core/services/client-badges.service';
 import { DeviceSetupPrompt } from '../../shared/components/device-setup-prompt';
+import { BugReportDialog } from '../../shared/components/bug-report-dialog';
+import { BugReportService } from '../../core/services/bug-report.service';
 import { ThemeToggle } from '../../shared/components/theme-toggle';
 import { InstallButton } from '../../shared/components/install-button';
 import { InstallService } from '../../core/services/install.service';
@@ -12,7 +14,7 @@ import { MessageStreamService } from '../../core/services/message-stream.service
 
 @Component({
   selector: 'app-client-layout',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, MatIconModule, DeviceSetupPrompt, ThemeToggle, InstallButton],
+  imports: [RouterLink, RouterLinkActive, RouterOutlet, MatIconModule, DeviceSetupPrompt, BugReportDialog, ThemeToggle, InstallButton],
   templateUrl: './client-layout.html',
   styleUrl: './client-layout.scss',
 })
@@ -21,6 +23,7 @@ export class ClientLayout {
   /** Chat in real time (new messages, read receipts, "escribiendo…", who is connected) while the area is open. */
   readonly chatStream = inject(MessageStreamService).start(inject(DestroyRef));
   readonly install = inject(InstallService);
+  readonly bugReports = inject(BugReportService);
   readonly quickNav = inject(QuickNavService);
   private readonly badges = inject(ClientBadgesService);
 

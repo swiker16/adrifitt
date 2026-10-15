@@ -23,13 +23,15 @@ public record FoodResponse(
         boolean needsReview,
         /** One of the trainer's own foods (library › Alimentos), not an Open Food Facts product. */
         boolean custom,
-        /** Weight of one unit, when the trainer wrote it for one of his foods. */
-        BigDecimal unitGrams
+        /** Weight of one unit: the one the trainer wrote for his foods, the usual one for fruit, eggs… */
+        BigDecimal unitGrams,
+        /** One of his foods that corrects this Open Food Facts product (its id in the catalog). */
+        Long replacesFoodId
 ) {
 
     /** An Open Food Facts product (or the median of several). */
     public static FoodResponse catalog(Long id, String name, String brand, String supermarket, String quantity, BigDecimal kcal,
                                        BigDecimal protein, BigDecimal carbs, BigDecimal fat, boolean needsReview) {
-        return new FoodResponse(id, name, brand, supermarket, quantity, kcal, protein, carbs, fat, needsReview, false, null);
+        return new FoodResponse(id, name, brand, supermarket, quantity, kcal, protein, carbs, fat, needsReview, false, null, null);
     }
 }

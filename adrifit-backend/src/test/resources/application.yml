@@ -33,6 +33,8 @@ adrifit:
       expiration-ms: 86400000
   mail:
     mode: test
+  bug-reports:
+    email: "dev1@adrifit.test, dev2@adrifit.test"
   payments:
     mode: test
   jobs:

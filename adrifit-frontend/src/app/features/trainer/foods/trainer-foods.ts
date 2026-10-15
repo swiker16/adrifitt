@@ -1,37 +1,32 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DecimalPipe } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
-import { FoodService, TrainerFood } from '../../../core/services/food.service';
+import { Subject, debounceTime, distinctUntilChanged, switchMap, catchError, of, tap } from 'rxjs';
+import { FoodProduct, FoodService, InventoryPage, InventorySource, Supermarket } from '../../../core/services/food.service';
 import { NotifyService } from '../../../core/services/notify.service';
 import { LibraryTabs } from '../library/library-tabs';
-import { LibraryMenu, MenuAction } from '../library/library-menu';
-import { editedAgo, fullDate, matchesSearch, normalize, plural } from '../library/library';
-import { FoodDialog } from './food-dialog';
+import { EditableFood, FoodDialog } from './food-dialog';
 
-/** What a card shows, computed once per list. */
-interface Card {
-  f: TrainerFood;
-  /** "Gadis · 450 g". */
-  meta: string;
-  /** Each chain of the food ("Gadis, Froiz" → two tags). */
-  chains: string[];
-  edited: string;
-  editedTitle: string;
-}
+const PAGE_SIZE = 24;
 
-/** A supermarket chain of the trainer's foods (filter chip). */
-interface Chain { key: string; name: string; }
+/** `version` changes to ask the same filters again (after a save or a delete). */
+interface Query { q: string; source: InventorySource; supermarket: string | null; page: number; version: number; }
 
-const splitChains = (s: string | null): string[] => (s ?? '').split(',').map((x) => x.trim()).filter((x) => !!x);
+/** "183.238" (Spanish thousands separator, also with four digits). */
+const thousands = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 
 /**
- * Library › Alimentos: the trainer's own foods, for products that are not in Open Food Facts. The diet
- * editor's search shows them first, marked «Tuyo». Diets copy the values when a food is picked, so
- * editing or deleting one here never changes a diet already written.
+ * Library › Alimentos: the inventory of every food the diet editor can use. The trainer's own foods
+ * (marked «Tuyo», which he can edit or delete) come first, then the Open Food Facts catalog, page by page.
+ * A catalog product with a wrong label can be corrected: his version (marked «Corregido») replaces it in
+ * the inventory and the diet editor's search until he restores the original; the catalog is never changed.
+ * A product can also be copied as a new food of his (the original stays). Diets copy
+ * the values when a food is picked, so editing or deleting one here never changes a diet already written.
  */
 @Component({
   selector: 'app-trainer-foods',
-  imports: [MatIconModule, DecimalPipe, LibraryTabs, LibraryMenu, FoodDialog],
+  imports: [MatIconModule, DecimalPipe, LibraryTabs, FoodDialog],
   templateUrl: './trainer-foods.html',
   styleUrl: './trainer-foods.scss',
 })
@@ -39,120 +34,184 @@ export class TrainerFoods {
   private readonly foodService = inject(FoodService);
   private readonly notify = inject(NotifyService);
 
-  readonly foods = signal<TrainerFood[]>([]);
-  readonly loading = signal(true);
-  readonly error = signal(false);
-  /** Food being deleted (its card is dimmed). */
-  readonly busyId = signal<number | null>(null);
-  /** Card whose menu is open (drawn above the others). */
-  readonly menuId = signal<number | null>(null);
-  /** The dialog: 'new', the food being edited, or closed. */
-  readonly editing = signal<TrainerFood | 'new' | null>(null);
-
-  readonly search = signal('');
-  /** Chain chosen in the chips (its normalized key), null = every one. */
-  readonly chain = signal<string | null>(null);
-
-  readonly actions: MenuAction[] = [
-    { key: 'edit', label: 'Editar', icon: 'edit' },
-    { key: 'duplicate', label: 'Duplicar', icon: 'content_copy' },
-    { key: 'delete', label: 'Eliminar', icon: 'delete', danger: true },
+  readonly sources: { key: InventorySource; label: string }[] = [
+    { key: 'all', label: 'Todos' },
+    { key: 'mine', label: 'Tuyos' },
+    { key: 'off', label: 'Open Food Facts' },
   ];
 
+  readonly search = signal('');
+  readonly source = signal<InventorySource>('all');
+  readonly supermarket = signal<string | null>(null);
+  readonly page = signal(0);
+
+  readonly result = signal<InventoryPage | null>(null);
+  readonly loading = signal(true);
+  readonly error = signal(false);
+  readonly chains = signal<Supermarket[]>([]);
+  /** Own food being deleted (its row is dimmed). */
+  readonly busyId = signal<number | null>(null);
+  /** The dialog: an empty new food, a food to edit (id 0 = prefilled new one), or closed. */
+  readonly editing = signal<EditableFood | 'new' | null>(null);
+
+  readonly items = computed(() => this.result()?.items ?? []);
+  readonly total = computed(() => this.result()?.total ?? 0);
+  readonly pages = computed(() => Math.max(1, Math.ceil(this.total() / PAGE_SIZE)));
+  /** "1–24 de 183.240". */
+  readonly range = computed(() => {
+    const t = this.total();
+    if (!t) return '';
+    const from = this.page() * PAGE_SIZE + 1;
+    return `${thousands(from)}–${thousands(Math.min(t, from + PAGE_SIZE - 1))} de ${thousands(t)}`;
+  });
+  /** "3 tuyos · 183.238 de Open Food Facts", or what the search found. */
   readonly summary = computed(() => {
-    const n = this.foods().length;
-    return `${plural(n, 'alimento propio', 'alimentos propios')} · salen los primeros al buscar en el editor de dietas`;
+    const r = this.result();
+    if (!r) return '';
+    const mine = `${thousands(r.mine)} ${r.mine === 1 ? 'tuyo' : 'tuyos'}`;
+    if (this.search().trim() || this.supermarket()) return `${thousands(r.total)} encontrados · ${mine}`;
+    switch (this.source()) {
+      case 'mine': return mine;
+      case 'off': return `${thousands(r.total)} de Open Food Facts`;
+      default: return `${mine} · ${thousands(r.total - r.mine)} de Open Food Facts`;
+    }
   });
+  readonly chainNames = computed(() => this.chains().map((c) => c.name));
 
-  /** Chains of the trainer's foods, alphabetically (each written as the first food that has it). */
-  readonly chains = computed((): Chain[] => {
-    const byKey = new Map<string, string>();
-    for (const f of this.foods()) for (const s of splitChains(f.supermarket)) if (!byKey.has(normalize(s))) byKey.set(normalize(s), s);
-    return [...byKey].map(([key, name]) => ({ key, name })).sort((a, b) => a.name.localeCompare(b.name, 'es'));
-  });
-
-  /** Chains for the form's suggestions: the catalog's plus the trainer's own. */
-  readonly allChains = signal<string[]>([]);
-
-  readonly cards = computed((): Card[] => this.foods().map((f) => ({
-    f,
-    meta: [f.brand, f.quantity].filter((x) => !!x).join(' · ') || 'Sin marca',
-    chains: splitChains(f.supermarket),
-    edited: editedAgo(f.updatedAt ?? f.createdAt).replace(/^Editada/, 'Editado'),
-    editedTitle: 'Última edición: ' + fullDate(f.updatedAt ?? f.createdAt),
-  })));
-
-  readonly shown = computed(() => {
-    const q = this.search();
-    const ch = this.chain();
-    return this.cards().filter((c) => matchesSearch(q, c.f.name, c.f.brand, c.f.supermarket)
-      && (ch === null || c.chains.some((s) => normalize(s) === ch)));
-  });
+  private readonly queries = new Subject<{ query: Query; debounce: boolean }>();
+  private version = 0;
 
   constructor() {
+    const destroyRef = inject(DestroyRef);
+    this.queries.pipe(
+      // Typing waits a moment; filters and pages go at once.
+      switchMap(({ query, debounce }) => (debounce ? of(query).pipe(debounceTime(250)) : of(query))),
+      distinctUntilChanged((a, b) => JSON.stringify(a) === JSON.stringify(b)),
+      tap(() => { this.loading.set(true); this.error.set(false); }),
+      switchMap((q) => this.foodService.inventory(q.q.trim(), q.source, q.supermarket, q.page, PAGE_SIZE).pipe(
+        catchError(() => { this.error.set(true); return of(null); }))),
+      takeUntilDestroyed(destroyRef),
+    ).subscribe((r) => {
+      this.loading.set(false);
+      if (r) this.result.set(r);
+    });
+    this.loadChains();
     this.load();
   }
 
-  load(): void {
-    this.loading.set(true);
-    this.error.set(false);
-    this.foodService.mine().subscribe({
-      next: (f) => { this.foods.set(f); this.loading.set(false); },
-      error: () => { this.error.set(true); this.loading.set(false); },
+  /** Asks the page for the current filters (`debounce` while typing). */
+  load(debounce = false): void {
+    this.queries.next({
+      query: { q: this.search(), source: this.source(), supermarket: this.supermarket(), page: this.page(), version: this.version },
+      debounce,
     });
   }
 
-  openNew(): void {
-    this.loadChains();
-    this.editing.set('new');
+  /** Reloads the page shown even if the filters didn't change (after saving or deleting). */
+  reload(): void {
+    this.version++;
+    this.load();
   }
 
-  openEdit(f: TrainerFood): void {
-    this.loadChains();
-    this.editing.set(f);
+  onSearch(text: string): void {
+    this.search.set(text);
+    this.page.set(0);
+    this.load(true);
   }
 
-  onMenu(f: TrainerFood, key: string): void {
-    switch (key) {
-      case 'edit': this.openEdit(f); break;
-      case 'duplicate': this.loadChains(); this.editing.set({ ...f, id: 0, name: `${f.name} (copia)`.slice(0, 200) }); break;
-      case 'delete': this.delete(f); break;
-    }
+  setSource(s: InventorySource): void {
+    this.source.set(s);
+    this.page.set(0);
+    this.load();
   }
 
-  /** Saved in the dialog: put it in its place of the list (by name). */
-  onSaved(saved: TrainerFood): void {
-    this.editing.set(null);
-    this.foods.update((list) => [...list.filter((x) => x.id !== saved.id), saved]
-      .sort((a, b) => a.name.localeCompare(b.name, 'es', { sensitivity: 'base' }) || a.id - b.id));
+  setSupermarket(value: string): void {
+    this.supermarket.set(value || null);
+    this.page.set(0);
+    this.load();
   }
 
-  delete(f: TrainerFood): void {
-    if (!confirm(`¿Eliminar «${f.name}»? Las dietas donde ya lo usaste no cambian.`)) return;
-    this.busyId.set(f.id);
-    this.foodService.remove(f.id).subscribe({
-      next: () => {
-        this.foods.update((list) => list.filter((x) => x.id !== f.id));
-        this.busyId.set(null);
-        this.notify.success('Alimento eliminado.');
-      },
-      error: (err) => {
-        this.busyId.set(null);
-        this.notify.error(err, 'No se pudo eliminar el alimento.');
-      },
-    });
+  goTo(page: number): void {
+    if (page < 0 || page >= this.pages()) return;
+    this.page.set(page);
+    this.load();
+    document.querySelector('.inv')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
 
   clearFilters(): void {
     this.search.set('');
-    this.chain.set(null);
+    this.source.set('all');
+    this.supermarket.set(null);
+    this.page.set(0);
+    this.load();
   }
 
-  private loadChains(): void {
-    if (this.allChains().length) return;
+  /** "Hacendado · 500 g · 1 ud = 40 g". */
+  meta(p: FoodProduct): string {
+    const unit = p.unitGrams ? `1 ud ${p.custom ? '=' : '≈'} ${+p.unitGrams} g` : null;
+    return [p.brand, p.quantity, unit].filter((x) => !!x).join(' · ');
+  }
+
+  openNew(): void {
+    this.editing.set('new');
+  }
+
+  edit(p: FoodProduct): void {
+    this.editing.set(this.editable(p, p.id ?? 0, p.name));
+  }
+
+  /** An Open Food Facts product with a wrong label: his corrected version will replace it. */
+  correct(p: FoodProduct): void {
+    if (p.custom || p.id == null) return;
+    this.editing.set({ ...this.editable(p, 0, p.name.slice(0, 200)), replacesFoodId: p.id });
+  }
+
+  /** A catalog product (or one of his) as the start of a new food of his. */
+  copy(p: FoodProduct): void {
+    this.editing.set(this.editable(p, 0, p.custom ? `${p.name} (copia)`.slice(0, 200) : p.name.slice(0, 200)));
+  }
+
+  onSaved(): void {
+    this.editing.set(null);
+    this.loadChains(true);
+    this.reload();
+  }
+
+  delete(p: FoodProduct): void {
+    if (!p.custom || p.id == null) return;
+    const restore = !!p.replacesFoodId;
+    if (!confirm(restore
+      ? `¿Quitar tu corrección de «${p.name}» y volver al original de Open Food Facts? Las dietas donde ya lo usaste no cambian.`
+      : `¿Eliminar «${p.name}»? Las dietas donde ya lo usaste no cambian.`)) return;
+    this.busyId.set(p.id);
+    this.foodService.remove(p.id).subscribe({
+      next: () => {
+        this.busyId.set(null);
+        this.notify.success(restore ? 'Original de Open Food Facts restaurado.' : 'Alimento eliminado.');
+        if (this.items().length === 1 && this.page() > 0) this.page.update((x) => x - 1);
+        this.loadChains(true);
+        this.reload();
+      },
+      error: (err) => {
+        this.busyId.set(null);
+        this.notify.error(err, restore ? 'No se pudo restaurar el original.' : 'No se pudo eliminar el alimento.');
+      },
+    });
+  }
+
+  private editable(p: FoodProduct, id: number, name: string): EditableFood {
+    return {
+      id, name, brand: p.brand, supermarket: p.supermarket ? p.supermarket.slice(0, 200) : null,
+      quantity: p.quantity ? p.quantity.slice(0, 100) : null, unitGrams: p.unitGrams ?? null,
+      kcal: +p.kcal, protein: +p.protein, carbs: +p.carbs, fat: +p.fat,
+    };
+  }
+
+  private loadChains(fresh = false): void {
+    if (!fresh && this.chains().length) return;
     this.foodService.supermarkets().subscribe({
-      next: (list) => this.allChains.set(list.map((s) => s.name)),
-      error: () => { /* only suggestions: the field stays free text */ },
+      next: (list) => this.chains.set(list),
+      error: () => { /* the filter stays with what it had */ },
     });
   }
 }

@@ -121,6 +121,97 @@ class TrainerFoodIT extends AbstractIntegrationTest {
         assertThat(num(r.get(2), "calories")).isEqualTo(165.0);
         assertThat(((Map<String, Object>) r.get(2).get("food"))).containsEntry("brand", "Coren");
         assertThat(num(r.get(3), "carbs")).isEqualTo(41.1);
+        // Catalog products counted by units carry their usual weight, so "1 ud" works after picking one.
+        List<Map<String, Object>> eggs = getList("/api/foods/search?q=huevos frescos", trainer).getBody();
+        assertThat(eggs).isNotEmpty().allSatisfy(f -> assertThat(num(f, "unitGrams")).isEqualTo(55.0));
+        assertThat(getList("/api/foods/search?q=avena", trainer).getBody()).allSatisfy(f -> assertThat(f.get("unitGrams")).isNull());
+    }
+
+    @Test
+    void inventory_listsHisFoodsFirst_thenTheWholeCatalog_pageByPage() {
+        String trainer = trainerToken();
+        post("/api/trainer/foods", empanada(), trainer);
+        post("/api/trainer/foods", food("Pechuga de pollo campera", "Coren", "Gadis", 110, 23, 0, 2), trainer);
+
+        Map<String, Object> first = get("/api/trainer/foods/inventory?size=5", trainer).getBody();
+        assertThat(num(first, "total")).isEqualTo(23.0);   // 2 own + the 21 of the test catalog
+        assertThat(num(first, "mine")).isEqualTo(2.0);
+        List<Map<String, Object>> items = (List<Map<String, Object>>) first.get("items");
+        assertThat(items).hasSize(5);
+        assertThat(names(items.subList(0, 2))).containsExactly("Empanada gallega de atún", "Pechuga de pollo campera");
+        assertThat(items.subList(0, 2)).allSatisfy(f -> assertThat(f).containsEntry("custom", true));
+        assertThat(items.subList(2, 5)).allSatisfy(f -> assertThat(f).containsEntry("custom", false));
+
+        // Last page: the catalog continues where the first page left it.
+        List<Map<String, Object>> last = (List<Map<String, Object>>) get("/api/trainer/foods/inventory?size=5&page=4", trainer)
+                .getBody().get("items");
+        assertThat(last).hasSize(3).allSatisfy(f -> assertThat(f).containsEntry("custom", false));
+
+        Map<String, Object> mine = get("/api/trainer/foods/inventory?source=mine", trainer).getBody();
+        assertThat(num(mine, "total")).isEqualTo(2.0);
+        Map<String, Object> off = get("/api/trainer/foods/inventory?source=off&size=100", trainer).getBody();
+        assertThat(num(off, "total")).isEqualTo(21.0);
+        assertThat((List<Map<String, Object>>) off.get("items")).hasSize(21).allSatisfy(f -> assertThat(f).containsEntry("custom", false));
+
+        // Text and chain, like the diet editor's search.
+        Map<String, Object> pechuga = get("/api/trainer/foods/inventory?q=pechuga pollo", trainer).getBody();
+        assertThat(num(pechuga, "total")).isEqualTo(5.0);
+        assertThat(((List<Map<String, Object>>) pechuga.get("items")).get(0)).containsEntry("name", "Pechuga de pollo campera");
+        assertThat(names((List<Map<String, Object>>) get("/api/trainer/foods/inventory?supermarket=gadis", trainer)
+                .getBody().get("items"))).containsExactly("Empanada gallega de atún", "Pechuga de pollo campera");
+
+        // The test space sees the catalog but not the real trainer's foods.
+        Map<String, Object> test = get("/api/trainer/foods/inventory?size=1", testTrainer()).getBody();
+        assertThat(num(test, "total")).isEqualTo(21.0);
+        assertThat(num(test, "mine")).isZero();
+
+        createClient(trainer, "ana", "ana@mail.com", "ana12345");
+        assertThat(get("/api/trainer/foods/inventory", login("ana", "ana12345")).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+    }
+
+    @Test
+    void correction_ofAnOpenFoodFactsProduct_replacesItInHisSpace_untilDeleted() {
+        String trainer = trainerToken();
+        Map<String, Object> original = ((List<Map<String, Object>>) get("/api/trainer/foods/inventory?source=off&q=avena&size=1", trainer)
+                .getBody().get("items")).get(0);
+        Long offId = ((Number) original.get("id")).longValue();
+        Long before = count("SELECT COUNT(*) FROM food_products WHERE id = ? AND kcal = 999", offId);
+
+        Map<String, Object> fixed = food("Copos de avena corregidos", "Hacendado", "Mercadona", 370, 13, 59, 7);
+        fixed.put("replacesFoodId", offId);
+        var created = post("/api/trainer/foods", fixed, trainer);
+        assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(num(created.getBody(), "replacesFoodId")).isEqualTo(offId.doubleValue());
+        Long fixId = id(created);
+
+        // His version takes the original's place: in the inventory and in the diet editor's search.
+        Map<String, Object> inv = get("/api/trainer/foods/inventory?size=100", trainer).getBody();
+        assertThat(num(inv, "total")).isEqualTo(21.0);   // 1 own (the correction) + the 20 other products
+        List<Map<String, Object>> items = (List<Map<String, Object>>) inv.get("items");
+        assertThat(items.get(0)).containsEntry("name", "Copos de avena corregidos").containsEntry("custom", true);
+        assertThat(num(items.get(0), "replacesFoodId")).isEqualTo(offId.doubleValue());
+        assertThat(items).extracting(f -> ((Number) f.get("id")).longValue() + ":" + f.get("custom")).doesNotContain(offId + ":false");
+        List<Map<String, Object>> found = getList("/api/foods/search?q=avena", trainer).getBody();
+        assertThat(found.get(0)).containsEntry("name", "Copos de avena corregidos");
+        assertThat(found).noneSatisfy(f -> assertThat(f).containsEntry("custom", false).containsEntry("id", offId.intValue()));
+        // The catalog itself is untouched.
+        assertThat(count("SELECT COUNT(*) FROM food_products WHERE id = ? AND kcal = 999", offId)).isEqualTo(before);
+
+        // Correcting it again changes the same correction.
+        fixed.put("kcal", 372);
+        assertThat(id(post("/api/trainer/foods", fixed, trainer))).isEqualTo(fixId);
+        assertThat(count("SELECT COUNT(*) FROM trainer_foods WHERE replaces_food_id = ?", offId)).isEqualTo(1);
+
+        // The test space still sees the original.
+        assertThat(num(get("/api/trainer/foods/inventory?source=off", testTrainer()).getBody(), "total")).isEqualTo(21.0);
+
+        // A product that does not exist.
+        fixed.put("replacesFoodId", 987654321L);
+        assertThat(post("/api/trainer/foods", fixed, trainer).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+
+        // Deleting the correction brings the original back.
+        assertThat(delete("/api/trainer/foods/" + fixId, trainer).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(num(get("/api/trainer/foods/inventory?source=off", trainer).getBody(), "total")).isEqualTo(21.0);
     }
 
     @Test

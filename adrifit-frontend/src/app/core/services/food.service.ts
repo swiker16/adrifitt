@@ -24,8 +24,10 @@ export interface FoodProduct {
   needsReview: boolean;
   /** One of the trainer's own foods (Biblioteca › Alimentos). */
   custom?: boolean;
-  /** Weight of one unit, when the trainer wrote it for one of his foods. */
+  /** Weight of one unit: the one the trainer wrote for his foods, the usual one for fruit, eggs… of the catalog. */
   unitGrams?: number | null;
+  /** One of his foods that corrects this Open Food Facts product (its id in the catalog). */
+  replacesFoodId?: number | null;
 }
 
 /** A food of the trainer's library (not in Open Food Facts), values per 100 g. */
@@ -42,11 +44,28 @@ export interface TrainerFood {
   fat: number;
   /** Weight of one unit (a bar, a slice…), so "2 ud" can be calculated. */
   unitGrams: number | null;
+  /** The Open Food Facts product this food corrects (it replaces it in the inventory and the search). */
+  replacesFoodId: number | null;
   createdAt: string;
   updatedAt: string;
 }
 
-export type TrainerFoodRequest = Omit<TrainerFood, 'id' | 'createdAt' | 'updatedAt'>;
+/** replacesFoodId only counts on create: correcting the same product again changes the correction he has. */
+export type TrainerFoodRequest = Omit<TrainerFood, 'id' | 'createdAt' | 'updatedAt' | 'replacesFoodId'> & { replacesFoodId?: number | null };
+
+/** Which foods the inventory lists: all, only the trainer's own, or only Open Food Facts. */
+export type InventorySource = 'all' | 'mine' | 'off';
+
+/** A page of the inventory (Biblioteca › Alimentos): the trainer's foods first, then the catalog's. */
+export interface InventoryPage {
+  items: FoodProduct[];
+  /** Foods that match, from the chosen source. */
+  total: number;
+  /** The trainer's own foods that match (whatever the source). */
+  mine: number;
+  page: number;
+  size: number;
+}
 
 export interface Supermarket { name: string; products: number; }
 
@@ -112,6 +131,13 @@ export class FoodService {
   supermarkets(): Observable<Supermarket[]> {
     this.supermarkets$ ??= this.http.get<Supermarket[]>(`${API_BASE_URL}/foods/supermarkets`).pipe(shareReplay(1));
     return this.supermarkets$;
+  }
+
+  /** Inventory page: the trainer's own foods and the Open Food Facts products. */
+  inventory(q: string, source: InventorySource, supermarket: string | null, page: number, size = 24): Observable<InventoryPage> {
+    let params = new HttpParams().set('q', q).set('source', source).set('page', page).set('size', size);
+    if (supermarket) params = params.set('supermarket', supermarket);
+    return this.http.get<InventoryPage>(`${API_BASE_URL}/trainer/foods/inventory`, { params });
   }
 
   /** The trainer's own foods (Biblioteca › Alimentos), by name. */

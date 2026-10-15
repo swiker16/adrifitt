@@ -77,6 +77,10 @@ adrifit:
   leads:
     # Where new requests / questionnaires are notified (empty = the trainer users' emails)
     notify-email: ${LEADS_NOTIFY_EMAIL:}
+  bug-reports:
+    # Where "Reportar un error" reports from the app are emailed (comma-separated). Empty = they are
+    # only written to the server log.
+    email: ${BUG_REPORTS_EMAIL:}
   videos:
     # Technique videos: ~30-60 s clips recorded with the phone.
     max-size-mb: ${VIDEOS_MAX_SIZE_MB:200}

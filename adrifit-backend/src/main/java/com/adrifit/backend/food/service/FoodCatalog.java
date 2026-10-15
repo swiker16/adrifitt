@@ -40,7 +40,10 @@ public class FoodCatalog {
     static final int MAX_TOKENS = 6;
     static final int MIN_QUERY = 2;
     private static final String COLUMNS = "id, name, brand, supermarket, quantity, kcal, protein, carbs, fat, needs_review";
-    private static final String OWN_COLUMNS = "id, name, brand, supermarket, quantity, kcal, protein, carbs, fat, unit_grams";
+    private static final String OWN_COLUMNS = "id, name, brand, supermarket, quantity, kcal, protein, carbs, fat, unit_grams, replaces_food_id";
+    /** Catalog products the trainer corrected (his version replaces them in his space). */
+    private static final String NOT_CORRECTED =
+            "id NOT IN (SELECT replaces_food_id FROM trainer_foods WHERE sandbox = ? AND replaces_food_id IS NOT NULL)";
 
     private final JdbcTemplate jdbc;
     private final SpaceContext space;
@@ -71,7 +74,8 @@ public class FoodCatalog {
             return own;
         }
         List<Object> args = new ArrayList<>();
-        StringBuilder sql = new StringBuilder("SELECT ").append(COLUMNS).append(" FROM food_products WHERE ");
+        StringBuilder sql = new StringBuilder("SELECT ").append(COLUMNS).append(" FROM food_products WHERE ").append(NOT_CORRECTED).append(" AND ");
+        args.add(space.trainerSpace().orElse(false));
         where(sql, args, tokens, chain);
         sql.append(" ORDER BY needs_review, ");
         nameRank(sql, args, q, tokens);
@@ -104,6 +108,93 @@ public class FoodCatalog {
         sql.append(", LENGTH(name), name, id LIMIT ?");
         args.add(limit);
         return jdbc.query(sql.toString(), (rs, n) -> toOwnFood(rs), args.toArray());
+    }
+
+    /** Which foods the inventory lists. */
+    public enum Source { ALL, MINE, OFF }
+
+    /** A page of the inventory and how many foods match in all. */
+    public record InventoryPage(List<FoodResponse> items, long total, long mine, int page, int size) {
+    }
+
+    public static final int INVENTORY_MAX_SIZE = 100;
+
+    /**
+     * Library › Alimentos: the trainer's own foods (of his space) and the Open Food Facts products, page by
+     * page. Without text, by name; with text, the same words and ranking as the search (best name
+     * match first). The trainer's own foods always come before the catalog's; {@code mine} counts the
+     * ones that match, whatever the source.
+     */
+    public InventoryPage inventory(String text, String supermarket, Source source, int page, int size) {
+        String q = FoodSearchTerms.normalize(text);
+        List<String> tokens = q.isEmpty() ? List.of() : Arrays.stream(q.split(" ")).distinct().limit(MAX_TOKENS).toList();
+        String chain = FoodSearchTerms.normalize(supermarket);
+        int pageSize = Math.max(1, Math.min(size, INVENTORY_MAX_SIZE));
+        long offset = (long) Math.max(0, page) * pageSize;
+        boolean sandbox = space.trainerSpace().orElse(false);
+
+        long mine = countInventory("trainer_foods", tokens, chain, sandbox);
+        long catalog = source == Source.MINE ? 0 : countInventory("food_products", tokens, chain, sandbox);
+        long ownTotal = source == Source.OFF ? 0 : mine;
+        List<FoodResponse> items = new ArrayList<>();
+        if (offset < ownTotal) {
+            items.addAll(inventoryRows("trainer_foods", q, tokens, chain, sandbox, offset, pageSize));
+        }
+        int left = pageSize - items.size();
+        if (left > 0 && catalog > 0) {
+            long catalogOffset = Math.max(0, offset - ownTotal);
+            items.addAll(inventoryRows("food_products", q, tokens, chain, sandbox, catalogOffset, left));
+        }
+        return new InventoryPage(items, ownTotal + catalog, mine, Math.max(0, page), pageSize);
+    }
+
+    private long countInventory(String table, List<String> tokens, String chain, boolean sandbox) {
+        List<Object> args = new ArrayList<>();
+        String sql = "SELECT COUNT(*) FROM " + table + inventoryWhere(args, "trainer_foods".equals(table), tokens, chain, sandbox);
+        Long n = jdbc.queryForObject(sql, Long.class, args.toArray());
+        return n == null ? 0 : n;
+    }
+
+    private List<FoodResponse> inventoryRows(String table, String q, List<String> tokens, String chain, boolean sandbox,
+                                             long offset, int limit) {
+        boolean own = "trainer_foods".equals(table);
+        List<Object> args = new ArrayList<>();
+        StringBuilder sql = new StringBuilder("SELECT ").append(own ? OWN_COLUMNS : COLUMNS).append(" FROM ").append(table)
+                .append(inventoryWhere(args, own, tokens, chain, sandbox)).append(" ORDER BY ");
+        if (!own) {
+            sql.append("needs_review, ");
+        }
+        if (tokens.isEmpty()) {
+            // By name: PostgreSQL's collation (es/en_US) already leaves accents, case and quotes aside and
+            // puts names in other alphabets after the Latin ones (search_text would lose those names).
+            sql.append("name, id");
+        } else {
+            nameRank(sql, args, q, tokens);
+            sql.append(", LENGTH(name), name, id");
+        }
+        sql.append(" LIMIT ? OFFSET ?");
+        args.add(limit);
+        args.add(offset);
+        return jdbc.query(sql.toString(), (rs, n) -> own ? toOwnFood(rs) : toFood(rs), args.toArray());
+    }
+
+    /**
+     * " WHERE ..." for the inventory: the trainer's space (his foods of it, or the catalog products he did
+     * not correct in it), every word and the chain.
+     */
+    private static String inventoryWhere(List<Object> args, boolean own, List<String> tokens, String chain, boolean sandbox) {
+        List<String> conditions = new ArrayList<>();
+        conditions.add(own ? "sandbox = ?" : NOT_CORRECTED);
+        args.add(sandbox);
+        for (String token : tokens) {
+            conditions.add("search_text LIKE ?");
+            args.add("%" + token + "%");
+        }
+        if (!chain.isEmpty()) {
+            conditions.add("supermarket_keys LIKE ?");
+            args.add("%|" + chain + "|%");
+        }
+        return " WHERE " + String.join(" AND ", conditions);
     }
 
     /**
@@ -239,15 +330,20 @@ public class FoodCatalog {
         return cached;
     }
 
+    /**
+     * A catalog product, with the usual weight of one unit when its name is a food counted by units
+     * (plátano, manzana, huevo, yogur…), so "1 ud" can be calculated after picking it in the diet editor.
+     */
     private static FoodResponse toFood(ResultSet rs) throws SQLException {
-        return FoodResponse.catalog(rs.getLong("id"), rs.getString("name"), rs.getString("brand"), rs.getString("supermarket"),
+        String name = rs.getString("name");
+        return new FoodResponse(rs.getLong("id"), name, rs.getString("brand"), rs.getString("supermarket"),
                 rs.getString("quantity"), rs.getBigDecimal("kcal"), rs.getBigDecimal("protein"), rs.getBigDecimal("carbs"),
-                rs.getBigDecimal("fat"), rs.getBoolean("needs_review"));
+                rs.getBigDecimal("fat"), rs.getBoolean("needs_review"), false, FoodSearchTerms.forFood(name).unitGrams(), null);
     }
 
     private static FoodResponse toOwnFood(ResultSet rs) throws SQLException {
         return new FoodResponse(rs.getLong("id"), rs.getString("name"), rs.getString("brand"), rs.getString("supermarket"),
                 rs.getString("quantity"), rs.getBigDecimal("kcal"), rs.getBigDecimal("protein"), rs.getBigDecimal("carbs"),
-                rs.getBigDecimal("fat"), false, true, rs.getBigDecimal("unit_grams"));
+                rs.getBigDecimal("fat"), false, true, rs.getBigDecimal("unit_grams"), (Long) rs.getObject("replaces_food_id", Long.class));
     }
 }

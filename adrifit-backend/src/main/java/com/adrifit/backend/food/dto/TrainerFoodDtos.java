@@ -28,7 +28,9 @@ public final class TrainerFoodDtos {
             @NotNull(message = "Escribe las grasas por 100 g") @DecimalMin(value = "0", message = "Grasas no válidas")
             @DecimalMax(value = "100", message = "Más de 100 g por 100 g no es posible") BigDecimal fat,
             @DecimalMin(value = "0.1", message = "Peso por unidad no válido")
-            @DecimalMax(value = "5000", message = "Peso por unidad no válido") BigDecimal unitGrams) {
+            @DecimalMax(value = "5000", message = "Peso por unidad no válido") BigDecimal unitGrams,
+            /** On create: the Open Food Facts product this food corrects (ignored on update). */
+            Long replacesFoodId) {
     }
 
     public record TrainerFoodResponse(
@@ -42,6 +44,7 @@ public final class TrainerFoodDtos {
             BigDecimal carbs,
             BigDecimal fat,
             BigDecimal unitGrams,
+            Long replacesFoodId,
             Instant createdAt,
             Instant updatedAt) {
     }
