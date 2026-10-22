@@ -14,6 +14,7 @@ import { QuickNavService } from '../../../core/services/quick-nav.service';
 import { ThemeMode, ThemeService } from '../../../core/services/theme.service';
 import { InstallButton } from '../../../shared/components/install-button';
 import { PasswordCard } from '../../../shared/components/password-card';
+import { ConfirmService } from '../../../core/services/confirm.service';
 
 interface ThemeOption {
   mode: ThemeMode;
@@ -35,6 +36,7 @@ interface ThemeOption {
 })
 export class ClientSettings implements OnInit {
   private readonly auth = inject(AuthService);
+  private readonly confirmer = inject(ConfirmService);
   private readonly router = inject(Router);
   private readonly location = inject(Location);
   private readonly notify = inject(NotifyService);
@@ -239,7 +241,7 @@ export class ClientSettings implements OnInit {
     const question = fromSwitch
       ? `¿Dejar de entrar con ${this.biometricShort} en este dispositivo? Se eliminará la passkey «${p.name}» y entrarás con tu contraseña.`
       : `¿Eliminar la passkey «${p.name}»? Ya no podrás entrar con ella.`;
-    if (!confirm(question)) return;
+    if (!await this.confirmer.ask(question)) return;
     this.pkBusy.set(true);
     try {
       await firstValueFrom(this.passkeyService.delete(p.id));

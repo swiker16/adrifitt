@@ -28,6 +28,7 @@ import { ProgressPhoto } from '../../../shared/models/photo.model';
 import { apiErrorMessage } from '../../../shared/utils/download';
 import { PhotoLightbox } from '../../client/report/photo-lightbox';
 import { PlanPricingPicker } from '../clients/plan-pricing-picker';
+import { ConfirmService } from '../../../core/services/confirm.service';
 
 /** What the list shows: one of the funnel cards, or everything (no card selected). */
 type Filter = 'PENDING' | 'QUESTIONNAIRE_SENT' | 'ACCEPTED' | 'REJECTED' | 'DECIDED' | 'ALL';
@@ -69,6 +70,7 @@ const decimals = (v: string) => v.replace(/(\d)\.(\d)/g, '$1,$2');
 })
 export class TrainerLeads implements OnInit {
   private readonly leadService = inject(LeadService);
+  private readonly confirmer = inject(ConfirmService);
   private readonly planService = inject(PlanService);
   private readonly notify = inject(NotifyService);
   private readonly dashboard = inject(DashboardService);
@@ -479,10 +481,10 @@ export class TrainerLeads implements OnInit {
     });
   }
 
-  remove(): void {
+  async remove(): Promise<void> {
     const d = this.selected();
     if (!d) return;
-    if (!confirm(`¿Eliminar la solicitud de ${d.lead.firstName} ${d.lead.lastName}? Se borrarán también sus respuestas de salud.`)) return;
+    if (!await this.confirmer.ask(`¿Eliminar la solicitud de ${d.lead.firstName} ${d.lead.lastName}? Se borrarán también sus respuestas de salud.`)) return;
     this.leadService.delete(d.lead.id).subscribe({
       next: () => {
         this.notify.success('Solicitud eliminada');

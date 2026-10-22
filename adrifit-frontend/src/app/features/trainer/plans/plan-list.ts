@@ -26,6 +26,7 @@ import {
 } from '../../../shared/models/plan.model';
 import { PlanCard } from '../../../shared/components/plan-card';
 import { BillingTabs } from '../payments/billing-tabs';
+import { ConfirmService } from '../../../core/services/confirm.service';
 
 type Tone = 'brand' | 'info' | 'violet' | 'success' | 'warning' | 'danger' | 'neutral';
 type FlagKey = 'messagingEnabled' | 'analyticsEnabled' | 'pdfExportEnabled' | 'prioritySupport' | 'bodyMeasurements';
@@ -75,6 +76,7 @@ const AVATAR_TONES: Tone[] = ['brand', 'info', 'success', 'violet', 'warning', '
 })
 export class PlanList {
   private readonly planService = inject(PlanService);
+  private readonly confirmer = inject(ConfirmService);
   private readonly notify = inject(NotifyService);
   private readonly locale = inject(LOCALE_ID);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -266,10 +268,10 @@ export class PlanList {
     });
   }
 
-  deletePlan(plan: Plan): void {
+  async deletePlan(plan: Plan): Promise<void> {
     if (this.deleteBlock(plan) || this.busyId() != null) return;
     this.menuFor.set(null);
-    if (!confirm(`¿Eliminar permanentemente el plan "${plan.name}"? Esta acción no se puede deshacer.`)) return;
+    if (!await this.confirmer.ask(`¿Eliminar permanentemente el plan "${plan.name}"? Esta acción no se puede deshacer.`)) return;
     this.busyId.set(plan.id);
     this.planService.deletePermanently(plan.id).subscribe({
       next: () => {

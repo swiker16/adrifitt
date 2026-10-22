@@ -22,6 +22,7 @@ import { RecipeService } from '../../../core/services/recipe.service';
 import { RecipeSummary } from '../../../shared/models/recipe.model';
 import { recipeMeta } from '../../../shared/utils/recipe-format';
 import { PickerItem, TemplatePicker } from '../library/template-picker';
+import { ConfirmService } from '../../../core/services/confirm.service';
 
 export interface Totals { calories: number; protein: number; carbs: number; fat: number; }
 /** A macro of the "Total del día" panel: bar against the day's target (or its share of the energy). */
@@ -93,6 +94,7 @@ const integer = (c: AbstractControl) => (c.value == null || c.value === '' || Nu
 })
 export class DietForm {
   private readonly fb = inject(FormBuilder);
+  private readonly confirmer = inject(ConfirmService);
   private readonly dietService = inject(DietService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -451,14 +453,14 @@ export class DietForm {
     }
   }
 
-  removeDay(i: number): void {
+  async removeDay(i: number): Promise<void> {
     const day = this.days.at(i);
     const meals = (day.get('meals') as FormArray).controls;
     const foods = meals.reduce((n, m) => n + this.foodsOf(m).controls.filter((f) => !blank(f.value.foodName)).length, 0);
     if (foods > 0) {
       const name = (day.value.name ?? '').trim();
       const what = `el día ${i + 1}${name ? ' «' + name + '»' : ''}`;
-      if (!confirm(`¿Eliminar ${what} con ${meals.length === 1 ? 'su comida' : 'sus ' + meals.length + ' comidas'}?`)) return;
+      if (!await this.confirmer.ask(`¿Eliminar ${what} con ${meals.length === 1 ? 'su comida' : 'sus ' + meals.length + ' comidas'}?`)) return;
     }
     this.days.removeAt(i);
     this.days.markAsDirty();
@@ -519,14 +521,14 @@ export class DietForm {
     this.afterRender(() => this.reveal(this.host.nativeElement.querySelector(`#${this.uid(meal)}`), 'nearest'));
   }
 
-  removeMeal(meal: AbstractControl): void {
+  async removeMeal(meal: AbstractControl): Promise<void> {
     const arr = this.getMeals(this.activeDayIndex());
     const i = arr.controls.indexOf(meal);
     if (i < 0) return;
     const named = this.foodsOf(meal).controls.filter((f) => !blank(f.value.foodName)).length;
     if (named > 0) {
       const name = (meal.value.name ?? '').trim();
-      if (!confirm(`¿Eliminar ${name ? '«' + name + '»' : 'la comida'} y ${named === 1 ? 'su alimento' : 'sus ' + named + ' alimentos'}?`)) return;
+      if (!await this.confirmer.ask(`¿Eliminar ${name ? '«' + name + '»' : 'la comida'} y ${named === 1 ? 'su alimento' : 'sus ' + named + ' alimentos'}?`)) return;
     }
     arr.removeAt(i);
     arr.markAsDirty();
@@ -1023,10 +1025,12 @@ export class DietForm {
         }
         case 'remove':
           if (m.kind === 'meal') {
-            this.removeMeal(m.meal);
-            // Kept (the confirmation was cancelled): back to its button; removed: to "Añadir comida".
-            if (this.getMeals(this.activeDayIndex()).controls.includes(m.meal)) this.menuOrigin()?.focus();
-            else this.focus('.add-meal');
+            const origin = this.menuOrigin();
+            void this.removeMeal(m.meal).then(() => {
+              // Kept (the confirmation was cancelled): back to its button; removed: to "Añadir comida".
+              if (this.getMeals(this.activeDayIndex()).controls.includes(m.meal)) origin?.focus();
+              else this.focus('.add-meal');
+            });
           } else {
             this.removeFood(m.meal, target);
           }

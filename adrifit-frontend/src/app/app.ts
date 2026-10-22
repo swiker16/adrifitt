@@ -4,16 +4,18 @@ import { MatIconModule } from '@angular/material/icon';
 import { NotifyService } from './core/services/notify.service';
 import { AppUpdater } from './core/pwa/app-updater';
 import { ThemeService } from './core/services/theme.service';
+import { ConfirmDialog } from './shared/components/confirm-dialog';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, MatIconModule],
+  imports: [RouterOutlet, MatIconModule, ConfirmDialog],
   template: `
     <router-outlet />
+    <app-confirm-dialog />
     @if (offline()) {
       <div class="offline-banner" role="status" aria-live="polite">
         <mat-icon>wifi_off</mat-icon>
-        <span>Sin conexión a internet. Lo que hagas no se guardará hasta que vuelva la conexión.</span>
+        <span>Sin conexión a internet. Los entrenos que registres se guardan en el móvil y se enviarán al volver la conexión; el resto de cambios no se guardará.</span>
       </div>
     }
   `,

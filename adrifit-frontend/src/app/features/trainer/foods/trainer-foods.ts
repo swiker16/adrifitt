@@ -7,6 +7,7 @@ import { FoodProduct, FoodService, InventoryPage, InventorySource, Supermarket }
 import { NotifyService } from '../../../core/services/notify.service';
 import { LibraryTabs } from '../library/library-tabs';
 import { EditableFood, FoodDialog } from './food-dialog';
+import { ConfirmService } from '../../../core/services/confirm.service';
 
 const PAGE_SIZE = 24;
 
@@ -32,6 +33,7 @@ const thousands = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!
 })
 export class TrainerFoods {
   private readonly foodService = inject(FoodService);
+  private readonly confirmer = inject(ConfirmService);
   private readonly notify = inject(NotifyService);
 
   readonly sources: { key: InventorySource; label: string }[] = [
@@ -177,10 +179,10 @@ export class TrainerFoods {
     this.reload();
   }
 
-  delete(p: FoodProduct): void {
+  async delete(p: FoodProduct): Promise<void> {
     if (!p.custom || p.id == null) return;
     const restore = !!p.replacesFoodId;
-    if (!confirm(restore
+    if (!await this.confirmer.ask(restore
       ? `¿Quitar tu corrección de «${p.name}» y volver al original de Open Food Facts? Las dietas donde ya lo usaste no cambian.`
       : `¿Eliminar «${p.name}»? Las dietas donde ya lo usaste no cambian.`)) return;
     this.busyId.set(p.id);

@@ -9,6 +9,7 @@ import { PushAvailability, PushService } from '../../core/services/push.service'
 import { ThemeToggle } from './theme-toggle';
 import { InstallButton } from './install-button';
 import { InstallService } from '../../core/services/install.service';
+import { ConfirmService } from '../../core/services/confirm.service';
 
 /** The cards this component can show, in the order they are listed. */
 export type DevicePart = 'theme' | 'app' | 'passkeys' | 'push';
@@ -305,6 +306,7 @@ export function passkeyIcon(name: string): string {
 })
 export class DeviceSettings implements OnInit {
   private readonly passkeyService = inject(PasskeyService);
+  private readonly confirmer = inject(ConfirmService);
   private readonly auth = inject(AuthService);
   private readonly push = inject(PushService);
   private readonly notify = inject(NotifyService);
@@ -472,7 +474,7 @@ export class DeviceSettings implements OnInit {
   }
 
   async remove(p: Passkey): Promise<void> {
-    if (!confirm(`¿Eliminar la passkey «${p.name}»? Ya no podrás entrar con ella.`)) return;
+    if (!await this.confirmer.ask(`¿Eliminar la passkey «${p.name}»? Ya no podrás entrar con ella.`)) return;
     try {
       await firstValueFrom(this.passkeyService.delete(p.id));
       this.passkeys.update((l) => l.filter((x) => x.id !== p.id));
