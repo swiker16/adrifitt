@@ -20,7 +20,7 @@ import { ConfirmService } from '../../core/services/confirm.service';
     }
   `,
   styles: `
-    .confirm-backdrop { z-index: 1100; }
+    .confirm-backdrop { z-index: 2100; }
     .confirm { max-width: 440px; }
     .msg { margin: 0; padding: 24px 24px 18px; line-height: 1.5; font-size: 1rem; overflow-wrap: anywhere; }
   `,

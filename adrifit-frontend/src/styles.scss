@@ -609,8 +609,14 @@ button, a, label, [role='button'] { touch-action: manipulation; }
   box-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.6);
   font-size: 0.86rem; font-weight: 600; line-height: 1.35;
   animation: rise 0.3s var(--ease) both;
+  /* Information only: taps go through to what's under it (e.g. saving a workout offline). */
+  pointer-events: none;
 }
 .offline-banner mat-icon { color: #ff8a8e; flex-shrink: 0; }
+/* Phones: above the bottom bar instead of over the page header and its buttons. */
+@media (max-width: 860px) {
+  .offline-banner { top: auto; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+}
 
 /* Phones: the page title scrolls away with the page (stuck at the top it took half the screen). */
 @media (max-width: 860px) {

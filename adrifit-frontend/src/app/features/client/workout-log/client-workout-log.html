@@ -389,7 +389,7 @@
             <div class="pending-main">
               <div class="log-day"><span class="day-badge sm">Día {{ p.request.dayNumber }}</span> {{ p.dayName }}</div>
               <div class="log-meta">
-                {{ p.request.performedOn | date: 'EEEE dd/MM/yyyy' }} · {{ p.request.sets.length }} series ·
+                {{ p.request.performedOn | date: 'EEEE dd/MM/yyyy' }} · {{ p.request.sets.length }} {{ p.request.sets.length === 1 ? 'serie' : 'series' }} ·
                 @if (p.error) { <strong>No se pudo enviar:</strong> {{ p.error }} }
                 @else if (outbox.sending()) { Enviando… }
                 @else { Guardado en el móvil, se enviará al volver la conexión }

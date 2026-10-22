@@ -15,7 +15,7 @@ import { ConfirmDialog } from './shared/components/confirm-dialog';
     @if (offline()) {
       <div class="offline-banner" role="status" aria-live="polite">
         <mat-icon>wifi_off</mat-icon>
-        <span>Sin conexión a internet. Los entrenos que registres se guardan en el móvil y se enviarán al volver la conexión; el resto de cambios no se guardará.</span>
+        <span>Sin conexión. Los entrenos se guardan en el móvil y se envían al volver la red; otros cambios no se guardarán.</span>
       </div>
     }
   `,
