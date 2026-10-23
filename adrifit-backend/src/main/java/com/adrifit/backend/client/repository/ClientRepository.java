@@ -15,4 +15,12 @@ public interface ClientRepository extends JpaRepository<Client, Long> {
     long countByCreatedAtBetween(Instant from, Instant to);
 
     List<Client> findTop5ByOrderByCreatedAtDesc();
+
+    /** Clients brought in by an import (Clientes › Importar), newest first. */
+    List<Client> findByImportedAtIsNotNullOrderByImportedAtDescIdAsc();
+
+    /** Imported clients whose activation email has not been sent yet. */
+    List<Client> findByInvitePendingTrueOrderByIdAsc();
+
+    long countByInvitePendingTrue();
 }

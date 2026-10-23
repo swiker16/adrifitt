@@ -149,6 +149,13 @@
             <version>2.0.3</version>
         </dependency>
 
+        <!-- Client import (trainer › Clientes › Importar): reads and writes the Excel template -->
+        <dependency>
+            <groupId>org.apache.poi</groupId>
+            <artifactId>poi-ooxml</artifactId>
+            <version>5.4.1</version>
+        </dependency>
+
         <!-- Uploaded files in S3 (S3FileStorageService, Spring profile "s3"). Only the blocking Apache
              HTTP client: the async Netty client is never used -->
         <dependency>

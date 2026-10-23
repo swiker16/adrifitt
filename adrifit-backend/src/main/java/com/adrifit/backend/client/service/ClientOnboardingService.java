@@ -65,13 +65,27 @@ public class ClientOnboardingService {
     /** (Re)sends the activation link of a client that has not activated the account yet. */
     @Transactional
     public void sendActivation(Long clientId, String username, String planName, String personalMessage) {
+        sendActivation(clientId, username, planName, personalMessage, false);
+    }
+
+    /**
+     * (Re)sends the activation link of a client brought in by an import (Clientes › Importar): same link,
+     * with a text for someone who was already a client.
+     */
+    @Transactional
+    public void sendImportActivation(Long clientId, String username, String planName, String personalMessage) {
+        sendActivation(clientId, username, planName, personalMessage, true);
+    }
+
+    private void sendActivation(Long clientId, String username, String planName, String personalMessage, boolean imported) {
         Client client = clientService.getEntityById(clientId);
         var user = userRepository.findById(client.getUserId()).orElseThrow();
         String token = activationService.issue(user);
         LocalDate expiresOn = LocalDate.now(clock).plusDays(AccountActivationService.VALIDITY.toDays());
-        emailService.sendToClient(clientId, EmailType.ACCOUNT_ACTIVATION, "Activa tu cuenta de AdriFitt",
-                emailTemplates.accountActivation(client.getFirstName(), username, planName,
-                        emailTemplates.link("/activar/" + token), expiresOn, personalMessage));
+        String link = emailTemplates.link("/activar/" + token);
+        emailService.sendToClient(clientId, EmailType.ACCOUNT_ACTIVATION, "Activa tu cuenta de AdriFitt", imported
+                ? emailTemplates.importedAccountActivation(client.getFirstName(), username, planName, link, expiresOn, personalMessage)
+                : emailTemplates.accountActivation(client.getFirstName(), username, planName, link, expiresOn, personalMessage));
     }
 
     @Transactional
