@@ -112,6 +112,11 @@ final class ImportTemplate {
         Sheet s = wb.createSheet("Instrucciones");
         s.setColumnWidth(0, 26 * 256);
         s.setColumnWidth(1, 110 * 256);
+        // Printed (or as PDF) on one page wide, so the sentences aren't split across pages.
+        s.setFitToPage(true);
+        s.getPrintSetup().setFitWidth((short) 1);
+        s.getPrintSetup().setFitHeight((short) 0);
+        s.getPrintSetup().setLandscape(true);
         int r = 0;
         r = line(s, r, st.title, "Importar clientes a AdriFitt", null);
         r = line(s, r, null, "Rellena las hojas y súbelas en Clientes › Importar. Antes de crear nada verás una vista previa con todo "
@@ -153,6 +158,9 @@ final class ImportTemplate {
         if (style != null) ca.setCellStyle(style);
         if (b != null) {
             row.createCell(1).setCellValue(b);
+        } else if (a.length() > 26) {
+            // A sentence across both columns (it would be cut where column A ends in some viewers).
+            s.addMergedRegion(new org.apache.poi.ss.util.CellRangeAddress(r, r, 0, 1));
         }
         return r + 1;
     }

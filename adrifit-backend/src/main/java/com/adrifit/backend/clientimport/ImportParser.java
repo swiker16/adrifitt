@@ -106,6 +106,7 @@ final class ImportParser {
         p.readRoutines(book.lines(ROUTINES));
         p.readDiets(book.lines(DIETS));
         p.readClients(book.lines(CLIENTS));
+        p.dropRoutinesAndDietsOfSkippedClients();
         p.readSupplements(book.lines(SUPPLEMENTS));
         p.readQuestionnaires(book.lines(QUESTIONNAIRES));
         if (p.examplesSkipped > 0) {
@@ -191,6 +192,40 @@ final class ImportParser {
                 clients.put(c.email, c);
             }
         }
+    }
+
+    /**
+     * Uploading the same file again must not duplicate the library: a routine or diet that only clients
+     * already in the app use is left out (one nobody uses is still created, for the library).
+     */
+    private void dropRoutinesAndDietsOfSkippedClients() {
+        for (String code : List.copyOf(routines.keySet())) {
+            if (onlySkipped(c -> code.equals(c.routineCode))) {
+                RoutineDraft r = routines.remove(code);
+                dropNameWarning(ROUTINES, r.row(), R_NAME);
+                issues.add(Issue.warning(ROUTINES.name(), r.row(), R_CODE.header(), "La rutina " + code
+                        + " solo es de clientes que ya están en la app: no se importa."));
+            }
+        }
+        for (String code : List.copyOf(diets.keySet())) {
+            if (onlySkipped(c -> code.equals(c.dietCode))) {
+                DietDraft d = diets.remove(code);
+                dropNameWarning(DIETS, d.row(), D_NAME);
+                issues.add(Issue.warning(DIETS.name(), d.row(), D_CODE.header(), "La dieta " + code
+                        + " solo es de clientes que ya están en la app: no se importa."));
+            }
+        }
+    }
+
+    /** "Ya tienes una rutina llamada…" no longer applies to one that isn't imported. */
+    private void dropNameWarning(SheetDef sheet, int row, Column column) {
+        issues.removeIf(i -> i.warning() && sheet.name().equals(i.sheet()) && Integer.valueOf(row).equals(i.row())
+                && column.header().equals(i.column()));
+    }
+
+    private boolean onlySkipped(Predicate<ClientDraft> uses) {
+        List<ClientDraft> users = clients.values().stream().filter(uses).toList();
+        return !users.isEmpty() && users.stream().allMatch(c -> c.skipped);
     }
 
     private String sex(Line l) {

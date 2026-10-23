@@ -174,10 +174,14 @@
 }
 @media (max-width: 560px) {
   .head h1 { font-size: 1.625rem; }
-  .totals { grid-template-columns: repeat(2, 1fr); }
-  .cl-row { flex-wrap: wrap; }
-  .cl-who { flex: 1 1 calc(100% - 90px); }
-  .cl-meta { flex-basis: 100%; justify-content: flex-start; padding-left: 48px; }
+  .totals { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tot { padding: 6px 12px; border-radius: 999px; gap: 5px; box-shadow: none; }
+  .tot b { font-size: 1rem; }
+  .tot span { font-size: 0.78rem; }
+  .cl-row { flex-wrap: wrap; row-gap: 8px; }
+  .cl-who { flex: 1 1 0; }
+  .chev { order: 2; }
+  .cl-meta { order: 3; flex-basis: 100%; justify-content: flex-start; padding-left: 48px; }
   .cl-detail { padding-left: 16px; }
   .cards { grid-template-columns: 1fr; }
   .it-head { flex-direction: column; }

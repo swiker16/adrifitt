@@ -146,6 +146,12 @@ class ClientImportIT extends AbstractIntegrationTest {
         List<Map<String, Object>> list = (List<Map<String, Object>>) get("/api/trainer/import/invites", trainer).getBody().get("clients");
         assertThat(list).extracting(i -> i.get("email") + "=" + i.get("status")).containsExactlyInAnyOrder("ana@mail.com=SENT", "bruno@mail.com=ACTIVE");
 
+        // The same file again: everyone is already in the app, so nothing is duplicated (not even the routine or diet).
+        Map<String, Object> again = preview(file, trainer).getBody();
+        assertThat(again.get("canImport")).isEqualTo(false);
+        assertThat((Map<String, Object>) again.get("totals")).containsEntry("clients", 0).containsEntry("skippedClients", 2)
+                .containsEntry("routines", 0).containsEntry("diets", 0);
+
         // Nothing left to send to everyone; a named client still waiting gets a new link.
         assertThat(post("/api/trainer/import/invites/send", Map.of(), trainer).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         sentEmails.clear();
