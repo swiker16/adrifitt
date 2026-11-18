@@ -166,6 +166,9 @@
                       @if (e.ex.muscleGroup) { <span class="mus"><mat-icon aria-hidden="true">accessibility_new</mat-icon>{{ e.ex.muscleGroup }}</span> }
                       <span class="xsets">{{ setsText(e.ex.sets) }}</span>
                     </div>
+                    @if (e.ex.demoVideo) {
+                      <div class="xdemo"><app-demo-video-button [video]="e.ex.demoVideo" [exercise]="e.ex.exerciseName" /></div>
+                    }
                   </div>
                   @if (e.ex.previous.length > 0) {
                     <button type="button" class="cpy" (click)="copyPrevious(ei)" aria-label="Copiar la última sesión en todas las series" title="Copiar última sesión">
@@ -187,7 +190,7 @@
                     @for (l of e.lines; track $index) {
                       <li class="br" [class]="l.cls">
                         <span class="bn" aria-hidden="true">
-                          @if (l.warmUp) { <mat-icon>local_fire_department</mat-icon> } @else { {{ l.code }} }
+                          @if (l.warmUp) { <mat-icon>stairs</mat-icon> } @else { {{ l.code }} }
                         </span>
                         <span class="bt">
                           <b>{{ l.label }}</b> {{ l.details }}

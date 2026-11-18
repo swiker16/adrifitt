@@ -17,6 +17,7 @@ import { PlannerService } from '../../../core/services/planner.service';
 import { WEEKDAYS, WeekPlan, dayForWeekday, weekdayOf } from '../../../shared/models/planner.model';
 import { WeekEditor } from '../week/week-editor';
 import { blockCodeChip, blockMeta } from '../../../shared/utils/blocks';
+import { DemoVideoButton } from '../../../shared/components/demo-video-button';
 
 export interface DayGroup {
   /** 0 = routine without days (a single list of exercises; the server logs it as day 1). */
@@ -44,7 +45,7 @@ function weekStartIso(d: Date = new Date()): string {
 
 @Component({
   selector: 'app-client-workout',
-  imports: [MatIconModule, DatePipe, RouterLink, ExerciseBlocks, WeekEditor],
+  imports: [MatIconModule, DatePipe, RouterLink, ExerciseBlocks, WeekEditor, DemoVideoButton],
   templateUrl: './client-workout.html',
   styleUrl: './client-workout.scss',
 })

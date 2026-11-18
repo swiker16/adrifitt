@@ -22,12 +22,18 @@ class BlockTextTest {
     @Test
     void describesEveryType() {
         assertThat(BlockText.describe(of(BlockType.WARMUP).sets(1).reps("12").rir(1).restSeconds(90).build()))
-                .isEqualTo("Calentamiento: 1 × 12 · RIR 1 · 90 s");
+                .isEqualTo("Aproximaciones: 1 × 12 · RIR 1 · 90 s");
         assertThat(BlockText.describe(of(BlockType.REST_PAUSE).sets(2).miniSets(List.of(5, 5, 5)).miniRestSeconds(15)
                 .sameWeight(true).rirFinal(0).build()))
                 .isEqualTo("Rest-pause: 2 series · 5+5+5 reps · 15 s entre mini-series · mismo peso · RIR final 0");
         assertThat(BlockText.describe(of(BlockType.NORMAL).sets(2).reps("12").rir(1).tempoUp(2).tempoDown(5).restSeconds(120).build()))
-                .isEqualTo("Serie normal: 2 × 12 · RIR 1 · tempo 2″↑ 5″↓ · 120 s");
+                .isEqualTo("Serie lineal: 2 × 12 · RIR 1 · tempo 2″↑ 5″↓ · 120 s");
+        assertThat(BlockText.describe(of(BlockType.TOP_SET).sets(1).reps("5").targetWeightKg(new java.math.BigDecimal("120"))
+                .rir(1).restSeconds(180).build()))
+                .isEqualTo("Top Set: 1 × 5 · 120 kg · RIR 1 · 3 min");
+        assertThat(BlockText.describe(of(BlockType.BACK_OFF).sets(3).reps("8").targetWeightKg(new java.math.BigDecimal("102.50"))
+                .dropPercent(15).restSeconds(120).build()))
+                .isEqualTo("Back Off: 3 × 8 · 102,5 kg · −15 % del Top Set · 120 s");
         assertThat(BlockText.describe(of(BlockType.DROP_SET).sets(2).reps("10").dropPercent(20).drops(2).finalReps("al fallo")
                 .restSeconds(90).build()))
                 .isEqualTo("Drop set: 2 × 10 · −20 % × 2 · reps finales al fallo · 90 s");

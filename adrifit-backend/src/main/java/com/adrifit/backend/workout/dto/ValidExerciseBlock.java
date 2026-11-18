@@ -37,12 +37,13 @@ public @interface ValidExerciseBlock {
             String type = b.type().label();
             boolean ok = true;
             switch (b.type()) {
-                case WARMUP, NORMAL, DROP_SET, SUPERSET, CLUSTER, ISOMETRIC ->
+                case WARMUP, NORMAL, TOP_SET, BACK_OFF, DROP_SET, SUPERSET, CLUSTER, ISOMETRIC ->
                         ok &= require(ctx, b.sets() != null, "sets", type + ": indica el número de series");
                 default -> {
                 }
             }
             switch (b.type()) {
+                case TOP_SET, BACK_OFF -> ok &= require(ctx, !blank(b.reps()), "reps", type + ": indica las repeticiones");
                 case REST_PAUSE -> ok &= require(ctx, b.miniSets() != null && b.miniSets().size() >= 2, "miniSets",
                         "Rest-pause: indica al menos dos mini-series (p. ej. 5 + 5 + 5)");
                 case DROP_SET -> ok &= require(ctx, b.dropPercent() != null, "dropPercent",

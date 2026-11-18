@@ -640,3 +640,41 @@ app-draft-notice { display: block; margin-top: 12px; }
 @media (pointer: coarse) and (max-width: 640px) {
   .custom-row { grid-template-columns: minmax(0, 1fr) 44px; }
 }
+
+/* Top Set → Back Off shortcut */
+.bo-add {
+  display: inline-flex; align-items: center; gap: 6px; margin: 2px 14px 0; min-height: 36px; padding: 0 12px;
+  border: 1px dashed color-mix(in srgb, #0F766E 45%, var(--surface)); border-radius: 10px; background: none; cursor: pointer;
+  font: inherit; font-size: 0.82rem; font-weight: 600; color: color-mix(in srgb, #0F766E 75%, var(--text));
+  mat-icon { font-size: 17px; width: 17px; height: 17px; }
+  &:hover { background: color-mix(in srgb, #0F766E 8%, var(--surface)); }
+}
+
+/* Demonstration video of the exercise */
+.demo {
+  display: flex; align-items: center; gap: 10px; margin: 4px 0 10px; padding: 10px 12px;
+  border: 1px dashed var(--border-strong); border-radius: 14px; background: var(--surface-2, var(--surface));
+}
+.demo.has { border-style: solid; border-color: var(--brand-200, var(--border)); background: var(--brand-50); }
+.demo-ic {
+  width: 34px; height: 34px; border-radius: 10px; flex: none; display: grid; place-items: center;
+  background: var(--ink-100); color: var(--text-muted);
+  mat-icon { font-size: 20px; width: 20px; height: 20px; }
+}
+.demo.has .demo-ic { background: var(--brand); color: #fff; }
+.demo-tx { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.demo-t { font-size: 0.86rem; font-weight: 700; }
+.demo-s { font-size: 0.78rem; color: var(--text-muted); }
+.demo-act { display: flex; align-items: center; gap: 4px; flex: none; }
+.demo-add {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: 10px;
+  border: 1px solid var(--brand); background: var(--surface); color: var(--brand-fg, var(--brand)); cursor: pointer;
+  font: inherit; font-size: 0.82rem; font-weight: 700; white-space: nowrap;
+  mat-icon { font-size: 18px; width: 18px; height: 18px; }
+  &:hover:not(:disabled) { background: var(--brand-50); }
+  &:disabled { opacity: .5; cursor: default; border-color: var(--border); color: var(--text-muted); }
+}
+@media (max-width: 480px) {
+  .demo { flex-wrap: wrap; }
+  .demo-act { width: 100%; justify-content: flex-end; }
+}

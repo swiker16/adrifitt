@@ -28,7 +28,7 @@ com.adrifit.backend
 ├── payment        cobros: tarjeta y Bizum (pasarela en modo test) y efectivo (solo entrenador)
 ├── email          bandeja de salida + envío (modo test o SMTP) y plantillas
 ├── message        chat cliente ⇄ entrenador (según plan)
-├── workout        rutinas y asignación
+├── workout        rutinas y asignación; tipos de serie (Aproximaciones, Serie lineal, Top Set, Back Off, rest-pause…)
 ├── workoutlog     registro de entrenos: carga y RIR por serie, progreso por ejercicio
 ├── diet           dietas y asignación
 ├── report         seguimientos (peso, medidas, sensaciones) y feedback del entrenador
@@ -57,6 +57,7 @@ El esquema lo gestiona **Flyway** (`src/main/resources/db/migration`) y Hibernat
 | `V18__diet_food_details.sql` | Marca y supermercado en los alimentos y alternativas de las dietas; kcal y macros propios en las alternativas. |
 | `V19` – `V23` | Bloques de ejercicios de las rutinas, emails guardados sin enlaces con token (Java), un cobro por periodo de cada suscripción (Java) y fecha de referencia de los cobros (Java). `V21` no existe. |
 | `V24__user_token_version.sql` | Versión de las sesiones de cada usuario (`users.token_version`, 0 para todos): una contraseña nueva cierra las sesiones abiertas. |
+| `V70__exercise_videos.sql` | Vídeos demostrativos de los ejercicios: uno por ejercicio y espacio, asociado por el nombre normalizado (sin mayúsculas, tildes ni espacios de más), así que ninguna fila de rutina cambia. |
 | `V69__privacy_consents.sql` | RGPD: versión y fecha de la política aceptada y del consentimiento de salud de cada usuario, solicitud de supresión, versión de la política en las solicitudes e índices para la retención. |
 
 Una base de datos existente se actualiza sola al arrancar (`baseline-on-migrate`).
@@ -189,6 +190,19 @@ Flujo: **solicitud → cuestionario → alta → activación**.
 5. Las solicitudes se pueden borrar (RGPD) con sus respuestas de salud.
 
 Estados: `NEW`, `QUESTIONNAIRE_SENT`, `QUESTIONNAIRE_COMPLETED`, `ACCEPTED`, `REJECTED` (tabla `leads`, Flyway V7).
+
+## Vídeos demostrativos de los ejercicios
+
+El entrenador graba (o sube) cómo se hace un ejercicio desde el editor de rutinas (*Vídeo demostrativo* en cada
+ejercicio). Hay **un vídeo por ejercicio**, asociado por su nombre normalizado (`ExerciseKeys`: sin mayúsculas, tildes,
+signos ni espacios de más), así que vale para todas las rutinas con ese ejercicio y subir otro lo sustituye en todas.
+
+- Las rutinas solo llevan `demoVideo: {id, durationSeconds}` por ejercicio (una consulta por rutina); el vídeo no se
+  descarga hasta que se pulsa **Ver vídeo**, que lo abre en un reproductor dentro de la app (rutina del cliente,
+  registro de entreno y detalle de la rutina del entrenador). Sin vídeo no se muestra ningún botón.
+- Mismo almacenamiento privado y enlaces firmados que los vídeos de técnica, con otra firma (`exercise:`): un enlace de
+  un vídeo de técnica nunca abre un vídeo demostrativo con el mismo id ni al revés.
+- El cliente solo puede abrir los vídeos de los ejercicios de su rutina activa y de su espacio (real o pruebas).
 
 ## Vídeos de técnica
 
@@ -342,6 +356,7 @@ Todas las rutas protegidas requieren `Authorization: Bearer <token>`.
 | Tareas y revisiones | CRUD `/api/tasks`, `PATCH …/{id}/complete|reopen`, `GET /api/reviews/schedule`, `POST /api/jobs/daily/run` | — |
 | Emails | `GET/POST /api/emails`, `GET /api/emails/{id}` | — |
 | Reseñas | `GET /api/testimonials`, `PATCH /api/testimonials/{id}/visibility` | `GET/POST/DELETE /api/testimonials/me` · público: `GET /api/public/testimonials` |
+| Vídeos demostrativos | `GET/POST /api/exercise-videos` (POST multipart: `file`, `exerciseName`, `durationSeconds`; sustituye el que tuviera), `DELETE /api/exercise-videos/{id}` | `GET /api/exercise-videos/{id}/link` (solo ejercicios de su rutina activa) · ambos: `GET /api/exercise-videos/{id}/stream` (enlace firmado) |
 | Privacidad (RGPD) | — | `GET /api/privacy/me`, `POST /api/privacy/me/accept`, `POST /api/privacy/me/deletion-request`, `GET /api/privacy/me/export` (ZIP) · público: `GET /api/public/legal` |
 | Solicitudes | `GET /api/leads(?status=)`, `GET /api/leads/counts`, `GET /api/leads/{id}`, `POST …/{id}/questionnaire|reject|approve|resend-activation`, `PATCH …/{id}/note`, `DELETE …/{id}`, `GET /api/clients/{id}/questionnaire` | público: `POST /api/public/leads`, `GET/POST /api/public/questionnaire/{token}`, `GET/POST /api/public/activation/{token}` |
 | Vídeos de técnica | `GET /api/videos(?pending=true)`, `GET /api/videos/counts`, `GET/POST /api/clients/{id}/videos`, `PATCH /api/videos/{id}/feedback`, `DELETE /api/videos/{id}` | `GET/POST /api/videos/me`, `POST /api/videos/me/seen`, `DELETE /api/videos/{id}` (los suyos) · ambos: `GET /api/videos/{id}/link` → `…/stream?exp&sig` |

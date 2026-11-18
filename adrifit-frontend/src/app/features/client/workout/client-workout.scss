@@ -286,3 +286,6 @@
   &:hover { border-color: var(--brand-400); }
 }
 @media (pointer: coarse) { .week-btn { min-height: 44px; } }
+
+/* "Ver vídeo": the trainer's demonstration of the exercise */
+.demo-row { display: flex; margin-top: 6px; }

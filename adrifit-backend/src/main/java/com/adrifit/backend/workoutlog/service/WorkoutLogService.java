@@ -194,12 +194,14 @@ public class WorkoutLogService {
             }
         });
 
+        var videos = workoutMapper.demoVideos(workout);
         List<TemplateExercise> items = exercises.stream()
                 .map(e -> new TemplateExercise(e.getId(), e.getExerciseName(), e.getSets(), e.getReps(), e.getApproxReps(),
                         e.getRir(), e.getRestSeconds(), e.getNotes(),
                         previous.getOrDefault(key(e.getId(), e.getExerciseName()),
                                 previous.getOrDefault(nameKey(e.getExerciseName()), List.of())),
-                        workoutMapper.blocks(e), e.getMuscleGroup()))
+                        workoutMapper.blocks(e), e.getMuscleGroup(),
+                        videos.get(com.adrifit.backend.video.service.ExerciseKeys.of(e.getExerciseName()))))
                 .toList();
         return new LogTemplateResponse(workout.getId(), workout.getName(), dayNumber,
                 dayName(exercises, dayNumber), items);

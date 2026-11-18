@@ -48,8 +48,29 @@ public record WorkoutExerciseRequest(
      * log that the routine doesn't prescribe (mobility and the like fit in an "Otro" block).
      */
     @JsonIgnore
-    @AssertTrue(message = "Añade al menos un bloque de trabajo: el calentamiento no cuenta como serie")
+    @AssertTrue(message = "Añade al menos un bloque de trabajo: las aproximaciones no cuentan como serie")
     public boolean isWorkBlockGiven() {
         return !hasBlocks() || blocks.stream().anyMatch(b -> b != null && b.type() != BlockType.WARMUP);
+    }
+
+    /** A Back Off is the lighter work after a Top Set: there has to be one before it in the exercise. */
+    @JsonIgnore
+    @AssertTrue(message = "Las series Back Off van después de una Top Set: añade antes la Top Set")
+    public boolean isBackOffAfterTopSet() {
+        if (!hasBlocks()) {
+            return true;
+        }
+        boolean topSet = false;
+        for (ExerciseBlock b : blocks) {
+            if (b == null || b.type() == null) {
+                continue;
+            }
+            if (b.type() == BlockType.TOP_SET) {
+                topSet = true;
+            } else if (b.type() == BlockType.BACK_OFF && !topSet) {
+                return false;
+            }
+        }
+        return true;
     }
 }

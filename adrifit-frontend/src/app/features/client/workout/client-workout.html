@@ -186,6 +186,9 @@
                   @if (ex.muscleGroup) {
                     <span class="mus"><mat-icon aria-hidden="true">accessibility_new</mat-icon>{{ ex.muscleGroup }}</span>
                   }
+                  @if (ex.demoVideo) {
+                    <span class="demo-row"><app-demo-video-button [video]="ex.demoVideo" [exercise]="ex.exerciseName" /></span>
+                  }
                 </div>
                 <a class="tech" routerLink="/client/videos" [queryParams]="{ exercise: ex.exerciseName }"
                   [attr.aria-label]="'Enviar vídeo de técnica de ' + ex.exerciseName" title="Enviar vídeo de técnica">

@@ -533,3 +533,6 @@ select.in option { color: var(--text); background: var(--surface); }
   .tb { padding: 0 9px; }
   .rest-ov { letter-spacing: 0.04em; }
 }
+
+/* "Ver vídeo": the trainer's demonstration, while training */
+.xdemo { display: flex; margin-top: 8px; }

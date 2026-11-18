@@ -131,7 +131,7 @@ class WorkoutBlocksIT extends AbstractIntegrationTest {
         assertBadRequest(List.of(block("NORMAL", "sets", 3, "reps", "abc")),
                 "exercises[0].blocks[0].reps", "Repeticiones: usa números separados por - o / (p. ej. 12, 8-10 o 12/10/8)");
         assertBadRequest(List.of(block("OTHER")), "exercises[0].blocks[0].fields", "Otro: pon un título o añade al menos un campo");
-        assertBadRequest(List.of(block("NORMAL", "reps", "10")), "exercises[0].blocks[0].sets", "Serie normal: indica el número de series");
+        assertBadRequest(List.of(block("NORMAL", "reps", "10")), "exercises[0].blocks[0].sets", "Serie lineal: indica el número de series");
         assertBadRequest(List.of(block("DROP_SET", "sets", 2, "reps", "10")),
                 "exercises[0].blocks[0].dropPercent", "Drop set: indica el % de reducción del peso");
         assertBadRequest(List.of(block("SUPERSET", "sets", 3, "reps", "10")),
@@ -142,7 +142,7 @@ class WorkoutBlocksIT extends AbstractIntegrationTest {
                 "exercises[0].blocks[0].minReps", "Las reps mínimas van de 1 a 200");
         // Warm-ups are not logged: an exercise needs a working block.
         assertBadRequest(List.of(block("WARMUP", "sets", 2, "reps", "12")),
-                "exercises[0].workBlockGiven", "Añade al menos un bloque de trabajo: el calentamiento no cuenta como serie");
+                "exercises[0].workBlockGiven", "Añade al menos un bloque de trabajo: las aproximaciones no cuentan como serie");
 
         List<Map<String, Object>> nine = new ArrayList<>();
         for (int i = 0; i < 9; i++) {
@@ -374,7 +374,7 @@ class WorkoutBlocksIT extends AbstractIntegrationTest {
         // Lines wrap inside the table cells: compare without whitespace.
         String text = new PdfTextExtractor(reader).getTextFromPage(1).replaceAll("\\s+", "");
         reader.close();
-        assertThat(text).contains(noSpaces("Calentamiento: 1 × 12 · RIR 1 · 90 s"))
+        assertThat(text).contains(noSpaces("Aproximaciones: 1 × 12 · RIR 1 · 90 s"))
                 .contains(noSpaces("Rest-pause: 2 series · 5+5+5 reps · 15 s entre mini-series · mismo peso · RIR final 0 · 120 s"))
                 .contains(noSpaces("Superset con Curl martillo: 3 × 10 + 12 · 90 s"))
                 .contains("Espalda");

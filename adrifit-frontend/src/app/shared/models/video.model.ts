@@ -30,3 +30,14 @@ export interface VideoUpload {
   note?: string | null;
   durationSeconds?: number | null;
 }
+
+/** A demonstration video of an exercise (trainer's library; one per exercise, matched by name). */
+export interface ExerciseVideo {
+  id: number;
+  exerciseName: string;
+  contentType: string;
+  fileSize: number;
+  durationSeconds: number | null;
+  createdAt: string;
+  updatedAt: string;
+}

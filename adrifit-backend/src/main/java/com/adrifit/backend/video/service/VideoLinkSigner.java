@@ -35,10 +35,23 @@ public class VideoLinkSigner {
     }
 
     public String sign(long videoId, long expiresEpochSecond) {
+        return sign(String.valueOf(videoId), expiresEpochSecond);
+    }
+
+    /** Exercise demonstrations: another subject, so their links never open a technique video with the same id. */
+    public String signExercise(long videoId, long expiresEpochSecond) {
+        return sign("exercise:" + videoId, expiresEpochSecond);
+    }
+
+    public boolean isValidExercise(long videoId, long expiresEpochSecond, String signature) {
+        return isValid("exercise:" + videoId, expiresEpochSecond, signature);
+    }
+
+    private String sign(String subject, long expiresEpochSecond) {
         try {
             Mac mac = Mac.getInstance("HmacSHA256");
             mac.init(key);
-            byte[] sig = mac.doFinal((videoId + ":" + expiresEpochSecond).getBytes(StandardCharsets.UTF_8));
+            byte[] sig = mac.doFinal((subject + ":" + expiresEpochSecond).getBytes(StandardCharsets.UTF_8));
             return Base64.getUrlEncoder().withoutPadding().encodeToString(sig);
         } catch (Exception e) {
             throw new IllegalStateException(e);
@@ -46,10 +59,14 @@ public class VideoLinkSigner {
     }
 
     public boolean isValid(long videoId, long expiresEpochSecond, String signature) {
+        return isValid(String.valueOf(videoId), expiresEpochSecond, signature);
+    }
+
+    private boolean isValid(String subject, long expiresEpochSecond, String signature) {
         if (signature == null || Instant.now(clock).getEpochSecond() > expiresEpochSecond) {
             return false;
         }
-        return MessageDigest.isEqual(sign(videoId, expiresEpochSecond).getBytes(StandardCharsets.UTF_8),
+        return MessageDigest.isEqual(sign(subject, expiresEpochSecond).getBytes(StandardCharsets.UTF_8),
                 signature.getBytes(StandardCharsets.UTF_8));
     }
 }

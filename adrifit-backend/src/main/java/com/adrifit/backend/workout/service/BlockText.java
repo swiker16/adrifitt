@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 /**
- * One-line Spanish description of a block, as printed in the routine PDF ("Calentamiento: 1 × 12 ·
+ * One-line Spanish description of a block, as printed in the routine PDF ("Aproximaciones: 1 × 12 ·
  * RIR 1 · 90 s", "Rest-pause: 2 series · 5+5+5 reps · 15 s entre mini-series · mismo peso · RIR final
  * 0"…). The app writes the same text (shared/utils/blocks.ts, blockSummary): keep both in step.
  */
@@ -50,6 +50,19 @@ public final class BlockText {
                 add(p, setsReps(b.sets(), b.reps()));
                 add(p, b.rir() != null ? "RIR " + b.rir() : null);
                 add(p, tempo(b.tempoUp(), b.tempoDown()));
+                add(p, rest(b.restSeconds()));
+            }
+            case TOP_SET -> {
+                add(p, setsReps(b.sets(), b.reps()));
+                add(p, kg(b.targetWeightKg()));
+                add(p, b.rir() != null ? "RIR " + b.rir() : null);
+                add(p, rest(b.restSeconds()));
+            }
+            case BACK_OFF -> {
+                add(p, setsReps(b.sets(), b.reps()));
+                add(p, kg(b.targetWeightKg()));
+                add(p, b.dropPercent() != null ? "−" + b.dropPercent() + " % del Top Set" : null);
+                add(p, b.rir() != null ? "RIR " + b.rir() : null);
                 add(p, rest(b.restSeconds()));
             }
             case REST_PAUSE -> {
@@ -170,6 +183,11 @@ public final class BlockText {
         add(p, load(b.sameWeight()));
         add(p, b.restSeconds() != null ? rest(b.restSeconds()) + " al terminar" : null);
         return String.join(SEP, p);
+    }
+
+    /** "100 kg", "82,5 kg" (Spanish decimal comma). */
+    public static String kg(java.math.BigDecimal kg) {
+        return kg == null ? null : ExerciseBlocks.weight(kg).toPlainString().replace('.', ',') + " kg";
     }
 
     private static String load(Boolean sameWeight) {

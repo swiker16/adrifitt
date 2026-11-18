@@ -25,19 +25,29 @@ export interface BlockTypeMeta {
 }
 
 export const BLOCK_TYPE_ORDER: BlockType[] = [
-  'WARMUP', 'NORMAL', 'REST_PAUSE', 'DROP_SET', 'MYO_REPS', 'CLUSTER', 'SUPERSET', 'ISOMETRIC', 'AMRAP', 'CHAINED', 'OTHER',
+  'WARMUP', 'NORMAL', 'TOP_SET', 'BACK_OFF', 'REST_PAUSE', 'DROP_SET', 'MYO_REPS', 'CLUSTER', 'SUPERSET', 'ISOMETRIC', 'AMRAP', 'CHAINED', 'OTHER',
 ];
 
 export const BLOCK_TYPES: Record<BlockType, BlockTypeMeta> = {
   WARMUP: {
-    type: 'WARMUP', label: 'Calentamiento', subtitle: 'Activación del músculo y técnica', code: 'C',
-    icon: 'local_fire_department', cls: 'blk blk-warmup', fieldsText: 'Series · Reps · RIR · Descanso',
+    type: 'WARMUP', label: 'Aproximaciones', subtitle: 'Series de aproximación al peso de trabajo', code: 'A',
+    icon: 'stairs', cls: 'blk blk-warmup', fieldsText: 'Series · Reps · RIR · Descanso',
     fields: ['sets', 'reps', 'rir', 'restSeconds'],
   },
   NORMAL: {
-    type: 'NORMAL', label: 'Serie normal', subtitle: 'Volumen y control', code: 'S',
+    type: 'NORMAL', label: 'Serie lineal', subtitle: 'Volumen y control', code: 'S',
     icon: 'fitness_center', cls: 'blk blk-normal', fieldsText: 'Series · Reps · RIR · Descanso · Tempo',
     fields: ['sets', 'reps', 'rir', 'restSeconds', 'tempoUp', 'tempoDown'],
+  },
+  TOP_SET: {
+    type: 'TOP_SET', label: 'Top Set', subtitle: 'Serie de trabajo principal', code: 'TS',
+    icon: 'workspace_premium', cls: 'blk blk-top-set', fieldsText: 'Series · Reps · Peso objetivo · RIR · Descanso',
+    fields: ['sets', 'reps', 'targetWeightKg', 'rir', 'restSeconds'],
+  },
+  BACK_OFF: {
+    type: 'BACK_OFF', label: 'Back Off', subtitle: 'Descarga después del Top Set', code: 'BO',
+    icon: 'south_east', cls: 'blk blk-back-off', fieldsText: 'Series · Reps · Peso objetivo o % menos · RIR · Descanso',
+    fields: ['sets', 'reps', 'targetWeightKg', 'dropPercent', 'rir', 'restSeconds'],
   },
   REST_PAUSE: {
     type: 'REST_PAUSE', label: 'Rest-pause', subtitle: 'Alta intensidad', code: 'RP',
@@ -163,6 +173,8 @@ export function defaultBlock(type: BlockType): ExerciseBlock {
   switch (type) {
     case 'WARMUP': return { type, sets: 1, reps: '12', rir: 3, restSeconds: 90 };
     case 'NORMAL': return { type, sets: 3, reps: '10', rir: 2, restSeconds: 90 };
+    case 'TOP_SET': return { type, sets: 1, reps: '5', rir: 1, restSeconds: 180 };
+    case 'BACK_OFF': return { type, sets: 3, reps: '8', dropPercent: 10, rir: 2, restSeconds: 120 };
     case 'REST_PAUSE':
       return { type, sets: 2, miniSets: [5, 5, 5], miniRestSeconds: 15, sameWeight: true, rirFinal: 0, restSeconds: 120 };
     case 'DROP_SET':
@@ -263,6 +275,16 @@ function tempo(up: number | null | undefined, down: number | null | undefined): 
   return `tempo ${up != null ? up + '″↑' : ''} ${down != null ? down + '″↓' : ''}`.trim();
 }
 
+/** "100 kg", "82,5 kg". */
+export function kgText(kg: number | null | undefined): string | null {
+  return kg == null ? null : `${Number(kg).toLocaleString('es-ES', { maximumFractionDigits: 2 })} kg`;
+}
+
+/** A Back Off's load: its weight, else the % it drops from the Top Set ("−10 % del Top Set"). */
+function backOffLoad(b: ExerciseBlock): string | null {
+  return kgText(b.targetWeightKg) ?? (b.dropPercent != null ? `−${b.dropPercent} % del Top Set` : null);
+}
+
 function has(s: string | null | undefined): s is string {
   return !!s && s.trim() !== '';
 }
@@ -350,6 +372,15 @@ export function blockDetails(b: ExerciseBlock): string {
     case 'NORMAL':
       p.push(setsReps(b.sets, b.reps), b.rir != null ? `RIR ${b.rir}` : null, tempo(b.tempoUp, b.tempoDown), rest);
       break;
+    case 'TOP_SET':
+      p.push(setsReps(b.sets, b.reps), kgText(b.targetWeightKg), b.rir != null ? `RIR ${b.rir}` : null, rest);
+      break;
+    case 'BACK_OFF':
+      p.push(
+        setsReps(b.sets, b.reps), kgText(b.targetWeightKg),
+        b.dropPercent != null ? `−${b.dropPercent} % del Top Set` : null, b.rir != null ? `RIR ${b.rir}` : null, rest,
+      );
+      break;
     case 'REST_PAUSE':
       p.push(
         series(b.sets),
@@ -418,7 +449,7 @@ export function blockDetails(b: ExerciseBlock): string {
   return p.filter((x): x is string => has(x)).join(' · ');
 }
 
-/** "Calentamiento: 1 × 12 · RIR 1 · 90 s" (same line as the PDF). */
+/** "Aproximaciones: 1 × 12 · RIR 1 · 90 s" (same line as the PDF). */
 export function blockSummary(b: ExerciseBlock): string {
   const details = blockDetails(b);
   return details ? `${blockLabel(b)}: ${details}` : blockLabel(b);
@@ -438,6 +469,10 @@ export function blockCodeChip(b: ExerciseBlock): string {
     case 'NORMAL':
     case 'DROP_SET':
       detail = setsReps(b.sets, txt(b.reps));
+      break;
+    case 'TOP_SET':
+    case 'BACK_OFF':
+      detail = join(' @ ', setsReps(b.sets, txt(b.reps)), kgText(b.targetWeightKg));
       break;
     case 'REST_PAUSE':
       detail = join(' · ', b.sets, b.miniSets?.length ? b.miniSets.join('+') : null);
@@ -481,6 +516,10 @@ export function blockChip(b: ExerciseBlock): string {
     case 'WARMUP':
     case 'NORMAL':
       return sr(b.sets, b.reps);
+    case 'TOP_SET':
+      return join(sr(b.sets, b.reps), kgText(b.targetWeightKg));
+    case 'BACK_OFF':
+      return join(sr(b.sets, b.reps), backOffLoad(b));
     case 'REST_PAUSE':
       return join(b.sets != null && String(b.sets), b.miniSets?.length ? b.miniSets.join('+') : null);
     case 'DROP_SET':
@@ -579,6 +618,14 @@ export function blockView(b: ExerciseBlock): BlockView {
         v.tempo = [b.tempoUp != null ? `${b.tempoUp}″ ↑` : '', b.tempoDown != null ? `${b.tempoDown}″ ↓` : '']
           .filter(Boolean).join(' · ');
       }
+      break;
+    case 'TOP_SET':
+      push(v.main, has(b.reps) && `${b.reps} reps`, kgText(b.targetWeightKg), b.rir != null && `RIR ${b.rir}`);
+      if (b.targetWeightKg == null) push(v.subs, 'Tu serie más pesada del ejercicio');
+      break;
+    case 'BACK_OFF':
+      push(v.main, has(b.reps) && `${b.reps} reps`, backOffLoad(b), b.rir != null && `RIR ${b.rir}`);
+      if (b.targetWeightKg != null && b.dropPercent != null) push(v.subs, `−${b.dropPercent} % respecto al Top Set`);
       break;
     case 'REST_PAUSE':
       v.mainIcon = 'timer';

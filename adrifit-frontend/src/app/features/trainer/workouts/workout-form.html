@@ -169,10 +169,40 @@
                         </div>
                       </div>
 
+                      @let demo = demoOf(exCtrl);
+                      <div class="demo" [class.has]="!!demo">
+                        <span class="demo-ic" aria-hidden="true"><mat-icon>{{ demo ? 'smart_display' : 'videocam' }}</mat-icon></span>
+                        <div class="demo-tx">
+                          <span class="demo-t">Vídeo demostrativo</span>
+                          <span class="demo-s">
+                            @if (demo) {
+                              El cliente lo ve con «Ver vídeo»@if (demo.durationSeconds) { · {{ durationText(demo.durationSeconds) }} }
+                            } @else if (exCtrl.value.exerciseName?.trim()) {
+                              Sin vídeo: graba o sube cómo se hace
+                            } @else {
+                              Escribe primero el nombre del ejercicio
+                            }
+                          </span>
+                        </div>
+                        <div class="demo-act">
+                          @if (demo) {
+                            <app-demo-video-button [video]="{ id: demo.id, durationSeconds: demo.durationSeconds }" [exercise]="demo.exerciseName" />
+                            <button type="button" class="ib" (click)="openDemoUpload(exCtrl)" title="Cambiar vídeo"
+                                    [attr.aria-label]="'Cambiar el vídeo de ' + demo.exerciseName"><mat-icon>swap_horiz</mat-icon></button>
+                            <button type="button" class="ib dg" (click)="removeDemo(demo)" [disabled]="demoBusy()" title="Quitar vídeo"
+                                    [attr.aria-label]="'Quitar el vídeo de ' + demo.exerciseName"><mat-icon>delete</mat-icon></button>
+                          } @else {
+                            <button type="button" class="demo-add" (click)="openDemoUpload(exCtrl)" [disabled]="!exCtrl.value.exerciseName?.trim()">
+                              <mat-icon aria-hidden="true">add_a_photo</mat-icon> Grabar o subir
+                            </button>
+                          }
+                        </div>
+                      </div>
+
                       <div class="bh">
                         <h4>Bloques de la sesión</h4>
                         @let es = exerciseSets(exCtrl);
-                        <span class="effp" title="Series que el cliente registra (el calentamiento no cuenta)">{{ es }} {{ es === 1 ? 'serie efectiva' : 'series efectivas' }}</span>
+                        <span class="effp" title="Series que el cliente registra (las aproximaciones no cuentan)">{{ es }} {{ es === 1 ? 'serie efectiva' : 'series efectivas' }}</span>
                       </div>
 
                       <div class="blocks" formArrayName="blocks">
@@ -350,9 +380,9 @@
                                     <div class="f" [class.wide]="f.wide" [style.--fw]="(f.w ?? 72) + 'px'">
                                       <label class="lbl" [for]="fid(bg, f.key)" [title]="f.label">{{ f.label }}</label>
                                       <div class="fv" [class.has-unit]="!!f.unit">
-                                        @if (f.kind === 'int' || f.kind === 'minutes') {
-                                          <input [id]="fid(bg, f.key)" type="number" [attr.inputmode]="f.kind === 'minutes' ? 'decimal' : 'numeric'"
-                                                 [attr.min]="f.min" [attr.max]="f.max" [attr.step]="f.kind === 'minutes' ? 0.5 : 1"
+                                        @if (f.kind === 'int' || f.kind === 'minutes' || f.kind === 'kg') {
+                                          <input [id]="fid(bg, f.key)" type="number" [attr.inputmode]="f.kind === 'int' ? 'numeric' : 'decimal'"
+                                                 [attr.min]="f.min" [attr.max]="f.max" [attr.step]="f.kind === 'minutes' || f.kind === 'kg' ? 0.5 : 1"
                                                  [formControlName]="f.key" [class.invalid]="!!e" [attr.aria-invalid]="!!e" placeholder="—">
                                         } @else {
                                           <input [id]="fid(bg, f.key)" type="text" autocomplete="off" [formControlName]="f.key"
@@ -376,6 +406,11 @@
                               </div>
                             </div>
 
+                            @if (m.type === 'TOP_SET' && !hasBackOffAfter(exCtrl, bi) && blocksOf(exCtrl).length < maxBlocks) {
+                              <button type="button" class="bo-add" (click)="addBackOffAfter(exCtrl, bi)">
+                                <mat-icon aria-hidden="true">south_east</mat-icon> Añadir Back Off después de esta Top Set
+                              </button>
+                            }
                             @let pv = preview(bg);
                             <p class="pv"><mat-icon aria-hidden="true">visibility</mat-icon><span><span class="sr-only">Vista previa: </span><b>{{ pv.label }}{{ pv.details ? ':' : '' }}</b> {{ pv.details }}</span></p>
                           </section>
@@ -384,7 +419,9 @@
                       @if (blocksOf(exCtrl).errors?.['noBlocks'] && (attempted() || exCtrl.touched)) {
                         <span class="err blocks-err">Añade al menos un bloque.</span>
                       } @else if (blocksOf(exCtrl).errors?.['noWorkBlock'] && (attempted() || exCtrl.touched)) {
-                        <span class="err blocks-err">Añade al menos un bloque de trabajo: el calentamiento no cuenta como serie.</span>
+                        <span class="err blocks-err">Añade al menos un bloque de trabajo: las aproximaciones no cuentan como serie.</span>
+                      } @else if (blocksOf(exCtrl).errors?.['backOffFirst']) {
+                        <span class="err blocks-err">Las series Back Off van después de una Top Set: añade la Top Set antes o sube el bloque.</span>
                       }
 
                       @let nb = blocksOf(exCtrl).length;
@@ -473,6 +510,10 @@
     </button>
   </div>
 </form>
+
+@if (demoTarget(); as target) {
+  <app-video-upload-dialog mode="demo" [initialExercise]="target" (closed)="demoTarget.set(null)" (uploadedDemo)="onDemoSaved($event)" />
+}
 
 <!-- Tipos de serie en móvil y tableta: hoja inferior -->
 @if (picker() && !wide()) {

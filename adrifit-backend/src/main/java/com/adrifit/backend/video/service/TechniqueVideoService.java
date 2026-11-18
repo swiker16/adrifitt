@@ -314,28 +314,7 @@ public class TechniqueVideoService {
      * and WebM (EBML header). Covers iPhone, Android and desktop recordings.
      */
     private String detectVideoType(MultipartFile file) {
-        if (file == null || file.isEmpty()) {
-            throw new BusinessException("Selecciona un vídeo");
-        }
-        if (file.getSize() > maxBytes) {
-            throw new BusinessException("El vídeo no puede superar los " + (maxBytes / 1024 / 1024)
-                    + " MB. Graba un clip más corto (unos 30-60 segundos).");
-        }
-        byte[] head = new byte[12];
-        try (InputStream in = file.getInputStream()) {
-            if (in.readNBytes(head, 0, head.length) < 12) {
-                throw new BusinessException("El archivo no es un vídeo válido");
-            }
-        } catch (IOException e) {
-            throw new BusinessException("No se pudo leer el vídeo");
-        }
-        if (head[4] == 'f' && head[5] == 't' && head[6] == 'y' && head[7] == 'p') {
-            return head[8] == 'q' && head[9] == 't' ? "video/quicktime" : "video/mp4";
-        }
-        if ((head[0] & 0xFF) == 0x1A && (head[1] & 0xFF) == 0x45 && (head[2] & 0xFF) == 0xDF && (head[3] & 0xFF) == 0xA3) {
-            return "video/webm";
-        }
-        throw new BusinessException("Formato no soportado. Usa MP4, MOV (iPhone) o WEBM");
+        return VideoFiles.detectType(file, maxBytes);
     }
 
     private VideoResponse toResponse(TechniqueVideo v, Client client) {

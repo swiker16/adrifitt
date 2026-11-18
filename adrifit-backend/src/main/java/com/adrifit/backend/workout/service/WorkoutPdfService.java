@@ -265,6 +265,8 @@ public class WorkoutPdfService {
         return switch (type) {
             case WARMUP -> new Color(0x1D, 0x4E, 0xD8);
             case NORMAL -> new Color(0x15, 0x80, 0x3D);
+            case TOP_SET -> new Color(0xB4, 0x23, 0x18);
+            case BACK_OFF -> new Color(0x0F, 0x76, 0x6E);
             case REST_PAUSE -> new Color(0x6D, 0x28, 0xD9);
             case DROP_SET -> new Color(0xC2, 0x41, 0x0C);
             case MYO_REPS -> new Color(0xBE, 0x18, 0x5D);

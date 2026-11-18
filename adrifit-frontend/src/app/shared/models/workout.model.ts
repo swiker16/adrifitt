@@ -4,6 +4,8 @@ import { AssignedClient } from './library.model';
 export type BlockType =
   | 'WARMUP'
   | 'NORMAL'
+  | 'TOP_SET'
+  | 'BACK_OFF'
   | 'REST_PAUSE'
   | 'DROP_SET'
   | 'MYO_REPS'
@@ -37,7 +39,7 @@ export interface ChainSegment {
 }
 
 /**
- * One block of an exercise ("Calentamiento 1 × 12 RIR 3", "Rest-pause 5 + 5 + 5"…). Flat: each type
+ * One block of an exercise ("Aproximaciones 1 × 12 RIR 3", "Rest-pause 5 + 5 + 5"…). Flat: each type
  * uses only some fields; the API omits the empty ones.
  */
 export interface ExerciseBlock {
@@ -52,6 +54,8 @@ export interface ExerciseBlock {
   /** Seconds of the concentric (↑) and eccentric (↓) phases. */
   tempoUp?: number | null;
   tempoDown?: number | null;
+  /** Top Set / Back Off: target weight in kg (optional). */
+  targetWeightKg?: number | null;
   /** Rest-pause: reps of each mini-set (5 + 5 + 5). */
   miniSets?: number[] | null;
   /** Rest between mini-sets (rest-pause, myo-reps) or the short rest of a cluster. */
@@ -95,6 +99,14 @@ export interface WorkoutExercise {
   muscleGroup?: string | null;
   /** Always present in responses (derived from the legacy fields for old exercises). */
   blocks?: ExerciseBlock[] | null;
+  /** Trainer's demonstration of the exercise (responses only; null: none). Played on demand. */
+  demoVideo?: DemoVideoRef | null;
+}
+
+/** What a routine exercise carries of its demonstration video: nothing is loaded until it's played. */
+export interface DemoVideoRef {
+  id: number;
+  durationSeconds: number | null;
 }
 
 /** Level of a routine (Principiante, Intermedio, Avanzado). */
