@@ -83,6 +83,8 @@ public class LeadService {
     private final String notifyEmail;
     private final SlidingWindowLimiter submissionsByIp;
     private final Clock clock;
+    private final com.adrifit.backend.privacy.LegalProperties legal;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     public LeadService(LeadRepository repository, PlanRepository planRepository, UserRepository userRepository,
                        ClientRepository clientRepository, SubscriptionRepository subscriptionRepository,
@@ -94,7 +96,10 @@ public class LeadService {
                        com.adrifit.backend.common.space.SpaceGuard spaceGuard,
                        com.adrifit.backend.lead.questionnaire.QuestionnaireTemplateService questionnaireTemplates,
                        @Value("${adrifit.leads.notify-email:}") String notifyEmail,
-                       Clock clock) {
+                       Clock clock, com.adrifit.backend.privacy.LegalProperties legal,
+                       org.springframework.jdbc.core.JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+        this.legal = legal;
         this.clock = clock;
         this.submissionsByIp = new SlidingWindowLimiter(MAX_PER_HOUR, Duration.ofHours(1), MAX_IPS, clock);
         this.spaceGuard = spaceGuard;
@@ -152,6 +157,7 @@ public class LeadService {
                 .sex(request.sex())
                 .status(LeadStatus.NEW)
                 .consentAt(Instant.now(clock))
+                .privacyVersion(legal.privacyVersion())
                 .build());
 
         emailService.queue(null, email, lead.fullName(), EmailType.LEAD_RECEIVED, "Hemos recibido tu solicitud",
@@ -373,6 +379,38 @@ public class LeadService {
         Lead lead = getOrThrow(id);
         photos.deleteAll(lead.getId());
         repository.delete(lead);
+    }
+
+    /**
+     * GDPR: a deleted client takes his requests and initial questionnaires with him (health answers, photos,
+     * contact details); before, they stayed without client.
+     */
+    @org.springframework.context.event.EventListener
+    @Transactional
+    public void onClientDeleted(com.adrifit.backend.common.event.ClientDeletedEvent event) {
+        // His requests (linked) and earlier ones with his e-mail that never got linked (rejected, duplicated...),
+        // only in his space: a test client must not take real requests with him.
+        photos.deleteLeads(jdbc.queryForList("""
+                SELECT l.id FROM leads l
+                WHERE l.client_id = ?
+                   OR (l.client_id IS NULL
+                       AND LOWER(l.email) = (SELECT LOWER(u.email) FROM users u WHERE u.id = ?)
+                       AND l.sandbox = (SELECT c.sandbox FROM clients c WHERE c.id = ?))
+                """, Long.class, event.clientId(), event.userId(), event.clientId()));
+    }
+
+    /**
+     * GDPR storage limitation (RetentionService): requests without client (never accepted, rejected, expired)
+     * untouched since {@code before} are deleted with their questionnaire and photos.
+     *
+     * @return how many were deleted
+     */
+    @Transactional
+    public int purgeInactiveBefore(Instant before) {
+        List<Long> stale = jdbc.queryForList("SELECT id FROM leads WHERE client_id IS NULL AND updated_at < ?", Long.class,
+                java.sql.Timestamp.from(before));
+        photos.deleteLeads(stale);
+        return stale.size();
     }
 
     public LeadPhotoService.Content photo(Long leadId, Long photoId) {

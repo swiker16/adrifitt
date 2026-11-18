@@ -81,7 +81,8 @@ class LeadIT extends AbstractIntegrationTest {
         // Link can't be reused; trainer notified with the health warning.
         assertThat(get("/api/public/questionnaire/" + token, null).getBody()).containsEntry("state", "COMPLETED");
         assertThat(post("/api/public/questionnaire/" + token, answers, null).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
-        assertThat(lastEmailBody("trainer@adrifit.com")).contains("lesiones o condiciones médicas");
+        // GDPR: no health data in the e-mail (the app highlights it).
+        assertThat(lastEmailBody("trainer@adrifit.com")).contains("ha completado el cuestionario").doesNotContain("Condromalacia", "lesiones");
         Map<String, Object> detail = get("/api/leads/" + leadId, trainer).getBody();
         @SuppressWarnings("unchecked")
         Map<String, Object> lead = (Map<String, Object>) detail.get("lead");

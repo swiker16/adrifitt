@@ -50,6 +50,7 @@
   mat-icon { font-size: 18px; width: 18px; height: 18px; }
   &.orange { background: var(--brand-50); color: var(--brand); }
   &.green { background: var(--success-bg); color: var(--success-fg); }
+  &.red { background: var(--danger-bg); color: var(--danger-fg); }
 }
 .chev { flex-shrink: 0; font-size: 20px; width: 20px; height: 20px; color: var(--text-subtle); }
 
@@ -199,3 +200,17 @@
   .pk-form { padding: 4px 16px 16px 66px; }
   .out { margin-top: 18px; min-height: 48px; }
 }
+
+/* ── Privacidad y datos ── */
+.legal-row { min-height: 0; padding-top: 10px; padding-bottom: 12px; }
+.legal-row a { color: var(--text-muted); text-decoration: underline; text-underline-offset: 2px; }
+.del-body { display: grid; gap: 12px; padding: 6px 22px 18px; font-size: 0.9rem; line-height: 1.5; }
+.del-body p { margin: 0; }
+.del-body .muted { color: var(--text-muted); font-size: 0.85rem; }
+.del-body .lnk { justify-self: start; min-height: 44px; }
+.del-body .lbl { font-size: 0.85rem; font-weight: 600; }
+.del-body textarea {
+  width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border-strong);
+  background: var(--surface); color: var(--text); font: inherit; font-size: 16px; resize: vertical;
+}
+.del-body .btn { min-height: 48px; }

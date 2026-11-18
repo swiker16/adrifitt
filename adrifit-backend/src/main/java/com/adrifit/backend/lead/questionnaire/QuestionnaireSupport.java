@@ -39,8 +39,11 @@ public class QuestionnaireSupport {
     private final ObjectMapper json;
     private final QuestionnaireTemplateService templates;
     private final Clock clock;
+    private final com.adrifit.backend.privacy.LegalProperties legal;
 
-    public QuestionnaireSupport(ObjectMapper json, QuestionnaireTemplateService templates, Clock clock) {
+    public QuestionnaireSupport(ObjectMapper json, QuestionnaireTemplateService templates, Clock clock,
+                                com.adrifit.backend.privacy.LegalProperties legal) {
+        this.legal = legal;
         this.clock = clock;
         this.json = json;
         this.templates = templates;
@@ -51,6 +54,10 @@ public class QuestionnaireSupport {
      * unknown keys dropped, template and sex fixed).
      */
     public Questionnaire validate(Template template, Questionnaire q) {
+        // Health data and a contract: only adults (GDPR art. 8 / LOPDGDD art. 7, Civil Code art. 1263).
+        if (q.birthDate() != null && Period.between(q.birthDate(), LocalDate.now(clock)).getYears() < legal.minimumAge()) {
+            throw new BusinessException("Para entrenar con AdriFitt tienes que tener al menos " + legal.minimumAge() + " años");
+        }
         String sex = template.sex() != null ? template.sex() : q.sex();
         if (sex == null || sex.isBlank()) {
             throw new BusinessException("Indica tu sexo");

@@ -244,6 +244,7 @@ form { display: block; }
 .consent:has(input:checked) .cb { background: var(--brand); border-color: var(--brand); color: #fff; }
 .consent:has(input:focus-visible) { box-shadow: var(--ring); }
 .consent.bad { border-color: var(--danger); }
+.consent a { color: var(--brand-fg); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
 
 /* «Revisa antes de enviar»: one pill per step, tap to edit */
 .rev { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }

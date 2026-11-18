@@ -48,6 +48,14 @@ public class TestimonialController {
         return ResponseEntity.status(HttpStatus.CREATED).body(service.createMine(request));
     }
 
+    /** GDPR: the client withdraws his review (and his name) from the website. */
+    @org.springframework.web.bind.annotation.DeleteMapping("/api/testimonials/me")
+    @PreAuthorize("hasRole('CLIENT')")
+    public ResponseEntity<Void> deleteMine() {
+        service.deleteMine();
+        return ResponseEntity.noContent().build();
+    }
+
     @GetMapping("/api/testimonials")
     @PreAuthorize("hasRole('TRAINER')")
     public ResponseEntity<List<TestimonialResponse>> findAll() {

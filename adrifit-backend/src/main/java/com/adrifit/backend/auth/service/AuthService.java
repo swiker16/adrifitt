@@ -31,6 +31,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final com.adrifit.backend.passkey.repository.PasskeyCredentialRepository passkeyRepository;
     private final LoginAttempts attempts;
+    private final com.adrifit.backend.privacy.PrivacyService privacy;
 
     public AuthService(AuthenticationManager authenticationManager,
                        JwtService jwtService,
@@ -39,7 +40,9 @@ public class AuthService {
                        ClientRepository clientRepository,
                        PasswordEncoder passwordEncoder,
                        com.adrifit.backend.passkey.repository.PasskeyCredentialRepository passkeyRepository,
-                       LoginAttempts attempts) {
+                       LoginAttempts attempts,
+                       com.adrifit.backend.privacy.PrivacyService privacy) {
+        this.privacy = privacy;
         this.attempts = attempts;
         this.passkeyRepository = passkeyRepository;
         this.authenticationManager = authenticationManager;
@@ -88,7 +91,9 @@ public class AuthService {
                 client != null ? client.getId() : null,
                 client != null ? client.getFirstName() : null,
                 client != null ? client.getLastName() : null,
-                passkeyRepository.countByUserId(user.getId()));
+                passkeyRepository.countByUserId(user.getId()),
+                privacy.hasAccepted(user),
+                user.getDeletionRequestedAt());
     }
 
     /**

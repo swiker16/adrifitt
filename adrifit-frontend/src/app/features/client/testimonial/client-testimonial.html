@@ -59,6 +59,10 @@
           }
         </span>
       </p>
+      <button type="button" class="withdraw" (click)="withdraw()" [disabled]="withdrawing()">
+        <mat-icon aria-hidden="true">delete_outline</mat-icon>
+        {{ withdrawing() ? 'Retirando…' : 'Retirar mi reseña de la web' }}
+      </button>
     </article>
   } @else {
     <!-- Writing it -->

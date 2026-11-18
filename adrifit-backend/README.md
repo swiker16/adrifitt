@@ -37,7 +37,8 @@ com.adrifit.backend
 ├── task           tareas del entrenador y calendario de revisiones
 ├── testimonial    reseñas de clientes (una por cliente) para la landing
 ├── dashboard      paneles de entrenador y cliente, información de negocio
-├── jobs           tareas diarias (renovaciones, recordatorios de revisión)
+├── jobs           tareas diarias (renovaciones, recordatorios de revisión, plazos de conservación)
+├── privacy        RGPD: datos del responsable, aceptación de la política, exportar datos, pedir la supresión, retención
 └── common         seguridad, configuración, excepciones, almacenamiento, eventos
 ```
 
@@ -56,6 +57,7 @@ El esquema lo gestiona **Flyway** (`src/main/resources/db/migration`) y Hibernat
 | `V18__diet_food_details.sql` | Marca y supermercado en los alimentos y alternativas de las dietas; kcal y macros propios en las alternativas. |
 | `V19` – `V23` | Bloques de ejercicios de las rutinas, emails guardados sin enlaces con token (Java), un cobro por periodo de cada suscripción (Java) y fecha de referencia de los cobros (Java). `V21` no existe. |
 | `V24__user_token_version.sql` | Versión de las sesiones de cada usuario (`users.token_version`, 0 para todos): una contraseña nueva cierra las sesiones abiertas. |
+| `V69__privacy_consents.sql` | RGPD: versión y fecha de la política aceptada y del consentimiento de salud de cada usuario, solicitud de supresión, versión de la política en las solicitudes e índices para la retención. |
 
 Una base de datos existente se actualiza sola al arrancar (`baseline-on-migrate`).
 
@@ -124,6 +126,9 @@ Los clientes de demo usan `DEMO_PASSWORD` (o una aleatoria que aparece en el log
 - `JWT_SECRET`: clave propia (`openssl rand -base64 64`). Sin ella las sesiones se invalidan en cada reinicio.
 - `DB_PASSWORD` y el resto de datos de la base de datos.
 - `TRAINER_PASSWORD` antes del **primer** arranque (o usa la del log y cámbiala en *Ajustes*).
+- `LEGAL_OWNER_NAME`, `LEGAL_TAX_ID`, `LEGAL_ADDRESS`, `LEGAL_EMAIL`: responsable del tratamiento que muestran
+  `/privacidad` y `/aviso-legal` (RGPD y LSSI). Sin ellas las páginas avisan de que faltan y el log lo recuerda al
+  arrancar. Checklist completa en [`docs/legal`](../docs/legal/README.md).
 - `PAYMENTS_MODE`: déjala sin definir (o `transfer`). Con `PAYMENTS_MODE=test` la app **no arranca** fuera de los
   perfiles `local` y `test`, porque la pasarela simulada da por cobrados pagos que no existen.
 - **Proxy inverso** (nginx, Caddy…): la app debe ir detrás de uno que ponga `X-Forwarded-For` y `X-Forwarded-Proto`
@@ -267,6 +272,9 @@ Cada día (`JOBS_DAILY_CRON`, por defecto 06:00 hora de España, `Europe/Madrid`
 2. **Revisiones**: crea una tarea de revisión para el entrenador y envía un recordatorio al cliente
    cuando le toca revisión según la frecuencia de su plan. Dar feedback a su seguimiento la completa.
 3. **Recordatorios de pago**: notificación push a los clientes con cobros vencidos (días 1, 3, 7 y 14).
+4. **Plazos de conservación (RGPD)** (`RetentionService`): borra las solicitudes sin cliente (con su cuestionario y sus
+   fotos) y las copias de los emails pasados `RETENTION_LEADS_MONTHS` / `RETENTION_EMAILS_MONTHS`, y crea una tarea para
+   que el entrenador borre a los ex-clientes sin suscripción desde hace `RETENTION_FORMER_CLIENTS_MONTHS` (una vez por cliente).
 
 El entrenador también puede lanzarlas desde la app (`POST /api/jobs/daily/run`). Nunca se ejecutan dos a la vez
 (bloqueo en memoria y, en PostgreSQL, un *advisory lock* para varias instancias): si ya hay una en marcha, la
@@ -310,6 +318,13 @@ la zona horaria del servidor: los servicios usan el `Clock` de `ClockConfig`.
 | `SEED_DEMO_DATA` | `false` (`true` en perfil `local`) | Datos de demo |
 | `FOODS_CSV` | `classpath:foods/alimentos_espana.csv.gz` | Fichero de la base de alimentos que carga `V17` la primera vez (`classpath:`, `file:` o ruta, gzip o no; `none` = vacía). Ver [`tools/foods/README.md`](tools/foods/README.md) |
 | `FOODS_DATA_DATE` | `2026-10-07` | Fecha del extracto de Open Food Facts (se muestra en `/datos-alimentos`) |
+| `LEGAL_OWNER_NAME` / `LEGAL_TAX_ID` / `LEGAL_ADDRESS` / `LEGAL_EMAIL` / `LEGAL_PHONE` | (vacío) | **Obligatorias en producción**: responsable del tratamiento en las páginas legales |
+| `LEGAL_PRIVACY_VERSION` | `2026-11` | Versión de los textos legales. Súbela al cambiarlos: todos los clientes deberán aceptar la nueva |
+| `LEGAL_HOSTING_PROVIDER` / `LEGAL_EMAIL_PROVIDER` | AWS (UE) / Amazon SES (UE) | Encargados del tratamiento que cita la política de privacidad |
+| `LEGAL_MINIMUM_AGE` | `18` | Edad mínima para enviar el cuestionario |
+| `RETENTION_LEADS_MONTHS` | `12` | Meses tras los que se borran las solicitudes que no llegaron a ser clientes (0 = nunca) |
+| `RETENTION_EMAILS_MONTHS` | `12` | Meses tras los que se borran las copias de los emails enviados (0 = nunca) |
+| `RETENTION_FORMER_CLIENTS_MONTHS` | `12` | Meses sin suscripción tras los que se avisa al entrenador para borrar un ex-cliente (0 = nunca) |
 
 ## API (resumen)
 
@@ -326,7 +341,8 @@ Todas las rutas protegidas requieren `Authorization: Bearer <token>`.
 | Fotos | `GET /api/clients/{id}/photos`, `PATCH /api/photos/{id}/comment` | `POST/GET /api/photos/me`, `DELETE /api/photos/me/{id}`; contenido: `GET /api/photos/{id}/content` |
 | Tareas y revisiones | CRUD `/api/tasks`, `PATCH …/{id}/complete|reopen`, `GET /api/reviews/schedule`, `POST /api/jobs/daily/run` | — |
 | Emails | `GET/POST /api/emails`, `GET /api/emails/{id}` | — |
-| Reseñas | `GET /api/testimonials`, `PATCH /api/testimonials/{id}/visibility` | `GET/POST /api/testimonials/me` · público: `GET /api/public/testimonials` |
+| Reseñas | `GET /api/testimonials`, `PATCH /api/testimonials/{id}/visibility` | `GET/POST/DELETE /api/testimonials/me` · público: `GET /api/public/testimonials` |
+| Privacidad (RGPD) | — | `GET /api/privacy/me`, `POST /api/privacy/me/accept`, `POST /api/privacy/me/deletion-request`, `GET /api/privacy/me/export` (ZIP) · público: `GET /api/public/legal` |
 | Solicitudes | `GET /api/leads(?status=)`, `GET /api/leads/counts`, `GET /api/leads/{id}`, `POST …/{id}/questionnaire|reject|approve|resend-activation`, `PATCH …/{id}/note`, `DELETE …/{id}`, `GET /api/clients/{id}/questionnaire` | público: `POST /api/public/leads`, `GET/POST /api/public/questionnaire/{token}`, `GET/POST /api/public/activation/{token}` |
 | Vídeos de técnica | `GET /api/videos(?pending=true)`, `GET /api/videos/counts`, `GET/POST /api/clients/{id}/videos`, `PATCH /api/videos/{id}/feedback`, `DELETE /api/videos/{id}` | `GET/POST /api/videos/me`, `POST /api/videos/me/seen`, `DELETE /api/videos/{id}` (los suyos) · ambos: `GET /api/videos/{id}/link` → `…/stream?exp&sig` |
 | Push | `GET /api/push/public-key`, `GET /api/push/status`, `POST /api/push/subscriptions(/remove)`, `POST /api/push/test` | ídem |

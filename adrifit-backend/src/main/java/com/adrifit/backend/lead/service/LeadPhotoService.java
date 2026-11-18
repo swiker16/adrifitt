@@ -35,8 +35,11 @@ public class LeadPhotoService {
     private final LeadPhotoRepository repository;
     private final ProgressPhotoRepository progressPhotos;
     private final FileStorageService storage;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
 
-    public LeadPhotoService(LeadPhotoRepository repository, ProgressPhotoRepository progressPhotos, FileStorageService storage) {
+    public LeadPhotoService(LeadPhotoRepository repository, ProgressPhotoRepository progressPhotos, FileStorageService storage,
+                            org.springframework.jdbc.core.JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
         this.repository = repository;
         this.progressPhotos = progressPhotos;
         this.storage = storage;
@@ -126,18 +129,51 @@ public class LeadPhotoService {
         }
     }
 
-    /** GDPR: the request is deleted, its photos too. */
+    /** GDPR: the request is deleted, its photos too (the files once the deletion is committed). */
     @Transactional
     public void deleteAll(Long leadId) {
         List<LeadPhoto> photos = repository.findByLeadIdOrderByIdAsc(leadId);
         repository.deleteAll(photos);
-        photos.forEach(p -> {
+        deleteFilesAfterCommit(photos.stream().map(LeadPhoto::getStorageKey).toList());
+    }
+
+    /**
+     * GDPR: deletes whole requests (rows, photos and files) by id with plain SQL, whatever space they are in (the
+     * Hibernate space filter must not hide a request that has to go).
+     */
+    @Transactional
+    public void deleteLeads(List<Long> leadIds) {
+        for (Long id : leadIds) {
+            List<String> keys = jdbc.queryForList("SELECT storage_key FROM lead_photos WHERE lead_id = ?", String.class, id);
+            jdbc.update("DELETE FROM lead_photos WHERE lead_id = ?", id);
+            jdbc.update("DELETE FROM leads WHERE id = ?", id);
+            deleteFilesAfterCommit(keys);
+        }
+    }
+
+    /** Files go only if the database change is kept (a rollback must not leave rows without their files). */
+    private void deleteFilesAfterCommit(List<String> keys) {
+        if (keys.isEmpty()) {
+            return;
+        }
+        Runnable delete = () -> keys.forEach(k -> {
             try {
-                storage.delete(p.getStorageKey());
+                storage.delete(k);
             } catch (RuntimeException ignored) {
                 // file already gone
             }
         });
+        if (org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {
+            org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+                    new org.springframework.transaction.support.TransactionSynchronization() {
+                        @Override
+                        public void afterCommit() {
+                            delete.run();
+                        }
+                    });
+        } else {
+            delete.run();
+        }
     }
 
     private static PhotoPose parsePose(String name) {

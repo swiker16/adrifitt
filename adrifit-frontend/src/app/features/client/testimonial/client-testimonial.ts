@@ -5,6 +5,7 @@ import { Router } from '@angular/router';
 import { TestimonialService } from '../../../core/services/testimonial.service';
 import { ClientService } from '../../../core/services/client.service';
 import { ClientBadgesService } from '../../../core/services/client-badges.service';
+import { PrivacyService } from '../../../core/services/privacy.service';
 import { NotifyService } from '../../../core/services/notify.service';
 import { apiErrorMessage } from '../../../shared/utils/download';
 import { drafts as draftStore } from '../../../shared/utils/drafts';
@@ -37,6 +38,7 @@ export class ClientTestimonial {
   private readonly clientService = inject(ClientService);
   private readonly badges = inject(ClientBadgesService).badges;
   private readonly notify = inject(NotifyService);
+  private readonly privacy = inject(PrivacyService);
   private readonly location = inject(Location);
   private readonly router = inject(Router);
 
@@ -66,6 +68,7 @@ export class ClientTestimonial {
   readonly confirming = signal(false);
   readonly saving = signal(false);
   readonly saveError = signal<string | null>(null);
+  readonly withdrawing = signal(false);
   /** Read by screen readers when an idea adds or removes its sentence. */
   readonly announce = signal('');
   /** The last idea tapped did not fit in the maximum length. */
@@ -232,6 +235,23 @@ export class ClientTestimonial {
         this.confirming.set(false);
         this.saveError.set(apiErrorMessage(err, 'No se pudo publicar la reseña.'));
         if (err?.status === 409) this.load();
+      },
+    });
+  }
+
+  /** GDPR art. 7.3: consent to publish it can be withdrawn at any time. */
+  withdraw(): void {
+    if (this.withdrawing() || !confirm('¿Retirar tu reseña? Dejará de aparecer en la web con tu nombre.')) return;
+    this.withdrawing.set(true);
+    this.privacy.withdrawTestimonial().subscribe({
+      next: () => {
+        this.withdrawing.set(false);
+        this.mine.set(null);
+        this.notify.success('Reseña retirada');
+      },
+      error: (err) => {
+        this.withdrawing.set(false);
+        this.notify.error(err, 'No se ha podido retirar la reseña.');
       },
     });
   }

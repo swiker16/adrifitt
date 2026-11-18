@@ -106,6 +106,15 @@ public class TestimonialService {
         }
     }
 
+    /** GDPR: withdrawn by the client (consent for publishing it can be withdrawn at any time, art. 7.3). */
+    @Transactional
+    public void deleteMine() {
+        Client client = clientService.getCurrentClient();
+        Testimonial t = repository.findByClientId(client.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("No tienes ninguna reseña publicada"));
+        repository.delete(t);
+    }
+
     public List<TestimonialResponse> findAll() {
         return repository.findAllByOrderByCreatedAtDesc().stream().map(this::toResponse).toList();
     }
