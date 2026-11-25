@@ -1,3 +1,4 @@
+import { quantityText } from '../../../shared/utils/macros';
 import {
   Component, DestroyRef, ElementRef, HostListener, Injector, afterNextRender, computed, inject, signal,
 } from '@angular/core';
@@ -346,10 +347,10 @@ export class ClientDietView {
     return eatenOf(food, this.swaps().get(food.id));
   }
 
-  qty(x: { quantity?: number; unit?: string }): string {
+  /** "60 g", "2 ud (250 g)" (counted units with their weight). */
+  qty(x: { quantity?: number; unit?: string; unitGrams?: number | null }): string {
     if (x.quantity == null) return '';
-    const n = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1 }).format(Number(x.quantity));
-    return x.unit ? `${n} ${x.unit}` : n;
+    return quantityText(x.quantity, x.unit, x.unitGrams);
   }
 
   /** "P 6,5 · HC 62 · G 0,7" (only the ones it has). */

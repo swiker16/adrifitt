@@ -21,5 +21,5 @@ public record DietDayRequest(
         @Max(value = 2000, message = "El objetivo de hidratos del día es de 2000 g como máximo") Integer targetCarbsG,
         @Min(value = 0, message = "El objetivo de grasas del día no puede ser negativo")
         @Max(value = 2000, message = "El objetivo de grasas del día es de 2000 g como máximo") Integer targetFatG,
-        List<DietMealRequest> meals
+        List<@jakarta.validation.Valid DietMealRequest> meals
 ) {}

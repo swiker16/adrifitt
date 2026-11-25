@@ -277,6 +277,18 @@ app-draft-notice { display: block; margin-top: 12px; }
 .c-hc { grid-area: hc; }
 .c-g { grid-area: g; }
 .act { grid-area: act; }
+/* "1 ud = [125] g · 2 ud = 250 g": own line under a row with a counted unit (implicit row, only when shown) */
+.c-ug {
+  grid-column: 2 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; padding-left: 8px;
+  font-size: 0.75rem; color: var(--text-muted);
+  .ug-l { font-weight: 600; white-space: nowrap; }
+  .ugx { width: 64px; flex: none; }
+  .ug-g { margin-left: -2px; }
+  .ug-t { font-variant-numeric: tabular-nums; }
+  .ug-w { display: inline-flex; align-items: center; gap: 4px; color: var(--warning-fg, var(--text-subtle)); }
+  .ug-w.err { color: var(--danger); }
+  .ug-w mat-icon { font-size: 14px; width: 14px; height: 14px; }
+}
 .cl { display: none; }
 .fr.bad { box-shadow: inset 3px 0 0 var(--danger); }
 .c-name .err { display: block; padding-left: 8px; margin-top: 1px; font-size: 0.71875rem; }
@@ -573,6 +585,7 @@ app-draft-notice { display: block; margin-top: 12px; }
     color: var(--text-subtle); text-align: right; white-space: nowrap; overflow: hidden;
   }
   .c-unit .cl { text-align: left; }
+  .c-ug { grid-column: 1 / -1; padding-left: 2px; }
   /* Origin and "⇄ 2 alternativas · …" on two lines when both are there */
   .org { flex-wrap: wrap; }
   .org > .alts-sum.long, .o-t + .ul + .alts-sum.long { flex: 1 1 100%; max-width: 100%; margin-left: -2px; }

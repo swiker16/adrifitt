@@ -16,6 +16,7 @@ export interface Eaten {
   name: string;
   quantity?: number;
   unit?: string;
+  unitGrams?: number | null;
   calories?: number;
   proteinGrams?: number;
   carbsGrams?: number;
@@ -30,13 +31,13 @@ export function eatenOf(food: DietFood, alternativeId: number | undefined): Eate
   const alt = alternativeId == null ? null : food.alternatives.find((a) => a.id === alternativeId) ?? null;
   if (!alt) {
     return {
-      name: food.foodName, quantity: food.quantity, unit: food.unit,
+      name: food.foodName, quantity: food.quantity, unit: food.unit, unitGrams: food.unitGrams,
       calories: food.calories, proteinGrams: food.proteinGrams, carbsGrams: food.carbsGrams, fatGrams: food.fatGrams,
       notes: food.notes, alternative: null,
     };
   }
   return {
-    name: alt.alternativeName, quantity: alt.quantity, unit: alt.unit,
+    name: alt.alternativeName, quantity: alt.quantity, unit: alt.unit, unitGrams: alt.unitGrams,
     calories: alt.calories, proteinGrams: alt.proteinGrams, carbsGrams: alt.carbsGrams, fatGrams: alt.fatGrams,
     notes: alt.notes, alternative: alt,
   };

@@ -55,6 +55,21 @@ public class FoodMacroService {
 
     /** Macros for one diet food, with the reason when they can't be calculated. */
     public Result calculate(Match match, BigDecimal quantity, String unit) {
+        return calculate(match, quantity, unit, null);
+    }
+
+    /**
+     * Same, with the weight of one unit given for this row (the trainer's own, e.g. a 125 g yogurt): it wins over
+     * the usual one of the food, so "2 ud" can always be calculated once the trainer says what one weighs.
+     */
+    public Result calculate(Match match, BigDecimal quantity, String unit, BigDecimal rowUnitGrams) {
+        if (match != null && rowUnitGrams != null && rowUnitGrams.signum() > 0) {
+            match = new Match(match.food(), rowUnitGrams);
+        }
+        return calculateWith(match, quantity, unit);
+    }
+
+    private Result calculateWith(Match match, BigDecimal quantity, String unit) {
         if (match == null) {
             return new Result(Status.NOT_FOUND, null, null);
         }
@@ -125,6 +140,14 @@ public class FoodMacroService {
         return m.setScale(2, RoundingMode.HALF_UP);
     }
 
+    /** Counted units ("ud", "rebanada", "pieza"…): they need the weight of one unit to become grams. */
+    public static boolean isCountedUnit(String unit) {
+        return COUNTED.contains(FoodSearchTerms.normalize(unit).replace(" ", ""));
+    }
+
+    private static final java.util.Set<String> COUNTED = java.util.Set.of("ud", "uds", "u", "unidad", "unidades", "pieza",
+            "piezas", "caps", "capsula", "capsulas", "comprimido", "comprimidos", "rebanada", "rebanadas");
+
     /** Grams for the quantity, or null when the unit can't be converted. */
     static BigDecimal toGrams(BigDecimal quantity, String unit, BigDecimal unitGrams) {
         String u = FoodSearchTerms.normalize(unit).replace(" ", "");
@@ -135,9 +158,7 @@ public class FoodMacroService {
             case "cda", "cucharada", "cucharadas" -> BigDecimal.valueOf(15);
             case "cdta", "cucharadita", "cucharaditas" -> BigDecimal.valueOf(5);
             case "scoop", "scoops", "cacito", "cacitos" -> BigDecimal.valueOf(30);
-            case "ud", "uds", "u", "unidad", "unidades", "pieza", "piezas", "caps", "capsula", "capsulas",
-                 "comprimido", "comprimidos", "rebanada", "rebanadas" -> unitGrams;
-            default -> null;
+            default -> COUNTED.contains(u) ? unitGrams : null;
         };
         return factor == null ? null : quantity.multiply(factor);
     }

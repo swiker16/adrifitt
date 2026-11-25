@@ -164,7 +164,7 @@ export class FoodService {
   }
 
   /** Macros from the food catalog for diet foods (name + quantity + unit). */
-  macros(items: { foodName: string; quantity: number | null; unit: string | null }[]): Observable<{ items: FoodMacrosItem[]; calculated: number }> {
+  macros(items: { foodName: string; quantity: number | null; unit: string | null; unitGrams?: number | null }[]): Observable<{ items: FoodMacrosItem[]; calculated: number }> {
     return this.http.post<{ items: FoodMacrosItem[]; calculated: number }>(`${API_BASE_URL}/foods/macros`, { items });
   }
 

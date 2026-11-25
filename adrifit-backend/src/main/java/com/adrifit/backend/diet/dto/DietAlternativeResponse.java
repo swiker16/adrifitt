@@ -10,6 +10,8 @@ public record DietAlternativeResponse(
         String supermarket,
         BigDecimal quantity,
         String unit,
+        /* Weight of one unit for counted units ("ud", "rebanada"…); null otherwise or when not known. */
+        BigDecimal unitGrams,
         BigDecimal calories,
         BigDecimal proteinGrams,
         BigDecimal carbsGrams,

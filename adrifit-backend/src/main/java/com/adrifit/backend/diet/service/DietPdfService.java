@@ -234,7 +234,7 @@ public class DietPdfService {
             Color bg = alt ? LIGHT : Color.WHITE;
             // The client sees neither the brand nor the supermarket: the kcal are the same wherever it is bought.
             addCell(table, new Phrase(food.getFoodName() != null ? food.getFoodName() : "—", rowFont), bg);
-            addCell(table, fmtQty(food.getQuantity(), food.getUnit()), rowFont, bg);
+            addCell(table, fmtQty(food.getQuantity(), food.getUnit(), food.getUnitGrams()), rowFont, bg);
             addCell(table, fmtNum(food.getCalories()), rowFont, bg);
             addCell(table, fmtNum(food.getProteinGrams()), rowFont, bg);
             addCell(table, fmtNum(food.getCarbsGrams()), rowFont, bg);
@@ -255,7 +255,7 @@ public class DietPdfService {
                 if (!p.isEmpty()) p.add(new Chunk("\n", font));
                 // Helvetica (WinAnsi) has the bullet but no arrows.
                 StringBuilder sb = new StringBuilder("• ").append(a.getAlternativeName());
-                if (a.getQuantity() != null) sb.append(" ").append(fmtQty(a.getQuantity(), a.getUnit()));
+                if (a.getQuantity() != null) sb.append(" ").append(fmtQty(a.getQuantity(), a.getUnit(), a.getUnitGrams()));
                 String macros = altMacros(a);
                 if (macros != null) sb.append(" · ").append(macros);
                 p.add(new Chunk(sb.toString(), font));
@@ -305,9 +305,19 @@ public class DietPdfService {
         return val != null ? val.stripTrailingZeros().toPlainString() : "—";
     }
 
-    private String fmtQty(BigDecimal qty, String unit) {
+    /** "100 g", "2 ud (250 g)": counted units with their weight when known. */
+    static String fmtQty(BigDecimal qty, String unit, BigDecimal unitGrams) {
         if (qty == null) return unit != null ? unit : "—";
-        String q = qty.stripTrailingZeros().toPlainString();
-        return unit != null ? q + " " + unit : q;
+        String q = plain(qty);
+        String text = unit != null ? q + " " + unit : q;
+        if (unitGrams != null && com.adrifit.backend.food.service.FoodMacroService.isCountedUnit(unit)) {
+            text += " (" + plain(qty.multiply(unitGrams).setScale(0, java.math.RoundingMode.HALF_UP)) + " g)";
+        }
+        return text;
+    }
+
+    private static String plain(BigDecimal v) {
+        BigDecimal s = v.stripTrailingZeros();
+        return (s.scale() < 0 ? s.setScale(0) : s).toPlainString().replace('.', ',');
     }
 }

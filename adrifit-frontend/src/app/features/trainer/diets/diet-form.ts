@@ -16,7 +16,7 @@ import { DraftNotice } from '../../../shared/components/draft-notice';
 import { FoodCombobox } from '../../../shared/components/food-combobox';
 import { autosaveForm, drafts, savedAgo } from '../../../shared/utils/drafts';
 import { FoodProduct, FoodService, Supermarket } from '../../../core/services/food.service';
-import { calculateMacros, per100From, Per100, toGrams } from '../../../shared/utils/macros';
+import { calculateMacros, isCountedUnit, per100From, Per100, toGrams, unitGramsFromPackage } from '../../../shared/utils/macros';
 import { DecimalInput } from './decimal-input';
 import { RecipeService } from '../../../core/services/recipe.service';
 import { RecipeSummary } from '../../../shared/models/recipe.model';
@@ -735,12 +735,20 @@ export class DietForm {
       supermarket: this.chainFor(p),
     };
     const unit = (v.unit ?? '').trim();
-    if (!unit || toGrams(1, unit, p.unitGrams) == null) {
-      // "2 ud" of a product without a known unit weight: grams, from 100.
-      patch['unit'] = 'g';
-      if (unit) patch['quantity'] = 100;
+    if (isCountedUnit(unit)) {
+      // "2 ud": kept. The weight of one unit comes from the catalog or the package ("4 x 125 g"), else the
+      // trainer types it in the row ("1 ud = __ g").
+      const suggested = p.unitGrams ?? unitGramsFromPackage(p.quantity);
+      if (suggested && !(num(v.unitGrams)! > 0)) patch['unitGrams'] = suggested;
+      if (v.quantity === null || v.quantity === '' || v.quantity === undefined) patch['quantity'] = 1;
+    } else {
+      if (!unit || toGrams(1, unit) == null) {
+        // A unit that can't be converted ("lata", "puñado"): grams, from 100.
+        patch['unit'] = 'g';
+        if (unit) patch['quantity'] = 100;
+      }
+      if (v.quantity === null || v.quantity === '' || v.quantity === undefined) patch['quantity'] = 100;
     }
-    if (v.quantity === null || v.quantity === '' || v.quantity === undefined) patch['quantity'] = 100;
     group.patchValue(patch);
     group.markAsDirty();
     this.recalc(group);
@@ -815,7 +823,7 @@ export class DietForm {
     this.fillSummary.set(null);
     const items = rows.map(({ group, key }) => {
       const v = group.getRawValue();
-      return { foodName: (v[key] ?? '').trim(), quantity: num(v.quantity) ?? null, unit: v.unit || null };
+      return { foodName: (v[key] ?? '').trim(), quantity: num(v.quantity) ?? null, unit: v.unit || null, unitGrams: DietForm.rowUnitGrams(group) };
     });
     this.foodService.macros(items).subscribe({
       next: (res) => {
@@ -827,9 +835,13 @@ export class DietForm {
           if (r.food) this.refs.set(g, { kcal: r.food.kcal, protein: r.food.protein, carbs: r.food.carbs, fat: r.food.fat, unitGrams: r.unitGrams });
           if (r.status === 'OK') {
             g.patchValue({ calories: r.calories, proteinGrams: r.protein, carbsGrams: r.carbs, fatGrams: r.fat }, { emitEvent: false });
+            if (r.unitGrams && isCountedUnit(items[r.index].unit) && !DietForm.rowUnitGrams(g)) {
+              g.patchValue({ unitGrams: r.unitGrams }, { emitEvent: false });
+            }
             changed = true;
           } else if (r.status === 'NOT_FOUND') missing.add(`${name} (no está en la base de alimentos)`);
           else if (r.status === 'NO_QUANTITY') missing.add(`${name} (sin cantidad)`);
+          else if (isCountedUnit(items[r.index].unit)) missing.add(`${name} (indica cuánto pesa 1 ${items[r.index].unit?.trim()})`);
           else missing.add(`${name} (pon la cantidad en gramos)`);
         });
         this.refVersion.update((v) => v + 1);
@@ -856,11 +868,43 @@ export class DietForm {
     const ref = this.refs.get(fg);
     if (!ref) return;
     const v = fg.getRawValue();
-    const m = calculateMacros(ref, v.quantity === '' ? null : v.quantity, v.unit);
+    const unitGrams = this.unitGramsOf(fg);
+    if (isCountedUnit(v.unit) && unitGrams && !DietForm.rowUnitGrams(fg)) {
+      // The catalog knew the unit weight: shown (and saved) in the row so the trainer can check it.
+      fg.patchValue({ unitGrams }, { emitEvent: false });
+    }
+    const m = calculateMacros({ ...ref, unitGrams }, v.quantity === '' ? null : v.quantity, v.unit);
     if (m) {
       fg.patchValue({ calories: m.calories, proteinGrams: m.protein, carbsGrams: m.carbs, fatGrams: m.fat }, { emitEvent: false });
       this.refVersion.update((x) => x + 1);
     }
+  }
+
+  /** Weight of one unit typed in the row (null when empty or not a counted unit). */
+  private static rowUnitGrams(fg: FormGroup): number | null {
+    const v = fg.getRawValue();
+    const g = num(v.unitGrams);
+    return isCountedUnit(v.unit) && g && g > 0 ? g : null;
+  }
+
+  /** Weight of one unit for the calculations: the row's, else the catalog's. */
+  private unitGramsOf(fg: FormGroup): number | null {
+    return DietForm.rowUnitGrams(fg) ?? this.refs.get(fg)?.unitGrams ?? null;
+  }
+
+  /** "2 ud = 250 g" under a row with a counted unit, or null (template). */
+  unitTotal(fg: AbstractControl): string | null {
+    this.refVersion();
+    const v = (fg as FormGroup).getRawValue();
+    const g = DietForm.rowUnitGrams(fg as FormGroup);
+    const q = num(v.quantity);
+    if (!g || !q) return null;
+    const n = (x: number) => new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1 }).format(x);
+    return `${n(q)} ${v.unit.trim()} = ${n(Math.round(q * g * 10) / 10)} g`;
+  }
+
+  isCounted(fg: AbstractControl): boolean {
+    return isCountedUnit(fg.get('unit')?.value);
   }
 
   // ── Totals and target of the day ─────────────────────────────────────────
@@ -1149,6 +1193,7 @@ export class DietForm {
             supermarket: f.supermarket || undefined,
             quantity: num(f.quantity) ? +f.quantity : undefined,
             unit: f.unit || undefined,
+            unitGrams: isCountedUnit(f.unit) && num(f.unitGrams) ? +f.unitGrams : undefined,
             calories: num(f.calories),
             proteinGrams: num(f.proteinGrams),
             carbsGrams: num(f.carbsGrams),
@@ -1162,6 +1207,7 @@ export class DietForm {
                 supermarket: a.supermarket || undefined,
                 quantity: num(a.quantity) ? +a.quantity : undefined,
                 unit: a.unit || undefined,
+                unitGrams: isCountedUnit(a.unit) && num(a.unitGrams) ? +a.unitGrams : undefined,
                 calories: num(a.calories),
                 proteinGrams: num(a.proteinGrams),
                 carbsGrams: num(a.carbsGrams),
@@ -1254,6 +1300,8 @@ export class DietForm {
       quantity: [f.quantity ?? null],
       // On blur: while typing "lata" the "l" alone would be read as a litre and recalculate.
       unit: this.fb.control(f.unit ?? '', { updateOn: 'blur', validators: Validators.maxLength(50) }),
+      // Weight of one unit for "ud", "rebanada"…: what turns "2 ud" into grams, kcal and macros.
+      unitGrams: [f.unitGrams ?? null, [Validators.min(0.1), Validators.max(5000)]],
       calories: [f.calories ?? null],
       proteinGrams: [f.proteinGrams ?? null],
       carbsGrams: [f.carbsGrams ?? null],
@@ -1272,6 +1320,7 @@ export class DietForm {
       supermarket: [a.supermarket ?? null],
       quantity: [a.quantity ?? null],
       unit: this.fb.control(a.unit ?? '', { updateOn: 'blur', validators: Validators.maxLength(50) }),
+      unitGrams: [a.unitGrams ?? null, [Validators.min(0.1), Validators.max(5000)]],
       calories: [a.calories ?? null],
       proteinGrams: [a.proteinGrams ?? null],
       carbsGrams: [a.carbsGrams ?? null],
@@ -1285,9 +1334,10 @@ export class DietForm {
   /** Food or alternative row: per-100 g values deduced from its macros, recalculated on quantity/unit changes. */
   private followQuantity(fg: FormGroup): void {
     const v = fg.getRawValue();
-    const known = per100From({ calories: v.calories, protein: v.proteinGrams, carbs: v.carbsGrams, fat: v.fatGrams }, v.quantity, v.unit);
+    const known = per100From({ calories: v.calories, protein: v.proteinGrams, carbs: v.carbsGrams, fat: v.fatGrams },
+      v.quantity, v.unit, DietForm.rowUnitGrams(fg));
     if (known) this.refs.set(fg, known);
-    merge(fg.get('quantity')!.valueChanges, fg.get('unit')!.valueChanges)
+    merge(fg.get('quantity')!.valueChanges, fg.get('unit')!.valueChanges, fg.get('unitGrams')!.valueChanges)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.recalc(fg));
     // Our own patches don't emit: these are the trainer's corrections (e.g. from the package label),
@@ -1301,7 +1351,8 @@ export class DietForm {
   private rebase(fg: FormGroup): void {
     const v = fg.getRawValue();
     const old = this.refs.get(fg);
-    const grams = toGrams(v.quantity === '' || v.quantity == null ? null : +v.quantity, v.unit, old?.unitGrams);
+    const unitGrams = this.unitGramsOf(fg);
+    const grams = toGrams(v.quantity === '' || v.quantity == null ? null : +v.quantity, v.unit, unitGrams);
     if (grams == null) {
       this.refVersion.update((x) => x + 1);
       return;
@@ -1312,7 +1363,7 @@ export class DietForm {
       this.refs.delete(fg);
     } else {
       const k = 100 / grams;
-      this.refs.set(fg, { kcal: m.calories * k, protein: m.protein * k, carbs: m.carbs * k, fat: m.fat * k, unitGrams: old?.unitGrams });
+      this.refs.set(fg, { kcal: m.calories * k, protein: m.protein * k, carbs: m.carbs * k, fat: m.fat * k, unitGrams: unitGrams ?? old?.unitGrams });
     }
     this.refVersion.update((x) => x + 1);
   }

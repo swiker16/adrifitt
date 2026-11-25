@@ -42,6 +42,10 @@ public class DietAlternative {
     @Column(length = 50)
     private String unit;
 
+    /** Weight of one unit when the unit is counted ("ud", "rebanada"…): "2 ud" of 125 g = 250 g. */
+    @Column(name = "unit_grams", precision = 7, scale = 2)
+    private BigDecimal unitGrams;
+
     /** Kcal and macros of the alternative for its quantity: shown next to it, never added to the totals. */
     @Column(precision = 7, scale = 2)
     private BigDecimal calories;
