@@ -17,6 +17,7 @@ import { TechniqueVideo, VideoUpload } from '../../../shared/models/video.model'
 import { apiErrorMessage } from '../../../shared/utils/download';
 import { optimizeVideo } from '../../../shared/utils/video-compress';
 import { VideoFilter, duration, matchesFilter, rowMeta, summary, uploadedLabel, videoStatus, whenLabel } from './video-utils';
+import { ConfirmService } from '../../../core/services/confirm.service';
 
 /** A video being sent in the background: shown in the list with its progress. */
 interface PendingUpload {
@@ -45,6 +46,7 @@ const LONG_PRESS_MS = 500;
 })
 export class ClientVideos implements OnInit, OnDestroy {
   private readonly videoService = inject(VideoService);
+  private readonly confirmer = inject(ConfirmService);
   private readonly workoutService = inject(WorkoutService);
   private readonly notify = inject(NotifyService);
   private readonly dashboard = inject(DashboardService);
@@ -165,10 +167,10 @@ export class ClientVideos implements OnInit, OnDestroy {
   // ── Leaving while uploading ─────────────────────────────────────────────
 
   /** Route guard: leaving the page cancels the uploads, so ask first. */
-  canLeave(): boolean {
+  async canLeave(): Promise<boolean> {
     const n = this.activeUploads();
     if (n === 0) return true;
-    return confirm(n === 1
+    return this.confirmer.ask(n === 1
       ? 'Todavía se está subiendo un vídeo. Si sales de la página, se cancelará la subida. ¿Salir igualmente?'
       : `Todavía se están subiendo ${n} vídeos. Si sales de la página, se cancelarán las subidas. ¿Salir igualmente?`);
   }
@@ -252,8 +254,8 @@ export class ClientVideos implements OnInit, OnDestroy {
   }
 
   /** ✕ of an upload: cancels it (asking first while it is still uploading) or drops a failed one. */
-  cancelUpload(item: PendingUpload): void {
-    if (!item.error && !confirm(`¿Cancelar la subida de «${item.upload.exerciseName}»?`)) return;
+  async cancelUpload(item: PendingUpload): Promise<void> {
+    if (!item.error && !await this.confirmer.ask(`¿Cancelar la subida de «${item.upload.exerciseName}»?`, { confirmText: 'Cancelar la subida', cancelText: 'Seguir subiendo' })) return;
     this.subs.get(item.key)?.unsubscribe();
     this.subs.delete(item.key);
     this.releasePicker(item);
@@ -458,8 +460,8 @@ export class ClientVideos implements OnInit, OnDestroy {
     this.press = null;
   }
 
-  remove(video: TechniqueVideo): void {
-    if (!confirm(`¿Eliminar el vídeo de «${video.exerciseName}»?`)) return;
+  async remove(video: TechniqueVideo): Promise<void> {
+    if (!await this.confirmer.ask(`¿Eliminar el vídeo de «${video.exerciseName}»?`)) return;
     this.deletingId.set(video.id);
     this.videoService.delete(video.id).subscribe({
       next: () => {

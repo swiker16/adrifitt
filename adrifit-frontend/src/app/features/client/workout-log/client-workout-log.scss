@@ -536,3 +536,9 @@ select.in option { color: var(--text); background: var(--surface); }
 
 /* "Ver vídeo": the trainer's demonstration, while training */
 .xdemo { display: flex; margin-top: 8px; }
+.pending-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; }
+.pending-item { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border: 1px dashed var(--ink-200); }
+.pending-item > mat-icon { color: var(--text-muted); flex: none; margin-top: 2px; }
+.pending-item.failed { border-color: var(--danger); }
+.pending-item.failed > mat-icon { color: var(--danger); }
+.pending-main { flex: 1; min-width: 0; }

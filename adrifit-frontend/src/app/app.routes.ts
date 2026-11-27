@@ -105,6 +105,11 @@ export const routes: Routes = [
           import('./features/trainer/clients/clients-list').then((m) => m.ClientsList),
       },
       {
+        path: 'clients/importar',
+        loadComponent: () =>
+          import('./features/trainer/clients/import/client-import').then((m) => m.ClientImport),
+      },
+      {
         path: 'clients/:id',
         loadComponent: () =>
           import('./features/trainer/clients/detail/client-detail-page').then((m) => m.ClientDetailPage),
@@ -304,7 +309,7 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/client/videos/client-videos').then((m) => m.ClientVideos),
         // Leaving cancels the uploads still running: the page asks first.
-        canDeactivate: [(page: { canLeave?: () => boolean }) => page.canLeave?.() ?? true],
+        canDeactivate: [(page: { canLeave?: () => Promise<boolean> }) => page.canLeave?.() ?? true],
       },
       {
         path: 'analyses',

@@ -19,6 +19,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { WorkoutLogService } from '../../../core/services/workout-log.service';
 import { NotifyService } from '../../../core/services/notify.service';
 import { WorkoutCelebration } from '../../../core/services/workout-celebration.service';
+import { WorkoutOutbox, isNetworkError } from '../../../core/services/workout-outbox.service';
 import { apiErrorMessage, isoDate } from '../../../shared/utils/download';
 import {
   ExerciseProgress,
@@ -41,6 +42,7 @@ import {
 } from '../../../shared/utils/blocks';
 import { REST_RING, clockText, exerciseIcon, fmtKg, miniRestSecondsOf, restSecondsOf } from './workout-log.utils';
 import { DemoVideoButton } from '../../../shared/components/demo-video-button';
+import { ConfirmService } from '../../../core/services/confirm.service';
 
 /** Editable state of one set row. Inputs are kept as raw strings and parsed on validation. */
 interface RowForm {
@@ -148,10 +150,12 @@ const REST_DONE_MS = 6000;
 })
 export class ClientWorkoutLog {
   private readonly logService = inject(WorkoutLogService);
+  private readonly confirmer = inject(ConfirmService);
   private readonly notify = inject(NotifyService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly celebration = inject(WorkoutCelebration);
+  readonly outbox = inject(WorkoutOutbox);
   private readonly auth = inject(AuthService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
@@ -319,6 +323,12 @@ export class ClientWorkoutLog {
     this.loadDays();
     this.loadHistory();
     this.loadProgress();
+    // A workout saved offline reached the server: it joins the history.
+    const sentSub = this.outbox.sent.subscribe((log) => {
+      this.history.update((h) => this.sortLogs([log, ...h.filter((x) => x.id !== log.id)]));
+      this.loadProgress();
+    });
+    inject(DestroyRef).onDestroy(() => sentSub.unsubscribe());
     // Keep the draft up to date on every change (sets, notes, date).
     effect(() => {
       const day = this.selectedDay();
@@ -470,8 +480,8 @@ export class ClientWorkoutLog {
     });
   }
 
-  backToDays(): void {
-    if ((this.doneRows() > 0 || this.restoredAt() !== null) && !confirm('¿Descartar los datos introducidos?')) return;
+  async backToDays(): Promise<void> {
+    if ((this.doneRows() > 0 || this.restoredAt() !== null) && !await this.confirmer.ask('¿Descartar los datos introducidos?')) return;
     this.resetForm();
   }
 
@@ -482,8 +492,8 @@ export class ClientWorkoutLog {
   }
 
   /** "Descartar" on the recovered-draft notice. */
-  discardDraft(): void {
-    if (!confirm('¿Descartar el entreno sin guardar?')) return;
+  async discardDraft(): Promise<void> {
+    if (!await this.confirmer.ask('¿Descartar el entreno sin guardar?')) return;
     this.resetForm();
   }
 
@@ -966,6 +976,11 @@ export class ClientWorkoutLog {
       sets,
     };
     const editing = this.editingId();
+    // No signal at the gym: keep it on the phone, the outbox sends it when the connection is back.
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      this.queueOffline(request, editing);
+      return;
+    }
     this.saving.set(true);
     const call = editing ? this.logService.update(editing, request) : this.logService.create(request);
     call.subscribe({
@@ -988,6 +1003,10 @@ export class ClientWorkoutLog {
       },
       error: (err: HttpErrorResponse) => {
         this.saving.set(false);
+        if (isNetworkError(err)) {
+          this.queueOffline(request, editing);
+          return;
+        }
         const msg = apiErrorMessage(err, 'No se pudo guardar el entreno.');
         this.saveError.set(msg);
         if (err.status === 409 && !editing) {
@@ -1000,6 +1019,19 @@ export class ClientWorkoutLog {
         this.scrollTop();
       },
     });
+  }
+
+  async discardPending(id: string): Promise<void> {
+    if (!await this.confirmer.ask('¿Descartar este entreno guardado en el móvil? No se enviará.')) return;
+    this.outbox.discard(id);
+  }
+
+  private queueOffline(request: SaveWorkoutLogRequest, editing: number | null): void {
+    this.outbox.add(request, editing, this.template()?.dayName ?? '');
+    this.notify.success('Sin conexión: el entreno queda guardado en el móvil y se enviará solo al volver la conexión.');
+    this.resetForm();
+    this.tab.set('history');
+    this.scrollTop();
   }
 
   /** Monday of the current week (local time), as yyyy-mm-dd. */
@@ -1022,8 +1054,8 @@ export class ClientWorkoutLog {
     return { cls: meta.cls, text: `${meta.code} ${s.blockIndex}` };
   }
 
-  edit(log: WorkoutLog): void {
-    if (this.doneRows() > 0 && this.editingId() !== log.id && !confirm('Tienes datos sin guardar. ¿Descartarlos?')) return;
+  async edit(log: WorkoutLog): Promise<void> {
+    if (this.doneRows() > 0 && this.editingId() !== log.id && !await this.confirmer.ask('Tienes datos sin guardar. ¿Descartarlos?')) return;
     this.resetForm();
     this.editingId.set(log.id);
     this.performedOn.set(log.performedOn);
@@ -1083,8 +1115,8 @@ export class ClientWorkoutLog {
     this.edit(log);
   }
 
-  remove(log: WorkoutLog): void {
-    if (!confirm(`¿Eliminar el entreno del ${this.fmtDate(log.performedOn)} (${log.dayName})?`)) return;
+  async remove(log: WorkoutLog): Promise<void> {
+    if (!await this.confirmer.ask(`¿Eliminar el entreno del ${this.fmtDate(log.performedOn)} (${log.dayName})?`)) return;
     this.deletingId.set(log.id);
     this.logService.delete(log.id).subscribe({
       next: () => {

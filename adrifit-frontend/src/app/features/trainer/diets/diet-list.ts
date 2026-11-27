@@ -11,6 +11,7 @@ import { PickerItem, TemplatePicker } from '../library/template-picker';
 import {
   DIET_FILTERS, LibraryFilter, Visual, dietVisual, editedAgo, fullDate, matchesSearch, passesFilter, plural,
 } from '../library/library';
+import { ConfirmService } from '../../../core/services/confirm.service';
 
 /** What a card shows, computed once per list. */
 interface Card {
@@ -37,6 +38,7 @@ const kcal = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/
 })
 export class DietList {
   private readonly dietService = inject(DietService);
+  private readonly confirmer = inject(ConfirmService);
   private readonly notify = inject(NotifyService);
   private readonly router = inject(Router);
 
@@ -162,9 +164,9 @@ export class DietList {
     });
   }
 
-  delete(d: DietSummary): void {
+  async delete(d: DietSummary): Promise<void> {
     if ((d.assignedCount ?? 0) > 0) return;
-    if (!confirm(`¿Eliminar «${d.name}»? No se puede deshacer.`)) return;
+    if (!await this.confirmer.ask(`¿Eliminar «${d.name}»? No se puede deshacer.`)) return;
     this.busyId.set(d.id);
     this.dietService.delete(d.id).subscribe({
       next: () => {

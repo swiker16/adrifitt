@@ -46,6 +46,7 @@ import {
 } from '../../../shared/utils/blocks';
 import { CatalogItem, ExerciseCatalog, fold } from './exercise-catalog';
 import { MuscleVolume } from './muscle-volume';
+import { ConfirmService } from '../../../core/services/confirm.service';
 
 /** Editable stretch of a "Series encadenadas": everything but the reps can stay empty. */
 interface SegmentForm {
@@ -439,6 +440,7 @@ const CHECK_FIELDS = 'Revisa los campos marcados en rojo.';
 })
 export class WorkoutForm {
   private readonly fb = inject(FormBuilder);
+  private readonly confirmer = inject(ConfirmService);
   private readonly workoutService = inject(WorkoutService);
   private readonly exerciseVideos = inject(ExerciseVideoService);
   private readonly notify = inject(NotifyService);
@@ -933,13 +935,13 @@ export class WorkoutForm {
     this.focusDayName();
   }
 
-  removeDay(i: number): void {
+  async removeDay(i: number): Promise<void> {
     if (this.days.length <= 1) return;
     const view = this.dayViews()[i];
     const named = view?.exercises.filter((e) => e.name).length ?? 0;
     if (named > 0) {
       const what = `el día ${i + 1}${view?.name ? ' «' + view.name + '»' : ''}`;
-      if (!confirm(`¿Eliminar ${what} y ${named === 1 ? 'su ejercicio' : 'sus ' + named + ' ejercicios'}?`)) return;
+      if (!await this.confirmer.ask(`¿Eliminar ${what} y ${named === 1 ? 'su ejercicio' : 'sus ' + named + ' ejercicios'}?`)) return;
     }
     this.days.removeAt(i);
     this.days.markAsDirty();

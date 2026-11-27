@@ -32,6 +32,7 @@ import {
   reviewsThisWeek,
   weekRangeLabel,
 } from './trainer-tasks.utils';
+import { ConfirmService } from '../../../core/services/confirm.service';
 
 type TaskFilter = 'PENDING' | 'DONE' | 'ALL';
 
@@ -61,6 +62,7 @@ const UNDO_MS = 5000;
 })
 export class TrainerTasks {
   private readonly taskService = inject(TaskService);
+  private readonly confirmer = inject(ConfirmService);
   private readonly clientService = inject(ClientService);
   private readonly notify = inject(NotifyService);
   private readonly router = inject(Router);
@@ -334,8 +336,8 @@ export class TrainerTasks {
     else if (key === 'client' && t.clientId) void this.router.navigate(['/trainer/clients', t.clientId]);
   }
 
-  remove(task: TrainerTask): void {
-    if (!confirm(`¿Eliminar la tarea "${task.title}"?`)) return;
+  async remove(task: TrainerTask): Promise<void> {
+    if (!await this.confirmer.ask(`¿Eliminar la tarea "${task.title}"?`)) return;
     this.taskService.delete(task.id).subscribe({
       next: () => {
         this.forget(task.id);

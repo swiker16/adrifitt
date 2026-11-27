@@ -14,6 +14,7 @@ import { PlanPricingPicker } from '../plan-pricing-picker';
 import { ClientDetailStore } from './client-detail.store';
 import { revealOnRequest } from './reveal';
 import { A11yModule } from '@angular/cdk/a11y';
+import { ConfirmService } from '../../../../core/services/confirm.service';
 
 /** "Pagos" tab of the client's file: plan and subscription, and the client's payments. */
 @Component({
@@ -24,6 +25,7 @@ import { A11yModule } from '@angular/cdk/a11y';
 })
 export class PaymentsTab {
   readonly s = inject(ClientDetailStore);
+  private readonly confirmer = inject(ConfirmService);
   private readonly subscriptionService = inject(SubscriptionService);
   private readonly paymentService = inject(PaymentService);
   private readonly notify = inject(NotifyService);
@@ -135,13 +137,13 @@ export class PaymentsTab {
 
   // ── Subscription status ───────────────────────────────────────────────
 
-  changeSubscriptionStatus(status: SubscriptionStatus): void {
+  async changeSubscriptionStatus(status: SubscriptionStatus): Promise<void> {
     const messages: Record<SubscriptionStatus, string> = {
       PAUSED: '¿Pausar la suscripción de este cliente? No se generarán cobros mientras esté pausada.',
       ACTIVE: '¿Reactivar la suscripción de este cliente?',
       CANCELLED: '¿Cancelar la suscripción de este cliente? Su plan actual dejará de estar activo.',
     };
-    if (!confirm(messages[status])) return;
+    if (!await this.confirmer.ask(messages[status])) return;
     const s = this.s;
     s.updatingStatus.set(true);
     this.subscriptionService.updateStatus(s.clientId(), status).subscribe({
@@ -171,18 +173,18 @@ export class PaymentsTab {
     return status === 'ACTIVE' ? 'success' : status === 'PAUSED' ? 'warning' : 'muted';
   }
 
-  markCash(p: Payment): void {
-    if (!confirm(`¿Registrar el cobro en efectivo de ${p.amount.toFixed(2)} € (${p.concept})?`)) return;
+  async markCash(p: Payment): Promise<void> {
+    if (!await this.confirmer.ask(`¿Registrar el cobro en efectivo de ${p.amount.toFixed(2)} € (${p.concept})?`)) return;
     this.runPaymentAction(p, this.paymentService.markCashPaid(p.id), 'Cobro en efectivo registrado.');
   }
 
-  cancelPayment(p: Payment): void {
-    if (!confirm(`¿Anular el cobro "${p.concept}"?`)) return;
+  async cancelPayment(p: Payment): Promise<void> {
+    if (!await this.confirmer.ask(`¿Anular el cobro "${p.concept}"?`)) return;
     this.runPaymentAction(p, this.paymentService.cancel(p.id), 'Cobro anulado.');
   }
 
-  refundPayment(p: Payment): void {
-    if (!confirm(`¿Devolver ${p.amount.toFixed(2)} € al cliente? (modo prueba, no se mueve dinero real)`)) return;
+  async refundPayment(p: Payment): Promise<void> {
+    if (!await this.confirmer.ask(`¿Devolver ${p.amount.toFixed(2)} € al cliente? (modo prueba, no se mueve dinero real)`)) return;
     this.runPaymentAction(p, this.paymentService.refund(p.id), 'Pago devuelto.');
   }
 

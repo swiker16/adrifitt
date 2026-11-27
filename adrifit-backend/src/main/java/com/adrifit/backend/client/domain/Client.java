@@ -75,6 +75,19 @@ public class Client {
     @Column(name = "photo_base64", columnDefinition = "TEXT")
     private String photoBase64;
 
+    /** When the client came in through an import (Clientes › Importar); null otherwise. */
+    @Column(name = "imported_at")
+    private Instant importedAt;
+
+    /** Imported and the activation email not sent yet (the trainer sends it after reviewing the import). */
+    @Column(name = "invite_pending", nullable = false)
+    @Builder.Default
+    private boolean invitePending = false;
+
+    /** Initial questionnaire emailed together with the activation of an imported client (null = none). */
+    @Column(name = "invite_questionnaire", length = 20)
+    private String inviteQuestionnaire;
+
     @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;

@@ -14,6 +14,7 @@ import { NotifyService } from '../../../core/services/notify.service';
 import { apiErrorMessage, isoDate, saveBlob } from '../../../shared/utils/download';
 import { ActiveDietAssignment, Diet, DietClient, DietDay, DietMeal } from '../../../shared/models/diet.model';
 import { Client } from '../../../shared/models/client.model';
+import { ConfirmService } from '../../../core/services/confirm.service';
 
 /** kcal and macros of a food, an alternative, a meal or a day (any of them may be missing). */
 interface Macros {
@@ -43,6 +44,7 @@ const TWO_COLUMNS_FROM = 600;
 })
 export class DietDetails {
   private readonly dietService = inject(DietService);
+  private readonly confirmer = inject(ConfirmService);
   private readonly clientService = inject(ClientService);
   private readonly notify = inject(NotifyService);
   private readonly router = inject(Router);
@@ -312,9 +314,9 @@ export class DietDetails {
     });
   }
 
-  delete(): void {
+  async delete(): Promise<void> {
     const id = this.diet()?.id;
-    if (!id || !confirm('¿Eliminar esta dieta? Solo se puede si no está asignada activamente.')) return;
+    if (!id || !await this.confirmer.ask('¿Eliminar esta dieta? Solo se puede si no está asignada activamente.')) return;
     this.dietService.delete(id).subscribe({
       next: () => {
         this.notify.success('Dieta eliminada.');
@@ -335,7 +337,7 @@ export class DietDetails {
     return a.dietId === this.diet()?.id ? 'ya sigue esta dieta' : `con «${a.dietName}»`;
   }
 
-  assign(): void {
+  async assign(): Promise<void> {
     const d = this.diet();
     const client = this.selectedClient();
     if (!d || !client || !d.active || this.assigning()) return;
@@ -347,7 +349,7 @@ export class DietDetails {
       : !current ? null
       : current.dietId === d.id ? `${name} ya sigue esta dieta. Se volverá a asignar desde la fecha elegida. ¿Continuar?`
       : `Sustituirá a «${current.dietName}», la dieta activa de ${name}. ¿Continuar?`;
-    if (question && !confirm(question)) return;
+    if (question && !await this.confirmer.ask(question)) return;
     this.assigning.set(true);
     this.assignResult.set(null);
     const note = this.note().trim();

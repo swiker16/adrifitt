@@ -46,7 +46,7 @@
           {{ editingId() ? 'Editando' : selectedDay() !== null ? 'En curso' : 'Registrar' }}
         </button>
         <button type="button" [class.active]="tab() === 'history'" (click)="tab.set('history')">
-          Historial ({{ history().length }})
+          Historial ({{ history().length + outbox.pending().length }})
         </button>
       </div>
     </div>
@@ -384,12 +384,36 @@
     }
   } @else {
     <!-- ── Historial ── -->
+    @if (outbox.pending().length) {
+      <div class="pending-list" role="status">
+        @for (p of outbox.pending(); track p.id) {
+          <div class="panel pending-item" [class.failed]="p.error">
+            <mat-icon aria-hidden="true">{{ p.error ? 'error' : 'cloud_upload' }}</mat-icon>
+            <div class="pending-main">
+              <div class="log-day"><span class="day-badge sm">Día {{ p.request.dayNumber }}</span> {{ p.dayName }}</div>
+              <div class="log-meta">
+                {{ p.request.performedOn | date: 'EEEE dd/MM/yyyy' }} · {{ p.request.sets.length }} {{ p.request.sets.length === 1 ? 'serie' : 'series' }} ·
+                @if (p.error) { <strong>No se pudo enviar:</strong> {{ p.error }} }
+                @else if (outbox.sending()) { Enviando… }
+                @else { Guardado en el móvil, se enviará al volver la conexión }
+              </div>
+              @if (p.error) {
+                <div class="log-actions">
+                  <button type="button" class="btn btn-outline btn-sm" (click)="outbox.retry(p.id)"><mat-icon>refresh</mat-icon> Reintentar</button>
+                  <button type="button" class="btn btn-danger btn-sm" (click)="discardPending(p.id)"><mat-icon>delete</mat-icon> Descartar</button>
+                </div>
+              }
+            </div>
+          </div>
+        }
+      </div>
+    }
     @if (loadingHistory()) {
       <div class="sk-list" aria-busy="true" aria-label="Cargando historial"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
     } @else if (historyError()) {
       <div class="alert error mb"><mat-icon>error</mat-icon><span>{{ historyError() }}</span></div>
       <button type="button" class="btn btn-outline" (click)="loadHistory()">Reintentar</button>
-    } @else if (history().length === 0) {
+    } @else if (history().length === 0 && outbox.pending().length === 0) {
       <div class="panel">
         <div class="empty">
           <mat-icon>history</mat-icon>

@@ -16,6 +16,7 @@ import { BillingPeriod, Plan } from '../../../shared/models/plan.model';
 import { PlanPricingPicker } from './plan-pricing-picker';
 import { autosaveForm, draftAge, drafts as draftStore } from '../../../shared/utils/drafts';
 import { avatarTone, fullName, initials } from '../dashboard/today-inbox';
+import { ImportInvitesBanner } from '../../../shared/components/import-invites-banner';
 import {
   ClientRow, FILTERS, FilterKey, SORTS, SortKey, adherenceTitle, matchesFilter, normalize, priceText, reviewCell,
   rowStatus, searchText, sortRows, spark, sparkLabel, subtitle,
@@ -33,7 +34,7 @@ const PAGE = 20;
  */
 @Component({
   selector: 'app-clients-list',
-  imports: [RouterLink, ReactiveFormsModule, MatIconModule, A11yModule, PlanPricingPicker],
+  imports: [RouterLink, ReactiveFormsModule, MatIconModule, A11yModule, PlanPricingPicker, ImportInvitesBanner],
   templateUrl: './clients-list.html',
   styleUrl: './clients-list.scss',
 })

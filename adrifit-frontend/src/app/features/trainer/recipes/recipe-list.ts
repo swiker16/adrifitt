@@ -9,6 +9,7 @@ import { LibraryTabs } from '../library/library-tabs';
 import { LibraryMenu, MenuAction } from '../library/library-menu';
 import { editedAgo, fullDate, matchesSearch, normalize, plural } from '../library/library';
 import { recipeMeta } from '../../../shared/utils/recipe-format';
+import { ConfirmService } from '../../../core/services/confirm.service';
 
 /** What a card shows, computed once per list. */
 interface Card {
@@ -31,6 +32,7 @@ interface Card {
 })
 export class RecipeList {
   private readonly recipeService = inject(RecipeService);
+  private readonly confirmer = inject(ConfirmService);
   private readonly notify = inject(NotifyService);
   private readonly router = inject(Router);
 
@@ -98,11 +100,11 @@ export class RecipeList {
     this.category.update((cur) => (cur === c ? null : c));
   }
 
-  delete(r: RecipeSummary): void {
+  async delete(r: RecipeSummary): Promise<void> {
     const where = r.dietCount
       ? ` Se quitará de ${r.dietCount === 1 ? 'la dieta que la sugiere' : `las ${r.dietCount} dietas que la sugieren`}.`
       : '';
-    if (!confirm(`¿Eliminar «${r.name}»?${where} No se puede deshacer.`)) return;
+    if (!await this.confirmer.ask(`¿Eliminar «${r.name}»?${where} No se puede deshacer.`)) return;
     this.busyId.set(r.id);
     this.recipeService.delete(r.id).subscribe({
       next: () => {

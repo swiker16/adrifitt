@@ -11,6 +11,7 @@ import { NotifyService } from '../../../core/services/notify.service';
 import { AuthService } from '../../../core/auth/auth.service';
 import { AtRiskClient, TrainerDashboard as TrainerDashboardData } from '../../../shared/models/dashboard.model';
 import { LibraryMenu, MenuAction } from '../library/library-menu';
+import { ImportInvitesBanner } from '../../../shared/components/import-invites-banner';
 import {
   InboxGroup,
   InboxItem,
@@ -44,7 +45,7 @@ const DEFAULT_MESSAGE =
  */
 @Component({
   selector: 'app-trainer-dashboard',
-  imports: [RouterLink, MatIconModule, ReactiveFormsModule, A11yModule, LibraryMenu],
+  imports: [RouterLink, MatIconModule, ReactiveFormsModule, A11yModule, LibraryMenu, ImportInvitesBanner],
   templateUrl: './trainer-dashboard.html',
   styleUrl: './trainer-dashboard.scss',
 })

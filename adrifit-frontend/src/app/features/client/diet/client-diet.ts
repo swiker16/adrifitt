@@ -42,6 +42,16 @@ interface SwapSheet {
  * (the one that is due by the clock open) and the foods it can swap for one of their alternatives, only
  * for today. The ticks and swaps are kept on the server (GET/PUT /api/client/diet/log).
  */
+const RECIPES_OPEN_KEY = 'adrifit_diet_recipes_open';
+
+function readFlag(key: string): boolean {
+  try {
+    return localStorage.getItem(key) === '1';
+  } catch {
+    return false;
+  }
+}
+
 @Component({
   selector: 'app-client-diet',
   imports: [DecimalPipe, MatIconModule, RouterLink, WeekEditor, RecipeSheet, SecureImg],
@@ -374,6 +384,21 @@ export class ClientDietView {
 
   /** Meals of the shown day with recipes, for the section above the meals. */
   readonly recipeMeals = computed((): DietMeal[] => (this.day()?.meals ?? []).filter((m) => m.recipes?.length));
+
+  readonly recipeCount = computed(() => this.recipeMeals().reduce((n, m) => n + (m.recipes?.length ?? 0), 0));
+
+  /** Recipes section unfolded (folded by default so the meals come first; remembered on this device). */
+  readonly recipesOpen = signal(readFlag(RECIPES_OPEN_KEY));
+
+  toggleRecipes(): void {
+    const open = !this.recipesOpen();
+    this.recipesOpen.set(open);
+    try {
+      localStorage.setItem(RECIPES_OPEN_KEY, open ? '1' : '0');
+    } catch {
+      // Storage blocked: it just won't be remembered.
+    }
+  }
 
   /** "420 kcal · 15 min" under a recipe card. */
   recipeLine(r: Recipe): string {
