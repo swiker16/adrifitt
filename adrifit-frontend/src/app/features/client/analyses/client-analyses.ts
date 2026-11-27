@@ -12,6 +12,7 @@ import { compressImage, UnsupportedImageError } from '../../../shared/utils/imag
 import {
   MAX_ANALYSIS_BYTES, MAX_ANALYSIS_PHOTOS, dayLabel, documentsLabel, latestReviewedId, moveItem, rowMeta, shortDay, sizeLabel,
 } from './analysis-utils';
+import { ConfirmService } from '../../../core/services/confirm.service';
 
 /** A photo of one sheet, already made smaller, with its preview. */
 interface SheetPhoto {
@@ -38,6 +39,7 @@ const SHEET_PHOTO_SIDE = 2400;
 })
 export class ClientAnalyses implements OnDestroy {
   private readonly service = inject(AnalysisService);
+  private readonly confirmer = inject(ConfirmService);
   private readonly notify = inject(NotifyService);
   private readonly router = inject(Router);
   private readonly location = inject(Location);
@@ -357,9 +359,9 @@ export class ClientAnalyses implements OnDestroy {
   }
 
   /** Closing with photos or a PDF chosen asks first (what was typed stays as a draft). */
-  closeSheet(force = false): void {
+  async closeSheet(force = false): Promise<void> {
     if (!this.showSheet() || (this.uploading() && !force)) return;
-    if (!force && this.hasDocument() && !confirm(this.pdf() ? '¿Salir sin enviar el PDF?' : '¿Salir sin enviar? Se descartarán las fotos.')) return;
+    if (!force && this.hasDocument() && !await this.confirmer.ask(this.pdf() ? '¿Salir sin enviar el PDF?' : '¿Salir sin enviar? Se descartarán las fotos.')) return;
     this.clearPhotos();
     this.pdf.set(null);
     this.fileError.set(null);
@@ -402,8 +404,8 @@ export class ClientAnalyses implements OnDestroy {
     });
   }
 
-  delete(analysis: ClientAnalysis): void {
-    if (!confirm(`¿Eliminar la analítica «${analysis.title}»?`)) return;
+  async delete(analysis: ClientAnalysis): Promise<void> {
+    if (!await this.confirmer.ask(`¿Eliminar la analítica «${analysis.title}»?`)) return;
     this.deletingId.set(analysis.id);
     this.service.deleteMyAnalysis(analysis.id).subscribe({
       next: () => {

@@ -20,6 +20,7 @@ import {
   ExampleGroup, ExerciseContext, ago, exerciseContext, firstName, groupExamples, initials, kg, relDateTime, relDay,
   sameExercise, waiting,
 } from './video-utils';
+import { ConfirmService } from '../../../core/services/confirm.service';
 
 type Filter = 'PENDING' | 'DONE' | 'MINE';
 type ShareState = { kind: 'attach'; client: VideoClientOption; exercise: string } | { kind: 'group'; group: ExampleGroup };
@@ -49,6 +50,7 @@ const AVATAR_TONES = ['brand', 'success', 'info', 'violet', 'warning'];
 })
 export class TrainerVideos implements OnInit {
   private readonly videoService = inject(VideoService);
+  private readonly confirmer = inject(ConfirmService);
   private readonly clientService = inject(ClientService);
   private readonly workoutService = inject(WorkoutService);
   private readonly workoutLogs = inject(WorkoutLogService);
@@ -361,9 +363,9 @@ export class TrainerVideos implements OnInit {
     });
   }
 
-  remove(v: TechniqueVideo): void {
+  async remove(v: TechniqueVideo): Promise<void> {
     const whose = v.source === 'TRAINER' ? `que enviaste a ${v.clientName ?? 'tu cliente'}` : `de ${v.clientName ?? 'tu cliente'}`;
-    if (!confirm(`¿Eliminar el vídeo «${v.exerciseName}» ${whose}?`)) return;
+    if (!await this.confirmer.ask(`¿Eliminar el vídeo «${v.exerciseName}» ${whose}?`)) return;
     const list = this.listed();
     const i = list.findIndex((x) => x.id === v.id);
     const next = list[i + 1] ?? list[i - 1] ?? null;

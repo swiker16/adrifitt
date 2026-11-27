@@ -150,11 +150,19 @@
           [attr.role]="days().length > 1 ? 'tabpanel' : null"
           [attr.aria-labelledby]="days().length > 1 ? 'diet-day-' + sel : null"
           [attr.aria-label]="days().length > 1 ? null : 'Comidas del día'">
-          <!-- Recipes the trainer suggests for the day's meals: one section above the diet, which stays as it is -->
+          <!-- Recipes the trainer suggests for the day's meals: one section above the diet, which stays as it is.
+               Folded by default so the meal that's due comes first; the client's choice is remembered. -->
           @let rm = recipeMeals();
           @if (rm.length) {
-            <section class="recipes" aria-labelledby="recipes-title">
-              <h2 class="rs-h" id="recipes-title"><mat-icon aria-hidden="true">menu_book</mat-icon>Recetas</h2>
+            <section class="recipes" [class.closed]="!recipesOpen()" aria-labelledby="recipes-title">
+              <h2 class="rs-h" id="recipes-title">
+                <button type="button" class="rs-toggle" (click)="toggleRecipes()" [attr.aria-expanded]="recipesOpen()" aria-controls="recipes-body">
+                  <mat-icon aria-hidden="true">menu_book</mat-icon>
+                  <span>Recetas <span class="rs-n">· {{ recipeCount() }} {{ recipeCount() === 1 ? 'idea' : 'ideas' }}</span></span>
+                  <mat-icon class="rs-chev" aria-hidden="true">{{ recipesOpen() ? 'expand_less' : 'expand_more' }}</mat-icon>
+                </button>
+              </h2>
+              <div id="recipes-body" [hidden]="!recipesOpen()">
               <p class="rs-sub">Ideas para preparar tus comidas. Son opciones: no cambian tu dieta.</p>
               @for (meal of rm; track meal.id) {
                 <div class="recs" role="group" [attr.aria-label]="'Recetas para ' + meal.name">
@@ -175,6 +183,7 @@
                   </div>
                 </div>
               }
+              </div>
             </section>
           }
 
