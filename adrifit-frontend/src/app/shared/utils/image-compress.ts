@@ -5,6 +5,11 @@
  */
 
 export const MAX_PHOTO_SIDE = 1920;
+/**
+ * Check-in photos: 1600 px is plenty to compare the body week after week, and ~40 % less to upload than
+ * 1920 px (what makes the check-in slow on mobile data).
+ */
+export const REPORT_PHOTO_SIDE = 1600;
 const JPEG_QUALITY = 0.82;
 /** Originals above this are rejected before trying (nothing a phone camera produces). */
 export const MAX_ORIGINAL_BYTES = 60 * 1024 * 1024;
@@ -20,6 +25,8 @@ export class UnsupportedImageError extends Error {}
  * `jpegOnly` (the server takes only JPEG or PNG): then only small JPEG and PNG files are kept.
  */
 export async function compressImage(file: File, maxSide = MAX_PHOTO_SIDE, jpegOnly = false): Promise<File> {
+  // Small enough already: kept as it is only below this size, scaled to the side asked.
+  const keepBytes = maxSide < MAX_PHOTO_SIDE ? 500 * 1024 : 800 * 1024;
   const keepable = jpegOnly ? ['image/jpeg', 'image/png'] : SAFE_TYPES;
   if (file.size > MAX_ORIGINAL_BYTES) {
     throw new UnsupportedImageError(`"${file.name}" es demasiado grande.`);
@@ -37,7 +44,7 @@ export async function compressImage(file: File, maxSide = MAX_PHOTO_SIDE, jpegOn
   try {
     const scale = Math.min(1, maxSide / Math.max(source.width, source.height));
     // Already small and in a supported format: nothing to gain.
-    if (scale === 1 && keepable.includes(file.type) && file.size <= 800 * 1024) return file;
+    if (scale === 1 && keepable.includes(file.type) && file.size <= keepBytes) return file;
 
     const w = Math.max(1, Math.round(source.width * scale));
     const h = Math.max(1, Math.round(source.height * scale));

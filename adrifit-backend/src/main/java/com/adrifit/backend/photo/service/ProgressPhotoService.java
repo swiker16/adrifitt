@@ -80,6 +80,24 @@ public class ProgressPhotoService {
         return stored;
     }
 
+    /**
+     * A check-in photo that was already uploaded in the background: the progress photo points to the same
+     * file (nothing is copied or uploaded again).
+     */
+    @Transactional
+    public PhotoResponse attachUploaded(Long clientId, Long reportId, String storageKey, String contentType, long size,
+                                        LocalDate takenOn, PhotoPose pose) {
+        return toResponse(repository.save(ProgressPhoto.builder()
+                .clientId(clientId)
+                .reportId(reportId)
+                .takenOn(takenOn)
+                .pose(pose != null ? pose : PhotoPose.OTHER)
+                .storageKey(storageKey)
+                .contentType(contentType)
+                .fileSize(size)
+                .build()));
+    }
+
     /** Photos of several reports at once, grouped by report id. */
     public java.util.Map<Long, List<PhotoResponse>> findForReports(java.util.Collection<Long> reportIds) {
         if (reportIds.isEmpty()) {

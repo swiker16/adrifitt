@@ -26,6 +26,7 @@ clientes reales. **No es asesoramiento jurídico**: conviene que un abogado o ge
 | Supresión completa al borrar un cliente | Todos los módulos (`ClientDeletedEvent`), incluidas sus solicitudes (también las anteriores con su email), cuestionarios, fotos del cuestionario y los emails que se le enviaron |
 | Minimización en los avisos al entrenador | Los emails internos (nueva solicitud, cuestionario, supresión) solo llevan el nombre; contacto, objetivo y salud se ven en la app |
 | Plazos de conservación (art. 5.1.e) | Tarea diaria `RetentionService`: solicitudes sin cliente y copias de emails a los 12 meses; aviso al entrenador para borrar ex-clientes a los 12 meses de la baja (`RETENTION_*`) |
+| Fotos del seguimiento subidas pero no enviadas | Se suben en segundo plano mientras el cliente rellena el seguimiento; si no lo envía, se borran con su archivo a las 24 h (tarea horaria `ReportPhotoUploadService.cleanUp`) y al borrar el cliente |
 | Sin transferencias innecesarias a terceros | Fuentes e iconos servidos desde nuestro dominio (sin Google Fonts), sin analítica ni cookies de terceros, catálogo de alimentos local |
 | Seguridad (art. 32) | HTTPS, bcrypt, tokens con hash, límites de intentos, sesiones que caducan, almacenamiento privado, CSP, emails enmascarados en los logs |
 
