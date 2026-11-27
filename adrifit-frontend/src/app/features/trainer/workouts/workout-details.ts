@@ -114,7 +114,7 @@ export class WorkoutDetails {
     }
     return BLOCK_TYPE_ORDER.filter((t) => counts.has(t)).map((t) => {
       const meta = blockMeta(t);
-      return { type: t, code: meta.code, label: t === 'NORMAL' ? 'Normal' : meta.label, cls: meta.cls, count: counts.get(t)! };
+      return { type: t, code: meta.code, label: t === 'NORMAL' ? 'Lineal' : meta.label, cls: meta.cls, count: counts.get(t)! };
     });
   });
 

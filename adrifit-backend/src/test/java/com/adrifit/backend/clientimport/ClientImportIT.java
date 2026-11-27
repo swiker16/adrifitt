@@ -80,7 +80,9 @@ class ClientImportIT extends AbstractIntegrationTest {
         assertThat(days).extracting(d -> d.get("name")).containsExactly("Torso", "Pierna");
         Map<String, Object> bench = ((List<Map<String, Object>>) days.get(0).get("exercises")).get(0);
         assertThat(bench).containsEntry("name", "Press banca");
-        assertThat((List<String>) bench.get("sets")).hasSize(2).anyMatch(s -> s.startsWith("Calentamiento"));
+        // Old names in the Excel (Calentamiento, Normal) are read with the current ones.
+        assertThat((List<String>) bench.get("sets")).hasSize(2)
+                .anyMatch(s -> s.startsWith("Aproximaciones")).anyMatch(s -> s.startsWith("Serie lineal"));
         assertThat(routines.get(0).get("clients")).isEqualTo(List.of("Ana Pérez Gil"));
         Map<String, Object> diet = ((List<Map<String, Object>>) preview.get("diets")).get(0);
         Map<String, Object> lunch = ((List<Map<String, Object>>) ((List<Map<String, Object>>) diet.get("days")).get(0).get("meals")).get(1);
@@ -182,6 +184,41 @@ class ClientImportIT extends AbstractIntegrationTest {
         assertThat(upload("/api/trainer/import", file, trainer).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(count("SELECT COUNT(*) FROM clients")).isZero();
         assertThat(count("SELECT COUNT(*) FROM workouts")).isZero();
+    }
+
+    @Test
+    void topSetAndBackOff_withTargetWeight_andABackOffNeedsItsTopSet() throws Exception {
+        String trainer = trainerToken();
+        byte[] ok = file(Map.of(
+                "Clientes", List.of(client("ana@mail.com", "Ana", "Pérez", "Premium", "R1", "")),
+                "Rutinas", List.of(
+                        routineRow("R1", "Fuerza", "1", "Pierna", "Sentadilla", "Aproximaciones", "2", "5", "", "90", ""),
+                        routineRow("R1", "", "1", "Pierna", "Sentadilla", "Top Set", "1", "5", "1", "180", "120 kg"),
+                        routineRow("R1", "", "1", "Pierna", "Sentadilla", "Back Off", "3", "8", "2", "120", "10 %"),
+                        routineRow("R1", "", "1", "Pierna", "Peso muerto", "Top set", "1", "3", "", "180", "142,5"),
+                        routineRow("R1", "", "1", "Pierna", "Peso muerto", "back off", "2", "5", "", "120", "120"))));
+        Map<String, Object> preview = preview(ok, trainer).getBody();
+        assertThat(messages(preview, "errors")).isEmpty();
+        List<Map<String, Object>> days = (List<Map<String, Object>>) ((List<Map<String, Object>>) preview.get("routines")).get(0).get("days");
+        List<Map<String, Object>> exercises = (List<Map<String, Object>>) days.get(0).get("exercises");
+        assertThat((List<String>) exercises.get(0).get("sets")).hasSize(3)
+                .anyMatch(s -> s.startsWith("Top Set") && s.contains("120")).anyMatch(s -> s.startsWith("Back Off") && s.contains("10"));
+        assertThat((List<String>) exercises.get(1).get("sets")).anyMatch(s -> s.startsWith("Top Set") && s.contains("142,5"));
+        assertThat(upload("/api/trainer/import", ok, trainer).getStatusCode().is2xxSuccessful()).isTrue();
+        assertThat(count("SELECT COUNT(*) FROM workouts")).isEqualTo(1);
+
+        byte[] bad = file(Map.of(
+                "Clientes", List.of(client("bea@mail.com", "Bea", "Gil", "Premium", "R2", "")),
+                "Rutinas", List.of(
+                        routineRow("R2", "Mal", "1", "Pierna", "Sentadilla", "Back Off", "3", "8", "", "120", "100"),
+                        routineRow("R2", "", "1", "Pierna", "Prensa", "Top Set", "1", "", "", "120", ""),
+                        routineRow("R2", "", "1", "Pierna", "Zancada", "Top Set", "1", "8", "", "120", "mucho"))));
+        Map<String, Object> wrong = preview(bad, trainer).getBody();
+        assertThat(wrong.get("canImport")).isEqualTo(false);
+        assertThat(messages(wrong, "errors"))
+                .anyMatch(m -> m.contains("Back Off van después de una Top Set"))
+                .anyMatch(m -> m.contains("indica las repeticiones"))
+                .anyMatch(m -> m.contains("peso objetivo en kg"));
     }
 
     @Test

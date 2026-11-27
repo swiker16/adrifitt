@@ -85,6 +85,8 @@ final class ImportParser {
 
     private static final Pattern EMAIL = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
     private static final Pattern REPS = Pattern.compile(ExerciseBlock.REPS);
+    private static final Pattern PERCENT = Pattern.compile("^-?\\s*(\\d{1,2})\\s*%$");
+    private static final Pattern KILOS = Pattern.compile("^(\\d{1,4}(?:\\.\\d{1,2})?)\\s*(?:kg|kilos?)?$");
     private static final Pattern TIME = Pattern.compile(SupplementDtos.TIME);
 
     final List<Issue> issues;
@@ -441,7 +443,9 @@ final class ImportParser {
             if (!blockFailed) line.error(R_SETS, "«" + name + "» no tiene ninguna serie válida.");
             return null;
         } else if (blocks.stream().allMatch(b -> b.type() == BlockType.WARMUP)) {
-            line.error(R_TYPE, "«" + name + "» solo tiene calentamiento: añade al menos una fila de series de trabajo.");
+            line.error(R_TYPE, "«" + name + "» solo tiene aproximaciones: añade al menos una fila de series de trabajo.");
+        } else if (backOffBeforeTopSet(blocks)) {
+            line.error(R_TYPE, "«" + name + "»: las series Back Off van después de una Top Set (pon antes la fila Top Set).");
         } else if (blocks.size() > 8) {
             line.error(R_TYPE, "«" + name + "» tiene más de 8 filas de series (máximo 8 por ejercicio).");
         }
@@ -452,6 +456,16 @@ final class ImportParser {
         }
         return new WorkoutExerciseRequest(null, name, null, null, null, null, note, order, day, dayName, null, null,
                 muscle, List.copyOf(blocks.size() > 8 ? blocks.subList(0, 8) : blocks));
+    }
+
+    /** Same rule as the routine editor: a Back Off is the lighter work after a Top Set of the same exercise. */
+    private static boolean backOffBeforeTopSet(List<ExerciseBlock> blocks) {
+        boolean topSet = false;
+        for (ExerciseBlock b : blocks) {
+            if (b.type() == BlockType.TOP_SET) topSet = true;
+            else if (b.type() == BlockType.BACK_OFF && !topSet) return true;
+        }
+        return false;
     }
 
     private ExerciseBlock block(Line l) {
@@ -475,6 +489,30 @@ final class ImportParser {
                 }
                 b.sets(sets).reps(reps).rir(rir);
                 if (detail != null) b.note(cut(detail, 300));
+            }
+            case TOP_SET, BACK_OFF -> {
+                if (reps == null) {
+                    l.error(R_REPS, type.label() + ": indica las repeticiones.");
+                    return null;
+                }
+                b.sets(sets != null ? sets : 1).reps(reps).rir(rir);
+                if (detail != null) {
+                    // Detalle: target weight ("100", "92,5 kg") or, for a Back Off, how much lighter than the Top Set ("10 %").
+                    String d = detail.replace(',', '.').toLowerCase(java.util.Locale.ROOT).trim();
+                    java.util.regex.Matcher pct = PERCENT.matcher(d);
+                    java.util.regex.Matcher kg = KILOS.matcher(d);
+                    if (type == BlockType.BACK_OFF && pct.matches() && Integer.parseInt(pct.group(1)) >= 1 && Integer.parseInt(pct.group(1)) <= 80) {
+                        b.dropPercent(Integer.parseInt(pct.group(1)));
+                    } else if (kg.matches() && new java.math.BigDecimal(kg.group(1)).compareTo(java.math.BigDecimal.ZERO) > 0
+                            && new java.math.BigDecimal(kg.group(1)).compareTo(new java.math.BigDecimal("1000")) <= 0) {
+                        b.targetWeightKg(new java.math.BigDecimal(kg.group(1)));
+                    } else {
+                        l.error(R_DETAIL, type == BlockType.BACK_OFF
+                                ? "Back Off: pon en Detalle el peso objetivo en kg (80) o cuánto baja respecto a la Top Set (10 %)."
+                                : "Top Set: pon en Detalle el peso objetivo en kg (p. ej. 100) o déjalo vacío.");
+                        return null;
+                    }
+                }
             }
             case REST_PAUSE -> {
                 List<Integer> minis = numbers(detail);
@@ -531,8 +569,11 @@ final class ImportParser {
         if (s == null) return BlockType.NORMAL;
         String k = ImportColumns.key(s).replace(" ", "");
         return switch (k) {
-            case "normal", "efectiva", "efectivas", "trabajo" -> BlockType.NORMAL;
-            case "calentamiento", "aproximacion", "aproximaciones", "warmup" -> BlockType.WARMUP;
+            // Old names (Normal, Calentamiento) still accepted: templates filled in before the renaming.
+            case "lineal", "serielineal", "normal", "serienormal", "efectiva", "efectivas", "trabajo" -> BlockType.NORMAL;
+            case "topset", "top" -> BlockType.TOP_SET;
+            case "backoff", "back" -> BlockType.BACK_OFF;
+            case "aproximaciones", "aproximacion", "calentamiento", "warmup" -> BlockType.WARMUP;
             case "restpause", "rp" -> BlockType.REST_PAUSE;
             case "dropset", "drop", "descendente", "descendentes" -> BlockType.DROP_SET;
             case "superserie", "superset", "biserie" -> BlockType.SUPERSET;
@@ -540,7 +581,7 @@ final class ImportParser {
             case "amrap" -> BlockType.AMRAP;
             case "otro", "otra" -> BlockType.OTHER;
             default -> {
-                l.error(R_TYPE, "«" + s + "»: usa Normal, Calentamiento, Rest-pause, Drop set, Superserie, Isométrica, AMRAP u Otro.");
+                l.error(R_TYPE, "«" + s + "»: usa Lineal, Aproximaciones, Top Set, Back Off, Rest-pause, Drop set, Superserie, Isométrica, AMRAP u Otro.");
                 yield null;
             }
         };

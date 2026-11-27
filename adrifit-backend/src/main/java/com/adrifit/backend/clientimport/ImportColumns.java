@@ -72,15 +72,15 @@ final class ImportColumns {
     static final Column R_DAY = new Column("Día", true, "1-7", "Número del día de entreno.", 7);
     static final Column R_DAY_NAME = new Column("Nombre del día", false, null, "Pierna, Torso…", 16);
     static final Column R_EXERCISE = new Column("Ejercicio", true, null,
-            "Filas seguidas con el mismo ejercicio el mismo día son series del mismo ejercicio (p. ej. calentamiento y luego series efectivas).", 26);
+            "Filas seguidas con el mismo ejercicio el mismo día son series del mismo ejercicio (p. ej. aproximaciones y luego series efectivas, o Top Set y luego Back Off).", 26);
     static final Column R_MUSCLE = new Column("Grupo muscular", false, null, null, 16);
-    static final Column R_TYPE = new Column("Tipo", false, "Normal, Calentamiento, Rest-pause, Drop set, Superserie, Isométrica, AMRAP u Otro", "Vacío = Normal.", 16);
+    static final Column R_TYPE = new Column("Tipo", false, "Lineal, Aproximaciones, Top Set, Back Off, Rest-pause, Drop set, Superserie, Isométrica, AMRAP u Otro", "Vacío = Lineal.", 16);
     static final Column R_SETS = new Column("Series", false, null, null, 8);
     static final Column R_REPS = new Column("Reps", false, "12, 8-10 o 12/10/8", null, 11);
     static final Column R_RIR = new Column("RIR", false, "0-10", null, 7);
     static final Column R_REST = new Column("Descanso", false, "segundos", null, 11);
     static final Column R_DETAIL = new Column("Detalle", false, null,
-            "Según el tipo: Rest-pause = mini-series (5+5+5); Drop set = % que baja el peso (20); Superserie = el segundo ejercicio; "
+            "Según el tipo: Top Set = peso objetivo en kg (100); Back Off = peso en kg (80) o cuánto baja (10 %); Rest-pause = mini-series (5+5+5); Drop set = % que baja el peso (20); Superserie = el segundo ejercicio; "
                     + "Isométrica = segundos aguantando; AMRAP = duración en segundos; Otro = cómo se hace.", 22);
     static final Column R_NOTES = new Column("Notas", false, null, null, 26);
 

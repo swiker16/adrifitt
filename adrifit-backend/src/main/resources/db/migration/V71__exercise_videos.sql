@@ -1,5 +1,5 @@
 -- =============================================================================
--- V70 · Demonstration videos of the exercises: the trainer records (or uploads) how an exercise is
+-- V71 · Demonstration videos of the exercises: the trainer records (or uploads) how an exercise is
 -- done once, and every routine exercise with that name shows a "Ver vídeo" button to the client.
 -- One video per exercise and space; matched by the exercise name without case, accents or extra
 -- spaces (exercise_key), so no routine row has to change. The file lives in private storage and is
