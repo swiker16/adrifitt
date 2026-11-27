@@ -14,6 +14,9 @@
       </p>
     </div>
     <div class="head-actions">
+      <a class="btn btn-outline" routerLink="/trainer/clients/importar">
+        <mat-icon aria-hidden="true">upload_file</mat-icon>Importar
+      </a>
       <a class="btn btn-outline" routerLink="/trainer/emails" [queryParams]="emailQuery()"
          [attr.aria-label]="emailQuery().para ? 'Email a los ' + filtered().length + ' clientes de la lista' : 'Email a clientes'">
         <mat-icon aria-hidden="true">mail</mat-icon>Email a clientes
@@ -23,6 +26,8 @@
       </button>
     </div>
   </header>
+
+  <app-import-invites-banner />
 
   <div class="bar">
     <label class="search">

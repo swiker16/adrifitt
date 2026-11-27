@@ -1,0 +1,351 @@
+<div class="content page">
+  <header class="head">
+    <div class="head-t">
+      <a class="back" routerLink="/trainer/clients"><mat-icon aria-hidden="true">arrow_back</mat-icon>Clientes</a>
+      <h1>Importar clientes</h1>
+      <p class="sub">Pasa a la app tus clientes con sus rutinas, dietas, suplementos y cuestionarios desde una plantilla de Excel.</p>
+    </div>
+  </header>
+
+  @if (result(); as r) {
+    <section class="card done" aria-labelledby="done-title">
+      <span class="done-ic" aria-hidden="true"><mat-icon>task_alt</mat-icon></span>
+      <div class="done-t">
+        <h2 id="done-title">Importación completada</h2>
+        <p>
+          {{ r.clients }} {{ r.clients === 1 ? 'cliente' : 'clientes' }} · {{ r.routines }} {{ r.routines === 1 ? 'rutina' : 'rutinas' }} ·
+          {{ r.diets }} {{ r.diets === 1 ? 'dieta' : 'dietas' }} · {{ r.supplements }} {{ r.supplements === 1 ? 'suplemento' : 'suplementos' }} ·
+          {{ r.questionnaires }} {{ r.questionnaires === 1 ? 'cuestionario' : 'cuestionarios' }}
+        </p>
+        <p class="muted">Aún no se ha enviado ningún correo. Revisa en la app que esté todo bien y, cuando quieras, envíales la invitación desde aquí abajo.</p>
+        <div class="done-links">
+          <a class="btn btn-sm btn-outline" routerLink="/trainer/clients"><mat-icon aria-hidden="true">group</mat-icon>Ver clientes</a>
+          <a class="btn btn-sm btn-outline" routerLink="/trainer/biblioteca/rutinas"><mat-icon aria-hidden="true">fitness_center</mat-icon>Ver rutinas</a>
+          <a class="btn btn-sm btn-outline" routerLink="/trainer/biblioteca/dietas"><mat-icon aria-hidden="true">restaurant</mat-icon>Ver dietas</a>
+          <button type="button" class="btn btn-sm btn-light" (click)="reset()"><mat-icon aria-hidden="true">upload_file</mat-icon>Importar otro archivo</button>
+        </div>
+        @if (r.macrosNotFound.length) {
+          <details class="macros">
+            <summary>{{ r.macrosNotFound.length }} {{ r.macrosNotFound.length === 1 ? 'alimento' : 'alimentos' }} sin kcal: la app no los encontró en su base. Puedes completarlos en el editor de la dieta.</summary>
+            <ul>@for (m of r.macrosNotFound; track $index) { <li>{{ m }}</li> }</ul>
+          </details>
+        }
+      </div>
+    </section>
+  } @else {
+    <!-- ── Steps 1 and 2 ── -->
+    <section class="steps">
+      <div class="card step">
+        <span class="num" aria-hidden="true">1</span>
+        <div class="step-t">
+          <h2>Descarga la plantilla</h2>
+          <p>Un Excel con una hoja para clientes, rutinas, dietas, suplementos y cuestionarios. Trae un ejemplo en gris y tus planes y cuestionarios en los desplegables.</p>
+          <button type="button" class="btn btn-outline" (click)="downloadTemplate()" [disabled]="downloading()">
+            <mat-icon aria-hidden="true">download</mat-icon>{{ downloading() ? 'Descargando…' : 'Descargar plantilla' }}
+          </button>
+        </div>
+      </div>
+      <div class="card step drop" [class.dragging]="dragging()" (dragover)="onDragOver($event)" (dragleave)="dragging.set(false)" (drop)="onDrop($event)">
+        <span class="num" aria-hidden="true">2</span>
+        <div class="step-t">
+          <h2>Súbela rellena</h2>
+          <p>Verás una vista previa con todo lo que se va a crear y los errores fila por fila. No se guarda nada hasta que pulses Importar.</p>
+          <input #fileInput type="file" class="sr-only" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" (change)="onFile(fileInput)">
+          <button type="button" class="btn btn-primary" (click)="pick()" [disabled]="checking() || importing()">
+            <mat-icon aria-hidden="true">upload_file</mat-icon>{{ file() ? 'Cambiar archivo' : 'Subir archivo' }}
+          </button>
+          @if (file(); as f) { <span class="fname" [title]="f.name"><mat-icon aria-hidden="true">description</mat-icon>{{ f.name }}</span> }
+        </div>
+      </div>
+    </section>
+
+    @if (checking()) {
+      <div class="card checking" role="status"><span class="spinner" aria-hidden="true"></span>Leyendo el archivo…</div>
+    }
+
+    <!-- ── Step 3: preview ── -->
+    @if (preview(); as p) {
+      <section class="preview" aria-labelledby="pv-title">
+        <div class="pv-head">
+          <h2 id="pv-title"><span class="num sm" aria-hidden="true">3</span>Revisa la vista previa</h2>
+        </div>
+
+        <div class="totals">
+          <div class="card tot"><b>{{ p.totals.clients }}</b><span>{{ p.totals.clients === 1 ? 'cliente' : 'clientes' }}</span></div>
+          <div class="card tot"><b>{{ p.totals.routines }}</b><span>{{ p.totals.routines === 1 ? 'rutina' : 'rutinas' }}</span></div>
+          <div class="card tot"><b>{{ p.totals.diets }}</b><span>{{ p.totals.diets === 1 ? 'dieta' : 'dietas' }}</span></div>
+          <div class="card tot"><b>{{ p.totals.supplements }}</b><span>{{ p.totals.supplements === 1 ? 'suplemento' : 'suplementos' }}</span></div>
+          <div class="card tot"><b>{{ p.totals.questionnaires }}</b><span>{{ p.totals.questionnaires === 1 ? 'cuestionario' : 'cuestionarios' }}</span></div>
+        </div>
+
+        @if (p.errors.length) {
+          <div class="issues err" role="alert">
+            <div class="iss-head"><mat-icon aria-hidden="true">error</mat-icon>
+              <b>{{ p.errors.length === 1 ? 'Hay 1 error' : 'Hay ' + p.errors.length + ' errores' }}: corrígelos en el Excel y vuelve a subirlo.</b>
+            </div>
+            @for (g of errorsBySheet(); track g.sheet) {
+              <div class="iss-group">
+                <div class="iss-sheet">{{ g.sheet }}</div>
+                <ul>
+                  @for (i of g.issues; track $index) {
+                    <li>@if (where(i); as w) { <span class="where">{{ w }}</span> }{{ i.message }}</li>
+                  }
+                </ul>
+              </div>
+            }
+          </div>
+        }
+        @if (p.warnings.length) {
+          <div class="issues warn">
+            <button type="button" class="iss-head toggle" (click)="showWarnings.set(!showWarnings())" [attr.aria-expanded]="showWarnings()">
+              <mat-icon aria-hidden="true">info</mat-icon>
+              <b>{{ p.warnings.length === 1 ? '1 aviso' : p.warnings.length + ' avisos' }}</b>
+              <span class="grow">(no impiden importar)</span>
+              <mat-icon aria-hidden="true">{{ showWarnings() ? 'expand_less' : 'expand_more' }}</mat-icon>
+            </button>
+            @if (showWarnings()) {
+              <ul>
+                @for (i of p.warnings; track $index) {
+                  <li>@if (i.sheet) { <span class="where">{{ i.sheet }}@if (where(i)) { · {{ where(i) }}}</span> }{{ i.message }}</li>
+                }
+              </ul>
+            }
+          </div>
+        }
+
+        <div class="tabs" role="tablist" aria-label="Qué ver">
+          <button type="button" role="tab" [class.on]="tab() === 'clientes'" [attr.aria-selected]="tab() === 'clientes'" (click)="tab.set('clientes')">
+            Clientes <b>{{ p.clients.length }}</b></button>
+          <button type="button" role="tab" [class.on]="tab() === 'rutinas'" [attr.aria-selected]="tab() === 'rutinas'" (click)="tab.set('rutinas')">
+            Rutinas <b>{{ p.routines.length }}</b></button>
+          <button type="button" role="tab" [class.on]="tab() === 'dietas'" [attr.aria-selected]="tab() === 'dietas'" (click)="tab.set('dietas')">
+            Dietas <b>{{ p.diets.length }}</b></button>
+        </div>
+
+        @switch (tab()) {
+          @case ('clientes') {
+            <div class="card list" role="tabpanel">
+              @for (c of p.clients; track c.row) {
+                <div class="cl" [class.skipped]="c.skipped" [class.open]="open().has(c.row)">
+                  <button type="button" class="cl-row" (click)="toggle(c.row)" [attr.aria-expanded]="open().has(c.row)">
+                    <span class="av" aria-hidden="true">{{ initials(c.name || c.email) }}</span>
+                    <span class="cl-who">
+                      <b>{{ c.name || '(sin nombre)' }}</b>
+                      <small>{{ c.email }}</small>
+                    </span>
+                    <span class="cl-meta">
+                      @if (c.skipped) { <span class="pill muted">Ya está en la app · no se importa</span> }
+                      @else {
+                        @if (c.plan) { <span class="pill brand">{{ c.plan }}</span> }
+                        @if (c.routine) { <span class="pill info"><mat-icon aria-hidden="true">fitness_center</mat-icon>{{ c.routine }}</span> }
+                        @if (c.diet) { <span class="pill success"><mat-icon aria-hidden="true">restaurant</mat-icon>{{ c.diet }}</span> }
+                        @if (c.supplements.length) { <span class="pill violet">{{ c.supplements.length }} supl.</span> }
+                        @if (c.answers.length) { <span class="pill muted">Cuestionario</span> }
+                      }
+                    </span>
+                    <mat-icon class="chev" aria-hidden="true">expand_more</mat-icon>
+                  </button>
+                  @if (open().has(c.row)) {
+                    <div class="cl-detail">
+                      <dl>
+                        <div><dt>Fila</dt><dd>{{ c.row }}</dd></div>
+                        @if (c.phone) { <div><dt>Teléfono</dt><dd>{{ c.phone }}</dd></div> }
+                        @if (c.birthDate) { <div><dt>Nacimiento</dt><dd>{{ c.birthDate | date: 'dd/MM/yyyy' }}</dd></div> }
+                        @if (sexLabel(c.sex); as s) { <div><dt>Sexo</dt><dd>{{ s }}</dd></div> }
+                        @if (c.objective) { <div class="wide"><dt>Objetivo</dt><dd>{{ c.objective }}</dd></div> }
+                        @if (c.plan) { <div><dt>Plan</dt><dd>{{ c.plan }} · {{ c.billing }}@if (c.price) { · {{ c.price }}}</dd></div> }
+                        <div><dt>Próximo cobro</dt><dd>{{ c.firstCharge ? (c.firstCharge | date: 'dd/MM/yyyy') : 'Dentro de un periodo' }}</dd></div>
+                        @if (c.diet) { <div><dt>Inicio de la dieta</dt><dd>{{ c.dietStart ? (c.dietStart | date: 'dd/MM/yyyy') : 'Hoy' }}</dd></div> }
+                        @if (c.targetWeightKg) { <div><dt>Peso objetivo</dt><dd>{{ c.targetWeightKg }} kg</dd></div> }
+                        @if (c.questionnaireToSend) { <div><dt>Cuestionario a enviar</dt><dd>{{ c.questionnaireToSend }}</dd></div> }
+                        @if (c.notes) { <div class="wide"><dt>Notas</dt><dd>{{ c.notes }}</dd></div> }
+                      </dl>
+                      @if (c.supplements.length) {
+                        <h4>Suplementos</h4>
+                        <ul class="plain">
+                          @for (s of c.supplements; track $index) {
+                            <li><b>{{ s.name }}</b>@if (s.dose) { · {{ s.dose }}}@if (s.timing) { · {{ s.timing }}}@if (s.time) { · {{ s.time }}}</li>
+                          }
+                        </ul>
+                      }
+                      @if (c.answers.length) {
+                        <h4>Cuestionario</h4>
+                        <dl class="qa">
+                          @for (a of c.answers; track $index) {
+                            <div><dt>@if (a.section) { <span class="sec">{{ a.section }}</span> }{{ a.question }}</dt><dd>{{ a.answer }}</dd></div>
+                          }
+                        </dl>
+                      }
+                    </div>
+                  }
+                </div>
+              } @empty {
+                <div class="empty"><mat-icon>group_off</mat-icon><p>La hoja Clientes está vacía.</p></div>
+              }
+            </div>
+          }
+          @case ('rutinas') {
+            <div class="cards" role="tabpanel">
+              @for (r of p.routines; track r.code) {
+                <article class="card item">
+                  <header class="it-head">
+                    <div>
+                      <span class="code">{{ r.code }}</span>
+                      <h3>{{ r.name }}</h3>
+                      <p class="muted">{{ r.days.length }} {{ r.days.length === 1 ? 'día' : 'días' }} · {{ r.exercises }} ejercicios
+                        @if (r.level) { · {{ r.level }}}@if (r.weeks) { · {{ r.weeks }} semanas}</p>
+                    </div>
+                    <p class="for">@if (r.clients.length) { Para {{ r.clients.join(', ') }} } @else { Solo en tu biblioteca }</p>
+                  </header>
+                  @for (d of r.days; track d.day) {
+                    <div class="day">
+                      <div class="day-t">Día {{ d.day }}@if (d.name && d.name !== 'Día ' + d.day) { · {{ d.name }}}</div>
+                      <ol>
+                        @for (e of d.exercises; track $index) {
+                          <li>
+                            <b>{{ e.name }}</b>@if (e.muscleGroup) { <span class="muted"> · {{ e.muscleGroup }}</span> }
+                            @for (s of e.sets; track $index) { <div class="set">{{ s }}</div> }
+                            @if (e.notes) { <div class="note">{{ e.notes }}</div> }
+                          </li>
+                        }
+                      </ol>
+                    </div>
+                  }
+                </article>
+              } @empty {
+                <div class="card empty"><mat-icon>fitness_center</mat-icon><p>No hay rutinas en el archivo.</p></div>
+              }
+            </div>
+          }
+          @case ('dietas') {
+            <div class="cards" role="tabpanel">
+              @for (d of p.diets; track d.code) {
+                <article class="card item">
+                  <header class="it-head">
+                    <div>
+                      <span class="code">{{ d.code }}</span>
+                      <h3>{{ d.name }}</h3>
+                      <p class="muted">{{ d.foods }} alimentos@if (d.objective) { · {{ d.objective }}}</p>
+                    </div>
+                    <p class="for">@if (d.clients.length) { Para {{ d.clients.join(', ') }} } @else { Solo en tu biblioteca }</p>
+                  </header>
+                  @for (day of d.days; track $index) {
+                    <div class="day">
+                      <div class="day-t">{{ day.name }}<span class="kcal">{{ day.kcal !== null ? day.kcal + ' kcal' : 'kcal: las calcula la app' }}</span></div>
+                      @for (m of day.meals; track $index) {
+                        <div class="meal">
+                          <div class="meal-t">{{ m.name }}@if (m.time) { <span class="muted"> · {{ m.time }}</span> }</div>
+                          <ul class="plain">
+                            @for (f of m.foods; track $index) {
+                              <li>
+                                <span>{{ f.name }}@if (f.quantity) { <span class="muted"> · {{ f.quantity }}</span> }</span>
+                                <span class="fk">{{ f.kcal !== null ? f.kcal + ' kcal' : 'auto' }}</span>
+                                @if (f.alternatives.length) { <div class="alt">o {{ f.alternatives.join(' · ') }}</div> }
+                              </li>
+                            }
+                          </ul>
+                        </div>
+                      }
+                    </div>
+                  }
+                </article>
+              } @empty {
+                <div class="card empty"><mat-icon>restaurant</mat-icon><p>No hay dietas en el archivo.</p></div>
+              }
+            </div>
+          }
+        }
+
+        <div class="card confirm">
+          <div class="grow">
+            @if (p.canImport) {
+              <b>¿Está todo bien?</b>
+              <span>Se crearán los clientes con su plan, rutina, dieta, suplementos y cuestionario. No se les envía ningún correo ni se genera ningún cobro.</span>
+            } @else if (p.errors.length) {
+              <b>Corrige los errores para poder importar</b>
+              <span>Arréglalos en el Excel y vuelve a subirlo: no se ha guardado nada.</span>
+            } @else {
+              <b>No hay nada que importar</b>
+            }
+          </div>
+          <button type="button" class="btn btn-light" (click)="pick()" [disabled]="importing()">Cambiar archivo</button>
+          <button type="button" class="btn btn-primary" (click)="doImport()" [disabled]="!p.canImport || importing()">
+            <mat-icon aria-hidden="true">check</mat-icon>{{ importing() ? 'Importando…' : importLabel() }}
+          </button>
+        </div>
+      </section>
+    }
+  }
+
+  <!-- ── Step 4: invitations ── -->
+  @if (invites(); as inv) {
+    @if (inv.clients.length) {
+      <section class="invites" #invitesSection id="invitaciones" aria-labelledby="inv-title">
+        <div class="inv-head">
+          <div>
+            <h2 id="inv-title"><span class="num sm" aria-hidden="true">4</span>Invitaciones</h2>
+            <p class="muted">Cada cliente recibe un correo con un enlace para activar su cuenta y elegir su contraseña (caduca a los 7 días).</p>
+          </div>
+          @if (pendingInvites().length) {
+            <button type="button" class="btn btn-primary" (click)="askSend(null)">
+              <mat-icon aria-hidden="true">send</mat-icon>Enviar a {{ pendingInvites().length === 1 ? '1 cliente' : pendingInvites().length + ' clientes' }}
+            </button>
+          }
+        </div>
+        <div class="card list">
+          @for (c of inv.clients; track c.clientId) {
+            <div class="inv-row">
+              <span class="av" aria-hidden="true">{{ initials(c.name) }}</span>
+              <span class="cl-who">
+                <a [routerLink]="['/trainer/clients', c.clientId]"><b>{{ c.name }}</b></a>
+                <small>{{ c.email }}@if (c.plan) { · {{ c.plan }}}</small>
+              </span>
+              <span class="inv-st">
+                <span class="pill" [class]="'pill ' + status(c.status).tone">{{ status(c.status).label }}</span>
+                @if (c.status === 'SENT' && c.expiresAt) { <small>Caduca el {{ c.expiresAt | date: 'dd/MM' }}</small> }
+                @if (c.status === 'PENDING' && c.questionnaire) { <small>+ {{ c.questionnaire }}</small> }
+              </span>
+              @if (c.status === 'SENT' || c.status === 'EXPIRED') {
+                <button type="button" class="btn btn-sm btn-light" (click)="askSend(c)"><mat-icon aria-hidden="true">refresh</mat-icon>Reenviar</button>
+              } @else { <span class="inv-sp"></span> }
+            </div>
+          }
+        </div>
+      </section>
+    }
+  } @else if (invitesError()) {
+    <div class="alert warn state">
+      <mat-icon aria-hidden="true">info</mat-icon>
+      <span class="grow">No se pudieron cargar las invitaciones.</span>
+      <button type="button" class="btn btn-sm btn-outline" (click)="loadInvites()">Reintentar</button>
+    </div>
+  }
+</div>
+
+@if (confirmOpen()) {
+  <div class="modal-backdrop" (click)="closeConfirm()">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="send-title" (click)="$event.stopPropagation()" (keydown.escape)="closeConfirm()">
+      <div class="modal-head">
+        <h2 id="send-title">
+          @if (sendTarget(); as t) { Reenviar la invitación a {{ t.name }} }
+          @else { Enviar la invitación a {{ pendingInvites().length === 1 ? '1 cliente' : pendingInvites().length + ' clientes' }} }
+        </h2>
+        <button type="button" class="modal-close" aria-label="Cerrar" (click)="closeConfirm()"><mat-icon>close</mat-icon></button>
+      </div>
+      <div class="modal-body">
+        <p class="muted">Cada uno recibe un correo para activar su cuenta y elegir su contraseña, con su usuario y el enlace para instalar la app.
+          @if (!sendTarget()) { Los que tengan un cuestionario a enviar lo reciben también. }</p>
+        <label class="field">
+          <span>Mensaje para tus clientes (opcional)</span>
+          <textarea rows="4" maxlength="1000" placeholder="¡Estrenamos app! Aquí tienes tu rutina y tu dieta…" [value]="message()" (input)="message.set($any($event.target).value)"></textarea>
+        </label>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-light" (click)="closeConfirm()" [disabled]="sending()">Cancelar</button>
+        <button type="button" class="btn btn-primary" (click)="send()" [disabled]="sending()">
+          <mat-icon aria-hidden="true">send</mat-icon>{{ sending() ? 'Enviando…' : 'Enviar' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

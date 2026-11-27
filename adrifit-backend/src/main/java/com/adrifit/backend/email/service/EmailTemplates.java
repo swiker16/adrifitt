@@ -180,6 +180,26 @@ public class EmailTemplates {
                         + button("Descargar la app", publicUrl + "/app"));
     }
 
+    /**
+     * Activation of a client the trainer brought in with an import (Clientes › Importar): he was already
+     * a client, so instead of "Adri ha revisado tu cuestionario" it tells him his things are waiting in the app.
+     */
+    public String importedAccountActivation(String firstName, String username, String planName, String link,
+                                            LocalDate expiresOn, String message) {
+        return layout("¡Ya tienes tu cuenta en AdriFitt!",
+                p("Hola " + esc(firstName) + ",")
+                        + p("Adri ha pasado tu seguimiento a <strong>AdriFitt</strong>, su nueva app"
+                        + (planName != null ? " (plan <strong>" + esc(planName) + "</strong>)" : "")
+                        + ": ahí tienes tu rutina, tu dieta y todo lo de tu plan, y podrás registrar tus entrenos y hablar con Adri. 🎉")
+                        + personalMessage(message)
+                        + p("Activa tu cuenta eligiendo tu contraseña. Tu usuario es:")
+                        + box("<strong>" + esc(username) + "</strong>")
+                        + button("Activar mi cuenta", link)
+                        + p("<span style=\"color:#6B7280;font-size:13px\">El enlace caduca el " + date(expiresOn) + ".</span>")
+                        + p("<strong>📲 Llévala en el móvil:</strong> después de activarla, instala la app desde tu móvil.")
+                        + button("Descargar la app", publicUrl + "/app"));
+    }
+
     /** Someone who is already a client used the contact form. */
     public String alreadyClient(String firstName) {
         return layout("Ya tienes cuenta en AdriFitt",

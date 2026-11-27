@@ -108,6 +108,39 @@ public class SubscriptionService {
     }
 
     /**
+     * Plan of a client brought in by an import (Clientes › Importar): he already pays the trainer, so the
+     * subscription starts without a charge and the first one falls on {@code firstCharge} (default: one
+     * period from today), renewing from that date on as any other.
+     */
+    @Transactional
+    public SubscriptionResponse importPlan(Long clientId, AssignPlanRequest request, LocalDate firstCharge) {
+        Client client = clientService.getEntityById(clientId);
+        Plan plan = planService.getEntityById(request.planId());
+        if (!plan.isActive()) {
+            throw new BusinessException("No se puede asignar un plan inactivo");
+        }
+        BillingPeriod period = request.billingPeriod() != null ? request.billingPeriod() : BillingPeriod.MONTHLY;
+        if (request.customPrice() == null && plan.priceFor(period) == null) {
+            throw new BusinessException("El plan " + plan.getName() + " no tiene modalidad " + period.label());
+        }
+        LocalDate today = LocalDate.now(clock);
+        LocalDate renewal = firstCharge != null && !firstCharge.isBefore(today) ? firstCharge : BillingCalendar.periodStart(today, period, 1);
+        Subscription subscription = subscriptionRepository.save(Subscription.builder()
+                .clientId(client.getId())
+                .plan(plan)
+                .startDate(today)
+                .billingAnchorDate(renewal)
+                .renewalDate(renewal)
+                .billingPeriod(period)
+                .customPrice(request.customPrice())
+                .customPriceNote(blankToNull(request.customPriceNote()))
+                .status(SubscriptionStatus.ACTIVE)
+                .active(true)
+                .build());
+        return subscriptionMapper.toResponse(subscription);
+    }
+
+    /**
      * Special conditions for the client's current subscription. Also updates the charges of that
      * subscription that are still unpaid; paid ones keep their amount.
      */
