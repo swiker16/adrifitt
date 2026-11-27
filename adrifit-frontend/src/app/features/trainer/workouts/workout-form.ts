@@ -17,6 +17,12 @@ import {
 import { Router, RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { WorkoutService } from '../../../core/services/workout.service';
+import { ExerciseVideoService } from '../../../core/services/exercise-video.service';
+import { NotifyService } from '../../../core/services/notify.service';
+import { ExerciseVideo } from '../../../shared/models/video.model';
+import { exerciseKey } from '../../../shared/utils/exercise-key';
+import { DemoVideoButton } from '../../../shared/components/demo-video-button';
+import { VideoUploadDialog } from '../../../shared/components/video-upload-dialog';
 import { BlockType, ChainSegment, ExerciseBlock, Workout, WorkoutExercise, WorkoutLevel } from '../../../shared/models/workout.model';
 import {
   BLOCK_TYPE_LIST,
@@ -67,6 +73,7 @@ interface BlockForm {
   restSeconds: number | null;
   tempoUp: number | null;
   tempoDown: number | null;
+  targetWeightKg: number | null;
   miniSets: string;
   miniRestSeconds: number | null;
   sameWeight: boolean;
@@ -111,7 +118,7 @@ interface RoutineForm {
   days: DayForm[];
 }
 
-type FieldKind = 'int' | 'reps' | 'text' | 'mini' | 'switch' | 'minutes' | 'fields' | 'segments' | 'load';
+type FieldKind = 'int' | 'kg' | 'reps' | 'text' | 'mini' | 'switch' | 'minutes' | 'fields' | 'segments' | 'load';
 
 /** A type-specific input of a block card. */
 interface FieldSpec {
@@ -132,6 +139,7 @@ const SETS: FieldSpec = { key: 'sets', label: 'Series', kind: 'int', min: 1, max
 const REPS: FieldSpec = { key: 'reps', label: 'Reps', kind: 'reps', placeholder: '8-10', w: 72 };
 const RIR: FieldSpec = { key: 'rir', label: 'RIR', kind: 'int', min: 0, max: 10, w: 56 };
 const REST: FieldSpec = { key: 'restSeconds', label: 'Descanso', kind: 'int', unit: 's', min: 0, max: 900, w: 78 };
+const WEIGHT: FieldSpec = { key: 'targetWeightKg', label: 'Peso objetivo', kind: 'kg', unit: 'kg', min: 0, max: 1000, w: 100 };
 
 const FIELDS: Record<BlockType, FieldSpec[]> = {
   WARMUP: [SETS, { ...REPS, placeholder: '12' }, RIR, REST],
@@ -139,6 +147,12 @@ const FIELDS: Record<BlockType, FieldSpec[]> = {
     SETS, REPS, RIR, REST,
     { key: 'tempoUp', label: 'Concéntrica ↑', kind: 'int', unit: 's', min: 0, max: 20, w: 92 },
     { key: 'tempoDown', label: 'Excéntrica ↓', kind: 'int', unit: 's', min: 0, max: 20, w: 92 },
+  ],
+  TOP_SET: [SETS, { ...REPS, placeholder: '5' }, WEIGHT, RIR, REST],
+  BACK_OFF: [
+    SETS, { ...REPS, placeholder: '8' }, WEIGHT,
+    { key: 'dropPercent', label: '% menos que el Top Set', kind: 'int', unit: '%', min: 1, max: 80, w: 150 },
+    RIR, REST,
   ],
   REST_PAUSE: [
     SETS,
@@ -230,6 +244,7 @@ function toForm(b: ExerciseBlock): BlockForm {
     restSeconds: b.restSeconds ?? null,
     tempoUp: b.tempoUp ?? null,
     tempoDown: b.tempoDown ?? null,
+    targetWeightKg: b.targetWeightKg ?? null,
     miniSets: (b.miniSets ?? []).join('+'),
     miniRestSeconds: b.miniRestSeconds ?? null,
     sameWeight: !!b.sameWeight,
@@ -266,6 +281,7 @@ function fromForm(v: BlockForm): ExerciseBlock {
     restSeconds: num(v.restSeconds),
     tempoUp: num(v.tempoUp),
     tempoDown: num(v.tempoDown),
+    targetWeightKg: num(v.targetWeightKg),
     miniSets: mini.length ? mini : null,
     miniRestSeconds: num(v.miniRestSeconds),
     sameWeight: v.type === 'REST_PAUSE' ? !!v.sameWeight
@@ -306,6 +322,10 @@ function blockValidator(ctrl: AbstractControl): ValidationErrors | null {
     if (spec.kind === 'int') {
       const n = Number(val);
       if (!Number.isInteger(n) || n < spec.min! || n > spec.max!) e[spec.key] = `Entre ${spec.min} y ${spec.max}`;
+    } else if (spec.kind === 'kg') {
+      const n = Number(val);
+      if (!Number.isFinite(n) || n < spec.min! || n > spec.max!) e[spec.key] = `Entre ${spec.min} y ${spec.max} kg`;
+      else if (Math.round(n * 100) !== n * 100) e[spec.key] = 'Máx. 2 decimales';
     } else if (spec.kind === 'minutes') {
       const n = Number(val);
       if (!Number.isFinite(n) || n * 60 < 10 || n > 60) e[spec.key] = 'Entre 0,5 y 60 min';
@@ -319,10 +339,11 @@ function blockValidator(ctrl: AbstractControl): ValidationErrors | null {
     }
   }
   switch (v.type) {
-    case 'WARMUP': case 'NORMAL': case 'DROP_SET': case 'SUPERSET': case 'CLUSTER': case 'ISOMETRIC':
+    case 'WARMUP': case 'NORMAL': case 'TOP_SET': case 'BACK_OFF': case 'DROP_SET': case 'SUPERSET': case 'CLUSTER': case 'ISOMETRIC':
       required('sets');
   }
   switch (v.type) {
+    case 'TOP_SET': case 'BACK_OFF': required('reps'); break;
     case 'REST_PAUSE':
       if (!e['miniSets'] && parseMini(v.miniSets).length < 2) e['miniSets'] = 'Al menos dos, ej. 5+5+5';
       break;
@@ -360,12 +381,26 @@ function blockValidator(ctrl: AbstractControl): ValidationErrors | null {
   return Object.keys(e).length ? { block: e } : null;
 }
 
-/** Some block, and one that is logged: warm-ups alone would leave nothing to log (as the API checks). */
+/**
+ * Some block, and one that is logged: aproximaciones alone would leave nothing to log; and a Back Off only
+ * after a Top Set (same rules as the API).
+ */
 const atLeastOneBlock = (ctrl: AbstractControl): ValidationErrors | null => {
   const blocks = (ctrl as FormArray).controls;
   if (blocks.length === 0) return { noBlocks: true };
-  return blocks.some((b) => b.get('type')?.value !== 'WARMUP') ? null : { noWorkBlock: true };
+  if (!blocks.some((b) => b.get('type')?.value !== 'WARMUP')) return { noWorkBlock: true };
+  return backOffBeforeTopSet(blocks.map((b) => b.get('type')?.value as BlockType)) ? { backOffFirst: true } : null;
 };
+
+/** A Back Off with no Top Set before it in the exercise. */
+export function backOffBeforeTopSet(types: BlockType[]): boolean {
+  let top = false;
+  for (const t of types) {
+    if (t === 'TOP_SET') top = true;
+    else if (t === 'BACK_OFF' && !top) return true;
+  }
+  return false;
+}
 
 /** A coloured chip of a folded exercise: "RP" + "2 · 5+5+5". */
 interface ChipView {
@@ -398,7 +433,8 @@ const CHECK_FIELDS = 'Revisa los campos marcados en rojo.';
 
 @Component({
   selector: 'app-workout-form',
-  imports: [ReactiveFormsModule, RouterLink, MatIconModule, DraftNotice, CdkDropList, CdkDrag, CdkDragHandle, ExerciseCatalog, MuscleVolume],
+  imports: [ReactiveFormsModule, RouterLink, MatIconModule, DraftNotice, CdkDropList, CdkDrag, CdkDragHandle, ExerciseCatalog, MuscleVolume,
+    DemoVideoButton, VideoUploadDialog],
   templateUrl: './workout-form.html',
   styleUrl: './workout-form.scss',
 })
@@ -406,6 +442,8 @@ export class WorkoutForm {
   private readonly fb = inject(FormBuilder);
   private readonly confirmer = inject(ConfirmService);
   private readonly workoutService = inject(WorkoutService);
+  private readonly exerciseVideos = inject(ExerciseVideoService);
+  private readonly notify = inject(NotifyService);
   private readonly router = inject(Router);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly destroyRef = inject(DestroyRef);
@@ -447,6 +485,11 @@ export class WorkoutForm {
   readonly menuUp = signal(false);
   /** Two columns: the type picker is a side panel instead of a dialog. */
   readonly wide = signal(false);
+  /** Trainer's demonstration videos by exercise key (one per exercise, shown in every routine with it). */
+  readonly demoVideos = signal<Map<string, ExerciseVideo>>(new Map());
+  /** Exercise whose video is being recorded / uploaded (dialog open). */
+  readonly demoTarget = signal<string | null>(null);
+  readonly demoBusy = signal(false);
   private readonly draftName = () => `workout-${this.id() ?? 'new'}`;
 
   /** Unique ids for the labels of the inputs (blocks and exercises move around: ids follow the control). */
@@ -555,6 +598,10 @@ export class WorkoutForm {
   }
 
   constructor() {
+    this.exerciseVideos.findAll().pipe(takeUntilDestroyed()).subscribe({
+      next: (list) => this.demoVideos.set(new Map(list.map((v) => [exerciseKey(v.exerciseName), v]))),
+      error: () => undefined, // the editor works without them; the buttons just don't show
+    });
     this.form.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
       this.value.set(this.form.getRawValue());
       // Everything fixed: the "check the fields" message goes.
@@ -785,6 +832,7 @@ export class WorkoutForm {
         restSeconds: [b.restSeconds ?? null],
         tempoUp: [b.tempoUp ?? null],
         tempoDown: [b.tempoDown ?? null],
+        targetWeightKg: [b.targetWeightKg ?? null],
         miniSets: [b.miniSets ?? ''],
         miniRestSeconds: [b.miniRestSeconds ?? null],
         sameWeight: [!!b.sameWeight],
@@ -1070,8 +1118,13 @@ export class WorkoutForm {
     const ex = this.picker();
     if (!ex) return;
     const blocks = this.blocksOf(ex);
+    // A Back Off goes after a Top Set: if the exercise has none, the Top Set comes first.
+    const needsTop = type === 'BACK_OFF' && !blocks.controls.some((b) => b.get('type')?.value === 'TOP_SET');
+    if (needsTop && blocks.length + 2 <= MAX_BLOCKS) {
+      blocks.push(this.buildBlockGroup(toForm(defaultBlock('TOP_SET'))));
+    }
     if (blocks.length < MAX_BLOCKS) {
-      blocks.push(this.buildBlockGroup(toForm(defaultBlock(type))));
+      blocks.push(this.buildBlockGroup(this.newBlock(type, blocks)));
       blocks.markAsDirty();
     }
     this.picker.set(null);
@@ -1082,6 +1135,36 @@ export class WorkoutForm {
       const last = cards[cards.length - 1];
       this.reveal(last, 'nearest');
       last?.querySelector<HTMLElement>('.bk-title, .ts select')?.focus({ preventScroll: true });
+    });
+  }
+
+  /** A new block of that type; a Back Off starts 10 % under the last Top Set's weight when it has one. */
+  private newBlock(type: BlockType, blocks: FormArray): BlockForm {
+    const form = toForm(defaultBlock(type));
+    if (type === 'BACK_OFF') {
+      const top = [...blocks.controls].reverse().find((b) => b.get('type')?.value === 'TOP_SET');
+      const kg = Number(top?.get('targetWeightKg')?.value);
+      if (top && !blank(top.get('targetWeightKg')?.value) && Number.isFinite(kg) && kg > 0) {
+        form.targetWeightKg = Math.round(kg * 0.9 * 2) / 2; // to the half kilo
+      }
+    }
+    return form;
+  }
+
+  /** The Top Set at {@code index} is already followed by a Back Off. */
+  hasBackOffAfter(ex: AbstractControl, index: number): boolean {
+    return this.blocksOf(ex).at(index + 1)?.get('type')?.value === 'BACK_OFF';
+  }
+
+  /** "Añadir Back Off" right after a Top Set block. */
+  addBackOffAfter(ex: AbstractControl, index: number): void {
+    const blocks = this.blocksOf(ex);
+    if (blocks.length >= MAX_BLOCKS) return;
+    blocks.insert(index + 1, this.buildBlockGroup(this.newBlock('BACK_OFF', blocks)));
+    blocks.markAsDirty();
+    this.afterRender(() => {
+      const cards = this.host.nativeElement.querySelectorAll<HTMLElement>(`[data-ex="${this.exId(ex)}"] .bk`);
+      this.reveal(cards[index + 1], 'nearest');
     });
   }
 
@@ -1386,5 +1469,51 @@ export class WorkoutForm {
       },
       error: (err) => { this.saving.set(false); this.serverError.set(apiErrorMessage(err, 'No se pudo guardar la rutina.')); },
     });
+  }
+
+  // ── Demonstration videos ────────────────────────────────────────────────
+
+  /** The exercise's demonstration (by name: the same video for every routine with it). */
+  demoOf(ex: AbstractControl): ExerciseVideo | null {
+    const key = exerciseKey(ex.get('exerciseName')?.value);
+    return key ? this.demoVideos().get(key) ?? null : null;
+  }
+
+  openDemoUpload(ex: AbstractControl): void {
+    const name = String(ex.get('exerciseName')?.value ?? '').trim();
+    if (name) this.demoTarget.set(name);
+  }
+
+  onDemoSaved(video: ExerciseVideo): void {
+    const map = new Map(this.demoVideos());
+    map.set(exerciseKey(video.exerciseName), video);
+    this.demoVideos.set(map);
+    this.demoTarget.set(null);
+    this.notify.success(`Vídeo guardado: tus clientes lo verán en «${video.exerciseName}»`);
+  }
+
+  removeDemo(video: ExerciseVideo): void {
+    if (this.demoBusy()) return;
+    if (!confirm(`¿Quitar el vídeo de «${video.exerciseName}»? Dejará de verse en todas las rutinas con este ejercicio.`)) return;
+    this.demoBusy.set(true);
+    this.exerciseVideos.delete(video.id).subscribe({
+      next: () => {
+        const map = new Map(this.demoVideos());
+        map.delete(exerciseKey(video.exerciseName));
+        this.demoVideos.set(map);
+        this.demoBusy.set(false);
+        this.notify.success('Vídeo quitado');
+      },
+      error: (err) => {
+        this.demoBusy.set(false);
+        this.notify.error(err, 'No se ha podido quitar el vídeo.');
+      },
+    });
+  }
+
+  durationText(seconds: number | null): string {
+    if (!seconds) return '';
+    const s = Math.round(seconds);
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   }
 }

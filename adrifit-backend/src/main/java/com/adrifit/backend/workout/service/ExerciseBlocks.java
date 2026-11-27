@@ -50,6 +50,7 @@ public final class ExerciseBlocks {
                 t.uses("restSeconds") ? b.restSeconds() : null,
                 t.uses("tempoUp") ? b.tempoUp() : null,
                 t.uses("tempoDown") ? b.tempoDown() : null,
+                t.uses("targetWeightKg") ? weight(b.targetWeightKg()) : null,
                 t.uses("miniSets") && b.miniSets() != null && !b.miniSets().isEmpty() ? List.copyOf(b.miniSets()) : null,
                 t.uses("miniRestSeconds") ? b.miniRestSeconds() : null,
                 t.uses("sameWeight") ? b.sameWeight() : null,
@@ -236,5 +237,14 @@ public final class ExerciseBlocks {
 
     private static Integer clampOrNull(Integer v, int min, int max) {
         return v == null ? null : clamp(v, min, max);
+    }
+
+    /** Target weight as stored: 2 decimals, trailing zeros out ("100", "82.5"). */
+    public static java.math.BigDecimal weight(java.math.BigDecimal kg) {
+        if (kg == null) {
+            return null;
+        }
+        java.math.BigDecimal v = kg.setScale(2, java.math.RoundingMode.HALF_UP).stripTrailingZeros();
+        return v.scale() < 0 ? v.setScale(0) : v; // 120, never 1.2E+2
     }
 }

@@ -128,6 +128,31 @@ adrifit:
     # Date of the Open Food Facts export the food catalog comes from (shown on /datos-alimentos).
     # Change it together with FOODS_CSV when loading a newer export.
     data-date: ${FOODS_DATA_DATE:2026-10-07}
+  legal:
+    # Data controller (responsable del tratamiento) shown on /privacidad and /aviso-legal (GDPR art. 13,
+    # LSSI art. 10). Mandatory before real clients use the app: the app logs a warning while they are empty.
+    owner-name: ${LEGAL_OWNER_NAME:}
+    tax-id: ${LEGAL_TAX_ID:}
+    address: ${LEGAL_ADDRESS:}
+    email: ${LEGAL_EMAIL:}
+    phone: ${LEGAL_PHONE:}
+    # Version of the privacy policy texts (adrifit-frontend/src/app/features/legal). Change it together
+    # with any substantial change of the texts: every client is asked to accept the new one.
+    privacy-version: ${LEGAL_PRIVACY_VERSION:2026-11}
+    # Processors (encargados del tratamiento) listed in the privacy policy.
+    hosting-provider: ${LEGAL_HOSTING_PROVIDER:Amazon Web Services EMEA SARL (servidores en la Unión Europea)}
+    email-provider: ${LEGAL_EMAIL_PROVIDER:Amazon Web Services EMEA SARL (Amazon SES, Unión Europea)}
+    # Minimum age to send the questionnaire (health data + a contract): 18.
+    minimum-age: ${LEGAL_MINIMUM_AGE:18}
+  retention:
+    # GDPR storage limitation (art. 5.1.e), applied by the daily job:
+    # requests that never became clients (or whose client was deleted), months after their last change.
+    leads-months: ${RETENTION_LEADS_MONTHS:12}
+    # Stored copies of the e-mails sent (outbox), months after they were sent.
+    emails-months: ${RETENTION_EMAILS_MONTHS:12}
+    # Former clients (no active subscription): the trainer gets a task to delete them this many months
+    # after their last subscription ended.
+    former-clients-months: ${RETENTION_FORMER_CLIENTS_MONTHS:12}
   push:
     # Web Push (PWA notifications). VAPID keys are generated once and stored in the DB
     # unless provided here (they must never change or existing subscriptions break).

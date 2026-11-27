@@ -45,7 +45,7 @@ npm run start:pwa   # build + http://localhost:4300 con proxy de /api a :8080 (A
 
 ### Content-Security-Policy
 
-`src/index.html` lleva una política para todo (scripts y conexiones solo del propio dominio, Google Fonts,
+`src/index.html` lleva una política para todo (scripts, conexiones, estilos y fuentes solo del propio dominio,
 imágenes `blob:`/`data:`/https, vídeos `blob:`, marcos solo propios o `blob:` para ver los PDF dentro de la página, service worker, sin `<object>`), y la build de producción añade otra
 solo para scripts (`security.autoCsp` en `angular.json`): los scripts en línea de `index.html` se permiten por su
 hash. Ese script tiene que ir **en una sola línea** (en una copia de Windows los saltos de línea pasan a CRLF y el
@@ -53,6 +53,11 @@ hash que calcula Angular deja de coincidir con el que comprueba el navegador). S
 externo (imágenes, API, analítica…), hay que añadirlo a la política de `index.html`. En producción, el proxy puede
 añadir además la cabecera `Content-Security-Policy: frame-ancestors 'none'` (no funciona en `<meta>`) para que nadie
 pueda meter la app en un iframe.
+
+Las fuentes (Inter, Sora y Material Icons) van incluidas en la app desde los paquetes npm `@fontsource/inter`,
+`@fontsource/sora` y `material-icons` (`@font-face` al principio de `src/styles.scss`), sin pedir nada a Google
+Fonts ni a ningún otro dominio externo: así no se envía la IP de cada visitante a terceros sin consentimiento (RGPD).
+No vuelvas a enlazar fuentes de un CDN.
 
 ### Clientes nuevos: solicitud → cuestionario → activación
 

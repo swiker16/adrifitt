@@ -56,11 +56,11 @@ final class ImportTemplate {
                     Map.of(C_SEX, ranges.get("sexo"), C_PLAN, ranges.get("planes"), C_PERIOD, ranges.get("modalidad"),
                             C_QUESTIONNAIRE, ranges.get("cuestionarios")));
             sheet(wb, st, ROUTINES, List.of(
-                    routine("1", "Torso", "Press banca", "Pecho", "Calentamiento", "2", "12", "", "60", ""),
-                    routine("1", "Torso", "Press banca", "Pecho", "Normal", "3", "8-10", "2", "120", ""),
+                    routine("1", "Torso", "Press banca", "Pecho", "Aproximaciones", "2", "12", "", "60", ""),
+                    routine("1", "Torso", "Press banca", "Pecho", "Lineal", "3", "8-10", "2", "120", ""),
                     routine("1", "Torso", "Remo con barra", "Espalda", "", "3", "10", "2", "90", ""),
                     routine("1", "Torso", "Press militar", "Hombro", "Rest-pause", "1", "", "1", "120", "8+4+3"),
-                    routine("2", "Pierna", "Sentadilla", "Cuádriceps", "Normal", "4", "6-8", "2", "150", ""),
+                    routine("2", "Pierna", "Sentadilla", "Cuádriceps", "Lineal", "4", "6-8", "2", "150", ""),
                     routine("2", "Pierna", "Prensa", "Cuádriceps", "Drop set", "2", "12", "0", "120", "20"),
                     routine("2", "Pierna", "Curl femoral", "Isquios", "Superserie", "3", "12", "", "90", "Elevación de talones"),
                     routine("2", "Pierna", "Plancha", "Core", "Isométrica", "3", "", "", "60", "45")),
@@ -96,7 +96,7 @@ final class ImportTemplate {
 
     private static List<String> routine(String day, String dayName, String exercise, String muscle, String type, String sets,
                                         String reps, String rir, String rest, String detail) {
-        boolean first = day.equals("1") && exercise.equals("Press banca") && type.equals("Calentamiento");
+        boolean first = day.equals("1") && exercise.equals("Press banca") && type.equals("Aproximaciones");
         return List.of("EJEMPLO-R1", first ? "Torso / Pierna" : "", first ? "Rutina de 2 días" : "", first ? "Intermedio" : "",
                 first ? "8" : "", day, dayName, exercise, muscle, type, sets, reps, rir, rest, detail, "");
     }
@@ -173,7 +173,7 @@ final class ImportTemplate {
         values.put("modalidad", List.of("Mensual", "Trimestral", "Semestral", "Anual"));
         values.put("cuestionarios", questionnaires.isEmpty() ? List.of("") : questionnaires);
         values.put("nivel", List.of("Principiante", "Intermedio", "Avanzado"));
-        values.put("tipo", List.of("Normal", "Calentamiento", "Rest-pause", "Drop set", "Superserie", "Isométrica", "AMRAP", "Otro"));
+        values.put("tipo", List.of("Lineal", "Aproximaciones", "Top Set", "Back Off", "Rest-pause", "Drop set", "Superserie", "Isométrica", "AMRAP", "Otro"));
         values.put("si", List.of("Sí"));
         Map<String, String> ranges = new LinkedHashMap<>();
         int col = 0;

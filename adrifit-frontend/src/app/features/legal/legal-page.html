@@ -1,0 +1,298 @@
+<app-public-frame>
+  @if (!auth.isAuthenticated()) {
+    <a frame-actions routerLink="/login" class="enter">Entrar</a>
+  }
+
+  <div class="head">
+    @if (canGoBack) {
+      <button type="button" class="back" (click)="back()"><mat-icon aria-hidden="true">arrow_back</mat-icon>Volver</button>
+    } @else {
+      <a [routerLink]="homeLink()" class="back"><mat-icon aria-hidden="true">arrow_back</mat-icon>Ir a AdriFitt</a>
+    }
+    <h1>{{ title() }}</h1>
+    <p class="meta">Última actualización: {{ textsDate }}@if (info(); as i) { · versión {{ i.privacyVersion }} }</p>
+    <nav class="tabs" aria-label="Información legal">
+      <a routerLink="/privacidad" [class.on]="kind() === 'privacy'" [attr.aria-current]="kind() === 'privacy' ? 'page' : null">Privacidad</a>
+      <a routerLink="/aviso-legal" [class.on]="kind() === 'notice'" [attr.aria-current]="kind() === 'notice' ? 'page' : null">Aviso legal</a>
+      <a routerLink="/cookies" [class.on]="kind() === 'cookies'" [attr.aria-current]="kind() === 'cookies' ? 'page' : null">Cookies</a>
+    </nav>
+  </div>
+
+  @if (info() && !info()!.configured) {
+    <div class="alert warn pending" role="note">
+      <mat-icon aria-hidden="true">construction</mat-icon>
+      <span>Faltan los datos del responsable (nombre, NIF, domicilio y email). Se completarán antes de abrir el servicio al público.</span>
+    </div>
+  }
+  @if (failed()) {
+    <div class="alert warn pending" role="note">
+      <mat-icon aria-hidden="true">cloud_off</mat-icon>
+      <span>No se han podido cargar los datos del responsable. Vuelve a intentarlo en unos minutos.</span>
+    </div>
+  }
+
+  <article class="doc">
+    @switch (kind()) {
+      <!-- ═══════════════════════════ PRIVACIDAD ═══════════════════════════ -->
+      @case ('privacy') {
+        <p class="intro">En AdriFitt tratamos datos muy personales, también <strong>datos de salud</strong>. Aquí te explicamos, sin letra
+          pequeña, qué datos usamos, para qué, durante cuánto tiempo y cómo puedes ejercer tus derechos, conforme al Reglamento (UE)
+          2016/679 (RGPD) y a la Ley Orgánica 3/2018 (LOPDGDD).</p>
+
+        <section aria-labelledby="p1">
+          <h2 id="p1">1. Quién es el responsable</h2>
+          <dl class="owner">
+            <div><dt>Responsable</dt><dd>{{ owner() }}</dd></div>
+            <div><dt>NIF</dt><dd>{{ taxId() }}</dd></div>
+            <div><dt>Domicilio</dt><dd>{{ address() }}</dd></div>
+            <div><dt>Email</dt><dd>@if (email(); as e) { <a [href]="'mailto:' + e">{{ e }}</a> } @else { [pendiente: email] }</dd></div>
+            @if (info()?.phone; as ph) { <div><dt>Teléfono</dt><dd>{{ ph }}</dd></div> }
+          </dl>
+          <p>El responsable es el entrenador personal que presta el servicio («AdriFitt»). No tenemos delegado de protección de datos
+            porque no estamos obligados a nombrarlo; para cualquier cuestión de privacidad escríbenos al email anterior.</p>
+        </section>
+
+        <section aria-labelledby="p2">
+          <h2 id="p2">2. Qué datos tratamos</h2>
+          <ul>
+            <li><strong>Identificación y contacto:</strong> nombre, apellidos, email, teléfono, usuario y foto de perfil si la subes.</li>
+            <li><strong>Datos de tu solicitud y del cuestionario inicial:</strong> objetivo, sexo, fecha de nacimiento, altura, peso, experiencia,
+              horarios, hábitos y alimentación.</li>
+            <li><strong>Datos de salud</strong> (categoría especial, art. 9 RGPD): lesiones, enfermedades, alergias e intolerancias, medicación,
+              tensión arterial, ciclo menstrual si lo indicas, analíticas que subas, medidas corporales, fotos de progreso, sensaciones de los
+              seguimientos y vídeos de técnica.</li>
+            <li><strong>Entrenamiento y nutrición:</strong> rutinas y dietas asignadas, cargas y repeticiones registradas, comidas marcadas,
+              suplementos y recordatorios.</li>
+            <li><strong>Pagos:</strong> plan, importes, fechas, método y referencia del pago. <strong>No guardamos datos de tarjetas</strong>.</li>
+            <li><strong>Comunicaciones:</strong> mensajes del chat con tu entrenador y copia de los emails que te enviamos.</li>
+            <li><strong>Reseña:</strong> si decides publicar una, tu valoración, el texto y tu nombre con la inicial del apellido.</li>
+            <li><strong>Datos técnicos:</strong> dirección IP y navegador en los registros de seguridad, y los datos del dispositivo necesarios para
+              enviarte notificaciones o entrar con passkey, si los activas.</li>
+          </ul>
+          <p>Los datos los facilitas tú. Tu entrenador añade sus observaciones, tu plan y sus comentarios a tus seguimientos.</p>
+        </section>
+
+        <section aria-labelledby="p3">
+          <h2 id="p3">3. Para qué los usamos y con qué base legal</h2>
+          <div class="table-scroll" role="region" aria-labelledby="p3" tabindex="0">
+            <table>
+              <thead><tr><th scope="col">Finalidad</th><th scope="col">Base legal</th></tr></thead>
+              <tbody>
+                <tr><td>Responder a tu solicitud y valorar, con el cuestionario, si podemos acompañarte.</td>
+                  <td>Medidas precontractuales a petición tuya (art. 6.1.b). Datos de salud: tu <strong>consentimiento explícito</strong> (art. 9.2.a).</td></tr>
+                <tr><td>Prestarte el servicio: preparar y ajustar tu plan, revisar tus seguimientos, el chat, los recordatorios y la app.</td>
+                  <td>Ejecución del contrato (art. 6.1.b). Datos de salud: tu <strong>consentimiento explícito</strong> (art. 9.2.a).</td></tr>
+                <tr><td>Gestionar los cobros y la facturación.</td>
+                  <td>Ejecución del contrato (art. 6.1.b) y obligaciones legales fiscales y contables (art. 6.1.c).</td></tr>
+                <tr><td>Enviarte los emails y las notificaciones del servicio (pagos, revisiones, mensajes).</td>
+                  <td>Ejecución del contrato (art. 6.1.b). Las notificaciones push solo si las activas en tu dispositivo.</td></tr>
+                <tr><td>Publicar tu reseña en la web.</td>
+                  <td>Tu consentimiento (art. 6.1.a), que puedes retirar cuando quieras desde la app.</td></tr>
+                <tr><td>Proteger las cuentas y el servicio (límite de intentos, registros de seguridad, avisos de error).</td>
+                  <td>Interés legítimo en la seguridad del servicio (art. 6.1.f).</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>No te enviamos publicidad, no vendemos ni alquilamos tus datos, no hacemos perfiles comerciales y no tomamos decisiones automatizadas
+            que te afecten: todas las decisiones sobre tu plan las toma una persona.</p>
+          <p>Darnos tus datos de salud es voluntario, pero sin ellos no podemos preparar un plan seguro y personalizado, así que son necesarios
+            para contratar el servicio.</p>
+        </section>
+
+        <section aria-labelledby="p4">
+          <h2 id="p4">4. Quién puede ver tus datos</h2>
+          <p>Solo tu entrenador y, cuando hace falta para mantener la aplicación, la persona encargada de su soporte técnico, con deber de
+            confidencialidad. Otros clientes nunca ven tus datos.</p>
+          <p>Para que la app funcione usamos estos <strong>encargados del tratamiento</strong>, con contrato conforme al art. 28 RGPD, que solo
+            pueden usar los datos para prestarnos su servicio:</p>
+          <ul>
+            <li><strong>Alojamiento y almacenamiento</strong> (servidores, base de datos, fotos, analíticas y vídeos): {{ info()?.hostingProvider ?? '…' }}.</li>
+            <li><strong>Envío de emails:</strong> {{ info()?.emailProvider ?? '…' }}.</li>
+            <li><strong>Notificaciones push</strong>, solo si las activas: el servicio de avisos de tu navegador o móvil (Google, Apple, Microsoft
+              o Mozilla). El contenido del aviso va cifrado de extremo a extremo y no pueden leerlo.</li>
+            <li><strong>Correo del entrenador:</strong> los avisos internos que le llegan por email (nueva solicitud, cuestionario completado,
+              solicitud de supresión) solo llevan tu nombre; el resto de tus datos se consulta en la app.</li>
+          </ul>
+          <p>No cedemos tus datos a nadie más, salvo obligación legal (por ejemplo, a la Agencia Tributaria o a jueces y tribunales).</p>
+          <p>La base de datos de alimentos se consulta en nuestros propios servidores: no enviamos tus búsquedas ni tus datos a
+            <a routerLink="/datos-alimentos">Open Food Facts</a>. Las fuentes tipográficas también se sirven desde nuestro servidor.</p>
+        </section>
+
+        <section aria-labelledby="p5">
+          <h2 id="p5">5. Transferencias fuera de la Unión Europea</h2>
+          <p>Tus datos se guardan en servidores situados en la Unión Europea. Solo si activas las notificaciones push, el aviso (cifrado)
+            pasa por el servicio de tu navegador o móvil (Google, Apple, Microsoft o Mozilla), que puede estar fuera de la UE. Esas empresas están adheridas al Marco de
+            Privacidad de Datos UE-EE. UU. o firman las cláusulas contractuales tipo de la Comisión Europea (art. 45 y 46 RGPD).</p>
+        </section>
+
+        <section aria-labelledby="p6">
+          <h2 id="p6">6. Cuánto tiempo los guardamos</h2>
+          <ul>
+            <li><strong>Solicitudes que no llegan a ser clientes</strong> (y sus cuestionarios y fotos): {{ retention(info()?.leadsRetentionMonths,
+              'se borran automáticamente', 'después de la última actividad') }}, o antes si lo pides.</li>
+            <li><strong>Clientes:</strong> mientras dure el servicio. Cuando te das de baja, guardamos tus datos por si vuelves; pasados
+              {{ info()?.formerClientsRetentionMonths || 12 }} meses sin suscripción, la app avisa a tu entrenador para que los borre (y se lo
+              recuerda cada mes hasta que lo hace). Puedes pedir que se borren antes.</li>
+            <li><strong>Facturas:</strong> se conservan en la contabilidad del entrenador, fuera de la app, el tiempo que exige la ley (hasta
+              6 años, según el Código de Comercio y la normativa tributaria) y solo para ese fin.</li>
+            <li><strong>Copias de los emails enviados:</strong> {{ retention(info()?.emailsRetentionMonths, 'se borran automáticamente',
+              'después de enviarse') }}.</li>
+            <li><strong>Registros técnicos de seguridad:</strong> como máximo 3 meses.</li>
+          </ul>
+          <p>Cuando se borra un cliente se eliminan de la app su cuenta, su ficha, sus solicitudes y cuestionarios, seguimientos, fotos,
+            analíticas, vídeos, registros, mensajes, cobros y los emails que le enviamos. Los avisos internos al entrenador (solo con su
+            nombre) desaparecen con el plazo de los emails.</p>
+        </section>
+
+        <section aria-labelledby="p7">
+          <h2 id="p7">7. Tus derechos</h2>
+          <p>Puedes ejercer en cualquier momento, gratis, tus derechos de <strong>acceso, rectificación, supresión, oposición, limitación del
+            tratamiento y portabilidad</strong>, y <strong>retirar tus consentimientos</strong> (sin que afecte a lo hecho antes de retirarlos).
+            Si retiras el consentimiento para tus datos de salud no podremos seguir preparando tu plan personalizado.</p>
+          <ul>
+            <li><strong>Desde la app</strong> (<em>Ajustes → Privacidad y datos</em>): descarga una copia de todos tus datos y archivos en un
+              formato estándar, pide que se borre tu cuenta o retira tu reseña. Para corregir un dato, pídeselo a tu entrenador por el chat
+              o por email.</li>
+            <li><strong>Por email</strong> a @if (email(); as e) { <a [href]="'mailto:' + e">{{ e }}</a> } @else { la dirección del apartado 1 },
+              indicando qué derecho ejerces. Si tenemos dudas sobre tu identidad podremos pedirte que la acredites.</li>
+          </ul>
+          <p>Te responderemos en el plazo de <strong>un mes</strong>. Si crees que no hemos tratado bien tus datos, puedes reclamar ante la
+            <a href="https://www.aepd.es" target="_blank" rel="noopener">Agencia Española de Protección de Datos<span class="sr-only"> (se abre en otra pestaña)</span></a>
+            (C/ Jorge Juan 6, 28001 Madrid).</p>
+        </section>
+
+        <section aria-labelledby="p8">
+          <h2 id="p8">8. Menores de edad</h2>
+          <p>El servicio es solo para mayores de {{ info()?.minimumAge ?? 18 }} años. El cuestionario no admite a menores y, si recibimos
+            una solicitud de un menor, la borramos.</p>
+        </section>
+
+        <section aria-labelledby="p9">
+          <h2 id="p9">9. Seguridad</h2>
+          <p>Toda la comunicación va cifrada (HTTPS). Las contraseñas se guardan cifradas de forma irreversible, las fotos, analíticas y vídeos
+            en almacenamiento privado al que solo se accede con tu sesión o la de tu entrenador, las sesiones se cierran al cambiar la
+            contraseña y los accesos tienen límite de intentos. Si alguna vez hubiera una brecha de seguridad que te afecte, te avisaremos y
+            lo comunicaremos a la AEPD en los plazos legales.</p>
+        </section>
+
+        <section aria-labelledby="p10">
+          <h2 id="p10">10. Cambios en esta política</h2>
+          <p>Si cambiamos algo importante te lo mostraremos en la app y te pediremos que la aceptes de nuevo. Consulta también el
+            <a routerLink="/aviso-legal">aviso legal</a> y la <a routerLink="/cookies">política de cookies</a>.</p>
+        </section>
+      }
+
+      <!-- ═══════════════════════════ AVISO LEGAL ═══════════════════════════ -->
+      @case ('notice') {
+        <section aria-labelledby="n1">
+          <h2 id="n1">1. Titular</h2>
+          <p>En cumplimiento del artículo 10 de la Ley 34/2002 de Servicios de la Sociedad de la Información (LSSI):</p>
+          <dl class="owner">
+            <div><dt>Titular</dt><dd>{{ owner() }}</dd></div>
+            <div><dt>NIF</dt><dd>{{ taxId() }}</dd></div>
+            <div><dt>Domicilio</dt><dd>{{ address() }}</dd></div>
+            <div><dt>Email</dt><dd>@if (email(); as e) { <a [href]="'mailto:' + e">{{ e }}</a> } @else { [pendiente: email] }</dd></div>
+            @if (info()?.phone; as ph) { <div><dt>Teléfono</dt><dd>{{ ph }}</dd></div> }
+            <div><dt>Actividad</dt><dd>Entrenamiento personal y asesoramiento nutricional online</dd></div>
+          </dl>
+        </section>
+
+        <section aria-labelledby="n2">
+          <h2 id="n2">2. Objeto</h2>
+          <p>Esta web y la aplicación AdriFitt permiten solicitar y recibir un servicio de entrenamiento personal y seguimiento: planes de
+            entrenamiento y alimentación personalizados, revisiones periódicas, chat con el entrenador y registro del progreso. Usarlas
+            implica aceptar estas condiciones y la <a routerLink="/privacidad">política de privacidad</a>.</p>
+        </section>
+
+        <section aria-labelledby="n3">
+          <h2 id="n3">3. No es asesoramiento médico</h2>
+          <p>El servicio no sustituye el diagnóstico ni el tratamiento de un médico u otro profesional sanitario. Consulta con tu médico antes de
+            empezar un programa de ejercicio o un cambio de alimentación, sobre todo si tienes lesiones, enfermedades, estás embarazada o
+            tomas medicación, y cuéntale a tu entrenador cualquier cambio en tu salud. Deja de entrenar y busca atención médica si notas
+            dolor, mareo u otros síntomas. Los valores nutricionales de los alimentos son orientativos
+            (<a routerLink="/datos-alimentos">más información</a>).</p>
+        </section>
+
+        <section aria-labelledby="n4">
+          <h2 id="n4">4. Contratación</h2>
+          <ul>
+            <li><strong>Precios y planes:</strong> los que se muestran en la web y en la app al contratar, precios finales con los impuestos
+              incluidos. El periodo de cobro (mensual, trimestral, semestral o anual) es el que eliges.</li>
+            <li><strong>Pago y renovación:</strong> se paga por adelantado cada periodo y se renueva automáticamente hasta que canceles.</li>
+            <li><strong>Cancelación:</strong> puedes cancelar cuando quieras desde la app; el servicio sigue hasta el final del periodo ya
+              pagado y no se vuelve a cobrar.</li>
+            <li><strong>Derecho de desistimiento:</strong> como consumidor, puedes desistir en los 14 días naturales siguientes a la contratación
+              sin dar explicaciones, escribiendo al email del apartado 1 (puedes usar el modelo de abajo, no es obligatorio). Te devolveremos
+              lo pagado en un máximo de 14 días por el mismo medio de pago. Si nos pediste expresamente empezar antes de que acabe ese plazo,
+              se descontará la parte proporcional del servicio ya prestado (art. 102 a 108 del Real Decreto Legislativo 1/2007).</li>
+          </ul>
+          <details class="model">
+            <summary>Modelo de formulario de desistimiento</summary>
+            <p>A la atención de {{ owner() }}, {{ address() }}, @if (email(); as e) { {{ e }} } @else { [email] }:</p>
+            <p>Por la presente le comunico que desisto de mi contrato de prestación del siguiente servicio: [plan contratado].
+              Contratado el: [fecha]. Nombre del consumidor: [nombre]. Domicilio del consumidor: [domicilio].
+              Firma del consumidor (solo si se envía en papel). Fecha: [fecha].</p>
+          </details>
+        </section>
+
+        <section aria-labelledby="n5">
+          <h2 id="n5">5. Uso de la cuenta</h2>
+          <p>Tu cuenta es personal: no compartas tu contraseña. No subas contenidos de otras personas sin su permiso ni contenidos ilícitos.
+            Podemos suspender una cuenta que se use de forma contraria a estas condiciones.</p>
+        </section>
+
+        <section aria-labelledby="n6">
+          <h2 id="n6">6. Propiedad intelectual</h2>
+          <p>Los textos, diseños, logotipos y el software de AdriFitt, así como las rutinas, dietas y recetas preparadas por el entrenador,
+            pertenecen a su titular. Puedes usarlos para tu uso personal, pero no copiarlos, distribuirlos ni venderlos. Los datos de
+            alimentos proceden de Open Food Facts bajo licencia ODbL (<a routerLink="/datos-alimentos">detalles</a>).</p>
+        </section>
+
+        <section aria-labelledby="n7">
+          <h2 id="n7">7. Responsabilidad</h2>
+          <p>Trabajamos para que la app esté siempre disponible y sin errores, pero no podemos garantizarlo en todo momento (mantenimiento,
+            fallos de terceros o de la conexión). No respondemos de los daños derivados de un uso del servicio contrario a estas condiciones o
+            a las indicaciones del entrenador, ni de webs de terceros enlazadas.</p>
+        </section>
+
+        <section aria-labelledby="n8">
+          <h2 id="n8">8. Ley aplicable</h2>
+          <p>Estas condiciones se rigen por la ley española. Para cualquier conflicto, si eres consumidor, son competentes los juzgados de tu
+            domicilio. Antes, escríbenos: intentaremos resolverlo de forma amistosa.</p>
+        </section>
+      }
+
+      <!-- ═══════════════════════════ COOKIES ═══════════════════════════ -->
+      @case ('cookies') {
+        <p class="intro"><strong>AdriFitt no usa cookies de análisis, de publicidad ni de terceros.</strong> Por eso no te mostramos ningún
+          aviso de cookies: solo guardamos en tu dispositivo lo imprescindible para que la app funcione, algo que la ley permite sin pedirte
+          consentimiento (art. 22.2 de la LSSI).</p>
+
+        <section aria-labelledby="c1">
+          <h2 id="c1">Qué guardamos en tu dispositivo</h2>
+          <div class="table-scroll" role="region" aria-labelledby="c1" tabindex="0">
+            <table>
+              <thead><tr><th scope="col">Qué</th><th scope="col">Para qué</th><th scope="col">Cuánto dura</th></tr></thead>
+              <tbody>
+                <tr><td>Sesión (<code>adrifit_token</code>, <code>adrifit_user</code>)</td><td>Mantenerte identificado al entrar en la app.</td><td>Hasta que cierras sesión o caduca (24 h).</td></tr>
+                <tr><td>Preferencias (tema claro/oscuro, menú rápido, opciones de la cámara)</td><td>Recordar cómo prefieres ver la app.</td><td>Hasta que las cambias o borras los datos del navegador.</td></tr>
+                <tr><td>Borradores (entreno en curso, formulario de solicitud, comida elegida)</td><td>No perder lo que estás escribiendo si sales.</td><td>Hasta que lo envías o, en la solicitud, hasta cerrar la pestaña.</td></tr>
+                <tr><td>Passkeys de este dispositivo</td><td>Ofrecerte entrar sin contraseña.</td><td>Hasta que las eliminas.</td></tr>
+                <tr><td>Último error de la app</td><td>Adjuntarlo si nos reportas un fallo.</td><td>Hasta el siguiente error.</td></tr>
+                <tr><td>Caché de la aplicación (service worker)</td><td>Que la app cargue rápido y funcione sin conexión. Nunca guarda datos de tu sesión.</td><td>Hasta la siguiente versión de la app.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Todo se guarda en el almacenamiento local de tu navegador (no son cookies que viajen a otros sitios) y nadie más que AdriFitt
+            puede leerlo. Al cerrar sesión se borran la sesión y la caché de datos.</p>
+        </section>
+
+        <section aria-labelledby="c2">
+          <h2 id="c2">Cómo borrarlo</h2>
+          <p>Puedes borrarlo todo desde la configuración de tu navegador («Borrar datos de navegación» o «Datos de sitios web»). Si lo haces,
+            tendrás que volver a iniciar sesión. Más información en la <a routerLink="/privacidad">política de privacidad</a>.</p>
+        </section>
+      }
+    }
+  </article>
+</app-public-frame>

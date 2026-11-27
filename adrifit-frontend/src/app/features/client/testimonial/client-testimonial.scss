@@ -222,3 +222,12 @@ blockquote.preview {
   .tm { grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; max-width: 1080px; align-items: start; }
   .side { position: sticky; top: 24px; }
 }
+
+/* GDPR: the client can withdraw his review (and his name) at any time. */
+.withdraw {
+  justify-self: start; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 4px;
+  border: 0; background: none; cursor: pointer; font: inherit; font-size: 0.875rem; font-weight: 600; color: var(--text-muted);
+  mat-icon { font-size: 18px; width: 18px; height: 18px; }
+  &:hover { color: var(--danger-fg); }
+  &:disabled { opacity: .6; cursor: default; }
+}

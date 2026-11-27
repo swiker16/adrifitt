@@ -15,8 +15,9 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * Daily housekeeping: subscription renewals (monthly charges / end of cancelled subscriptions)
- * and periodic review reminders. Runs on {@code adrifit.jobs.daily-cron} (Spanish time) and can also
+ * Daily housekeeping: subscription renewals (monthly charges / end of cancelled subscriptions),
+ * periodic review reminders and the GDPR retention periods (RetentionService). Runs on
+ * {@code adrifit.jobs.daily-cron} (Spanish time) and can also
  * be launched by the trainer from the app; never twice at the same time ({@link JobLock}).
  *
  * <p>Each step runs on its own: one that fails is logged and the next ones still run (payment and
@@ -34,9 +35,11 @@ public class DailyJobs {
     private final JobLock lock;
     private final DailyJobRuns runs;
     private final Clock clock;
+    private final com.adrifit.backend.privacy.RetentionService retention;
 
     public DailyJobs(SubscriptionService subscriptionService, TaskService taskService, PaymentService paymentService,
-                     JobLock lock, DailyJobRuns runs, Clock clock) {
+                     JobLock lock, DailyJobRuns runs, Clock clock, com.adrifit.backend.privacy.RetentionService retention) {
+        this.retention = retention;
         this.subscriptionService = subscriptionService;
         this.taskService = taskService;
         this.paymentService = paymentService;
@@ -69,6 +72,11 @@ public class DailyJobs {
         int reviewReminders = step("review reminders", failedSteps, () -> taskService.remindUpcomingReviews(today), 0);
         int reviews = step("review tasks", failedSteps, () -> taskService.generateReviewTasks(today), 0);
         int reminders = step("payment reminders", failedSteps, () -> paymentService.remindOverdue(today), 0);
+        // GDPR storage limitation: old requests and e-mails go, former clients are flagged to the trainer. Only in the
+        // scheduled run: it works on both spaces, and a manual run of the test trainer must only touch his.
+        if (!manual) {
+            step("privacy retention", failedSteps, () -> retention.apply(today), null);
+        }
         int errors = renewals.failed() + failedSteps[0];
         log.info("Daily jobs done: {} renewals, {} review tasks, {} review reminders, {} payment reminders, {} errors",
                 renewals.processed(), reviews, reviewReminders, reminders, errors);

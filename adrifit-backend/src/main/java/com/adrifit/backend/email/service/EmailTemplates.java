@@ -118,13 +118,15 @@ public class EmailTemplates {
                         + p("Normalmente respondemos en 24-48 horas."));
     }
 
-    /** To the trainer: a new contact request arrived. */
+    /**
+     * To the trainer: a new contact request arrived. Only the name and the plan (GDPR data minimisation): contact
+     * details and objective are read in the app, so they don't stay in mailboxes and in the outbox.
+     */
     public String leadNotification(String name, String email, String phone, String objective, String planName) {
         return layout("Nueva solicitud de " + esc(name),
-                box("<strong>" + esc(name) + "</strong><br>" + esc(email)
-                        + (phone != null && !phone.isBlank() ? " · " + esc(phone) : "")
+                box("<strong>" + esc(name) + "</strong>"
                         + (planName != null ? "<br>Plan que le interesa: <strong>" + esc(planName) + "</strong>" : ""))
-                        + p("<strong>Su objetivo:</strong><br>" + esc(objective).replace("\n", "<br>"))
+                        + p("Sus datos de contacto y su objetivo están en la app.")
                         + button("Revisar solicitud", publicUrl + "/trainer/leads"));
     }
 
@@ -146,11 +148,14 @@ public class EmailTemplates {
                         + p("Gracias por completar el cuestionario. Adri lo revisará y te escribiremos muy pronto con la respuesta."));
     }
 
-    /** To the trainer: a questionnaire is ready to review. */
+    /**
+     * To the trainer: a questionnaire is ready to review. No health data in the e-mail (GDPR art. 9 and data
+     * minimisation): the app highlights injuries and medical conditions.
+     */
     public String questionnaireCompletedNotification(String name, boolean healthFlag) {
         return layout(esc(name) + " ha completado el cuestionario",
-                p("Ya puedes revisar sus respuestas y decidir si lo aceptas como cliente.")
-                        + (healthFlag ? box("⚠️ Ha indicado <strong>lesiones o condiciones médicas</strong>: revísalo con atención.") : "")
+                p("Ya puedes revisar sus respuestas y decidir si lo aceptas como cliente. Las respuestas de salud solo se "
+                        + "ven en la app.")
                         + button("Revisar cuestionario", publicUrl + "/trainer/leads"));
     }
 
@@ -217,6 +222,40 @@ public class EmailTemplates {
                         + button("Elegir una contraseña nueva", link)
                         + p("El enlace sirve una sola vez y caduca en 1 hora.")
                         + p("Si no lo has pedido tú, ignora este email: tu contraseña no cambia."));
+    }
+
+    // ── GDPR (RGPD) ─────────────────────────────────────────────────────────
+
+    /** To the client: his request to delete his data was received (art. 12.3: answer within one month). */
+    public String deletionRequestReceived(String firstName, LocalDate deadline) {
+        return layout("Hemos recibido tu solicitud de supresión",
+                p("Hola " + esc(firstName) + ",")
+                        + p("Hemos recibido tu petición para eliminar tu cuenta y tus datos personales de AdriFitt.")
+                        + p("Tu entrenador la tramitará como máximo el <strong>" + date(deadline) + "</strong> y te avisaremos "
+                        + "por email cuando esté hecha. Hasta entonces tu cuenta sigue activa.")
+                        + p("Antes de que se borre puedes descargar una copia de tus datos desde "
+                        + "<em>Ajustes → Privacidad y datos</em> en la app.")
+                        + p("<span style=\"color:#6B7280;font-size:13px\">Si no has sido tú, responde a este email o escribe a tu entrenador.</span>"));
+    }
+
+    /** To the trainer: a client asked to delete his data. */
+    public String deletionRequestNotification(String clientName, String reason, LocalDate deadline) {
+        return layout(esc(clientName) + " ha pedido borrar sus datos",
+                p("Un cliente ha ejercido su <strong>derecho de supresión</strong> (art. 17 RGPD) desde la app.")
+                        + box("Plazo legal para atenderla: <strong>" + date(deadline) + "</strong> (un mes)."
+                        + (reason != null && !reason.isBlank() ? "<br>Ha indicado un motivo: lo tienes en la tarea." : ""))
+                        + p("Cancela su suscripción si la tiene, guarda fuera de la app los datos de facturación que debas conservar "
+                        + "por ley y elimina el cliente desde su ficha: se borran todos sus datos, fotos y archivos.")
+                        + button("Ver tareas", publicUrl + "/trainer/tasks"));
+    }
+
+    /** To the client: his account and data were deleted. */
+    public String accountDeleted(String firstName) {
+        return layout("Tu cuenta se ha eliminado",
+                p("Hola " + esc(firstName) + ",")
+                        + p("Hemos eliminado tu cuenta de AdriFitt junto con tus datos personales, fotos y archivos.")
+                        + p("Las facturas se conservan en la contabilidad durante el tiempo que exige la ley, solo para ese fin.")
+                        + p("Gracias por haber entrenado con nosotros."));
     }
 
     public String link(String path) {

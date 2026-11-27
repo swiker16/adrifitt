@@ -5,6 +5,8 @@ import { MatIconModule } from '@angular/material/icon';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
 import { InstallService } from '../../../core/services/install.service';
+import { PrivacyService, PrivacyStatus } from '../../../core/services/privacy.service';
+import { isoDate, saveBlob } from '../../../shared/utils/download';
 import { NotifyService } from '../../../core/services/notify.service';
 import {
   isPasskeyAlreadyHere, isPasskeyCancel, Passkey, PasskeyPasswordError, PasskeyService,
@@ -45,6 +47,15 @@ export class ClientSettings implements OnInit {
   readonly theme = inject(ThemeService);
   readonly quickNav = inject(QuickNavService);
   readonly installer = inject(InstallService);
+  private readonly privacyService = inject(PrivacyService);
+
+  // ── Privacidad y datos (GDPR) ──
+  readonly privacy = signal<PrivacyStatus | null>(null);
+  readonly exporting = signal(false);
+  readonly deleteOpen = signal(false);
+  readonly deleteReason = signal('');
+  readonly deleting = signal(false);
+  private readonly deleteRow = viewChild<ElementRef<HTMLElement>>('deleteRow');
 
   readonly mustChange = this.auth.mustChangePassword;
   private readonly wasTemporary = this.auth.mustChangePassword();
@@ -101,6 +112,9 @@ export class ClientSettings implements OnInit {
   ngOnInit(): void {
     this.loadPasskeys();
     this.refreshPush();
+    if (!this.mustChange()) {
+      this.privacyService.status().subscribe({ next: (s) => this.privacy.set(s), error: () => undefined });
+    }
     if (this.passwordOpen()) this.focusSoon('pw-current');
   }
 
@@ -283,8 +297,60 @@ export class ClientSettings implements OnInit {
     this.listRow()?.nativeElement.focus();
   }
 
+  /** Right of access / portability: ZIP with everything (art. 15 and 20 GDPR). */
+  downloadData(): void {
+    if (this.exporting()) return;
+    this.exporting.set(true);
+    this.privacyService.exportData().subscribe({
+      next: (blob) => {
+        saveBlob(blob, `mis-datos-adrifitt-${isoDate()}.zip`);
+        this.exporting.set(false);
+        this.notify.success('Descarga lista: revisa tus descargas');
+      },
+      error: async (err) => {
+        this.exporting.set(false);
+        // The error body comes as a Blob (responseType blob): read the server's message.
+        let parsed: unknown = err;
+        if (err?.error instanceof Blob) {
+          try { parsed = { ...err, error: JSON.parse(await err.error.text()) }; } catch { /* keep the status */ }
+        }
+        this.notify.error(parsed, 'No se han podido descargar tus datos.');
+      },
+    });
+  }
+
+  openDelete(): void {
+    this.deleteReason.set('');
+    this.deleteOpen.set(true);
+    this.focusSoon('del-reason');
+  }
+
+  closeDelete(): void {
+    this.deleteOpen.set(false);
+    this.deleteRow()?.nativeElement.focus();
+  }
+
+  /** Right to erasure: the trainer gets a task with the one-month deadline. */
+  requestDeletion(): void {
+    if (this.deleting()) return;
+    this.deleting.set(true);
+    this.privacyService.requestDeletion(this.deleteReason()).subscribe({
+      next: (s) => {
+        this.privacy.set(s);
+        this.deleting.set(false);
+        this.deleteOpen.set(false);
+        this.notify.success('Solicitud enviada. Te hemos mandado un email de confirmación.');
+      },
+      error: (err) => {
+        this.deleting.set(false);
+        this.notify.error(err, 'No se ha podido enviar la solicitud.');
+      },
+    });
+  }
+
   onEscape(): void {
-    if (this.listOpen()) this.closeList();
+    if (this.deleteOpen()) this.closeDelete();
+    else if (this.listOpen()) this.closeList();
     else if (this.passwordOpen()) this.closePassword();
   }
 

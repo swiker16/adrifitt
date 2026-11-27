@@ -20,5 +20,7 @@ public record WorkoutExerciseResponse(
         String warmUpSets,
         String approxReps,
         String muscleGroup,
-        List<ExerciseBlock> blocks
+        List<ExerciseBlock> blocks,
+        /* Trainer's demonstration of this exercise (null: none). Only id and length: nothing is loaded until played. */
+        com.adrifit.backend.video.dto.ExerciseVideoDtos.DemoVideoRef demoVideo
 ) {}

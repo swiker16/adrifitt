@@ -4,7 +4,9 @@ import { blockCodeChip } from '../../../shared/utils/blocks';
 describe('Mi rutina · chips of a done exercise', () => {
   it('writes each block short, with the code of its type', () => {
     const chips: [ExerciseBlock, string][] = [
-      [{ type: 'WARMUP', sets: 1, reps: '12', rir: 3 }, 'C 1 × 12'],
+      [{ type: 'WARMUP', sets: 1, reps: '12', rir: 3 }, 'A 1 × 12'],
+      [{ type: 'TOP_SET', sets: 1, reps: '5', targetWeightKg: 120 }, 'TS 1 × 5 @ 120 kg'],
+      [{ type: 'BACK_OFF', sets: 3, reps: '8' }, 'BO 3 × 8'],
       [{ type: 'REST_PAUSE', sets: 2, miniSets: [5, 5, 5], miniRestSeconds: 15 }, 'RP 2 · 5+5+5'],
       [{ type: 'NORMAL', sets: 2, reps: '8-10', rir: 2 }, 'S 2 × 8-10'],
       [{ type: 'DROP_SET', sets: 2, reps: '10', dropPercent: 20, drops: 2 }, 'DS 2 × 10'],

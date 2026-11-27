@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 import { authGuard } from './core/guards/auth-guard';
 import { roleGuard } from './core/guards/role-guard';
 import { passwordChangeGuard } from './core/guards/password-change-guard';
+import { privacyGuard } from './core/guards/privacy-guard';
 
 export const routes: Routes = [
   {
@@ -46,6 +47,33 @@ export const routes: Routes = [
     path: 'datos-alimentos',
     title: 'Datos de alimentos · AdriFitt',
     loadComponent: () => import('./features/public/food-data-page').then((m) => m.FoodDataPage),
+  },
+  // Legal pages (GDPR art. 13, LSSI art. 10, cookies): public, one component.
+  {
+    path: 'privacidad',
+    title: 'Política de privacidad · AdriFitt',
+    data: { kind: 'privacy' },
+    loadComponent: () => import('./features/legal/legal-page').then((m) => m.LegalPage),
+  },
+  {
+    path: 'aviso-legal',
+    title: 'Aviso legal · AdriFitt',
+    data: { kind: 'notice' },
+    loadComponent: () => import('./features/legal/legal-page').then((m) => m.LegalPage),
+  },
+  {
+    path: 'cookies',
+    title: 'Política de cookies · AdriFitt',
+    data: { kind: 'cookies' },
+    loadComponent: () => import('./features/legal/legal-page').then((m) => m.LegalPage),
+  },
+  { path: 'politica-de-privacidad', pathMatch: 'full', redirectTo: 'privacidad' },
+  {
+    // Clients accept the privacy policy and the health-data consent before using the app (privacyGuard).
+    path: 'aceptar-privacidad',
+    title: 'Tu privacidad · AdriFitt',
+    canActivate: [authGuard, roleGuard(['CLIENT'])],
+    loadComponent: () => import('./features/legal/privacy-accept-page').then((m) => m.PrivacyAcceptPage),
   },
   {
     path: 'login',
@@ -236,7 +264,7 @@ export const routes: Routes = [
   {
     path: 'client',
     canActivate: [authGuard, roleGuard(['CLIENT'])],
-    canActivateChild: [passwordChangeGuard],
+    canActivateChild: [passwordChangeGuard, privacyGuard],
     loadComponent: () =>
       import('./layouts/client-layout/client-layout').then((m) => m.ClientLayout),
     children: [

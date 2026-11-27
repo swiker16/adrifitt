@@ -25,12 +25,21 @@ public class WorkoutMapper {
     };
 
     private final ObjectMapper json;
+    private final com.adrifit.backend.video.service.ExerciseVideoService exerciseVideos;
 
-    public WorkoutMapper(ObjectMapper json) {
+    public WorkoutMapper(ObjectMapper json, @org.springframework.context.annotation.Lazy
+                         com.adrifit.backend.video.service.ExerciseVideoService exerciseVideos) {
         this.json = json;
+        this.exerciseVideos = exerciseVideos;
     }
 
     public WorkoutExerciseResponse toExerciseResponse(WorkoutExercise e) {
+        return toExerciseResponse(e, java.util.Map.of());
+    }
+
+    /** {@code videos}: demonstration of each exercise by its key (ExerciseKeys), from {@code ExerciseVideoService.refsFor}. */
+    public WorkoutExerciseResponse toExerciseResponse(WorkoutExercise e,
+                                                      java.util.Map<String, com.adrifit.backend.video.dto.ExerciseVideoDtos.DemoVideoRef> videos) {
         return new WorkoutExerciseResponse(
                 e.getId(),
                 e.getExerciseName(),
@@ -45,7 +54,8 @@ public class WorkoutMapper {
                 e.getWarmUpSets(),
                 e.getApproxReps(),
                 e.getMuscleGroup(),
-                blocks(e)
+                blocks(e),
+                videos.get(com.adrifit.backend.video.service.ExerciseKeys.of(e.getExerciseName()))
         );
     }
 
@@ -86,9 +96,10 @@ public class WorkoutMapper {
 
     /** With {@code assignees} (trainer's library) the response also says who has it active. */
     public WorkoutResponse toResponse(Workout w, TemplateAssignees assignees) {
+        java.util.Map<String, com.adrifit.backend.video.dto.ExerciseVideoDtos.DemoVideoRef> videos = demoVideos(w);
         List<WorkoutExerciseResponse> exercises = w.getExercises() == null
                 ? List.of()
-                : w.getExercises().stream().map(this::toExerciseResponse).toList();
+                : w.getExercises().stream().map(e -> toExerciseResponse(e, videos)).toList();
         return new WorkoutResponse(
                 w.getId(),
                 w.getName(),
@@ -103,6 +114,14 @@ public class WorkoutMapper {
                 assignees == null ? null : assignees.first(),
                 assignees == null ? null : assignees.count()
         );
+    }
+
+    /** Demonstration videos of the routine's exercises, in the routine's space (one query). */
+    public java.util.Map<String, com.adrifit.backend.video.dto.ExerciseVideoDtos.DemoVideoRef> demoVideos(Workout w) {
+        if (w.getExercises() == null || w.getExercises().isEmpty()) {
+            return java.util.Map.of();
+        }
+        return exerciseVideos.refsFor(w.isSandbox(), w.getExercises().stream().map(WorkoutExercise::getExerciseName).toList());
     }
 
     public ClientWorkoutResponse toClientWorkoutResponse(ClientWorkout cw) {

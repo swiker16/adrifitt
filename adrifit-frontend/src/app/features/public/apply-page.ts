@@ -191,7 +191,7 @@ function minTrimmed(min: number) {
               <label class="consent" [class.bad]="invalid('consent')">
                 <input type="checkbox" formControlName="consent" [attr.aria-invalid]="invalid('consent')"
                        [attr.aria-describedby]="invalid('consent') ? 'ap-consent-err' : null" />
-                <span>Acepto que AdriFitt use estos datos para responder a mi solicitud. No los compartimos con nadie.</span>
+                <span>He leído la <a routerLink="/privacidad" target="_blank">política de privacidad</a> y acepto que AdriFitt use estos datos para responder a mi solicitud. No los compartimos con nadie.</span>
               </label>
               @if (invalid('consent')) { <small class="err" id="ap-consent-err">Necesitamos tu permiso para responderte.</small> }
 
@@ -205,7 +205,7 @@ function minTrimmed(min: number) {
             <input id="ap-website" formControlName="website" tabindex="-1" autocomplete="off" />
           </div>
 
-          <p class="note"><mat-icon aria-hidden="true">lock</mat-icon><span>Solo lo lee Adri. Revisa cada solicitud personalmente y responde en 24-48 h.</span></p>
+          <p class="note"><mat-icon aria-hidden="true">lock</mat-icon><span>Solo lo lee Adri. Revisa cada solicitud personalmente y responde en 24-48 h. Solo para mayores de 18 años.</span></p>
 
           <div class="bar">
             <div class="bar-in">

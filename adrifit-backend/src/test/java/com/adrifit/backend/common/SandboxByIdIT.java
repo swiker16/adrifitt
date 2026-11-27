@@ -67,14 +67,17 @@ class SandboxByIdIT extends AbstractIntegrationTest {
     }
 
     @Test
-    void emailsOfADeletedClient_stayInItsSpace() {
+    void emailsOfADeletedClient_goWithHim() {
         Long testWelcome = count("SELECT id FROM email_messages WHERE client_id = ? AND type = 'WELCOME'", testClient);
+        Long realEmails = count("SELECT COUNT(*) FROM email_messages WHERE client_id = ?", realClient);
         assertThat(status(HttpMethod.DELETE, "/api/clients/" + testClient, null, test)).isEqualTo(HttpStatus.NO_CONTENT);
 
-        assertThat(count("SELECT COUNT(*) FROM email_messages WHERE id = ? AND client_id IS NULL AND sandbox = TRUE", testWelcome)).isEqualTo(1);
-        assertThat(getList("/api/emails", real).getBody().toString()).doesNotContain("prueba-id@mail.com");
-        assertThat(getList("/api/emails", test).getBody().toString()).contains("prueba-id@mail.com");
-        assertThat(status(HttpMethod.GET, "/api/emails/" + testWelcome, null, real)).isEqualTo(HttpStatus.NOT_FOUND);
+        // GDPR: his e-mails are personal data, deleted with him (before, they stayed without client).
+        assertThat(count("SELECT COUNT(*) FROM email_messages WHERE id = ?", testWelcome)).isZero();
+        assertThat(count("SELECT COUNT(*) FROM email_messages WHERE LOWER(to_address) = 'prueba-id@mail.com'")).isZero();
+        assertThat(getList("/api/emails", test).getBody().toString()).doesNotContain("prueba-id@mail.com");
+        // The other space's client keeps his.
+        assertThat(count("SELECT COUNT(*) FROM email_messages WHERE client_id = ?", realClient)).isEqualTo(realEmails);
     }
 
     @Test

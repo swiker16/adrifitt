@@ -4,7 +4,8 @@ import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { Subscription, concatMap, EMPTY } from 'rxjs';
 import { VideoService } from '../../core/services/video.service';
-import { TechniqueVideo, VideoUpload } from '../models/video.model';
+import { ExerciseVideoService } from '../../core/services/exercise-video.service';
+import { ExerciseVideo, TechniqueVideo, VideoUpload } from '../models/video.model';
 import { apiErrorMessage } from '../utils/download';
 import { optimizeVideo } from '../utils/video-compress';
 import { RecordedVideo, VideoRecorder, recordingSupported } from './video-recorder';
@@ -28,7 +29,8 @@ export interface VideoClientOption {
 
 /**
  * Send a technique video. Client: their execution for the trainer to correct.
- * Trainer: a demonstration for one client. Records with the camera on phones.
+ * Trainer: a demonstration for one client. Demo: the trainer's demonstration of an exercise, shown in every
+ * routine with it ("Ver vídeo"). Records with the camera on phones.
  */
 @Component({
   selector: 'app-video-upload-dialog',
@@ -37,12 +39,25 @@ export interface VideoClientOption {
     <div class="modal-backdrop" (click)="close()">
       <div class="modal" role="dialog" aria-modal="true" aria-labelledby="video-upload-title" (click)="$event.stopPropagation()">
         <div class="modal-head">
-          <h2 id="video-upload-title">{{ mode() === 'client' ? 'Enviar vídeo de técnica' : 'Enviar vídeo a un cliente' }}</h2>
+          <h2 id="video-upload-title">{{ mode() === 'client' ? 'Enviar vídeo de técnica' : mode() === 'demo' ? 'Vídeo demostrativo' : 'Enviar vídeo a un cliente' }}</h2>
           <button type="button" class="icon-btn" (click)="close()" aria-label="Cerrar" [disabled]="uploading()"><mat-icon>close</mat-icon></button>
         </div>
 
         <div class="modal-body">
           @if (!file()) {
+            @if (mode() === 'demo') {
+              <div class="alert info tips">
+                <mat-icon>tips_and_updates</mat-icon>
+                <div>
+                  <strong>{{ exercise }}</strong>: tus clientes lo verán con el botón «Ver vídeo» en su rutina y mientras entrenan.
+                  <ul>
+                    <li>Graba de lado o en diagonal, que se vea el recorrido completo.</li>
+                    <li>Con 2-3 repeticiones basta: mejor menos de 1 minuto.</li>
+                    <li>Si el ejercicio ya tenía vídeo, este lo sustituye en todas las rutinas.</li>
+                  </ul>
+                </div>
+              </div>
+            }
             @if (mode() === 'client') {
               <div class="alert info tips">
                 <mat-icon>tips_and_updates</mat-icon>
@@ -95,7 +110,7 @@ export interface VideoClientOption {
             <div class="alert error"><mat-icon>error</mat-icon><span>{{ fileError() }}</span></div>
           }
 
-          <div class="form-grid">
+          <div class="form-grid" [hidden]="mode() === 'demo'">
             @if (mode() === 'trainer') {
               <div class="field full">
                 <label for="vu-client">Cliente</label>
@@ -137,7 +152,8 @@ export interface VideoClientOption {
         <div class="modal-foot">
           <button type="button" class="btn btn-outline" (click)="close()">{{ uploading() ? 'Cancelar subida' : 'Cancelar' }}</button>
           <button type="button" class="btn btn-primary" (click)="send()" [disabled]="!canSend()">
-            <mat-icon>send</mat-icon> {{ uploading() ? 'Enviando…' : 'Enviar vídeo' }}
+            <mat-icon>{{ mode() === 'demo' ? 'save' : 'send' }}</mat-icon>
+            {{ uploading() ? (mode() === 'demo' ? 'Guardando…' : 'Enviando…') : mode() === 'demo' ? 'Guardar vídeo' : 'Enviar vídeo' }}
           </button>
         </div>
       </div>
@@ -180,8 +196,9 @@ export interface VideoClientOption {
 })
 export class VideoUploadDialog implements OnInit, OnDestroy {
   private readonly videos = inject(VideoService);
+  private readonly exerciseVideos = inject(ExerciseVideoService);
 
-  readonly mode = input<'client' | 'trainer'>('client');
+  readonly mode = input<'client' | 'trainer' | 'demo'>('client');
   readonly exercises = input<string[]>([]);
   readonly clients = input<VideoClientOption[]>([]);
   readonly initialExercise = input<string | null>(null);
@@ -194,6 +211,8 @@ export class VideoUploadDialog implements OnInit, OnDestroy {
 
   readonly closed = output<void>();
   readonly uploaded = output<TechniqueVideo>();
+  /** Demo mode: the exercise's demonstration was saved. */
+  readonly uploadedDemo = output<ExerciseVideo>();
   readonly queued = output<QueuedVideoUpload>();
 
   readonly maxMb = MAX_VIDEO_MB;
@@ -242,7 +261,7 @@ export class VideoUploadDialog implements OnInit, OnDestroy {
 
   canSend(): boolean {
     return !!this.file() && !this.fileError() && !this.uploading() && this.exercise.trim().length > 0
-      && (this.mode() === 'client' || this.clientId != null);
+      && (this.mode() !== 'trainer' || this.clientId != null);
   }
 
   /**
@@ -345,6 +364,7 @@ export class VideoUploadDialog implements OnInit, OnDestroy {
         this.optimizing.set(false);
         this.progress.set(0);
         const upload = { ...payload, file: step.file };
+        if (this.mode() === 'demo') return this.exerciseVideos.upload(upload.file, upload.exerciseName, upload.durationSeconds);
         return this.mode() === 'client'
           ? this.videos.uploadMine(upload)
           : this.videos.uploadForClient(this.clientId!, upload);
@@ -355,7 +375,8 @@ export class VideoUploadDialog implements OnInit, OnDestroy {
           this.progress.set(Math.min(100, Math.round((event.loaded / event.total) * 100)));
         } else if (event.type === HttpEventType.Response && event.body) {
           this.uploading.set(false);
-          this.uploaded.emit(event.body);
+          if (this.mode() === 'demo') this.uploadedDemo.emit(event.body as ExerciseVideo);
+          else this.uploaded.emit(event.body as TechniqueVideo);
         }
       },
       error: (err) => {

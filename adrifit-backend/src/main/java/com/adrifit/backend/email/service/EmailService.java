@@ -162,7 +162,7 @@ public class EmailService {
                 message.setStatus("test".equals(sender.mode()) ? EmailStatus.TEST_CAPTURED : EmailStatus.SENT);
                 message.setSentAt(Instant.now(clock));
             } catch (RuntimeException ex) {
-                log.warn("Email {} to {} failed: {}", emailId, message.getToAddress(), ex.getMessage());
+                log.warn("Email {} to {} failed: {}", emailId, maskAddress(message.getToAddress()), ex.getMessage());
                 message.setStatus(EmailStatus.FAILED);
                 String error = ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage();
                 message.setErrorMessage(error.length() > 1000 ? error.substring(0, 1000) : error);
@@ -293,11 +293,36 @@ public class EmailService {
         return plans;
     }
 
-    /** The e-mails stay (without client) in the space the client was in. */
+    /**
+     * GDPR: the e-mails sent to a deleted client go with him, and so do the ones sent to his address before he
+     * was a client (request received, questionnaire...). Before, they stayed in the outbox without client.
+     */
     @EventListener
     @Transactional
     public void onClientDeleted(ClientDeletedEvent event) {
-        repository.detachClient(event.clientId(), Boolean.TRUE.equals(spaceGuard.clientSandbox(event.clientId())));
+        // Without client, only those of his space: a test client must not take a real person's e-mails with him.
+        jdbc.update("DELETE FROM email_messages WHERE client_id = ? OR (client_id IS NULL AND LOWER(to_address) = "
+                        + "(SELECT LOWER(u.email) FROM users u WHERE u.id = ?) AND sandbox = (SELECT c.sandbox FROM clients c WHERE c.id = ?))",
+                event.clientId(), event.userId(), event.clientId());
+    }
+
+    /**
+     * GDPR storage limitation (RetentionService): stored copies of e-mails sent before {@code before}.
+     *
+     * @return how many were deleted
+     */
+    @Transactional
+    public int purgeSentBefore(Instant before) {
+        return jdbc.update("DELETE FROM email_messages WHERE created_at < ?", java.sql.Timestamp.from(before));
+    }
+
+    /** "j•••@gmail.com": enough to find the e-mail in the outbox, without the address in the logs. */
+    static String maskAddress(String address) {
+        if (address == null || !address.contains("@")) {
+            return "•••";
+        }
+        int at = address.indexOf('@');
+        return (at > 0 ? address.substring(0, 1) : "") + "•••" + address.substring(at);
     }
 
     private EmailResponse toResponse(EmailMessage m) {

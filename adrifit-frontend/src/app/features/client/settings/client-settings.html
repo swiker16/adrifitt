@@ -198,6 +198,56 @@
           </a>
         </div>
       </section>
+
+      <!-- ── Privacidad y datos (GDPR rights) ── -->
+      <section aria-labelledby="st-sec-privacy">
+        <h2 class="sec" id="st-sec-privacy">Privacidad y datos</h2>
+        <div class="card">
+          <a class="it row-btn" routerLink="/privacidad">
+            <span class="ic" aria-hidden="true"><mat-icon>policy</mat-icon></span>
+            <span class="tx">
+              <span class="t">Política de privacidad</span>
+              @if (privacy(); as p) {
+                @if (p.acceptedAt) { <small>Aceptada el {{ p.acceptedAt | date: 'd MMM y' }} · versión {{ p.acceptedVersion }}</small> }
+              } @else {
+                <small>Qué datos tratamos y para qué</small>
+              }
+            </span>
+            <mat-icon class="chev" aria-hidden="true">chevron_right</mat-icon>
+          </a>
+          <button type="button" class="it row-btn" (click)="downloadData()" [disabled]="exporting()">
+            <span class="ic" aria-hidden="true"><mat-icon>download</mat-icon></span>
+            <span class="tx">
+              <span class="t">{{ exporting() ? 'Preparando tus datos…' : 'Descargar mis datos' }}</span>
+              <small>Todo lo que guardamos sobre ti, con tus fotos y archivos (ZIP)</small>
+            </span>
+            <mat-icon class="chev" aria-hidden="true">{{ exporting() ? 'hourglass_top' : 'chevron_right' }}</mat-icon>
+          </button>
+          @if (privacy()?.deletionRequestedAt; as requested) {
+            <div class="it">
+              <span class="ic orange" aria-hidden="true"><mat-icon>hourglass_top</mat-icon></span>
+              <div class="tx">
+                <span class="t">Eliminación de cuenta solicitada</span>
+                <small>Pedida el {{ requested | date: 'd MMM y' }}. Tu entrenador la tramitará antes del
+                  {{ privacy()!.deletionDeadline | date: 'd MMM y' }} y te avisaremos por email.</small>
+              </div>
+            </div>
+          } @else {
+            <button #deleteRow type="button" class="it row-btn" (click)="openDelete()" aria-haspopup="dialog">
+              <span class="ic red" aria-hidden="true"><mat-icon>person_remove</mat-icon></span>
+              <span class="tx">
+                <span class="t">Eliminar mi cuenta y mis datos</span>
+                <small>Se borra todo: ficha, fotos, analíticas, registros y mensajes</small>
+              </span>
+              <mat-icon class="chev" aria-hidden="true">chevron_right</mat-icon>
+            </button>
+          }
+          <div class="it legal-row">
+            <span class="ic-gap" aria-hidden="true"></span>
+            <small class="tx"><a routerLink="/aviso-legal">Aviso legal</a> · <a routerLink="/cookies">Cookies</a></small>
+          </div>
+        </div>
+      </section>
     }
 
     <button type="button" class="out" (click)="logout()">
@@ -240,6 +290,35 @@
           </button>
         </div>
       }
+    </div>
+  </div>
+}
+
+<!-- ── Eliminar mi cuenta (GDPR art. 17) ── -->
+@if (deleteOpen()) {
+  <div class="modal-backdrop" (click)="closeDelete()">
+    <div class="modal st-sheet" role="dialog" aria-modal="true" aria-labelledby="del-title" (click)="$event.stopPropagation()">
+      <div class="sheet-head">
+        <h2 id="del-title">Eliminar mi cuenta y mis datos</h2>
+        <button type="button" class="modal-close" (click)="closeDelete()" aria-label="Cerrar">
+          <mat-icon aria-hidden="true">close</mat-icon>
+        </button>
+      </div>
+      <div class="del-body">
+        <p>Se lo pediremos a tu entrenador, que tiene <strong>un mes</strong> para tramitarlo. Cuando lo haga se borrarán tu cuenta,
+          tu ficha, cuestionarios, seguimientos, fotos, analíticas, vídeos, registros y mensajes. <strong>No se puede deshacer.</strong></p>
+        <p class="muted">Si tienes una suscripción activa, cancélala también. Las facturas se conservan en la contabilidad el tiempo que
+          exige la ley, solo para ese fin.</p>
+        <button type="button" class="lnk" (click)="downloadData()" [disabled]="exporting()">
+          <mat-icon aria-hidden="true" class="inline">download</mat-icon> Descargar antes una copia de mis datos
+        </button>
+        <label class="lbl" for="del-reason">Motivo (opcional)</label>
+        <textarea id="del-reason" rows="3" maxlength="1000" [value]="deleteReason()" (input)="deleteReason.set($any($event.target).value)"
+          placeholder="Nos ayuda a mejorar"></textarea>
+        <button type="button" class="btn btn-danger" (click)="requestDeletion()" [disabled]="deleting()">
+          {{ deleting() ? 'Enviando…' : 'Solicitar la eliminación' }}
+        </button>
+      </div>
     </div>
   </div>
 }

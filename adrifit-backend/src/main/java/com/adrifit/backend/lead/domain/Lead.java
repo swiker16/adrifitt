@@ -99,6 +99,10 @@ public class Lead {
     @Column(name = "health_consent_at")
     private Instant healthConsentAt;
 
+    /** Version of the privacy policy shown when the request was sent (GDPR accountability). */
+    @Column(name = "privacy_version", length = 20)
+    private String privacyVersion;
+
     @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;

@@ -46,7 +46,7 @@
       </div>
       <dl class="kpis">
         <div><dt>Ejercicios</dt><dd>{{ w.exercises.length }}</dd></div>
-        <div><dt title="Las series de calentamiento no cuentan">Series efectivas</dt><dd>{{ totalSets() }}</dd></div>
+        <div><dt title="Las aproximaciones no cuentan">Series efectivas</dt><dd>{{ totalSets() }}</dd></div>
         <div><dt>Días de entreno</dt><dd>{{ trainingDays() }}</dd></div>
       </dl>
     </section>
@@ -79,7 +79,8 @@
                       @if (ex.muscleGroup) {
                         <span class="mus"><mat-icon aria-hidden="true">accessibility_new</mat-icon>{{ ex.muscleGroup }}</span>
                       }
-                      <span class="sets" title="Series que registra el cliente (el calentamiento no cuenta)">{{ ex.sets }} {{ ex.sets === 1 ? 'serie' : 'series' }}</span>
+                      <span class="sets" title="Series que registra el cliente (las aproximaciones no cuentan)">{{ ex.sets }} {{ ex.sets === 1 ? 'serie' : 'series' }}</span>
+                      <app-demo-video-button [video]="ex.demoVideo" [exercise]="ex.exerciseName" />
                     </div>
                     @if (ex.notes) {
                       <div class="xnote"><mat-icon aria-hidden="true">notes</mat-icon><span>{{ ex.notes }}</span></div>
@@ -96,7 +97,7 @@
             <ul class="mtags" aria-label="Series efectivas por grupo muscular">
               @for (m of day.muscles; track m.name) { <li class="tag">{{ m.name }} {{ m.sets }}</li> }
             </ul>
-            <span class="dfoot-n">El calentamiento no cuenta</span>
+            <span class="dfoot-n">Las aproximaciones no cuentan</span>
           </footer>
         } @else {
           <div class="empty"><mat-icon>list_alt</mat-icon><p>Esta rutina no tiene ejercicios.</p></div>

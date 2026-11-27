@@ -307,8 +307,9 @@
             <input id="qp-consent" class="sr" type="checkbox" formControlName="healthConsent"
                    [attr.aria-invalid]="!!err('qp-consent')" [attr.aria-describedby]="err('qp-consent') ? 'qp-consent-e' : null" />
             <span class="cb" aria-hidden="true"><mat-icon>check</mat-icon></span>
-            <span>Doy mi consentimiento expreso para que AdriFitt trate mis datos de salud solo para valorar mi solicitud y
-              preparar mi plan. Puedo pedir que se borren cuando quiera.</span>
+            <span>Doy mi consentimiento expreso para que AdriFitt trate mis datos de salud (y las fotos) para valorar mi solicitud y,
+              si empiezo, preparar y seguir mi plan. Puedo retirarlo y pedir que se borren cuando quiera.
+              <a routerLink="/privacidad" target="_blank" (click)="$event.stopPropagation()">Política de privacidad</a></span>
           </label>
           @if (err('qp-consent'); as e) { <small class="err" id="qp-consent-e">{{ e }}</small> }
 

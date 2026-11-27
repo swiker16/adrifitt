@@ -11,7 +11,7 @@ import java.util.List;
 import lombok.Builder;
 
 /**
- * One block of a routine exercise ("Calentamiento 1 × 12 RIR 3", "Rest-pause 5 + 5 + 5"…). Flat on
+ * One block of a routine exercise ("Aproximaciones 1 × 12 RIR 3", "Rest-pause 5 + 5 + 5"…). Flat on
  * purpose: every field is optional except the type, and each type uses only some of them (see
  * {@link BlockType}); the ones a type needs are checked by {@link ValidExerciseBlock}. The field
  * names are the API contract with the app and the shape stored in workout_exercises.blocks_json.
@@ -36,6 +36,11 @@ public record ExerciseBlock(
         @Max(value = 20, message = "El tempo concéntrico va de 0 a 20 segundos") Integer tempoUp,
         @Min(value = 0, message = "El tempo excéntrico va de 0 a 20 segundos")
         @Max(value = 20, message = "El tempo excéntrico va de 0 a 20 segundos") Integer tempoDown,
+        /* Top Set and Back Off: target weight in kg (optional: the trainer may leave it to the client). */
+        @jakarta.validation.constraints.DecimalMin(value = "0", message = "El peso objetivo va de 0 a 1000 kg")
+        @jakarta.validation.constraints.DecimalMax(value = "1000", message = "El peso objetivo va de 0 a 1000 kg")
+        @jakarta.validation.constraints.Digits(integer = 4, fraction = 2, message = "El peso objetivo admite 2 decimales como máximo")
+        java.math.BigDecimal targetWeightKg,
 
         /* Rest-pause: reps of each mini-set (5 + 5 + 5). */
         @Size(max = 10, message = "Rest-pause: 10 mini-series como máximo")

@@ -25,14 +25,19 @@ const CHAIN = [
 describe('blocks', () => {
   it('describes every type like the PDF', () => {
     const lines: [ExerciseBlock, string][] = [
-      [{ type: 'WARMUP', sets: 1, reps: '12', rir: 1, restSeconds: 90 }, 'Calentamiento: 1 × 12 · RIR 1 · 90 s'],
+      [{ type: 'WARMUP', sets: 1, reps: '12', rir: 1, restSeconds: 90 }, 'Aproximaciones: 1 × 12 · RIR 1 · 90 s'],
       [
         { type: 'REST_PAUSE', sets: 2, miniSets: [5, 5, 5], miniRestSeconds: 15, sameWeight: true, rirFinal: 0 },
         'Rest-pause: 2 series · 5+5+5 reps · 15 s entre mini-series · mismo peso · RIR final 0',
       ],
       [
         { type: 'NORMAL', sets: 2, reps: '12', rir: 1, tempoUp: 2, tempoDown: 5, restSeconds: 120 },
-        'Serie normal: 2 × 12 · RIR 1 · tempo 2″↑ 5″↓ · 120 s',
+        'Serie lineal: 2 × 12 · RIR 1 · tempo 2″↑ 5″↓ · 120 s',
+      ],
+      [{ type: 'TOP_SET', sets: 1, reps: '5', targetWeightKg: 120, rir: 1, restSeconds: 180 }, 'Top Set: 1 × 5 · 120 kg · RIR 1 · 3 min'],
+      [
+        { type: 'BACK_OFF', sets: 3, reps: '8', targetWeightKg: 102.5, dropPercent: 15, restSeconds: 120 },
+        'Back Off: 3 × 8 · 102,5 kg · −15 % del Top Set · 120 s',
       ],
       [
         { type: 'DROP_SET', sets: 2, reps: '10', dropPercent: 20, drops: 2, finalReps: 'al fallo', restSeconds: 90 },
@@ -103,7 +108,7 @@ describe('blocks', () => {
   });
 
   it('has sensible defaults and a picker entry for every type', () => {
-    expect(BLOCK_TYPE_LIST.length).toBe(11);
+    expect(BLOCK_TYPE_LIST.length).toBe(13);
     for (const meta of BLOCK_TYPE_LIST) {
       const block = defaultBlock(meta.type);
       expect(block.type).toBe(meta.type);
@@ -233,5 +238,21 @@ describe('blocks', () => {
       // (10 + 3 + 8 + 3 + 6 + 8) reps × 3 s + 80 s of rests + 120 s at the end.
       expect(blockSeconds({ type: 'CHAINED', segments: CHAIN, restSeconds: 120 })).toBe(38 * 3 + 80 + 120);
     });
+  });
+
+  it('Top Set and Back Off: logged rows with their codes, target weight and chips', () => {
+    const blocks: ExerciseBlock[] = [
+      { type: 'WARMUP', sets: 2, reps: '5' },
+      { type: 'TOP_SET', sets: 1, reps: '5', targetWeightKg: 120 },
+      { type: 'BACK_OFF', sets: 2, reps: '8', dropPercent: 10 },
+    ];
+    expect(workSets(blocks)).toBe(3);
+    expect(setSlots(blocks, 3).map((s) => `${s.code} ${s.index} ${s.reps}`)).toEqual(['TS 1 5', 'BO 1 8', 'BO 2 8']);
+    expect(blockChip(blocks[1])).toBe('1 × 5 · 120 kg');
+    expect(blockChip(blocks[2])).toBe('2 × 8 · −10 % del Top Set');
+    expect(blockView(blocks[1]).main).toEqual(['5 reps', '120 kg']);
+    expect(blockView(blocks[2]).main).toEqual(['8 reps', '−10 % del Top Set']);
+    expect(cleanBlock({ type: 'TOP_SET', sets: 1, reps: '5', targetWeightKg: 100, dropPercent: 10, tempoUp: 2 }))
+      .toEqual({ type: 'TOP_SET', sets: 1, reps: '5', targetWeightKg: 100 });
   });
 });

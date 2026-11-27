@@ -66,7 +66,9 @@ public final class WorkoutLogDtos {
             List<SetValue> previous,
             /* Blocks of the exercise (warm-up, rest-pause…): labels and targets of the rows. Rows are still {@code sets}. */
             List<ExerciseBlock> blocks,
-            String muscleGroup
+            String muscleGroup,
+            /* Trainer's demonstration of the exercise ("Ver vídeo" while training); null: none. */
+            com.adrifit.backend.video.dto.ExerciseVideoDtos.DemoVideoRef demoVideo
     ) {
     }
 

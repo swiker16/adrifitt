@@ -1,4 +1,4 @@
-import { BlockType, ExerciseBlock } from './workout.model';
+import { BlockType, ExerciseBlock, DemoVideoRef } from './workout.model';
 
 export interface WorkoutDay {
   dayNumber: number;
@@ -31,6 +31,8 @@ export interface TemplateExercise {
   /** Blocks of the exercise: labels and targets of the rows (rows are still `sets`). */
   blocks?: ExerciseBlock[] | null;
   muscleGroup?: string | null;
+  /** Trainer's demonstration of the exercise ("Ver vídeo" while training). */
+  demoVideo?: DemoVideoRef | null;
 }
 
 export interface LogTemplate {

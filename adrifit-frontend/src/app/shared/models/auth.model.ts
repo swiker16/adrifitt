@@ -26,6 +26,10 @@ export interface MeResponse {
   lastName: string | null;
   /** Registered passkeys of the user (0 → offer to create one). */
   passkeys: number;
+  /** GDPR: false for a client who hasn't accepted the current privacy policy. */
+  privacyAccepted?: boolean;
+  /** GDPR: when the client asked to delete his data (null = never). */
+  deletionRequestedAt?: string | null;
 }
 
 /** GET /api/public/password-reset/{token}: who the link is for and when it stops working. */

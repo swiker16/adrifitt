@@ -14,6 +14,7 @@ import { BLOCK_TYPE_ORDER, blockMeta, estimatedMinutes } from '../../../shared/u
 import { BlockType, Workout, WorkoutClient, WorkoutExercise } from '../../../shared/models/workout.model';
 import { Client } from '../../../shared/models/client.model';
 import { ExerciseBlocks } from '../../../shared/components/exercise-blocks';
+import { DemoVideoButton } from '../../../shared/components/demo-video-button';
 
 /** One tab: a training day, or every exercise of an old routine without days. */
 export interface DayGroup {
@@ -42,7 +43,7 @@ const AVATAR_TONES = ['violet', 'info', 'success', 'danger', 'brand'];
 
 @Component({
   selector: 'app-workout-details',
-  imports: [RouterLink, DatePipe, FormsModule, MatIconModule, ExerciseBlocks],
+  imports: [RouterLink, DatePipe, FormsModule, MatIconModule, ExerciseBlocks, DemoVideoButton],
   templateUrl: './workout-details.html',
   styleUrl: './workout-details.scss',
 })
@@ -113,7 +114,7 @@ export class WorkoutDetails {
     }
     return BLOCK_TYPE_ORDER.filter((t) => counts.has(t)).map((t) => {
       const meta = blockMeta(t);
-      return { type: t, code: meta.code, label: t === 'NORMAL' ? 'Normal' : meta.label, cls: meta.cls, count: counts.get(t)! };
+      return { type: t, code: meta.code, label: t === 'NORMAL' ? 'Lineal' : meta.label, cls: meta.cls, count: counts.get(t)! };
     });
   });
 

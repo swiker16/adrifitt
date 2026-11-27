@@ -12,6 +12,10 @@ public record MeResponse(
         String firstName,
         String lastName,
         /* Registered passkeys: the app offers to create one when 0. */
-        long passkeys
+        long passkeys,
+        /* GDPR: false for a client who hasn't accepted the current privacy policy (the app asks before anything else). */
+        boolean privacyAccepted,
+        /* GDPR: when the client asked to delete his data (null = never). */
+        java.time.Instant deletionRequestedAt
 ) {
 }

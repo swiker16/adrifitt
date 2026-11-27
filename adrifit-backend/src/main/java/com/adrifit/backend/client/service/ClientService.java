@@ -198,11 +198,18 @@ public class ClientService {
     public void delete(Long id) {
         Client client = getClientOrThrow(id);
         Long userId = client.getUserId();
+        User user = userRepository.findById(userId).orElse(null);
+        boolean requestedByClient = user != null && user.getDeletionRequestedAt() != null;
+        String email = user != null ? user.getEmail() : null;
         // Every module removes the rows that reference this client before the client itself goes.
         events.publishEvent(new ClientDeletedEvent(client.getId(), userId));
         clientRepository.delete(client);
         clientRepository.flush();
         userRepository.deleteById(userId);
+        if (requestedByClient && email != null) {
+            // GDPR art. 17 request done: he is told (the e-mail outlives the cleanup above).
+            events.publishEvent(new com.adrifit.backend.common.event.ClientAccountDeletedEvent(email, client.getFirstName()));
+        }
     }
 
     public Client getByUserId(Long userId) {

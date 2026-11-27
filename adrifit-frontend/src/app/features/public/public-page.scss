@@ -194,6 +194,7 @@ h2.sr:focus { outline: none; box-shadow: none; }
 .consent input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--brand); cursor: pointer; }
 .consent:has(input:checked) { border-color: var(--brand); background: var(--brand-50); color: var(--text); }
 .consent.bad { border-color: var(--danger); }
+.consent a { color: var(--brand-fg); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
 .err-box { margin-top: 12px; }
 
 .note { display: flex; gap: 8px; align-items: flex-start; margin: 12px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--text-muted); }

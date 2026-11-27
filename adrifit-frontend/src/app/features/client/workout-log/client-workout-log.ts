@@ -41,6 +41,7 @@ import {
   setSlots,
 } from '../../../shared/utils/blocks';
 import { REST_RING, clockText, exerciseIcon, fmtKg, miniRestSecondsOf, restSecondsOf } from './workout-log.utils';
+import { DemoVideoButton } from '../../../shared/components/demo-video-button';
 import { ConfirmService } from '../../../core/services/confirm.service';
 
 /** Editable state of one set row. Inputs are kept as raw strings and parsed on validation. */
@@ -69,6 +70,8 @@ interface RowSlot {
   rest: number | null;
   /** Rest between its mini-series (rest-pause, cluster, myo-reps), timed inside the series; else null. */
   miniRest: number | null;
+  /** Top Set / Back Off: the trainer's target weight (kg); else null. */
+  targetKg?: number | null;
 }
 
 /** One line of the blocks summary above the sets ("RP Rest-pause 2 series · 5+5+5 reps…"). */
@@ -141,7 +144,7 @@ const DRAFT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const REST_DONE_MS = 6000;
 @Component({
   selector: 'app-client-workout-log',
-  imports: [MatIconModule, DatePipe, DecimalPipe, RouterLink],
+  imports: [MatIconModule, DatePipe, DecimalPipe, RouterLink, DemoVideoButton],
   templateUrl: './client-workout-log.html',
   styleUrl: './client-workout-log.scss',
 })
@@ -598,7 +601,7 @@ export class ClientWorkoutLog {
       return {
         code: s.code ?? 'Serie', index: s.index, name: `${meta.label} ${s.index}`, cls: meta.cls, reps: s.reps,
         rir: s.block.rir ?? s.block.rirFinal ?? null, rest: restSecondsOf(s.block, ex.restSeconds),
-        miniRest: miniRestSecondsOf(s.block),
+        miniRest: miniRestSecondsOf(s.block), targetKg: s.block.targetWeightKg ?? null,
       };
     });
     return {
@@ -692,6 +695,9 @@ export class ClientWorkoutLog {
   /** Grey hint of the weight field ("62,5"): last time's weight. */
   weightHint(e: ExerciseForm, ri: number): string {
     if (e.rows[ri].done) return '';
+    // Top Set / Back Off: the trainer's target weight comes first; else what was lifted last time.
+    const target = e.slots[ri]?.targetKg;
+    if (target != null) return fmtKg(target);
     const prev = this.previousFor(e.ex, e.rows[ri].setNumber);
     return prev ? fmtKg(prev.weightKg) : '–';
   }

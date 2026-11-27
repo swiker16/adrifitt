@@ -1,12 +1,14 @@
-import { Component, inject, input, signal } from '@angular/core';
+import { Component, OnInit, inject, input, signal } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE_URL } from '../../core/config/api.config';
 import { VideoService } from '../../core/services/video.service';
+import { ExerciseVideoService } from '../../core/services/exercise-video.service';
 
 /**
- * Technique video player. The (signed, short-lived) streaming link is only requested when the
- * user presses play, so a long list of videos costs nothing until one is watched.
+ * Video player for technique videos and exercise demonstrations (`source`). The (signed, short-lived)
+ * streaming link is only requested when the user presses play (or the player opens with `autoplay`), so a
+ * long list of videos costs nothing until one is watched.
  */
 @Component({
   selector: 'app-video-player',
@@ -58,12 +60,23 @@ import { VideoService } from '../../core/services/video.service';
     .download mat-icon { font-size: 17px; width: 17px; height: 17px; }
   `,
 })
-export class VideoPlayer {
+export class VideoPlayer implements OnInit {
   private readonly videos = inject(VideoService);
+  private readonly exerciseVideos = inject(ExerciseVideoService);
 
   readonly videoId = input.required<number>();
   readonly label = input('');
   readonly duration = input<number | null>(null);
+  /** technique: a client's / trainer's technique video · exercise: the demonstration of an exercise. */
+  readonly source = input<'technique' | 'exercise'>('technique');
+  /** Starts loading right away (a player opened on purpose, e.g. "Ver vídeo"). */
+  readonly autoplay = input(false);
+  /** Hides the "Descargar" link (demonstrations are watched in the app). */
+  readonly noDownload = input(false);
+
+  ngOnInit(): void {
+    if (this.autoplay()) void this.play();
+  }
 
   readonly src = signal<string | null>(null);
   readonly downloadUrl = signal<string | null>(null);
@@ -75,8 +88,10 @@ export class VideoPlayer {
     this.loading.set(true);
     this.error.set(null);
     try {
-      const link = await firstValueFrom(this.videos.link(this.videoId()));
-      this.downloadUrl.set(this.absolute(link.downloadUrl));
+      const link = await firstValueFrom(
+        this.source() === 'exercise' ? this.exerciseVideos.link(this.videoId()) : this.videos.link(this.videoId()),
+      );
+      this.downloadUrl.set(this.noDownload() ? null : this.absolute(link.downloadUrl));
       this.src.set(this.absolute(link.url));
     } catch {
       this.error.set('No se pudo cargar el vídeo. Revisa tu conexión.');

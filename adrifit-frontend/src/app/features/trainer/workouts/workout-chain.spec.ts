@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { WorkoutService } from '../../../core/services/workout.service';
+import { ExerciseVideoService } from '../../../core/services/exercise-video.service';
 import { ExerciseBlock, Workout, WorkoutRequest } from '../../../shared/models/workout.model';
 import { drafts } from '../../../shared/utils/drafts';
 import { WorkoutForm } from './workout-form';
@@ -45,7 +46,11 @@ describe('Routine editor · series encadenadas', () => {
     };
     await TestBed.configureTestingModule({
       imports: [WorkoutForm],
-      providers: [provideRouter([{ path: '**', children: [] }]), { provide: WorkoutService, useValue: service }],
+      providers: [
+        provideRouter([{ path: '**', children: [] }]),
+        { provide: WorkoutService, useValue: service },
+        { provide: ExerciseVideoService, useValue: { findAll: () => of([]) } },
+      ],
     }).compileComponents();
     fixture = TestBed.createComponent(WorkoutForm);
     fixture.componentRef.setInput('id', '7');

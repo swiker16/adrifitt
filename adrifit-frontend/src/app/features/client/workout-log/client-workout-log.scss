@@ -534,7 +534,8 @@ select.in option { color: var(--text); background: var(--surface); }
   .rest-ov { letter-spacing: 0.04em; }
 }
 
-/* Workouts saved offline, waiting to be sent */
+/* "Ver vídeo": the trainer's demonstration, while training */
+.xdemo { display: flex; margin-top: 8px; }
 .pending-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; }
 .pending-item { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border: 1px dashed var(--ink-200); }
 .pending-item > mat-icon { color: var(--text-muted); flex: none; margin-top: 2px; }

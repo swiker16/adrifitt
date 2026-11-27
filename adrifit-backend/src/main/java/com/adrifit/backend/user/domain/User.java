@@ -77,6 +77,21 @@ public class User {
     @ColumnDefault("0")
     private int tokenVersion;
 
+    /** GDPR: version of the privacy policy accepted in the app (see PrivacyService) and when. */
+    @Column(name = "privacy_version", length = 20)
+    private String privacyVersion;
+
+    @Column(name = "privacy_accepted_at")
+    private java.time.Instant privacyAcceptedAt;
+
+    /** GDPR art. 9: explicit consent to process health data for the service. */
+    @Column(name = "health_consent_at")
+    private java.time.Instant healthConsentAt;
+
+    /** GDPR art. 17: the client asked from the app to delete his data (pending until the trainer deletes him). */
+    @Column(name = "deletion_requested_at")
+    private java.time.Instant deletionRequestedAt;
+
     /** New password (already encoded): every session opened with the previous one ends. */
     public void changePassword(String encodedPassword) {
         this.password = encodedPassword;

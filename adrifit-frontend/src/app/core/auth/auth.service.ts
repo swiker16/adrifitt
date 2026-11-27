@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 import { Observable, tap } from 'rxjs';
 import { API_BASE_URL } from '../config/api.config';
 import { clearApiDataCaches, sessionImages } from '../pwa/api-cache';
+import { PrivacyService } from '../services/privacy.service';
 import {
   AuthResponse,
   ChangePasswordRequest,
@@ -28,6 +29,7 @@ interface StoredUser {
 export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
+  private readonly privacy = inject(PrivacyService);
 
   private readonly _user = signal<StoredUser | null>(this.readUser());
 
@@ -134,6 +136,7 @@ export class AuthService {
   /** What a session leaves on the device: photos kept in memory and the service worker's API answers. */
   private forgetSessionData(): void {
     sessionImages.clear();
+    this.privacy.forget();
     void clearApiDataCaches();
   }
 
