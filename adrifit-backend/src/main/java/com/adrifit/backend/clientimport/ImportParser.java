@@ -14,6 +14,7 @@ import com.adrifit.backend.plan.domain.BillingPeriod;
 import com.adrifit.backend.plan.domain.Plan;
 import com.adrifit.backend.supplement.dto.SupplementDtos;
 import com.adrifit.backend.supplement.dto.SupplementDtos.SupplementRequest;
+import com.adrifit.backend.food.service.FoodMacroService;
 import com.adrifit.backend.workout.dto.BlockType;
 import com.adrifit.backend.workout.dto.CreateWorkoutRequest;
 import com.adrifit.backend.workout.dto.ExerciseBlock;
@@ -671,6 +672,7 @@ final class ImportParser {
             BigDecimal qty = nonNegative(l, D_QUANTITY);
             String unit = l.text(D_UNIT, 50);
             if (unit == null && qty != null) unit = "g";
+            BigDecimal unitGrams = unitGrams(l, unit);
             BigDecimal kcal = nonNegative(l, D_KCAL);
             BigDecimal protein = nonNegative(l, D_PROTEIN);
             BigDecimal carbs = nonNegative(l, D_CARBS);
@@ -683,12 +685,12 @@ final class ImportParser {
                     l.error(D_ALTERNATIVE, "Es una alternativa, pero no hay un alimento encima en la misma comida.");
                     continue;
                 }
-                last.alternatives.add(new DietAlternativeRequest(null, foodName, brand, supermarket, qty, unit, kcal, protein,
+                last.alternatives.add(new DietAlternativeRequest(null, foodName, brand, supermarket, qty, unit, unitGrams, kcal, protein,
                         carbs, fat, notes, last.alternatives.size()));
                 continue;
             }
             FoodAcc f = new FoodAcc();
-            f.food = new DietFoodRequest(null, foodName, brand, supermarket, qty, unit, kcal, protein, carbs, fat, notes,
+            f.food = new DietFoodRequest(null, foodName, brand, supermarket, qty, unit, unitGrams, kcal, protein, carbs, fat, notes,
                     m.foods.size(), null);
             m.foods.add(f);
             last = f;
@@ -711,7 +713,7 @@ final class ImportParser {
                 for (FoodAcc f : m.foods) {
                     DietFoodRequest x = f.food;
                     fs.add(new DietFoodRequest(null, x.foodName(), x.brand(), x.supermarket(), x.quantity(), x.unit(),
-                            x.calories(), x.proteinGrams(), x.carbsGrams(), x.fatGrams(), x.notes(), x.orderIndex(),
+                            x.unitGrams(), x.calories(), x.proteinGrams(), x.carbsGrams(), x.fatGrams(), x.notes(), x.orderIndex(),
                             f.alternatives.isEmpty() ? null : List.copyOf(f.alternatives)));
                 }
                 meals.add(new DietMealRequest(null, m.name, m.time, null, j++, fs, null));
@@ -726,6 +728,21 @@ final class ImportParser {
             first.error(null, "Dieta " + code + ": " + v.getMessage());
         }
         return new DietDraft(code, first.row, request);
+    }
+
+    /** Weight of one unit ("2 ud" of 58 g), only for counted units; ignored with a warning for grams, ml… */
+    private static BigDecimal unitGrams(Line l, String unit) {
+        BigDecimal g = l.decimal(D_UNIT_GRAMS);
+        if (g == null) return null;
+        if (!FoodMacroService.isCountedUnit(unit)) {
+            l.warn(D_UNIT_GRAMS, "El peso por unidad solo se usa con ud, pieza, rebanada…: se ignora con «" + unit + "».");
+            return null;
+        }
+        if (g.compareTo(new BigDecimal("0.1")) < 0 || g.compareTo(BigDecimal.valueOf(5000)) > 0) {
+            l.error(D_UNIT_GRAMS, "El peso por unidad va de 0,1 a 5000 g.");
+            return null;
+        }
+        return g;
     }
 
     private static BigDecimal nonNegative(Line l, Column c) {

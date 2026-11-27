@@ -222,6 +222,31 @@ class ClientImportIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void dietInUnits_withTheWeightOfOneUnit_getsItsKcalCalculated() throws Exception {
+        String trainer = trainerToken();
+        Map<String, String> salmon = dietRow("Comida", "14:00", "Salmón fresco", "2", "ud", "", "");
+        salmon.put("Nombre de la dieta", "Unidades");
+        salmon.put("Peso por unidad", "125");
+        Map<String, String> egg = dietRow("Comida", "14:00", "Huevo talla L", "2", "ud", "", "");
+        Map<String, String> milk = dietRow("Comida", "14:00", "Leche semidesnatada", "250", "ml", "", "");
+        milk.put("Peso por unidad", "30");
+        byte[] file = file(Map.of(
+                "Clientes", List.of(client("ana@mail.com", "Ana", "Pérez", "Premium", "", "D-ANA")),
+                "Dietas", List.of(salmon, egg, milk)));
+        Map<String, Object> preview = preview(file, trainer).getBody();
+        assertThat(messages(preview, "errors")).isEmpty();
+        assertThat(messages(preview, "warnings")).anyMatch(m -> m.contains("solo se usa con ud"));
+        assertThat(upload("/api/trainer/import", file, trainer).getStatusCode().is2xxSuccessful()).isTrue();
+        Map<String, Map<String, Object>> foods = new LinkedHashMap<>();
+        jdbc.queryForList("SELECT food_name, unit_grams, calories FROM diet_foods").forEach(r -> foods.put((String) r.get("food_name"), r));
+        assertThat(((Number) foods.get("Salmón fresco").get("unit_grams")).doubleValue()).isEqualTo(125);
+        assertThat(((Number) foods.get("Salmón fresco").get("calories")).doubleValue()).isEqualTo(540);
+        // Without the weight in the Excel: the usual one of the food (an L egg weighs 58 g).
+        assertThat(((Number) foods.get("Huevo talla L").get("unit_grams")).doubleValue()).isEqualTo(58);
+        assertThat(foods.get("Leche semidesnatada").get("unit_grams")).isNull();
+    }
+
+    @Test
     void aClientAlreadyInTheApp_isSkipped() throws Exception {
         String trainer = trainerToken();
         createClient(trainer, "ana", "ana@mail.com", "ana12345");
