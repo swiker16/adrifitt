@@ -170,6 +170,7 @@ public class DietService {
                             .supermarket(srcFood.getSupermarket())
                             .quantity(srcFood.getQuantity())
                             .unit(srcFood.getUnit())
+                            .unitGrams(srcFood.getUnitGrams())
                             .calories(srcFood.getCalories())
                             .proteinGrams(srcFood.getProteinGrams())
                             .carbsGrams(srcFood.getCarbsGrams())
@@ -185,6 +186,7 @@ public class DietService {
                                 .supermarket(srcAlt.getSupermarket())
                                 .quantity(srcAlt.getQuantity())
                                 .unit(srcAlt.getUnit())
+                                .unitGrams(srcAlt.getUnitGrams())
                                 .calories(srcAlt.getCalories())
                                 .proteinGrams(srcAlt.getProteinGrams())
                                 .carbsGrams(srcAlt.getCarbsGrams())
@@ -235,46 +237,53 @@ public class DietService {
                 calculated++;
                 continue;
             }
-            FoodMacroService.Result r = calculator.calculate(matches.get(item.name().trim()), item.quantity(), item.unit());
+            FoodMacroService.Result r = calculator.calculate(matches.get(item.name().trim()), item.quantity(), item.unit(),
+                    item.unitGrams());
             switch (r.status()) {
                 case OK -> {
                     item.write().accept(r.macros());
+                    // "2 ud" calculated with the food's usual weight: kept in the row, so the next change of
+                    // quantity (in the editor) still recalculates.
+                    if (item.unitGrams() == null && FoodMacroService.isCountedUnit(item.unit()) && r.match().unitGrams() != null) {
+                        item.writeUnitGrams().accept(r.match().unitGrams());
+                    }
                     calculated++;
                 }
                 case NOT_FOUND -> missing.add(item.name() + " (no está en la base de alimentos)");
                 case NO_QUANTITY -> missing.add(item.name() + " (sin cantidad)");
-                case UNIT -> missing.add(item.name() + " (pon la cantidad en gramos)");
+                case UNIT -> missing.add(item.name() + (FoodMacroService.isCountedUnit(item.unit())
+                        ? " (indica cuánto pesa 1 " + item.unit().trim() + ")" : " (pon la cantidad en gramos)"));
             }
         }
         return new DietMacrosResponse(dietMapper.toResponse(diet), calculated, items.size(), List.copyOf(missing));
     }
 
     /** A diet food or one of its alternatives: both get kcal and macros the same way. */
-    private record MacroItem(String name, BigDecimal quantity, String unit, boolean hasMacros, boolean picked,
-                             Consumer<FoodMacroService.Macros> write) {
+    private record MacroItem(String name, BigDecimal quantity, String unit, BigDecimal unitGrams, boolean hasMacros,
+                             boolean picked, Consumer<FoodMacroService.Macros> write, Consumer<BigDecimal> writeUnitGrams) {
     }
 
     /** Every food of the diet followed by its alternatives. */
     private static List<MacroItem> macroItemsOf(Diet diet) {
         List<MacroItem> items = new ArrayList<>();
         diet.getDays().stream().flatMap(d -> d.getMeals().stream()).flatMap(m -> m.getFoods().stream()).forEach(f -> {
-            items.add(new MacroItem(f.getFoodName(), f.getQuantity(), f.getUnit(),
+            items.add(new MacroItem(f.getFoodName(), f.getQuantity(), f.getUnit(), f.getUnitGrams(),
                     anyMacro(f.getCalories(), f.getProteinGrams(), f.getCarbsGrams(), f.getFatGrams()),
                     f.getBrand() != null || f.getSupermarket() != null, m -> {
                 f.setCalories(m.calories());
                 f.setProteinGrams(m.protein());
                 f.setCarbsGrams(m.carbs());
                 f.setFatGrams(m.fat());
-            }));
+            }, f::setUnitGrams));
             for (DietAlternative a : f.getAlternatives()) {
-                items.add(new MacroItem(a.getAlternativeName(), a.getQuantity(), a.getUnit(),
+                items.add(new MacroItem(a.getAlternativeName(), a.getQuantity(), a.getUnit(), a.getUnitGrams(),
                         anyMacro(a.getCalories(), a.getProteinGrams(), a.getCarbsGrams(), a.getFatGrams()),
                         a.getBrand() != null || a.getSupermarket() != null, m -> {
                     a.setCalories(m.calories());
                     a.setProteinGrams(m.protein());
                     a.setCarbsGrams(m.carbs());
                     a.setFatGrams(m.fat());
-                }));
+                }, a::setUnitGrams));
             }
         });
         return items;
@@ -399,6 +408,7 @@ public class DietService {
                     .supermarket(blankToNull(fr.supermarket()))
                     .quantity(fr.quantity())
                     .unit(fr.unit())
+                    .unitGrams(FoodMacroService.isCountedUnit(fr.unit()) ? fr.unitGrams() : null)
                     .calories(fr.calories())
                     .proteinGrams(fr.proteinGrams())
                     .carbsGrams(fr.carbsGrams())
@@ -431,6 +441,7 @@ public class DietService {
                     .supermarket(blankToNull(ar.supermarket()))
                     .quantity(ar.quantity())
                     .unit(ar.unit())
+                    .unitGrams(FoodMacroService.isCountedUnit(ar.unit()) ? ar.unitGrams() : null)
                     .calories(ar.calories())
                     .proteinGrams(ar.proteinGrams())
                     .carbsGrams(ar.carbsGrams())

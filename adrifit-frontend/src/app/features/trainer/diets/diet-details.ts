@@ -1,3 +1,4 @@
+import { quantityText } from '../../../shared/utils/macros';
 import {
   Component, DestroyRef, ElementRef, Injector, LOCALE_ID, afterNextRender, computed, effect, inject, input, signal, untracked,
   viewChild, viewChildren,
@@ -221,10 +222,9 @@ export class DietDetails {
     return `P ${this.num(x.totalProtein)} · HC ${this.num(x.totalCarbs)} · G ${this.num(x.totalFat)}`;
   }
 
-  /** "60 g", "1 ud"; empty without a quantity. */
-  qty(x: { quantity?: number; unit?: string }): string {
-    if (x.quantity === null || x.quantity === undefined) return x.unit ?? '';
-    return this.num(x.quantity, 1) + (x.unit ? ' ' + x.unit : '');
+  /** "60 g", "2 ud (250 g)"; empty without a quantity. */
+  qty(x: { quantity?: number; unit?: string; unitGrams?: number | null }): string {
+    return quantityText(x.quantity, x.unit, x.unitGrams);
   }
 
   // ── Days ────────────────────────────────────────────────────────────────

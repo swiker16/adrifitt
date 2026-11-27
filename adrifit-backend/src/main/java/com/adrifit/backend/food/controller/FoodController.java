@@ -60,7 +60,7 @@ public class FoodController {
         for (int i = 0; i < request.items().size(); i++) {
             FoodMacrosRequest.Item it = request.items().get(i);
             FoodMacroService.Match match = it.foodName() == null ? null : found.get(it.foodName().trim());
-            FoodMacroService.Result r = macros.calculate(match, it.quantity(), it.unit());
+            FoodMacroService.Result r = macros.calculate(match, it.quantity(), it.unit(), it.unitGrams());
             if (r.status() == FoodMacroService.Status.OK) {
                 ok++;
             }

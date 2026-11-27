@@ -9,6 +9,8 @@ export interface DietAlternative {
   supermarket?: string;
   quantity?: number;
   unit?: string;
+  /** Weight of one unit for counted units ("ud", "rebanada"…): "2 ud" of 125 g = 250 g. */
+  unitGrams?: number | null;
   /** Own kcal and macros: shown next to it, never added to the totals. */
   calories?: number;
   proteinGrams?: number;
@@ -26,6 +28,8 @@ export interface DietFood {
   supermarket?: string;
   quantity?: number;
   unit?: string;
+  /** Weight of one unit for counted units ("ud", "rebanada"…): "2 ud" of 125 g = 250 g. */
+  unitGrams?: number | null;
   calories?: number;
   proteinGrams?: number;
   carbsGrams?: number;
@@ -155,6 +159,8 @@ export interface CreateDietFoodRequest {
   supermarket?: string;
   quantity?: number;
   unit?: string;
+  /** Weight of one unit for counted units ("ud", "rebanada"…): "2 ud" of 125 g = 250 g. */
+  unitGrams?: number | null;
   calories?: number;
   proteinGrams?: number;
   carbsGrams?: number;
@@ -171,6 +177,8 @@ export interface CreateDietAlternativeRequest {
   supermarket?: string;
   quantity?: number;
   unit?: string;
+  /** Weight of one unit for counted units ("ud", "rebanada"…): "2 ud" of 125 g = 250 g. */
+  unitGrams?: number | null;
   calories?: number;
   proteinGrams?: number;
   carbsGrams?: number;

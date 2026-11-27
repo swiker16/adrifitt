@@ -99,6 +99,8 @@ final class ImportColumns {
     static final Column D_FOOD = new Column("Alimento", true, null, null, 26);
     static final Column D_QUANTITY = new Column("Cantidad", false, null, null, 10);
     static final Column D_UNIT = new Column("Unidad", false, "g, ml, ud…", "Vacío = g.", 9);
+    static final Column D_UNIT_GRAMS = new Column("Peso por unidad", false, "g",
+            "Solo con ud, pieza, rebanada…: cuánto pesa 1 (un huevo L = 58). Vacío = el de la base de alimentos si lo conoce.", 11);
     static final Column D_KCAL = new Column("Kcal", false, null, "Si dejas vacíos kcal y macros, la app los calcula con su base de alimentos.", 8);
     static final Column D_PROTEIN = new Column("Proteína", false, "g", null, 9);
     static final Column D_CARBS = new Column("Hidratos", false, "g", null, 9);
@@ -109,7 +111,7 @@ final class ImportColumns {
     static final Column D_NOTES = new Column("Notas", false, null, null, 24);
 
     static final SheetDef DIETS = new SheetDef("Dietas", "Una fila por alimento.", List.of(D_CODE, D_NAME, D_OBJECTIVE,
-            D_DAY, D_MEAL, D_TIME, D_FOOD, D_QUANTITY, D_UNIT, D_KCAL, D_PROTEIN, D_CARBS, D_FAT, D_BRAND, D_SUPERMARKET,
+            D_DAY, D_MEAL, D_TIME, D_FOOD, D_QUANTITY, D_UNIT, D_UNIT_GRAMS, D_KCAL, D_PROTEIN, D_CARBS, D_FAT, D_BRAND, D_SUPERMARKET,
             D_ALTERNATIVE, D_NOTES));
 
     // ── Suplementos ─────────────────────────────────────────────────────────

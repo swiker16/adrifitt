@@ -233,6 +233,21 @@
                                 <input class="mc" [id]="uid(food) + '-g'" appDecimal="1" inputmode="decimal" autocomplete="off" formControlName="fatGrams"
                                        placeholder="—" [attr.aria-label]="cell(food, 'foodName', 'Grasas (g)')">
                               </div>
+                              @if (isCounted(food)) {
+                                <div class="c c-ug">
+                                  <label class="ug-l" [for]="uid(food) + '-ug'">1 {{ food.value.unit?.trim() }} =</label>
+                                  <input class="bx ugx" [id]="uid(food) + '-ug'" appDecimal="1" inputmode="decimal" autocomplete="off" formControlName="unitGrams"
+                                         placeholder="—" [attr.aria-label]="cell(food, 'foodName', 'Peso de 1 unidad en gramos')">
+                                  <span class="ug-g" aria-hidden="true">g</span>
+                                  @if (food.get('unitGrams')?.invalid) {
+                                    <span class="ug-w err">Entre 0,1 y 5000 g</span>
+                                  } @else if (unitTotal(food); as t) {
+                                    <span class="ug-t">· {{ t }}</span>
+                                  } @else {
+                                    <span class="ug-w"><mat-icon aria-hidden="true">info</mat-icon>Indica cuánto pesa 1 {{ food.value.unit?.trim() }} para calcular kcal y macros</span>
+                                  }
+                                </div>
+                              }
                               <button type="button" class="ib menu-btn act" aria-haspopup="menu" [attr.aria-expanded]="isMenuOpen('food', meal, food)"
                                       [attr.aria-label]="'Más acciones de ' + fname" title="Notas, alternativas y más"
                                       (click)="toggleMenu({ kind: 'food', meal: meal, food: food }, $event)">
@@ -291,6 +306,21 @@
                                     <input class="mc" [id]="uid(alt) + '-g'" appDecimal="1" inputmode="decimal" autocomplete="off" formControlName="fatGrams"
                                            placeholder="—" [attr.aria-label]="cell(alt, 'alternativeName', 'Grasas (g) de la alternativa')">
                                   </div>
+                                  @if (isCounted(alt)) {
+                                    <div class="c c-ug">
+                                      <label class="ug-l" [for]="uid(alt) + '-ug'">1 {{ alt.value.unit?.trim() }} =</label>
+                                      <input class="bx ugx" [id]="uid(alt) + '-ug'" appDecimal="1" inputmode="decimal" autocomplete="off" formControlName="unitGrams"
+                                             placeholder="—" [attr.aria-label]="cell(alt, 'alternativeName', 'Peso de 1 unidad en gramos de la alternativa')">
+                                      <span class="ug-g" aria-hidden="true">g</span>
+                                      @if (alt.get('unitGrams')?.invalid) {
+                                        <span class="ug-w err">Entre 0,1 y 5000 g</span>
+                                      } @else if (unitTotal(alt); as t) {
+                                        <span class="ug-t">· {{ t }}</span>
+                                      } @else {
+                                        <span class="ug-w"><mat-icon aria-hidden="true">info</mat-icon>Indica cuánto pesa 1 {{ alt.value.unit?.trim() }} para calcular kcal y macros</span>
+                                      }
+                                    </div>
+                                  }
                                   <button type="button" class="ib act rm-alt" (click)="removeAlternative(food, alt)" title="Quitar alternativa"
                                           [attr.aria-label]="'Quitar la alternativa ' + aname"><mat-icon>close</mat-icon></button>
                                 </div>

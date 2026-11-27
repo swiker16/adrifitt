@@ -12,6 +12,7 @@ import java.util.List;
  */
 public record FoodMacrosRequest(@NotNull @Size(max = 2000) List<@Valid @NotNull Item> items) {
 
-    public record Item(@Size(max = 200) String foodName, BigDecimal quantity, @Size(max = 50) String unit) {
+    /** {@code unitGrams}: weight of one unit given in the row (optional; wins over the usual one). */
+    public record Item(@Size(max = 200) String foodName, BigDecimal quantity, @Size(max = 50) String unit, BigDecimal unitGrams) {
     }
 }

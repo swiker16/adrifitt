@@ -68,7 +68,7 @@ final class ImportTemplate {
             sheet(wb, st, DIETS, List.of(
                     diet("Desayuno", "08:00", "Copos de avena", "60", "g", "", "", "", "", ""),
                     diet("Desayuno", "08:00", "Leche semidesnatada", "250", "ml", "", "", "", "", ""),
-                    diet("Desayuno", "08:00", "Plátano", "1", "ud", "", "", "", "", ""),
+                    diet("Desayuno", "08:00", "Plátano", "1", "ud", "120", "", "", "", "", ""),
                     diet("Comida", "14:00", "Pechuga de pollo", "150", "g", "165", "35", "0", "2", ""),
                     diet("Comida", "14:00", "Arroz blanco", "70", "g", "", "", "", "", ""),
                     diet("Comida", "14:00", "Patata cocida", "300", "g", "", "", "", "", "Sí"),
@@ -103,9 +103,14 @@ final class ImportTemplate {
 
     private static List<String> diet(String meal, String time, String food, String qty, String unit, String kcal,
                                      String protein, String carbs, String fat, String alternative) {
+        return diet(meal, time, food, qty, unit, "", kcal, protein, carbs, fat, alternative);
+    }
+
+    private static List<String> diet(String meal, String time, String food, String qty, String unit, String unitGrams, String kcal,
+                                     String protein, String carbs, String fat, String alternative) {
         boolean first = food.equals("Copos de avena");
         return List.of("EJEMPLO-D1", first ? "Definición 1800 kcal" : "", first ? "Perder grasa" : "", "", meal, time, food,
-                qty, unit, kcal, protein, carbs, fat, "", "", alternative, "");
+                qty, unit, unitGrams, kcal, protein, carbs, fat, "", "", alternative, "");
     }
 
     private static void instructions(XSSFWorkbook wb, Styles st, List<String> plans, List<String> questionnaires) {
