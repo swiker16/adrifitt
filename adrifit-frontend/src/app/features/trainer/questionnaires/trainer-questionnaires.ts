@@ -21,6 +21,7 @@ import { apiErrorMessage } from '../../../shared/utils/download';
 import { drafts as draftStore } from '../../../shared/utils/drafts';
 import { DraftNotice } from '../../../shared/components/draft-notice';
 import { LibraryTabs } from '../library/library-tabs';
+import { ConfirmService } from '../../../core/services/confirm.service';
 
 /** Editable copy of a questionnaire. */
 interface Draft extends QuestionnaireTemplateRequest {
@@ -98,6 +99,7 @@ interface Problem {
 })
 export class TrainerQuestionnaires implements DoCheck {
   private readonly leads = inject(LeadService);
+  private readonly confirmer = inject(ConfirmService);
   private readonly notify = inject(NotifyService);
 
   readonly types = TYPES;
@@ -200,8 +202,8 @@ export class TrainerQuestionnaires implements DoCheck {
     return this.all().find((a) => a.template.id === this.selectedId())?.builtIn ?? true;
   }
 
-  openCreate(): void {
-    if (this.dirty && !confirm('Tienes cambios sin guardar en este cuestionario. ¿Descartarlos?')) return;
+  async openCreate(): Promise<void> {
+    if (this.dirty && !await this.confirmer.ask('Tienes cambios sin guardar en este cuestionario. ¿Descartarlos?')) return;
     this.newTitle = '';
     this.newCopyOf = this.selectedId();
     this.createError.set(null);
@@ -231,11 +233,11 @@ export class TrainerQuestionnaires implements DoCheck {
     });
   }
 
-  remove(): void {
+  async remove(): Promise<void> {
     const id = this.selectedId();
     const admin = this.all().find((a) => a.template.id === id);
     if (!admin || admin.builtIn) return;
-    if (!confirm(`¿Eliminar «${admin.template.title}»? Las respuestas que ya te enviaron con él no se pierden.`)) return;
+    if (!await this.confirmer.ask(`¿Eliminar «${admin.template.title}»? Las respuestas que ya te enviaron con él no se pierden.`)) return;
     this.saving.set(true);
     this.leads.deleteQuestionnaire(id).subscribe({
       next: () => {
@@ -268,10 +270,10 @@ export class TrainerQuestionnaires implements DoCheck {
     return id;
   }
 
-  select(id: QuestionnaireTemplateId): void {
+  async select(id: QuestionnaireTemplateId): Promise<void> {
     if (id === this.selectedId()) return;
     if (this.dirty) {
-      if (!confirm('Tienes cambios sin guardar en este cuestionario. ¿Descartarlos?')) return;
+      if (!await this.confirmer.ask('Tienes cambios sin guardar en este cuestionario. ¿Descartarlos?')) return;
       draftStore.clear(this.draftName());
     }
     this.open(id);
@@ -441,14 +443,14 @@ export class TrainerQuestionnaires implements DoCheck {
     });
   }
 
-  removeSection(i: number): void {
+  async removeSection(i: number): Promise<void> {
     const d = this.draft!;
     const s = d.sections[i];
     if (s.questions.some((q) => q.goal)) {
       this.notify.error('Esta sección tiene la pregunta del objetivo: márcala en otra pregunta antes de borrarla.');
       return;
     }
-    if (!confirm(`¿Borrar la sección «${s.title}» y sus ${s.questions.length} preguntas?`)) return;
+    if (!await this.confirmer.ask(`¿Borrar la sección «${s.title}» y sus ${s.questions.length} preguntas?`)) return;
     d.sections.splice(i, 1);
     const next = d.sections[i] ?? d.sections[i - 1];
     this.block.set(next ? { kind: 'section', s: next } : { kind: 'intro' });
@@ -475,13 +477,13 @@ export class TrainerQuestionnaires implements DoCheck {
     this.openAndFocus(copy);
   }
 
-  removeQuestion(s: TemplateSection, i: number): void {
+  async removeQuestion(s: TemplateSection, i: number): Promise<void> {
     const q = s.questions[i];
     if (q.goal) {
       this.notify.error('Es la pregunta del objetivo: marca otra como objetivo antes de borrarla.');
       return;
     }
-    if (q.label.trim() && !confirm(`¿Borrar la pregunta «${q.label.trim()}»?`)) return;
+    if (q.label.trim() && !await this.confirmer.ask(`¿Borrar la pregunta «${q.label.trim()}»?`)) return;
     s.questions.splice(i, 1);
     if (this.openQ() === q) this.openQ.set(null);
   }
@@ -650,14 +652,14 @@ export class TrainerQuestionnaires implements DoCheck {
     });
   }
 
-  discard(): void {
-    if (!confirm('¿Descartar los cambios sin guardar?')) return;
+  async discard(): Promise<void> {
+    if (!await this.confirmer.ask('¿Descartar los cambios sin guardar?')) return;
     draftStore.clear(this.draftName());
     this.open(this.selectedId(), this.position());
   }
 
-  reset(): void {
-    if (!confirm('¿Volver al cuestionario original? Se perderán tus cambios en este cuestionario.')) return;
+  async reset(): Promise<void> {
+    if (!await this.confirmer.ask('¿Volver al cuestionario original? Se perderán tus cambios en este cuestionario.')) return;
     this.saving.set(true);
     this.leads.resetQuestionnaire(this.selectedId()).subscribe({
       next: (admin) => {

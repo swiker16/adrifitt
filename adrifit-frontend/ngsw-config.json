@@ -32,6 +32,11 @@
       "name": "public-content",
       "urls": ["/api/public/testimonials", "/api/public/foods/dataset/info"],
       "cacheConfig": { "strategy": "freshness", "maxSize": 20, "maxAge": "1d", "timeout": "4s" }
+    },
+    {
+      "name": "client-workout",
+      "urls": ["/api/workout-logs/me", "/api/workout-logs/me/**"],
+      "cacheConfig": { "strategy": "freshness", "maxSize": 40, "maxAge": "14d", "timeout": "6s" }
     }
   ]
 }

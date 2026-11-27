@@ -32,6 +32,7 @@ import { BILLING_PERIOD_LABEL } from '../../../shared/models/plan.model';
 import { dailyJobErrors } from '../../../shared/models/task.model';
 import { isoDate } from '../../../shared/utils/download';
 import { BillingTabs } from './billing-tabs';
+import { ConfirmService } from '../../../core/services/confirm.service';
 
 /** Chips over the list. Overdue and "transfer announced" are pending charges filtered here. */
 type Filter = 'ALL' | 'PENDING' | 'OVERDUE' | 'NOTIFIED' | 'PAID' | 'REFUNDED' | 'CANCELLED';
@@ -67,6 +68,7 @@ const WIDE = '(min-width: 1360px)';
 })
 export class TrainerPayments {
   private readonly paymentService = inject(PaymentService);
+  private readonly confirmer = inject(ConfirmService);
   private readonly clientService = inject(ClientService);
   private readonly taskService = inject(TaskService);
   private readonly notify = inject(NotifyService);
@@ -812,9 +814,9 @@ export class TrainerPayments {
     });
   }
 
-  cancel(p: Payment): void {
+  async cancel(p: Payment): Promise<void> {
     this.menuFor.set(null);
-    if (!confirm(`¿Anular el cobro "${p.concept}" de ${p.clientName ?? 'este cliente'}?`)) return;
+    if (!await this.confirmer.ask(`¿Anular el cobro "${p.concept}" de ${p.clientName ?? 'este cliente'}?`)) return;
     this.busyId.set(p.id);
     this.paymentService.cancel(p.id).subscribe({
       next: (updated) => {
@@ -829,8 +831,8 @@ export class TrainerPayments {
     });
   }
 
-  refund(p: Payment): void {
-    if (!confirm(`¿Devolver ${this.money2(p.amount)} a ${p.clientName ?? 'este cliente'}?`)) return;
+  async refund(p: Payment): Promise<void> {
+    if (!await this.confirmer.ask(`¿Devolver ${this.money2(p.amount)} a ${p.clientName ?? 'este cliente'}?`)) return;
     this.busyId.set(p.id);
     this.paymentService.refund(p.id).subscribe({
       next: (updated) => {

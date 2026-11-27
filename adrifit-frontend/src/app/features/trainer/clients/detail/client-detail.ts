@@ -18,6 +18,7 @@ import { PlanTab } from './plan-tab';
 import { ProgressTab } from './progress-tab';
 import { PaymentsTab } from './payments-tab';
 import { NotesTab } from './notes-tab';
+import { ConfirmService } from '../../../../core/services/confirm.service';
 
 const TAB_LABEL: Record<DetailTab, string> = {
   resumen: 'Resumen', plan: 'Plan', progreso: 'Progreso', pagos: 'Pagos', notas: 'Notas',
@@ -37,6 +38,7 @@ const TAB_LABEL: Record<DetailTab, string> = {
 })
 export class ClientDetail implements OnInit {
   readonly s = inject(ClientDetailStore);
+  private readonly confirmer = inject(ConfirmService);
   private readonly clientService = inject(ClientService);
   private readonly router = inject(Router);
   private readonly notify = inject(NotifyService);
@@ -385,10 +387,10 @@ export class ClientDetail implements OnInit {
 
   // ── Reset password ────────────────────────────────────────────────────
 
-  resetPassword(): void {
+  async resetPassword(): Promise<void> {
     const c = this.s.client();
     if (!c) return;
-    const ok = confirm(
+    const ok = await this.confirmer.ask(
       `¿Restablecer la contraseña de ${c.firstName} ${c.lastName}? Se generará una contraseña temporal que tendrá que cambiar al entrar.`,
     );
     if (!ok) return;

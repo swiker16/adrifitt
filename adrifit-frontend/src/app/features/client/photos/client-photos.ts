@@ -13,6 +13,7 @@ import { POSE_CHOICES, POSE_LABEL, PhotoPose, ProgressPhoto } from '../../../sha
 import { WeeklyReport } from '../../../shared/models/report.model';
 import { compressImage, MAX_UPLOAD_BYTES, UnsupportedImageError } from '../../../shared/utils/image-compress';
 import { PhotoPair, defaultPair, groupByDay, pairForPose, poseName, reportsWithPoses, visibleThumbs, weightChange } from './photo-utils';
+import { ConfirmService } from '../../../core/services/confirm.service';
 
 /** Pose filter, or 'REPORT' = photos sent with a check-in (seguimiento). */
 type PhotoFilter = PhotoPose | 'ALL' | 'REPORT';
@@ -52,6 +53,7 @@ const SPLIT_MAX = 85;
 })
 export class ClientPhotos implements OnDestroy {
   private readonly photoService = inject(PhotoService);
+  private readonly confirmer = inject(ConfirmService);
   private readonly reportService = inject(ReportService);
   private readonly notify = inject(NotifyService);
   private readonly route = inject(ActivatedRoute);
@@ -590,8 +592,8 @@ export class ClientPhotos implements OnDestroy {
     return w != null ? `Seguimiento · ${this.kg(w)} kg` : 'Seguimiento';
   }
 
-  remove(p: ProgressPhoto): void {
-    if (!confirm('¿Eliminar esta foto? No se puede deshacer.')) return;
+  async remove(p: ProgressPhoto): Promise<void> {
+    if (!await this.confirmer.ask('¿Eliminar esta foto? No se puede deshacer.')) return;
     this.deletingId.set(p.id);
     this.photoService.deleteMine(p.id).subscribe({
       next: () => {

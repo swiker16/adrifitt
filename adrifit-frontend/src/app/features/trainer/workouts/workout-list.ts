@@ -11,6 +11,7 @@ import { PickerItem, TemplatePicker } from '../library/template-picker';
 import {
   LEVEL_LABELS, LibraryFilter, Visual, WORKOUT_FILTERS, editedAgo, fullDate, matchesSearch, passesFilter, plural, workoutVisual,
 } from '../library/library';
+import { ConfirmService } from '../../../core/services/confirm.service';
 
 /** What a card shows, computed once per list. */
 interface Card {
@@ -34,6 +35,7 @@ interface Card {
 })
 export class WorkoutList {
   private readonly workoutService = inject(WorkoutService);
+  private readonly confirmer = inject(ConfirmService);
   private readonly notify = inject(NotifyService);
   private readonly router = inject(Router);
 
@@ -140,13 +142,13 @@ export class WorkoutList {
     });
   }
 
-  delete(w: Workout): void {
+  async delete(w: Workout): Promise<void> {
     const count = w.assignedCount ?? 0;
     if (count > 0) {
       this.notify.error(`«${w.name}» es la rutina activa de ${plural(count, 'cliente', 'clientes')}. Asígnales otra antes de eliminarla.`);
       return;
     }
-    if (!confirm(`¿Eliminar «${w.name}»? No se puede deshacer.`)) return;
+    if (!await this.confirmer.ask(`¿Eliminar «${w.name}»? No se puede deshacer.`)) return;
     this.busyId.set(w.id);
     this.workoutService.delete(w.id).subscribe({
       next: () => {
