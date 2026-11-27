@@ -42,6 +42,7 @@ public class WeeklyReportService {
     private final ProgressPhotoService photoService;
     private final com.adrifit.backend.subscription.repository.SubscriptionRepository subscriptions;
     private final com.adrifit.backend.common.space.SpaceGuard spaceGuard;
+    private final com.adrifit.backend.report.upload.ReportPhotoUploadService uploads;
     private final Clock clock;
 
     public static final int MIN_PHOTOS = 4;
@@ -57,7 +58,9 @@ public class WeeklyReportService {
                                ProgressPhotoService photoService,
                                com.adrifit.backend.subscription.repository.SubscriptionRepository subscriptions,
                                com.adrifit.backend.common.space.SpaceGuard spaceGuard,
+                               com.adrifit.backend.report.upload.ReportPhotoUploadService uploads,
                                Clock clock) {
+        this.uploads = uploads;
         this.clock = clock;
         this.spaceGuard = spaceGuard;
         this.photoService = photoService;
@@ -95,6 +98,19 @@ public class WeeklyReportService {
                                                        List<org.springframework.web.multipart.MultipartFile> files,
                                                        List<String> poses,
                                                        java.util.Map<String, java.math.BigDecimal> measurements) {
+        return submitForCurrentClient(request, List.of(), files, poses, measurements);
+    }
+
+    /**
+     * Same, with photos already uploaded in the background ({@code uploadIds}, see ReportPhotoUploadService)
+     * followed by the ones sent in this request ({@code files}); {@code poses} follows that same order.
+     */
+    @Transactional
+    public WeeklyReportResponse submitForCurrentClient(com.adrifit.backend.report.dto.SubmitReportRequest request,
+                                                       List<Long> uploadIds,
+                                                       List<org.springframework.web.multipart.MultipartFile> files,
+                                                       List<String> poses,
+                                                       java.util.Map<String, java.math.BigDecimal> measurements) {
         Client client = clientService.getCurrentClient();
         java.util.Map<String, java.math.BigDecimal> measures = checkMeasurements(client, measurements);
         java.math.BigDecimal weight = request.weight();
@@ -111,25 +127,34 @@ public class WeeklyReportService {
         checkRange(request.dietAdherence(), 0, 100, "La adherencia a la dieta debe estar entre 0 y 100");
         checkRange(request.trainingAdherence(), 0, 100, "La adherencia al entrenamiento debe estar entre 0 y 100");
 
-        // Each pose goes with the file in the same position, so they are paired before empty parts are dropped.
+        // Each pose goes with the photo in the same position (uploaded ones first, then the files), so
+        // they are paired before empty parts are dropped.
+        List<Long> uploadList = uploadIds == null ? List.of() : uploadIds;
         List<org.springframework.web.multipart.MultipartFile> given = files == null ? List.of() : files;
         List<String> poseNames = poses == null ? List.of() : poses;
-        if (poseNames.size() > given.size()) {
+        if (poseNames.size() > uploadList.size() + given.size()) {
             throw new BusinessException("Hay más poses que fotos: indica una pose por foto");
+        }
+        List<PhotoPose> uploadPoses = new java.util.ArrayList<>();
+        for (int i = 0; i < uploadList.size(); i++) {
+            uploadPoses.add(parsePose(i < poseNames.size() ? poseNames.get(i) : null));
         }
         List<org.springframework.web.multipart.MultipartFile> photos = new java.util.ArrayList<>();
         List<PhotoPose> photoPoses = new java.util.ArrayList<>();
         for (int i = 0; i < given.size(); i++) {
             org.springframework.web.multipart.MultipartFile file = given.get(i);
+            int at = uploadList.size() + i;
             if (file != null && !file.isEmpty()) {
                 photos.add(file);
-                photoPoses.add(parsePose(i < poseNames.size() ? poseNames.get(i) : null));
+                photoPoses.add(parsePose(at < poseNames.size() ? poseNames.get(at) : null));
             }
         }
-        if (photos.size() < MIN_PHOTOS || photos.size() > MAX_PHOTOS) {
+        int total = uploadList.size() + photos.size();
+        if (total < MIN_PHOTOS || total > MAX_PHOTOS) {
             throw new BusinessException("El seguimiento necesita entre " + MIN_PHOTOS + " y " + MAX_PHOTOS
-                    + " fotos (has enviado " + photos.size() + ")");
+                    + " fotos (has enviado " + total + ")");
         }
+        List<com.adrifit.backend.report.upload.ReportPhotoUpload> uploaded = uploads.takeMine(client.getId(), uploadList);
         WeeklyReport report = reportRepository.save(WeeklyReport.builder()
                 .client(client)
                 .weight(weight)
@@ -139,8 +164,15 @@ public class WeeklyReportService {
                 .comments(comment)
                 .measurementsJson(reportMapper.writeMeasurements(measures))
                 .build());
-        List<PhotoResponse> stored = photoService.storeForReport(client.getId(), report.getId(), photos, photoPoses,
-                java.time.LocalDate.now(clock));
+        java.time.LocalDate today = java.time.LocalDate.now(clock);
+        List<PhotoResponse> stored = new java.util.ArrayList<>();
+        for (int i = 0; i < uploaded.size(); i++) {
+            var u = uploaded.get(i);
+            stored.add(photoService.attachUploaded(client.getId(), report.getId(), u.getStorageKey(), u.getContentType(),
+                    u.getFileSize(), today, uploadPoses.get(i)));
+        }
+        uploads.consumed(uploaded);
+        stored.addAll(photoService.storeForReport(client.getId(), report.getId(), photos, photoPoses, today));
         events.publishEvent(new com.adrifit.backend.notification.event.NotificationEvents.ReportSubmitted(
                 client.getId(), report.getId()));
         return reportMapper.toResponse(report, stored);

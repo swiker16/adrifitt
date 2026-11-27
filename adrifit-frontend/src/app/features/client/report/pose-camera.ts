@@ -1,7 +1,7 @@
 import { AfterViewInit, Component, ElementRef, OnDestroy, effect, input, model, output, signal, viewChild } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { SecureImg } from '../../../shared/components/secure-img';
-import { MAX_PHOTO_SIDE } from '../../../shared/utils/image-compress';
+import { REPORT_PHOTO_SIDE } from '../../../shared/utils/image-compress';
 import { PoseFigure } from './pose-figure';
 import { PhotoSlot } from './report-utils';
 
@@ -309,7 +309,7 @@ export class PoseCamera implements AfterViewInit, OnDestroy {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: false,
-        video: { facingMode: { ideal: this.facing() }, width: { ideal: 1440 }, height: { ideal: 1920 } },
+        video: { facingMode: { ideal: this.facing() }, width: { ideal: 1200 }, height: { ideal: 1600 } },
       });
       if (this.destroyed || attempt !== this.attempt) {
         stream.getTracks().forEach((t) => t.stop());
@@ -388,7 +388,7 @@ export class PoseCamera implements AfterViewInit, OnDestroy {
     this.countdown.set(0);
   }
 
-  /** The frame as it is seen (3:4, centre of the image), at most MAX_PHOTO_SIDE px, as JPEG. */
+  /** The frame as it is seen (3:4, centre of the image), at most REPORT_PHOTO_SIDE px, as JPEG. */
   private async capture(): Promise<void> {
     const v = this.video()?.nativeElement;
     if (!v || !v.videoWidth || !v.videoHeight) return;
@@ -399,14 +399,14 @@ export class PoseCamera implements AfterViewInit, OnDestroy {
     let sh = vh;
     if (vw / vh > ratio) sw = Math.round(vh * ratio);
     else sh = Math.round(vw / ratio);
-    const scale = Math.min(1, MAX_PHOTO_SIDE / Math.max(sw, sh));
+    const scale = Math.min(1, REPORT_PHOTO_SIDE / Math.max(sw, sh));
     const canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.round(sw * scale));
     canvas.height = Math.max(1, Math.round(sh * scale));
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     ctx.drawImage(v, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, canvas.width, canvas.height);
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.88));
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.82));
     canvas.width = canvas.height = 0;
     if (!blob || this.destroyed) return;
     const now = Date.now();

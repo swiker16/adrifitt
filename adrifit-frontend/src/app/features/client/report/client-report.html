@@ -69,8 +69,8 @@
             <li>
               <button type="button" class="st" [class.on]="i <= stepIndex()" [class.cur]="i === stepIndex()"
                 [attr.aria-current]="i === stepIndex() ? 'step' : null" [disabled]="busy() || (i !== stepIndex() && !reachable(i))"
-                (click)="goTo(id)" [attr.aria-label]="'Paso ' + (i + 1) + ' de ' + steps().length + ': ' + stepLabel[id]">
-                <i aria-hidden="true"></i><span>{{ stepLabel[id] }}</span>
+                (click)="goTo(id)" [attr.aria-label]="'Paso ' + (i + 1) + ' de ' + steps().length + ': ' + stepName(id)">
+                <i aria-hidden="true"></i><span>{{ stepName(id) }}</span>
               </button>
             </li>
           }
@@ -83,24 +83,38 @@
           @case ('photos') {
             <div class="stp">
               <section class="card shots" aria-labelledby="rp-shots-t">
-                <h2 class="card-t" id="rp-shots-t">Colócate dentro de la silueta</h2>
-                <p class="card-s">{{ requiredSlots.length }} fotos obligatorias · hasta {{ maxExtras }} extra</p>
+                <h2 class="card-t" id="rp-shots-t">
+                  @if (missingSlots().length) { Tus {{ requiredSlots.length }} fotos de hoy } @else { ¡Fotos listas! }
+                </h2>
+                <p class="card-s">
+                  @if (requiredDone() === 0) {
+                    Pulsa <b>Hacer las fotos</b>: la cámara te guía pose a pose con una silueta.
+                  } @else if (missingSlots().length) {
+                    Te {{ missingSlots().length === 1 ? 'falta' : 'faltan' }} {{ missingSlots().length }}. Toca una foto para repetirla.
+                  } @else {
+                    Se suben mientras sigues. Toca una foto para repetirla o cambiar su pose.
+                  }
+                </p>
 
                 <div class="poses" role="group" aria-label="Fotos obligatorias">
                   @for (s of requiredSlots; track s) {
                     @let p = bySlot().get(s);
+                    @let u = p ? uploadOf(p) : undefined;
                     <div class="pose" [class.taken]="!!p" [class.cur]="!p && currentSlot() === s" [class.todo]="!p && currentSlot() !== s">
                       @if (p) {
                         <img class="pose-img" [src]="p.url" alt="" />
-                        <span class="okdot" aria-hidden="true"><mat-icon>check</mat-icon></span>
+                        @if (u?.status === 'done') {
+                          <span class="okdot" aria-hidden="true"><mat-icon>check</mat-icon></span>
+                        } @else if (u?.status === 'error') {
+                          <span class="okdot bad" aria-hidden="true"><mat-icon>sync_problem</mat-icon></span>
+                        } @else {
+                          <span class="updot" aria-hidden="true" [style.--p]="(u?.progress ?? 0) * 100"></span>
+                        }
                       } @else {
                         @if (slotGhost(s); as g) {
                           <div class="pose-ghost" aria-hidden="true"><app-secure-img [src]="g" alt="" imgClass="cover-img" /></div>
                         }
                         <app-pose-figure class="pose-fig" [slot]="s" />
-                        @if (currentSlot() === s) {
-                          <span class="shut" aria-hidden="true"><mat-icon>photo_camera</mat-icon></span>
-                        }
                       }
                       <span class="plabel" aria-hidden="true">{{ slotShort[s] }}</span>
                       <button type="button" class="pose-btn" [attr.aria-label]="slotAria(s)" [disabled]="busy()" (click)="onSlot(s, $event)"></button>
@@ -119,13 +133,23 @@
                   </div>
                 }
 
+                @if (picked().length) {
+                  <div class="upline" aria-live="polite">
+                    @if (uploadsPending()) {
+                      <span class="spin-sm" aria-hidden="true"></span> Subiendo tus fotos… {{ uploadedShare() * 100 | number: '1.0-0' }} %
+                    } @else {
+                      <mat-icon aria-hidden="true">cloud_done</mat-icon> {{ picked().length }} {{ picked().length === 1 ? 'foto subida' : 'fotos subidas' }}
+                    }
+                  </div>
+                }
+
                 <div class="extras">
+                  <button type="button" class="extra" (click)="gallery.click()" [disabled]="busy() || picked().length >= maxPhotos">
+                    <mat-icon aria-hidden="true">photo_library</mat-icon>Elegir de la galería
+                  </button>
                   <button type="button" class="extra" (click)="openCapture({ slot: 'EXTRA' }, $event)"
                     [disabled]="busy() || extras().length >= maxExtras || picked().length >= maxPhotos">
-                    <mat-icon aria-hidden="true">add_photo_alternate</mat-icon>Foto extra
-                  </button>
-                  <button type="button" class="extra" (click)="gallery.click()" [disabled]="busy() || picked().length >= maxPhotos">
-                    <mat-icon aria-hidden="true">photo_library</mat-icon>De la galería
+                    <mat-icon aria-hidden="true">add_a_photo</mat-icon>Foto extra
                   </button>
                 </div>
                 <input #gallery class="file-in" type="file" accept="image/*" multiple tabindex="-1" aria-hidden="true" (change)="onGallery($event)" />
@@ -138,29 +162,7 @@
               @if (fileError()) { <div class="err step-err" role="alert"><mat-icon>error_outline</mat-icon>{{ fileError() }}</div> }
               @if (photoStepError()) { <div class="err step-err" role="alert"><mat-icon>error_outline</mat-icon>{{ photoStepError() }}</div> }
 
-              <section class="card ghost-card">
-                <button type="button" class="ghost-thumb" (click)="openPrevious()" [disabled]="!currentGhost()"
-                  [attr.aria-label]="currentGhost() ? 'Ver grande la foto anterior de ' + slotLabel[currentSlot()] : null"
-                  [attr.aria-hidden]="currentGhost() ? null : 'true'">
-                  @if (currentGhost(); as g) {
-                    <app-secure-img [src]="g.photo.contentUrl" alt="" imgClass="cover-img" />
-                  } @else {
-                    <app-pose-figure class="ghost-fig" [slot]="currentSlot()" />
-                  }
-                </button>
-                <div class="grow">
-                  <b id="rp-ghost-t">Ver la foto anterior de guía</b>
-                  <div class="ghost-d" id="rp-ghost-d">{{ ghostText() }}</div>
-                </div>
-                <button type="button" class="sw" role="switch" [class.on]="ghost()" [attr.aria-checked]="ghost()"
-                  aria-labelledby="rp-ghost-t" aria-describedby="rp-ghost-d" (click)="ghost.set(!ghost())"></button>
-              </section>
-
-              <ul class="tips" aria-label="Consejos para las fotos">
-                <li><span class="ti"><mat-icon aria-hidden="true">wb_sunny</mat-icon></span>Misma luz</li>
-                <li><span class="ti"><mat-icon aria-hidden="true">schedule</mat-icon></span>En ayunas</li>
-                <li><span class="ti"><mat-icon aria-hidden="true">straighten</mat-icon></span>Cámara a la cintura</li>
-              </ul>
+              <p class="tipline"><mat-icon aria-hidden="true">lightbulb</mat-icon>Misma luz, en ayunas y con el móvil a la altura de la cintura.</p>
             </div>
           }
 
@@ -192,43 +194,39 @@
                   }
                 </div>
               </section>
-            </div>
-          }
-
-          <!-- ── 3 · Measurements (plans that include them) ── -->
-          @case ('measures') {
-            <div class="stp">
-              <section class="card measures-card" aria-labelledby="rp-m-t">
-                <h2 class="card-t" id="rp-m-t">Medidas en cm</h2>
-                @if (form()?.instructions) { <p class="card-s">{{ form()?.instructions }}</p> }
-                @if (!formReady()) {
-                  @for (i of [1, 2, 3]; track i) { <div class="skeleton sk-row"></div> }
-                }
-                <div class="measure-list">
-                  @for (m of measures(); track m.key) {
-                    <div class="measure-row" [class.ok]="measureOk(measureValues()[m.key])">
-                      <label [for]="'rm-' + m.key">
-                        <strong>{{ m.label }}</strong>
-                        @if (m.howTo) { <small>{{ m.howTo }}</small> }
-                        @if (lastMeasures().get(m.key); as before) {
-                          <small class="before">Último: {{ before | number: '1.0-1' }} cm
-                            @if (measureDelta(m.key); as d) {
-                              <span class="delta" [class.down]="d < 0" [class.up]="d > 0">{{ d > 0 ? '+' : '−' }}{{ (d < 0 ? -d : d) | number: '1.0-1' }}</span>
-                            }
-                          </small>
-                        }
-                      </label>
-                      <div class="m-input">
-                        <input [id]="'rm-' + m.key" type="text" inputmode="decimal" autocomplete="off" placeholder="0" enterkeyhint="next"
-                          [value]="measureText()[m.key] || ''" (input)="onMeasure(m.key, $event)" [disabled]="saving()"
-                          [attr.aria-invalid]="measureInvalid(m.key)" />
-                        <span>cm</span>
-                      </div>
-                    </div>
+              @if (measures().length || !formReady()) {
+                <section class="card measures-card" aria-labelledby="rp-m-t">
+                  <h2 class="card-t" id="rp-m-t">Medidas en cm</h2>
+                  @if (form()?.instructions) { <p class="card-s">{{ form()?.instructions }}</p> }
+                  @if (!formReady()) {
+                    @for (i of [1, 2, 3]; track i) { <div class="skeleton sk-row"></div> }
                   }
-                </div>
-              </section>
-              @if (measuresError()) { <div class="err step-err" role="alert"><mat-icon>error_outline</mat-icon>{{ measuresError() }}</div> }
+                  <div class="measure-list">
+                    @for (m of measures(); track m.key) {
+                      <div class="measure-row" [class.ok]="measureOk(measureValues()[m.key])">
+                        <label [for]="'rm-' + m.key">
+                          <strong>{{ m.label }}</strong>
+                          @if (m.howTo) { <small>{{ m.howTo }}</small> }
+                          @if (lastMeasures().get(m.key); as before) {
+                            <small class="before">Último: {{ before | number: '1.0-1' }} cm
+                              @if (measureDelta(m.key); as d) {
+                                <span class="delta" [class.down]="d < 0" [class.up]="d > 0">{{ d > 0 ? '+' : '−' }}{{ (d < 0 ? -d : d) | number: '1.0-1' }}</span>
+                              }
+                            </small>
+                          }
+                        </label>
+                        <div class="m-input">
+                          <input [id]="'rm-' + m.key" type="text" inputmode="decimal" autocomplete="off" placeholder="0" enterkeyhint="next"
+                            [value]="measureText()[m.key] || ''" (input)="onMeasure(m.key, $event)" [disabled]="saving()"
+                            [attr.aria-invalid]="measureInvalid(m.key)" />
+                          <span>cm</span>
+                        </div>
+                      </div>
+                    }
+                  </div>
+                </section>
+                @if (measuresError()) { <div class="err step-err" role="alert"><mat-icon>error_outline</mat-icon>{{ measuresError() }}</div> }
+              }
             </div>
           }
 
@@ -312,11 +310,13 @@
         </div>
         <button type="submit" form="rp-form" class="go" [disabled]="busy()">
           @if (saving()) {
-            <span class="spinner" aria-hidden="true"></span> Subiendo {{ picked().length }} fotos…
+            <span class="spinner" aria-hidden="true"></span> {{ savingLabel() }}
           } @else if (preparing()) {
             <span class="spinner" aria-hidden="true"></span> Preparando fotos…
           } @else {
-            {{ nextLabel() }}<mat-icon aria-hidden="true">{{ isLastStep() ? 'send' : 'arrow_forward' }}</mat-icon>
+            @if (nextIcon() === 'photo_camera') { <mat-icon aria-hidden="true">photo_camera</mat-icon> }
+            {{ nextLabel() }}
+            @if (nextIcon() !== 'photo_camera') { <mat-icon aria-hidden="true">{{ nextIcon() }}</mat-icon> }
           }
         </button>
       </div>

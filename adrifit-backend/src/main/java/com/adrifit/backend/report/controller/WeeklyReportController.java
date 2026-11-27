@@ -23,9 +23,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class WeeklyReportController {
 
     private final WeeklyReportService reportService;
+    private final com.adrifit.backend.report.upload.ReportPhotoUploadService photoUploads;
 
-    public WeeklyReportController(WeeklyReportService reportService) {
+    public WeeklyReportController(WeeklyReportService reportService,
+                                  com.adrifit.backend.report.upload.ReportPhotoUploadService photoUploads) {
         this.reportService = reportService;
+        this.photoUploads = photoUploads;
     }
 
     /**
@@ -45,11 +48,34 @@ public class WeeklyReportController {
             @org.springframework.web.bind.annotation.RequestParam(value = "dietAdherence", required = false) Integer dietAdherence,
             @org.springframework.web.bind.annotation.RequestParam(value = "trainingAdherence", required = false) Integer trainingAdherence,
             /** Plans with measurements: JSON {"cintura": 72.5, ...} in cm. */
-            @org.springframework.web.bind.annotation.RequestParam(value = "measurements", required = false) String measurements) {
+            @org.springframework.web.bind.annotation.RequestParam(value = "measurements", required = false) String measurements,
+            /** Photos already uploaded with POST /api/reports/uploads (they go before "files" in "poses"). */
+            @org.springframework.web.bind.annotation.RequestParam(value = "uploads", required = false) List<Long> uploads) {
         WeeklyReportResponse created = reportService.submitForCurrentClient(
                 new com.adrifit.backend.report.dto.SubmitReportRequest(weight, comments, energyLevel, dietAdherence, trainingAdherence),
-                files, poses, parseMeasurements(measurements));
+                uploads, files, poses, parseMeasurements(measurements));
         return ResponseEntity.created(URI.create("/api/reports/" + created.id())).body(created);
+    }
+
+    /**
+     * One photo of the check-in the client is filling in, uploaded as soon as it is taken: sending the
+     * check-in then only carries its id ("uploads"). Not sent within 24 hours, it is deleted.
+     */
+    @PostMapping(value = "/api/reports/uploads", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasRole('CLIENT')")
+    public ResponseEntity<java.util.Map<String, Object>> uploadPhoto(
+            @org.springframework.web.bind.annotation.RequestParam("file") org.springframework.web.multipart.MultipartFile file) {
+        var u = photoUploads.upload(file);
+        return ResponseEntity.status(org.springframework.http.HttpStatus.CREATED)
+                .body(java.util.Map.of("id", u.getId(), "size", u.getFileSize()));
+    }
+
+    /** The client took that photo again or removed it before sending the check-in. */
+    @org.springframework.web.bind.annotation.DeleteMapping("/api/reports/uploads/{id}")
+    @PreAuthorize("hasRole('CLIENT')")
+    public ResponseEntity<Void> deleteUpload(@org.springframework.web.bind.annotation.PathVariable Long id) {
+        photoUploads.deleteMine(id);
+        return ResponseEntity.noContent().build();
     }
 
     /** What the client's check-in asks for (body measurements depend on the plan and sex). */

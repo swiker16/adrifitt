@@ -1,5 +1,7 @@
 import { Component, ElementRef, HostListener, LOCALE_ID, OnDestroy, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { DatePipe, DecimalPipe, Location, formatDate, formatNumber } from '@angular/common';
+import { HttpEventType } from '@angular/common/http';
+import { Subscription } from 'rxjs';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { ReportService } from '../../../core/services/report.service';
@@ -12,10 +14,10 @@ import { PhotoLightbox } from './photo-lightbox';
 import { PoseCamera, liveCameraSupported } from './pose-camera';
 import { PoseFigure } from './pose-figure';
 import {
-  PhotoSlot, PreviousPhoto, REQUIRED_SLOTS, RequiredSlot, SLOT_LABEL, SLOT_SHORT,
+  PhotoSlot, REQUIRED_SLOTS, RequiredSlot, SLOT_LABEL, SLOT_SHORT,
   fillTargets, hasLegacyMetrics, measureDeltas, parseDecimal, previousPhotos, restoreSlots, sendOrder, slotPose, weightDeltas,
 } from './report-utils';
-import { compressImage, MAX_UPLOAD_BYTES, UnsupportedImageError } from '../../../shared/utils/image-compress';
+import { compressImage, MAX_UPLOAD_BYTES, REPORT_PHOTO_SIDE, UnsupportedImageError } from '../../../shared/utils/image-compress';
 import { draftAge, draftFiles, drafts as draftStore } from '../../../shared/utils/drafts';
 
 const MIN_WEIGHT = 20;
@@ -30,6 +32,10 @@ type Feeling = 'energy' | 'diet' | 'training';
 
 const STEP_LABEL: Record<StepId, string> = { photos: 'Fotos', weight: 'Peso', measures: 'Medidas', feelings: 'Sensaciones' };
 const STEP_TITLE: Record<StepId, string> = { photos: 'Fotos de hoy', weight: 'Peso de hoy', measures: 'Medidas', feelings: '¿Qué tal la semana?' };
+/** Photos uploading at the same time (more doesn't go faster on mobile data and uses more memory). */
+const PARALLEL_UPLOADS = 2;
+/** Automatic retries of a photo whose upload failed (coverage gone for a moment), before sending. */
+const UPLOAD_RETRIES = 2;
 const STEP_IDS: readonly StepId[] = ['photos', 'weight', 'measures', 'feelings'];
 
 interface PickedPhoto {
@@ -37,6 +43,19 @@ interface PickedPhoto {
   file: File;
   url: string;
   slot: PhotoSlot;
+}
+
+/** Background upload of a photo as soon as it is taken (by photo key). */
+interface UploadState {
+  status: 'queued' | 'uploading' | 'done' | 'error';
+  /** 0-1 while uploading. */
+  progress: number;
+  /** Id on the server once uploaded (sent with the check-in instead of the file). */
+  id?: number;
+  tries: number;
+  sub?: Subscription;
+  /** This attempt (answers of an older attempt of the same photo are ignored). */
+  attempt?: number;
 }
 
 /** What the device keeps while the check-in is filled in (the photos go to IndexedDB, same order as `slots`). */
@@ -49,6 +68,8 @@ interface ReportDraft {
   diet?: number | null;
   training?: number | null;
   slots?: PhotoSlot[];
+  /** Server id of each photo already uploaded (same order as `slots`; null = upload it again). */
+  uploads?: (number | null)[];
 }
 
 interface CameraTarget {
@@ -127,7 +148,11 @@ export class ClientReport implements OnDestroy {
   /** Taken photo whose options are open (pose, take again, remove). */
   readonly sheetKey = signal<number | null>(null);
   readonly announce = signal('');
+  /** Background upload of each photo (by key). */
+  readonly uploads = signal<ReadonlyMap<number, UploadState>>(new Map());
   private nextKey = 1;
+  private savedUploads: unknown = null;
+  private uploadAttempt = 0;
   private inputTarget: CameraTarget | null = null;
   private returnFocus: HTMLElement | null = null;
 
@@ -141,6 +166,27 @@ export class ClientReport implements OnDestroy {
   readonly missingSlots = computed(() => REQUIRED_SLOTS.filter((s) => !this.bySlot().has(s)));
   readonly photosOk = computed(() => this.missingSlots().length === 0 && this.picked().length <= this.maxPhotos);
   readonly sheetPhoto = computed(() => this.picked().find((p) => p.key === this.sheetKey()) ?? null);
+  /** Upload of a photo (tiles and footer). */
+  uploadOf(p: PickedPhoto): UploadState | undefined {
+    return this.uploads().get(p.key);
+  }
+  /** Ids of the photos already uploaded, in their order (kept in the draft; changes only when an id does). */
+  private readonly uploadIds = computed(() => this.picked().map((p) => this.uploads().get(p.key)?.id ?? null),
+    { equal: (a, b) => a.length === b.length && a.every((x, i) => x === b[i]) });
+  /** How much of the photos is on the server (by size), 0-1. */
+  readonly uploadedShare = computed(() => {
+    const list = this.picked();
+    const total = list.reduce((n, p) => n + p.file.size, 0);
+    if (!total) return 1;
+    const up = list.reduce((n, p) => {
+      const u = this.uploads().get(p.key);
+      return n + p.file.size * (u?.status === 'done' ? 1 : u?.status === 'uploading' ? u.progress : 0);
+    }, 0);
+    return up / total;
+  });
+  readonly uploadsPending = computed(() => this.picked().filter((p) => this.uploads().get(p.key)?.status !== 'done').length);
+  /** Waiting for the last photos to finish uploading before sending. */
+  readonly finishing = signal(false);
   readonly photoStepError = computed(() => {
     if (!this.tried().photos || this.photosOk()) return null;
     const missing = this.missingSlots().map((s) => SLOT_LABEL[s]);
@@ -177,7 +223,7 @@ export class ClientReport implements OnDestroy {
   readonly measuresFilled = computed(() => this.measures().filter((m) => this.measureOk(this.measureValues()[m.key])).length);
   readonly measuresOk = computed(() => this.measuresFilled() === this.measures().length);
   readonly measuresError = computed(() => {
-    if ((!this.tried().measures && !this.triedSubmit()) || this.measuresOk()) return null;
+    if ((!this.tried().weight && !this.tried().measures && !this.triedSubmit()) || this.measuresOk()) return null;
     const missing = this.measures().filter((m) => !this.measureOk(this.measureValues()[m.key])).map((m) => m.label);
     return `Indica en cm (entre 15 y 250): ${missing.join(', ')}.`;
   });
@@ -193,21 +239,24 @@ export class ClientReport implements OnDestroy {
   readonly comments = signal('');
 
   // ── Steps ───────────────────────────────────────────────────────────────
-  /** Fotos → Peso → (Medidas) → Sensaciones. Medidas only in plans with measurements. */
-  readonly steps = computed<StepId[]>(() =>
-    this.measures().length || (!this.formReady() && this.stepId() === 'measures')
-      ? ['photos', 'weight', 'measures', 'feelings']
-      : ['photos', 'weight', 'feelings'],
-  );
+  /** Fotos → Peso (and the measurements, in plans that have them, on the same screen) → Sensaciones. */
+  readonly steps = computed<StepId[]>(() => ['photos', 'weight', 'feelings']);
   readonly stepIndex = computed(() => Math.max(0, this.steps().indexOf(this.stepId())));
   readonly isLastStep = computed(() => this.stepIndex() === this.steps().length - 1);
+  /** The big button always does the next thing: take the photo that is missing, go on, or send. */
   readonly nextLabel = computed(() => {
+    if (this.stepId() === 'photos' && this.missingSlots().length) {
+      return this.requiredDone() === 0 ? 'Hacer las fotos' : `Hacer la foto: ${SLOT_LABEL[this.missingSlots()[0]].toLowerCase()}`;
+    }
     const next = this.steps()[this.stepIndex() + 1];
-    return next ? `Siguiente: ${STEP_LABEL[next].toLowerCase()}` : 'Enviar seguimiento';
+    return next ? `Siguiente: ${this.stepName(next).toLowerCase()}` : 'Enviar seguimiento';
   });
+  readonly nextIcon = computed(() =>
+    this.stepId() === 'photos' && this.missingSlots().length ? 'photo_camera' : this.isLastStep() ? 'send' : 'arrow_forward');
   readonly pageTitle = computed(() => {
     if (this.view() === 'history') return 'Mis seguimientos';
     if (this.submitted()) return 'Seguimiento enviado';
+    if (this.stepId() === 'weight' && this.measures().length) return 'Peso y medidas';
     return STEP_TITLE[this.stepId()];
   });
   /** "Fotos 1 / 4", "Peso 79,5 kg"… next to the button. */
@@ -234,6 +283,10 @@ export class ClientReport implements OnDestroy {
   readonly triedSubmit = signal(false);
   readonly saving = signal(false);
   readonly busy = computed(() => this.saving() || this.preparing());
+  /** What the button says while sending. */
+  readonly savingLabel = computed(() => this.finishing()
+    ? `Subiendo fotos… ${Math.round(this.uploadedShare() * 100)} %`
+    : 'Enviando…');
   readonly submitError = signal<string | null>(null);
   readonly submitted = signal<WeeklyReport | null>(null);
 
@@ -259,19 +312,6 @@ export class ClientReport implements OnDestroy {
     return this.history().length + (this.submitted() ? 0 : 1);
   });
   readonly previous = computed(() => previousPhotos(this.history()));
-  readonly currentGhost = computed<PreviousPhoto | null>(() => this.previous()[this.currentSlot()] ?? null);
-  readonly ghostText = computed(() => {
-    const label = SLOT_LABEL[this.currentSlot()];
-    const g = this.currentGhost();
-    if (!g) {
-      return this.history().length
-        ? `Aún no hay una foto anterior de ${label}: saldrá en tu próximo seguimiento`
-        : 'Desde tu próximo seguimiento verás aquí la foto de esta semana';
-    }
-    return this.liveFailed()
-      ? `${this.ghostLabel(this.currentSlot())}, de fondo en su hueco antes de hacer la foto`
-      : `${this.ghostLabel(this.currentSlot())} en transparencia sobre la cámara`;
-  });
 
   readonly editId = signal<number | null>(null);
   readonly editWeight = signal('');
@@ -294,15 +334,27 @@ export class ClientReport implements OnDestroy {
       this.energy.set(validFeeling(v.energy, 1, 10));
       this.dietAdherence.set(validFeeling(v.diet, 0, 100));
       this.trainingAdherence.set(validFeeling(v.training, 0, 100));
-      if (v.step && STEP_IDS.includes(v.step)) this.stepId.set(v.step);
+      if (v.step && STEP_IDS.includes(v.step)) this.stepId.set(v.step === 'measures' ? 'weight' : v.step);
       this.savedSlots = v.slots ?? null;
+      this.savedUploads = v.uploads ?? null;
       this.draftAt.set(d.savedAt);
     }
     draftFiles.load('report').then((files) => {
       if (files.length && !this.picked().length) {
         const kept = files.slice(0, this.maxPhotos);
         const slots = restoreSlots(kept.length, this.savedSlots, this.maxExtras);
-        this.picked.set(kept.map((file, i) => ({ key: this.nextKey++, file, url: URL.createObjectURL(file), slot: slots[i] })));
+        const photos = kept.map((file, i) => ({ key: this.nextKey++, file, url: URL.createObjectURL(file), slot: slots[i] }));
+        this.picked.set(photos);
+        // Already on the server (same draft, less than a day): not uploaded again. If the server cleaned
+        // them up, the check-in sends those files instead.
+        const ids = Array.isArray(this.savedUploads) && this.savedUploads.length === kept.length ? this.savedUploads : [];
+        const map = new Map<number, UploadState>();
+        photos.forEach((p, i) => {
+          const id = ids[i];
+          map.set(p.key, typeof id === 'number' ? { status: 'done', progress: 1, id, tries: 0 } : { status: 'queued', progress: 0, tries: 0 });
+        });
+        this.uploads.set(map);
+        this.pump();
       }
       this.currentSlot.set(this.missingSlots()[0] ?? 'FRONT');
       this.photosReady.set(true);
@@ -318,6 +370,7 @@ export class ClientReport implements OnDestroy {
         diet: this.dietAdherence(),
         training: this.trainingAdherence(),
         slots: this.picked().map((p) => p.slot),
+        uploads: this.uploadIds(),
       };
       const any = v.slots!.length || v.weight!.trim() || v.comments!.trim()
         || Object.values(v.measures!).some((x) => (x ?? '').trim())
@@ -366,6 +419,103 @@ export class ClientReport implements OnDestroy {
 
   ngOnDestroy(): void {
     this.picked().forEach((p) => URL.revokeObjectURL(p.url));
+    // Uploads under way stop; the done ones stay on the server for the draft (24 h).
+    this.uploads().forEach((u) => u.sub?.unsubscribe());
+  }
+
+  stepName(id: StepId): string {
+    return id === 'weight' && this.measures().length ? 'Peso y medidas' : STEP_LABEL[id];
+  }
+
+  // ── Background upload of the photos ─────────────────────────────────────
+
+  private setUpload(key: number, state: UploadState | null): void {
+    this.uploads.update((m) => {
+      const next = new Map(m);
+      if (state) next.set(key, state);
+      else next.delete(key);
+      return next;
+    });
+  }
+
+  private queueUpload(p: PickedPhoto): void {
+    this.setUpload(p.key, { status: 'queued', progress: 0, tries: 0 });
+    this.pump();
+  }
+
+  /** Starts the queued uploads, two at a time, in the order of the photos. */
+  private pump(): void {
+    let active = [...this.uploads().values()].filter((u) => u.status === 'uploading').length;
+    for (const p of sendOrder(this.picked())) {
+      if (active >= PARALLEL_UPLOADS) break;
+      if (this.uploads().get(p.key)?.status === 'queued') {
+        this.startUpload(p);
+        active++;
+      }
+    }
+  }
+
+  private startUpload(p: PickedPhoto): void {
+    const tries = (this.uploads().get(p.key)?.tries ?? 0) + 1;
+    const attempt = ++this.uploadAttempt;
+    // Marked first: the request reports its first event while subscribing.
+    this.setUpload(p.key, { status: 'uploading', progress: 0, tries, attempt });
+    const sub = this.reportService.uploadPhoto(p.file).subscribe({
+      next: (ev) => {
+        const cur = this.uploads().get(p.key);
+        if (!cur || cur.attempt !== attempt) return;
+        if (ev.type === HttpEventType.UploadProgress) {
+          this.setUpload(p.key, { ...cur, progress: ev.total ? ev.loaded / ev.total : cur.progress });
+        } else if (ev.type === HttpEventType.Response && ev.body) {
+          this.setUpload(p.key, { status: 'done', progress: 1, id: ev.body.id, tries });
+          this.pump();
+        }
+      },
+      error: () => {
+        const cur = this.uploads().get(p.key);
+        if (!cur || cur.attempt !== attempt) return;
+        this.setUpload(p.key, { status: 'error', progress: 0, tries });
+        // Coverage gone for a moment: tries again a bit later (and again when sending).
+        if (tries <= UPLOAD_RETRIES) setTimeout(() => this.retryUpload(p.key), 2500 * tries);
+        this.pump();
+      },
+    });
+    const cur = this.uploads().get(p.key);
+    if (cur?.attempt === attempt && cur.status === 'uploading') this.setUpload(p.key, { ...cur, sub });
+  }
+
+  private retryUpload(key: number): void {
+    const u = this.uploads().get(key);
+    if (u?.status !== 'error') return;
+    this.setUpload(key, { ...u, status: 'queued' });
+    this.pump();
+  }
+
+  /** A photo taken again or removed: its upload stops and, if it was done, the server copy goes. */
+  private dropUpload(key: number): void {
+    const u = this.uploads().get(key);
+    if (!u) return;
+    u.sub?.unsubscribe();
+    if (u.id != null) this.reportService.deleteUpload(u.id).subscribe({ error: () => undefined });
+    this.setUpload(key, null);
+    this.pump();
+  }
+
+  /** Before sending: failed photos try once more and the ones still uploading finish. */
+  private finishUploads(): Promise<void> {
+    for (const p of this.picked()) {
+      const u = this.uploads().get(p.key);
+      if (!u || u.status === 'error') this.setUpload(p.key, { status: 'queued', progress: 0, tries: u?.tries ?? 0 });
+    }
+    this.pump();
+    return new Promise((resolve) => {
+      const check = () => {
+        const busy = this.picked().some((p) => ['queued', 'uploading'].includes(this.uploads().get(p.key)?.status ?? ''));
+        if (busy) setTimeout(check, 200);
+        else resolve();
+      };
+      check();
+    });
   }
 
   loadHistory(): void {
@@ -421,7 +571,7 @@ export class ClientReport implements OnDestroy {
       case 'photos':
         return this.photosOk();
       case 'weight':
-        return this.weightValidation(this.weightText()) === null;
+        return this.weightValidation(this.weightText()) === null && this.measuresOk();
       case 'measures':
         return this.measuresOk();
       default:
@@ -444,6 +594,11 @@ export class ClientReport implements OnDestroy {
   next(): void {
     if (this.busy()) return;
     const id = this.stepId();
+    // Photos missing: the button opens the camera on the first one (it goes on to the next by itself).
+    if (id === 'photos' && this.missingSlots().length) {
+      this.openCapture({ slot: this.missingSlots()[0] });
+      return;
+    }
     this.tried.update((t) => ({ ...t, [id]: true }));
     if (!this.stepValid(id)) {
       this.focusProblem(id);
@@ -495,8 +650,10 @@ export class ClientReport implements OnDestroy {
   private focusProblem(id: StepId): void {
     setTimeout(() => {
       const root = this.host.nativeElement;
-      const field = id === 'weight' ? this.weightInput()?.nativeElement
-        : id === 'measures' ? root.querySelector<HTMLInputElement>('.m-input input[aria-invalid="true"]') : null;
+      const field = id === 'weight'
+        ? (this.weightValidation(this.weightText()) ? this.weightInput()?.nativeElement
+          : root.querySelector<HTMLInputElement>('.m-input input[aria-invalid="true"]'))
+        : null;
       field?.focus({ preventScroll: true });
       this.reveal(field ?? root.querySelector<HTMLElement>('.step-err'));
     });
@@ -505,7 +662,7 @@ export class ClientReport implements OnDestroy {
   private clampStep(): void {
     const ids = this.steps();
     let target = this.stepId();
-    if (!ids.includes(target)) target = target === 'measures' ? 'feelings' : 'photos';
+    if (!ids.includes(target)) target = target === 'measures' ? 'weight' : 'photos';
     const index = ids.indexOf(target);
     for (let i = 0; i < index; i++) {
       if (!this.stepValid(ids[i])) {
@@ -525,7 +682,7 @@ export class ClientReport implements OnDestroy {
 
   /** "Descartar" in the draft pill: start again from scratch. */
   discardDraft(): void {
-    this.clearForm();
+    this.clearForm(true);
     this.draftMenu.set(false);
     this.announce.set('Borrador descartado');
   }
@@ -583,7 +740,8 @@ export class ClientReport implements OnDestroy {
 
   cameraHint(target: CameraTarget): string {
     if (target.slot === 'EXTRA') return `Foto extra · hasta ${this.maxExtras}`;
-    return `Foto ${REQUIRED_SLOTS.indexOf(target.slot) + 1} de ${REQUIRED_SLOTS.length}`;
+    const n = `Foto ${REQUIRED_SLOTS.indexOf(target.slot) + 1} de ${REQUIRED_SLOTS.length}`;
+    return target.slot === 'FREE' ? `${n} · la pose que tú quieras` : n;
   }
 
   cameraGhost(target: CameraTarget): string | null {
@@ -676,7 +834,7 @@ export class ClientReport implements OnDestroy {
           continue;
         }
         try {
-          const optimized = await compressImage(f);
+          const optimized = await compressImage(f, REPORT_PHOTO_SIDE);
           if (optimized.size > MAX_UPLOAD_BYTES) problems.push(`"${f.name}" sigue pesando demasiado (máx. 10 MB).`);
           else valid.push(optimized);
         } catch (e) {
@@ -697,9 +855,12 @@ export class ClientReport implements OnDestroy {
       : target.slot !== 'EXTRA' ? list.find((p) => p.slot === target.slot) : undefined;
     if (old) {
       URL.revokeObjectURL(old.url);
+      this.dropUpload(old.key);
       this.picked.set(list.map((p) => (p === old ? { ...photo, slot: old.slot } : p)));
+      this.queueUpload(photo);
     } else if (target.slot !== 'EXTRA' || this.extras().length < this.maxExtras) {
       this.picked.set([...list, photo]);
+      this.queueUpload(photo);
     } else {
       URL.revokeObjectURL(photo.url);
     }
@@ -709,6 +870,7 @@ export class ClientReport implements OnDestroy {
     const p = this.picked().find((x) => x.key === key);
     if (!p) return;
     URL.revokeObjectURL(p.url);
+    this.dropUpload(key);
     this.picked.update((list) => list.filter((x) => x.key !== key));
     if (p.slot !== 'EXTRA') this.currentSlot.set(p.slot);
     this.fileError.set(null);
@@ -767,14 +929,6 @@ export class ClientReport implements OnDestroy {
     const el = this.returnFocus;
     this.returnFocus = null;
     if (el) setTimeout(() => el.isConnected && el.focus({ preventScroll: true }));
-  }
-
-  openPrevious(): void {
-    const g = this.currentGhost();
-    if (!g) return;
-    this.lbPhotos.set([g.photo]);
-    this.lbTitle.set(`${SLOT_LABEL[this.currentSlot()]} · seguimiento anterior`);
-    this.lbIndex.set(0);
   }
 
   // ── Fields ──────────────────────────────────────────────────────────────
@@ -841,7 +995,7 @@ export class ClientReport implements OnDestroy {
 
   // ── Submit ──────────────────────────────────────────────────────────────
 
-  submit(): void {
+  async submit(): Promise<void> {
     this.triedSubmit.set(true);
     if (this.saving()) return;
     const bad = this.steps().find((s) => !this.stepValid(s));
@@ -853,16 +1007,33 @@ export class ClientReport implements OnDestroy {
     }
     this.saving.set(true);
     this.submitError.set(null);
+    // Usually the photos went up while the rest was filled in; if not, the last ones finish now.
+    if (this.uploadsPending()) {
+      this.finishing.set(true);
+      await this.finishUploads();
+      this.finishing.set(false);
+    }
+    this.send(true);
+  }
+
+  /**
+   * Sends the check-in: uploaded photos by id and the rest (upload failed) as files. If the server no
+   * longer has an uploaded photo (cleaned up after a day), everything goes again as files.
+   */
+  private send(useUploads: boolean): void {
     const measurements: Record<string, number> = {};
     for (const m of this.measures()) measurements[m.key] = this.measureValues()[m.key]!;
     const ordered = sendOrder(this.picked());
+    const idOf = (p: PickedPhoto) => (useUploads ? this.uploads().get(p.key)?.id : undefined);
+    const uploaded = ordered.filter((p) => idOf(p) != null);
+    const files = ordered.filter((p) => idOf(p) == null);
     this.reportService
-      .submitMine(this.weight()!, this.comments().trim() || null, ordered.map((p) => p.file), measurements, {
-        poses: ordered.map((p) => slotPose(p.slot)),
+      .submitMine(this.weight()!, this.comments().trim() || null, files.map((p) => p.file), measurements, {
+        poses: [...uploaded, ...files].map((p) => slotPose(p.slot)),
         energyLevel: this.energy(),
         dietAdherence: this.dietAdherence(),
         trainingAdherence: this.trainingAdherence(),
-      })
+      }, uploaded.map((p) => idOf(p)!))
       .subscribe({
         next: (r) => {
           this.saving.set(false);
@@ -873,6 +1044,11 @@ export class ClientReport implements OnDestroy {
           setTimeout(() => this.titleEl()?.nativeElement.focus({ preventScroll: true }));
         },
         error: (err) => {
+          if (err?.status === 404 && uploaded.length) {
+            this.uploads.set(new Map());
+            this.send(false);
+            return;
+          }
           this.saving.set(false);
           this.submitError.set(
             err?.status === 0
@@ -885,7 +1061,12 @@ export class ClientReport implements OnDestroy {
       });
   }
 
-  private clearForm(): void {
+  /** After sending (the uploads now belong to the check-in) or discarding ({@code dropUploads}: deleted). */
+  private clearForm(dropUploads = false): void {
+    if (dropUploads) this.picked().forEach((p) => this.dropUpload(p.key));
+    this.uploads().forEach((u) => u.sub?.unsubscribe());
+    this.uploads.set(new Map());
+    this.finishing.set(false);
     draftStore.clear('report');
     void draftFiles.clear('report');
     this.draftAt.set(null);
