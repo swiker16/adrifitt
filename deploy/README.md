@@ -10,19 +10,21 @@ Internet ──443──▶ Caddy (HTTPS automático, la app Angular, /api ─�
                            │
                            ├─▶ Backend (Spring Boot, Java 21) ──▶ PostgreSQL 18
                            │                                   └─▶ Object Storage (fotos, analíticas, vídeos)
-                           └─  todo en Docker en un CPX22 (2 vCPU AMD, 4 GB, 80 GB)
+                           └─  todo en Docker en un CPX12 (1 vCPU AMD, 2 GB, 40 GB)
 
 Cada noche 03:30 ──▶ copia cifrada de la base de datos + archivos ──▶ bucket de copias (30 días)
 ```
 
 | Pieza | Dónde | Coste aproximado |
 |---|---|---|
-| Servidor CPX22 (2 vCPU, 4 GB, 80 GB NVMe) | Hetzner Cloud, Núremberg (`nbg1`) | ~20 €/mes |
+| Servidor CPX12 (1 vCPU, 2 GB, 40 GB NVMe) | Hetzner Cloud, Núremberg (`nbg1`) o Helsinki (`hel1`) | ~14,51 € (Núremberg) / ~12,09 € (Helsinki) al mes |
 | Object Storage (1 TB incluido) | Hetzner, la misma ubicación | ~7 €/mes |
 | Backups del servidor (opcional, recomendado) | Hetzner, 7 copias diarias de todo el disco | +20 % del servidor (~4 €) |
 | Emails | Brevo, plan gratuito (300/día) | 0 € |
 
-Con 50 clientes la app usa unos 500 MB de RAM en reposo. Al servidor le sobra memoria incluso compilando.
+Con 50 clientes la app usa unos 500 MB de RAM en reposo. En una prueba con los 50 a la vez (1 núcleo, 2 GB) cada
+pantalla tardó de media 32 ms, enviar 50 seguimientos con 5 fotos a la vez unos 2 s cada uno, y nunca pasó de 650 MB.
+Las imágenes las construye GitHub Actions: el servidor solo las descarga (compilar en 1 vCPU frenaría la app).
 
 Ficheros de esta carpeta:
 
@@ -53,9 +55,12 @@ Get-Content $env:USERPROFILE\.ssh\id_ed25519.pub   # esto es lo que se pega en H
 
 En [console.hetzner.cloud](https://console.hetzner.cloud): **New project** «AdriFitt» y, dentro, **Add Server**:
 
-- **Location:** Nuremberg (`nbg1`). Tiene que ser la misma que la del Object Storage.
+- **Location:** Nuremberg (`nbg1`), o Helsinki (`hel1`), que es algo más barato. Tiene que ser la misma que la del
+  Object Storage. Con Helsinki: `STORAGE_S3_REGION=hel1`, `STORAGE_S3_ENDPOINT=https://hel1.your-objectstorage.com` y
+  `LEGAL_HOSTING_PROVIDER=Hetzner Online GmbH (centros de datos en Finlandia, Unión Europea)` en el `.env`.
 - **Image:** Ubuntu 24.04.
-- **Type:** Shared vCPU → AMD → **CPX22** (2 vCPU, 4 GB, 80 GB).
+- **Type:** Shared vCPU → AMD → **CPX12** (1 vCPU, 2 GB, 40 GB). Si algún día se queda corto: *Rescale* a CPX22 en
+  dos minutos (marca «solo CPU y RAM» para poder volver) y sube `BACKEND_MEMORY` / `DB_MEMORY` en el `.env`.
 - **Networking:** IPv4 e IPv6.
 - **SSH keys:** pega tu clave pública del paso 1.
 - **Backups:** actívalo. Son copias de todo el disco, distintas de las nuestras, y sirven para volver atrás el servidor entero.
@@ -138,6 +143,15 @@ EOF
 git clone git@github.com:swiker16/adrifitt.git /opt/adrifit/app
 ```
 
+**Acceso a las imágenes.** GitHub Actions publica las imágenes de cada versión de `main` en ghcr.io (privadas). El
+servidor necesita un token para descargarlas: GitHub → *Settings → Developer settings → Personal access tokens →
+Tokens (classic) → Generate new token (classic)*, solo con el permiso **`read:packages`** (ghcr.io no admite los
+tokens *fine-grained*). Luego, en el servidor:
+
+```bash
+docker login ghcr.io -u swiker16      # como contraseña, el token (queda guardado; no hay que repetirlo)
+```
+
 ## 8. Configuración (`.env`) y primer despliegue
 
 ```bash
@@ -155,7 +169,8 @@ legales del responsable (`LEGAL_*`). Si vienes del PC, el script de exportación
 **Guarda una copia del `.env` en tu gestor de contraseñas.** Sin `BACKUP_PASSPHRASE` no se puede abrir ninguna copia de
 seguridad.
 
-Primer despliegue (la primera vez compila todo: unos 5–10 minutos):
+Primer despliegue (descarga las imágenes de la última versión de `main`: un par de minutos). Si acabas de hacer
+push, espera a que termine el CI en la pestaña *Actions* del repo:
 
 ```bash
 /opt/adrifit/app/deploy/scripts/desplegar.sh
@@ -216,7 +231,7 @@ usuario. Las notificaciones push y las passkeys siguen funcionando si el dominio
 
 ```bash
 ssh adrifit@IPV4
-/opt/adrifit/app/deploy/scripts/desplegar.sh                  # versión nueva (git pull + compilar + reiniciar)
+/opt/adrifit/app/deploy/scripts/desplegar.sh                  # versión nueva (git pull + imágenes de GitHub + reiniciar)
 /opt/adrifit/app/deploy/scripts/desplegar.sh --sin-construir  # solo aplicar cambios del .env
 
 cd /opt/adrifit/app/deploy
@@ -256,6 +271,7 @@ de 1 hora, que cuesta céntimos).
 | `desplegar.sh` dice que el backend se ha parado | Las últimas líneas del log que muestra. Lo típico es una variable mal en `.env` |
 | «No puedo entrar en el bucket» | El nombre del bucket y la ubicación (`STORAGE_S3_ENDPOINT` y `STORAGE_S3_REGION` iguales que la del bucket), o las claves S3 |
 | Los emails no llegan o van a spam | El dominio autenticado en Brevo (SPF, DKIM y DMARC en verde) y `MAIL_FROM` con ese mismo dominio |
+| «No están las imágenes de …» | El CI de ese commit aún no ha terminado (pestaña *Actions*), o falta `docker login ghcr.io` (paso 7) |
 | El disco se llena | `docker system df`. `docker builder prune` libera la caché de compilación |
 | Smart App Control bloquea `pg_dump.exe` en el PC | Los programas de PostgreSQL para Windows no vienen firmados: hay que desactivar Smart App Control (Seguridad de Windows → Control de aplicaciones y navegador) |
 
