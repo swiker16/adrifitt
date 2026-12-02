@@ -7,10 +7,10 @@ WORKDIR /src
 COPY .mvn .mvn
 COPY mvnw pom.xml ./
 RUN chmod +x mvnw
-# Dependencies first: they are only downloaded again when pom.xml changes (cache between builds).
-RUN --mount=type=cache,target=/root/.m2 ./mvnw -B -ntp -q dependency:go-offline
 COPY src src
-# Tests run in GitHub (CI); here only the production jar (without H2).
+# Tests run in GitHub (CI); here only the production jar (without H2). The Maven cache is kept between
+# builds, so dependencies are only downloaded the first time. (No dependency:go-offline: it resolves
+# version ranges differently from the real build and fails.)
 RUN --mount=type=cache,target=/root/.m2 ./mvnw -B -ntp -q -DskipTests package \
  && cp target/adrifit-backend-0.0.1-SNAPSHOT.jar /app.jar
 
