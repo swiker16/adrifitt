@@ -18,7 +18,7 @@
 | **Interesados** | Personas que solicitan el servicio |
 | **Categorías de datos** | Identificativos y contacto; objetivo, sexo, fecha de nacimiento, altura, peso, hábitos; **salud**: lesiones, enfermedades, alergias, medicación, tensión, ciclo menstrual, medidas y fotos corporales |
 | **Destinatarios** | Ninguno. Encargados: alojamiento, email (ver [encargados](encargados-del-tratamiento.md)) |
-| **Transferencias internacionales** | No |
+| **Transferencias internacionales** | No, salvo que el proveedor de email (Brevo) use subencargados fuera de la UE para los emails de aviso: con cláusulas contractuales tipo (art. 46) |
 | **Plazo de supresión** | 12 meses desde la última actividad si no llega a ser cliente (automático); si es aceptado, pasa a la actividad 2 |
 | **Medidas de seguridad** | Ver apartado «Medidas técnicas y organizativas» |
 
@@ -31,7 +31,7 @@
 | **Interesados** | Clientes |
 | **Categorías de datos** | Identificativos y contacto; usuario; **salud**: cuestionario, medidas, peso, fotos de progreso, analíticas, sensaciones, vídeos de técnica; registros de entreno, comidas, suplementos; mensajes |
 | **Destinatarios** | Ninguno. Encargados: alojamiento, email, soporte técnico, servicios push (solo aviso cifrado) |
-| **Transferencias internacionales** | Solo el aviso push cifrado si el cliente activa notificaciones (Google/Apple/Mozilla: Marco de Privacidad de Datos UE-EE. UU. / cláusulas tipo) |
+| **Transferencias internacionales** | Solo el aviso push cifrado si el cliente activa notificaciones (Google/Apple/Mozilla: Marco de Privacidad de Datos UE-EE. UU. / cláusulas tipo) y, para los emails, los subencargados de Brevo fuera de la UE si los usa (cláusulas tipo) |
 | **Plazo de supresión** | Mientras dure la relación; hasta 12 meses tras la baja (la app crea una tarea para borrarlo) o antes si lo pide |
 
 ## 3. Cobros y facturación
@@ -61,21 +61,24 @@
 | **Finalidad** | Proteger cuentas y servicio: límites de intentos, registros técnicos, reportes de errores |
 | **Base legal** | Interés legítimo (art. 6.1.f) |
 | **Categorías de datos** | IP, usuario, navegador, fecha y hora, descripción del error |
-| **Plazo de supresión** | Registros (logs): 90 días como máximo (configurar la retención de CloudWatch) |
+| **Plazo de supresión** | Registros (logs): rotación automática de Docker (5 × 10 MB por servicio, unos días o semanas), siempre menos de 90 días. El servidor web no guarda registro de accesos |
 
 ---
 
 ## Medidas técnicas y organizativas (art. 32)
 
-- Conexión cifrada (HTTPS) y almacenamiento cifrado en reposo (RDS y S3 con cifrado activado).
-- Servidores, base de datos, archivos y emails en la Unión Europea.
+- Conexión cifrada (HTTPS, certificado de Let's Encrypt renovado automáticamente).
+- Servidor, base de datos y archivos en la Unión Europea (Hetzner, Alemania); emails con Brevo (Francia).
+- Servidor con acceso SSH solo por clave, sin acceso de root, cortafuegos (solo HTTPS y SSH), fail2ban y
+  actualizaciones de seguridad automáticas. La base de datos no es accesible desde internet.
 - Contraseñas con bcrypt; tokens de activación y recuperación guardados como hash, de un solo uso y con caducidad.
 - Sesiones JWT que caducan (24 h) y se invalidan al cambiar la contraseña; passkeys opcionales.
 - Límite de intentos de acceso por usuario e IP; protección anti-spam en el formulario público.
 - Fotos, analíticas y vídeos en almacenamiento privado; solo se sirven con la sesión del cliente o del entrenador.
 - Separación del espacio de pruebas (datos de prueba que el entrenador real no ve).
 - Content-Security-Policy restrictiva, sin scripts ni recursos de terceros.
-- Copias de seguridad automáticas cifradas de la base de datos con retención limitada.
+- Copias de seguridad automáticas cada noche: base de datos cifrada (AES-256) y archivos, en un bucket privado,
+  durante 30 días (un cliente borrado desaparece de las copias en ese plazo).
 - Acceso de administración solo para el responsable y el encargado de soporte, con contrato y deber de confidencialidad.
 - Procedimiento de brechas documentado ([protocolo](protocolo-brechas.md)).
 

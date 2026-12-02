@@ -45,9 +45,9 @@ class PrivacyIT extends AbstractIntegrationTest {
     @Test
     void legalInfoIsPublic_andSaysWhenTheControllerIsMissing() {
         Map<String, Object> info = get("/api/public/legal", null).getBody();
-        assertThat(info).containsEntry("configured", false).containsEntry("privacyVersion", "2026-11")
+        assertThat(info).containsEntry("configured", false).containsEntry("privacyVersion", "2026-12")
                 .containsEntry("minimumAge", 18).containsEntry("leadsRetentionMonths", 12);
-        assertThat((String) info.get("hostingProvider")).contains("Amazon Web Services");
+        assertThat((String) info.get("hostingProvider")).contains("Hetzner");
     }
 
     @Test
@@ -63,7 +63,7 @@ class PrivacyIT extends AbstractIntegrationTest {
         ResponseEntity<Map<String, Object>> accepted = post("/api/privacy/me/accept",
                 Map.of("acceptPrivacy", true, "healthConsent", true), client);
         assertThat(accepted.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(accepted.getBody()).containsEntry("accepted", true).containsEntry("acceptedVersion", "2026-11");
+        assertThat(accepted.getBody()).containsEntry("accepted", true).containsEntry("acceptedVersion", "2026-12");
         assertThat(get("/api/auth/me", client).getBody()).containsEntry("privacyAccepted", true);
         assertThat(count("SELECT COUNT(*) FROM users u JOIN clients c ON c.user_id = u.id WHERE c.id = ? "
                 + "AND u.privacy_accepted_at IS NOT NULL AND u.health_consent_at IS NOT NULL", clientId)).isEqualTo(1);
@@ -87,7 +87,7 @@ class PrivacyIT extends AbstractIntegrationTest {
         body.put("sex", "MUJER");
         assertThat(post("/api/public/leads", body, null).getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
         assertThat(jdbc.queryForObject("SELECT privacy_version FROM leads WHERE email = 'lucia@mail.com'", String.class))
-                .isEqualTo("2026-11");
+                .isEqualTo("2026-12");
     }
 
     @Test

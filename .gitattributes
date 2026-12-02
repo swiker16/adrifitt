@@ -1,2 +1,10 @@
 # The Unix Maven wrapper (CI runs ./mvnw on Linux) must keep LF line endings in every checkout.
 adrifit-backend/mvnw text eol=lf
+# Deploy files run on the Linux server (bash, Docker, Caddy): LF even when the repo is cloned on Windows.
+*.sh text eol=lf
+deploy/Caddyfile text eol=lf
+deploy/docker-compose.yml text eol=lf
+deploy/.env.example text eol=lf
+**/Dockerfile text eol=lf
+# The PowerShell script runs on Windows.
+*.ps1 text eol=crlf

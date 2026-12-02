@@ -2,7 +2,7 @@
 
 Los clientes actuales de Adri ya le dieron sus datos (WhatsApp, hojas de cálculo, PDF…), pero no con la información de la
 política de privacidad de la app ni con un consentimiento registrado. Pasarlos a AdriFitt es un tratamiento nuevo, con
-nuevos encargados (AWS), así que hay que informarles y conseguir su consentimiento explícito para los datos de salud.
+nuevos encargados (Hetzner y Brevo), así que hay que informarles y conseguir su consentimiento explícito para los datos de salud.
 
 ## Cómo hacerlo con la app
 

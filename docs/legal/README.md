@@ -26,6 +26,7 @@ clientes reales. **No es asesoramiento jurídico**: conviene que un abogado o ge
 | Supresión completa al borrar un cliente | Todos los módulos (`ClientDeletedEvent`), incluidas sus solicitudes (también las anteriores con su email), cuestionarios, fotos del cuestionario y los emails que se le enviaron |
 | Minimización en los avisos al entrenador | Los emails internos (nueva solicitud, cuestionario, supresión) solo llevan el nombre; contacto, objetivo y salud se ven en la app |
 | Plazos de conservación (art. 5.1.e) | Tarea diaria `RetentionService`: solicitudes sin cliente y copias de emails a los 12 meses; aviso al entrenador para borrar ex-clientes a los 12 meses de la baja (`RETENTION_*`) |
+| Copias de seguridad cifradas y con plazo | `deploy/scripts/backup.sh`: base de datos cifrada (AES-256) y archivos cada noche en un bucket privado, 30 días (`BACKUP_KEEP_DAYS`) |
 | Fotos del seguimiento subidas pero no enviadas | Se suben en segundo plano mientras el cliente rellena el seguimiento; si no lo envía, se borran con su archivo a las 24 h (tarea horaria `ReportPhotoUploadService.cleanUp`) y al borrar el cliente |
 | Sin transferencias innecesarias a terceros | Fuentes e iconos servidos desde nuestro dominio (sin Google Fonts), sin analítica ni cookies de terceros, catálogo de alimentos local |
 | Seguridad (art. 32) | HTTPS, bcrypt, tokens con hash, límites de intentos, sesiones que caducan, almacenamiento privado, CSP, emails enmascarados en los logs |
@@ -36,11 +37,13 @@ clientes reales. **No es asesoramiento jurídico**: conviene que un abogado o ge
 
 - [ ] `LEGAL_OWNER_NAME`, `LEGAL_TAX_ID`, `LEGAL_ADDRESS`, `LEGAL_EMAIL` (y `LEGAL_PHONE` si se quiere): mientras falten, las páginas
       legales muestran un aviso y el backend escribe un *warning* al arrancar.
-- [ ] `LEGAL_HOSTING_PROVIDER` y `LEGAL_EMAIL_PROVIDER` si no se usa AWS (valores por defecto: AWS en la UE y Amazon SES).
-- [ ] Desplegar en una **región de AWS de la UE** (p. ej. `eu-south-2` España o `eu-west-3` París): base de datos, S3, SES y logs.
-- [ ] Bucket S3 privado, con *Block Public Access* y cifrado por defecto (SSE-S3 o SSE-KMS). RDS con cifrado en reposo activado.
-- [ ] **Retención de logs** de CloudWatch a 90 días como máximo (la política de privacidad dice 3 meses).
-- [ ] Copias de seguridad de RDS cifradas y con retención limitada (p. ej. 7–35 días). Un cliente borrado desaparece de las copias al caducar.
+- [ ] `LEGAL_HOSTING_PROVIDER` y `LEGAL_EMAIL_PROVIDER` si no se usa Hetzner y Brevo (son los valores por defecto).
+- [ ] Servidor y Object Storage de Hetzner en una ubicación de la UE (Núremberg `nbg1` o Falkenstein `fsn1`). Guía:
+      [`deploy/README.md`](../../deploy/README.md).
+- [ ] Buckets **privados** (los de Hetzner lo son por defecto): ni el de archivos ni el de copias con acceso público.
+- [ ] Logs: rotación de Docker ya configurada en `deploy/docker-compose.yml` (menos de 3 meses, como dice la política).
+- [ ] `BACKUP_PASSPHRASE` puesta y guardada fuera del servidor: copias cifradas cada noche, 30 días (un cliente borrado
+      desaparece de las copias al caducar).
 - [ ] `LANG=C.UTF-8` (o `es_ES.UTF-8`) en el entorno del servicio o del contenedor: sin un locale UTF-8, Java lee mal las
       tildes de las variables de entorno y el nombre o la dirección del responsable saldrían con caracteres raros.
 - [ ] `MAIL_MODE=smtp` y `PAYMENTS_MODE=transfer` (el modo `test` de emails escribe enlaces en el log).
@@ -49,8 +52,8 @@ clientes reales. **No es asesoramiento jurídico**: conviene que un abogado o ge
 **Papeleo del responsable (Adri)**
 
 - [ ] Completar y firmar el [registro de actividades de tratamiento](registro-actividades-tratamiento.md) y guardarlo.
-- [ ] Descargar y guardar el DPA (Data Processing Addendum) de AWS, que se aplica automáticamente con los AWS Service Terms
-      (está en AWS Artifact), y el del proveedor de email si es otro.
+- [ ] Aceptar y guardar el contrato de encargo de Hetzner (consola de Hetzner → datos de la cuenta → *Data processing* /
+      AVV) y guardar el DPA de Brevo (parte de sus condiciones).
 - [ ] Firmar el contrato de encargado con quien mantiene la app (Iker), plantilla en
       [encargados-del-tratamiento.md](encargados-del-tratamiento.md#contrato-de-encargo-de-tratamiento-soporte-técnico).
 - [ ] Revisar con el gestor o un abogado el apartado de contratación del aviso legal: que los precios de la web incluyan IVA, y

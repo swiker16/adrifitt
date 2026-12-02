@@ -1,4 +1,4 @@
-# Backend tests (unit + integration on H2) and the production build of the app, on every push and PR.
+# Backend tests (unit + integration on H2), the production build of the app and the deploy images, on every push and PR.
 name: CI
 
 on:
@@ -54,3 +54,34 @@ jobs:
       - run: npm ci
       - name: Production build
         run: npx ng build
+
+  docker:
+    name: Docker images (deploy)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v3
+      - name: Backend image
+        uses: docker/build-push-action@v6
+        with:
+          context: adrifit-backend
+          push: false
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
+      - name: Web image
+        uses: docker/build-push-action@v6
+        with:
+          context: adrifit-frontend
+          push: false
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
+      - name: Compose file and Caddyfile
+        working-directory: deploy
+        run: |
+          sed -e 's/^DB_PASSWORD=$/DB_PASSWORD=ci/' -e 's/^ACME_EMAIL=$/ACME_EMAIL=ci@example.com/' .env.example > .env
+          docker compose config --quiet
+          docker run --rm -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" -e DOMAIN=example.com -e ACME_EMAIL=ci@example.com \
+            caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+      - name: Shell scripts
+        run: shellcheck -x -S warning deploy/scripts/*.sh

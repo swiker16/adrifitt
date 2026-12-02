@@ -9,7 +9,7 @@ import { PublicFrame } from '../public/public-frame';
 export type LegalKind = 'privacy' | 'notice' | 'cookies';
 
 /** Date of the current texts (shown at the top). Change it with LEGAL_PRIVACY_VERSION in the backend. */
-export const LEGAL_TEXTS_DATE = '18 de noviembre de 2026';
+export const LEGAL_TEXTS_DATE = '2 de diciembre de 2026';
 
 /**
  * /privacidad (GDPR art. 13), /aviso-legal (LSSI art. 10 and terms) and /cookies. Public. The controller's details

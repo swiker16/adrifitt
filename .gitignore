@@ -7,3 +7,6 @@
 
 # Mockups and specs copied from Downloads (46 PNG, ~30 MB): local reference, not part of the app
 /docs/mockups/
+
+# Production configuration on the server (secrets): only deploy/.env.example goes to git
+/deploy/.env

@@ -1,0 +1,104 @@
+# AdriFitt on one server (Hetzner CPX22: 2 vCPU, 4 GB RAM, 80 GB): PostgreSQL, the backend and Caddy
+# (web + HTTPS). Files (photos, analyses, videos) go to Hetzner Object Storage (S3).
+# Configuration in deploy/.env (copy of .env.example). Use: deploy/scripts/desplegar.sh
+#
+# Memory: db 1 GB + backend 1.6 GB + web 256 MB ≈ 2.9 GB, the rest for the system and builds (+2 GB swap).
+# Only Caddy is reachable from outside (80/443); PostgreSQL and the backend live in the private network.
+
+name: adrifit
+
+x-logs: &logs
+  # Logs rotated (5 x 10 MB per service): the disk never fills up and nothing is kept for long (GDPR).
+  logging:
+    driver: local
+    options:
+      max-size: 10m
+      max-file: "5"
+
+services:
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: adrifit
+      POSTGRES_USER: adrifit
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Falta DB_PASSWORD en deploy/.env}
+      TZ: Europe/Madrid
+    # Tuned for ~1 GB: the whole app (50 clients) fits in memory.
+    command:
+      - postgres
+      - -c
+      - shared_buffers=256MB
+      - -c
+      - effective_cache_size=768MB
+      - -c
+      - work_mem=8MB
+      - -c
+      - maintenance_work_mem=128MB
+      - -c
+      - max_connections=40
+      - -c
+      - timezone=Europe/Madrid
+    volumes:
+      # PostgreSQL 18 images keep the data under /var/lib/postgresql/18/docker.
+      - db-data:/var/lib/postgresql
+    shm_size: 256mb
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U adrifit -d adrifit"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [internal]
+    <<: *logs
+
+  backend:
+    build: ../adrifit-backend
+    image: adrifit-backend:latest
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/adrifit
+      DB_USERNAME: adrifit
+      # "s3" = Hetzner Object Storage (STORAGE_S3_* in .env). Empty = files on the server's disk
+      # (volume "uploads"), only for tests.
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE-s3}
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - uploads:/app/uploads
+    mem_limit: 1600m
+    networks: [internal]
+    <<: *logs
+
+  web:
+    build: ../adrifit-frontend
+    image: adrifit-web:latest
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:?Falta DOMAIN en deploy/.env}
+      ACME_EMAIL: ${ACME_EMAIL:?Falta ACME_EMAIL en deploy/.env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # HTTPS certificates: kept between restarts (Let's Encrypt limits how many can be requested).
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - backend
+    mem_limit: 256m
+    networks: [internal]
+    <<: *logs
+
+volumes:
+  db-data:
+  uploads:
+  caddy-data:
+  caddy-config:
+
+networks:
+  internal:

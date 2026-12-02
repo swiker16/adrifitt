@@ -6,7 +6,7 @@ el portátil o el móvil con sesión abierta, un email con datos sale al destina
 
 ## En cuanto se detecta (hora 0)
 
-1. **Contener:** cambiar contraseñas y claves afectadas (AWS, base de datos, `JWT_SECRET`, que cierra todas las sesiones),
+1. **Contener:** cambiar contraseñas y claves afectadas (claves S3 de Hetzner, Brevo, base de datos, `JWT_SECRET`, que cierra todas las sesiones),
    bloquear accesos, cerrar el bucket o apagar lo comprometido.
 2. **Avisar** al responsable (Adri) si lo detecta el soporte técnico. Plazo: menos de 24 h según el contrato de encargo.
 3. **Anotar** en el registro de abajo qué ha pasado, cuándo empezó, cuándo se detectó, qué datos y cuántas personas.

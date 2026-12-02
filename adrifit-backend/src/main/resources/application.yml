@@ -95,8 +95,13 @@ adrifit:
       base-dir: ${STORAGE_BASE_DIR:uploads}
     s3:
       bucket: ${STORAGE_S3_BUCKET:}
-      # Empty = the AWS default (AWS_REGION, or the EC2 instance's region).
+      # Empty = the AWS default (AWS_REGION, or the EC2 instance's region). Hetzner: the location (nbg1, fsn1…).
       region: ${STORAGE_S3_REGION:}
+      # S3-compatible storage instead of AWS, e.g. Hetzner Object Storage https://nbg1.your-objectstorage.com
+      # (keys in AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY). Empty = AWS.
+      endpoint: ${STORAGE_S3_ENDPOINT:}
+      # true = bucket in the path (MinIO); Hetzner and AWS use the bucket as host name.
+      path-style: ${STORAGE_S3_PATH_STYLE:false}
   security:
     jwt:
       # Base64 HMAC key (256+ bits). Never hardcoded: without JWT_SECRET a random key is used
@@ -138,10 +143,10 @@ adrifit:
     phone: ${LEGAL_PHONE:}
     # Version of the privacy policy texts (adrifit-frontend/src/app/features/legal). Change it together
     # with any substantial change of the texts: every client is asked to accept the new one.
-    privacy-version: ${LEGAL_PRIVACY_VERSION:2026-11}
+    privacy-version: ${LEGAL_PRIVACY_VERSION:2026-12}
     # Processors (encargados del tratamiento) listed in the privacy policy.
-    hosting-provider: ${LEGAL_HOSTING_PROVIDER:Amazon Web Services EMEA SARL (servidores en la Unión Europea)}
-    email-provider: ${LEGAL_EMAIL_PROVIDER:Amazon Web Services EMEA SARL (Amazon SES, Unión Europea)}
+    hosting-provider: ${LEGAL_HOSTING_PROVIDER:Hetzner Online GmbH (centros de datos en Alemania, Unión Europea)}
+    email-provider: ${LEGAL_EMAIL_PROVIDER:Brevo SAS (Francia, Unión Europea)}
     # Minimum age to send the questionnaire (health data + a contract): 18.
     minimum-age: ${LEGAL_MINIMUM_AGE:18}
   retention:
