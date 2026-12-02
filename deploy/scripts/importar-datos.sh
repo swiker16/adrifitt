@@ -32,6 +32,16 @@ fi
 clients="$("${COMPOSE[@]}" exec -T db psql -U adrifit -d adrifit -tAc "SELECT count(*) FROM clients")"
 ok "Base de datos importada ($clients clientes)"
 
+# The backend creates the TRAINER_USERNAME account when it does not exist: with a different name than the
+# trainer of the PC there would be a second trainer, with access to everything and the .env password.
+trainers="$("${COMPOSE[@]}" exec -T db psql -U adrifit -d adrifit -tAc \
+  "SELECT string_agg(username, ', ' ORDER BY id) FROM users WHERE role = 'TRAINER' AND NOT sandbox")"
+wanted="$(env_get TRAINER_USERNAME)"; wanted="${wanted:-trainer}"
+if [[ -n "$trainers" && ", $trainers, " != *", $wanted, "* ]]; then
+  die "TRAINER_USERNAME=$wanted no es el entrenador del PC ($trainers). Pon TRAINER_USERNAME=<su usuario> en deploy/.env y vuelve a lanzar este script (la app no se ha arrancado)."
+fi
+ok "Entrenador: $trainers"
+
 if [[ -f "$tgz" ]]; then
   work="$(mktemp -d)"; trap 'rm -rf "$work"' EXIT
   tar -xzf "$tgz" -C "$work"
