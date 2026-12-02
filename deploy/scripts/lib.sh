@@ -13,6 +13,11 @@ die()  { printf '\033[1;31mERROR:\033[0m %s\n' "$*" >&2; exit 1; }
 
 [[ -f "$ENV_FILE" ]] || die "Falta $ENV_FILE (cópialo de .env.example y rellénalo)."
 
+# Images of the commit that is checked out (GitHub Actions builds one per commit of main), so code,
+# compose file and images always match. Every script uses the same ones.
+IMAGE_TAG="${IMAGE_TAG:-$(git -C "$DEPLOY_DIR/.." rev-parse HEAD 2>/dev/null || echo latest)}"
+export IMAGE_TAG
+
 # Value of KEY in deploy/.env, without running the file (values have spaces and < >).
 env_get() {
   local line

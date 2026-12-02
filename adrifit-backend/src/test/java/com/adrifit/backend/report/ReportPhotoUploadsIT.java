@@ -117,6 +117,16 @@ class ReportPhotoUploadsIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void aBodyInTheWrongFormat_is415_notAServerError() {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(client);
+        headers.setContentType(MediaType.APPLICATION_FORM_URLENCODED);
+        ResponseEntity<Map<String, Object>> r = rest.exchange("/api/reports", HttpMethod.POST, new HttpEntity<>("weight=70", headers), MAP);
+        assertThat(r.getStatusCode()).isEqualTo(HttpStatus.UNSUPPORTED_MEDIA_TYPE);
+        assertThat(String.valueOf(r.getBody())).contains("formato");
+    }
+
+    @Test
     void uploadsNeverSent_areDeletedAfter24Hours_andWithTheClient() {
         Long old = ((Number) upload(client).getBody().get("id")).longValue();
         Long recent = ((Number) upload(client).getBody().get("id")).longValue();

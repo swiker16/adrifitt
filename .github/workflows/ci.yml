@@ -57,23 +57,45 @@ jobs:
 
   docker:
     name: Docker images (deploy)
+    # Only after the tests: a commit that breaks them never reaches the server.
+    needs: [backend, frontend]
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # On main the images are published to ghcr.io (private) for the server: deploy/scripts/desplegar.sh
+    # downloads the ones of the commit it deploys. On PRs they are only built.
+    permissions:
+      contents: read
+      packages: write
+    env:
+      PUBLISH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     steps:
       - uses: actions/checkout@v7
       - uses: docker/setup-buildx-action@v3
+      - name: Log in to ghcr.io
+        if: env.PUBLISH == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
       - name: Backend image
         uses: docker/build-push-action@v6
         with:
           context: adrifit-backend
-          push: false
+          push: ${{ env.PUBLISH == 'true' }}
+          tags: |
+            ghcr.io/swiker16/adrifit-backend:${{ github.sha }}
+            ghcr.io/swiker16/adrifit-backend:latest
           cache-from: type=gha,scope=backend
           cache-to: type=gha,mode=max,scope=backend
       - name: Web image
         uses: docker/build-push-action@v6
         with:
           context: adrifit-frontend
-          push: false
+          push: ${{ env.PUBLISH == 'true' }}
+          tags: |
+            ghcr.io/swiker16/adrifit-web:${{ github.sha }}
+            ghcr.io/swiker16/adrifit-web:latest
           cache-from: type=gha,scope=web
           cache-to: type=gha,mode=max,scope=web
       - name: Compose file and Caddyfile

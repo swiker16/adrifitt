@@ -151,6 +151,14 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.METHOD_NOT_ALLOWED, "Esta operación no está permitida.", request, null);
     }
 
+    /** A body in a format the endpoint doesn't take (bots, old app versions): 415, not a 500 with a stack trace. */
+    @ExceptionHandler(org.springframework.web.HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<ApiError> handleMediaType(org.springframework.web.HttpMediaTypeNotSupportedException ex,
+                                                    HttpServletRequest request) {
+        log.debug("Unsupported content type on {} {}: {}", request.getMethod(), request.getRequestURI(), ex.getMessage());
+        return build(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "El formato de los datos enviados no es válido.", request, null);
+    }
+
     @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
     public ResponseEntity<ApiError> handleIntegrity(org.springframework.dao.DataIntegrityViolationException ex,
                                                     HttpServletRequest request) {

@@ -1,8 +1,11 @@
-# AdriFitt on one server (Hetzner CPX22: 2 vCPU, 4 GB RAM, 80 GB): PostgreSQL, the backend and Caddy
+# AdriFitt on one server (Hetzner CPX12: 1 vCPU, 2 GB RAM, 40 GB): PostgreSQL, the backend and Caddy
 # (web + HTTPS). Files (photos, analyses, videos) go to Hetzner Object Storage (S3).
 # Configuration in deploy/.env (copy of .env.example). Use: deploy/scripts/desplegar.sh
 #
-# Memory: db 1 GB + backend 1.6 GB + web 256 MB ≈ 2.9 GB, the rest for the system and builds (+2 GB swap).
+# The images are built by GitHub Actions (ghcr.io) and only downloaded here: building Angular and Maven
+# on a 2 GB server would slow the app down for minutes. (desplegar.sh --construir-aqui builds here.)
+# Memory caps: db 512 MB + backend 1 GB + web 128 MB (about 500 MB used at rest; +2 GB swap). On a bigger
+# server raise them in .env (DB_MEMORY, BACKEND_MEMORY).
 # Only Caddy is reachable from outside (80/443); PostgreSQL and the backend live in the private network.
 
 name: adrifit
@@ -24,26 +27,26 @@ services:
       POSTGRES_USER: adrifit
       POSTGRES_PASSWORD: ${DB_PASSWORD:?Falta DB_PASSWORD en deploy/.env}
       TZ: Europe/Madrid
-    # Tuned for ~1 GB: the whole app (50 clients) fits in memory.
+    # Tuned for 512 MB: the whole app (50 clients) still fits in memory.
     command:
       - postgres
       - -c
-      - shared_buffers=256MB
+      - shared_buffers=128MB
       - -c
-      - effective_cache_size=768MB
+      - effective_cache_size=384MB
       - -c
-      - work_mem=8MB
+      - work_mem=4MB
       - -c
-      - maintenance_work_mem=128MB
+      - maintenance_work_mem=64MB
       - -c
-      - max_connections=40
+      - max_connections=30
       - -c
       - timezone=Europe/Madrid
     volumes:
       # PostgreSQL 18 images keep the data under /var/lib/postgresql/18/docker.
       - db-data:/var/lib/postgresql
-    shm_size: 256mb
-    mem_limit: 1g
+    shm_size: 128mb
+    mem_limit: ${DB_MEMORY:-512m}
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U adrifit -d adrifit"]
       interval: 10s
@@ -54,7 +57,8 @@ services:
 
   backend:
     build: ../adrifit-backend
-    image: adrifit-backend:latest
+    # Built by GitHub Actions for each commit of main; desplegar.sh sets IMAGE_TAG to the commit deployed.
+    image: ${IMAGE_REGISTRY:-ghcr.io/swiker16}/adrifit-backend:${IMAGE_TAG:-latest}
     restart: unless-stopped
     env_file: .env
     environment:
@@ -68,13 +72,14 @@ services:
         condition: service_healthy
     volumes:
       - uploads:/app/uploads
-    mem_limit: 1600m
+    # Java heap = 65 % of it (Dockerfile).
+    mem_limit: ${BACKEND_MEMORY:-1g}
     networks: [internal]
     <<: *logs
 
   web:
     build: ../adrifit-frontend
-    image: adrifit-web:latest
+    image: ${IMAGE_REGISTRY:-ghcr.io/swiker16}/adrifit-web:${IMAGE_TAG:-latest}
     restart: unless-stopped
     environment:
       DOMAIN: ${DOMAIN:?Falta DOMAIN en deploy/.env}
@@ -90,7 +95,7 @@ services:
       - caddy-config:/config
     depends_on:
       - backend
-    mem_limit: 256m
+    mem_limit: 128m
     networks: [internal]
     <<: *logs
 
