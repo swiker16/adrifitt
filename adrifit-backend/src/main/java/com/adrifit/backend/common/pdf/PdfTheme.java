@@ -1,6 +1,8 @@
 package com.adrifit.backend.common.pdf;
 
 import com.lowagie.text.Chunk;
+import com.lowagie.text.Document;
+import com.lowagie.text.DocumentException;
 import com.lowagie.text.Element;
 import com.lowagie.text.Font;
 import com.lowagie.text.Paragraph;
@@ -11,9 +13,12 @@ import com.lowagie.text.pdf.PdfContentByte;
 import com.lowagie.text.pdf.PdfPCell;
 import com.lowagie.text.pdf.PdfPTable;
 import com.lowagie.text.pdf.PdfPTableEvent;
+import com.lowagie.text.pdf.PdfWriter;
 import java.awt.Color;
 import java.io.InputStream;
+import java.util.List;
 import java.util.Locale;
+import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -75,8 +80,20 @@ public final class PdfTheme {
         }
     }
 
+    /**
+     * Size factor of the fonts and spacing ({@link #s}) while a day is built, so that a long day can be
+     * shrunk to fit its page ({@link #fitOnPage}). 1 outside of that.
+     */
+    private static final ThreadLocal<Float> SCALE = ThreadLocal.withInitial(() -> 1f);
+
     public static Font font(BaseFont base, float size, Color color) {
-        return new Font(base, size, Font.NORMAL, color);
+        return new Font(base, size * SCALE.get(), Font.NORMAL, color);
+    }
+
+    /** A spacing or padding at the current scale: spacing shrinks faster than text, which has to stay readable. */
+    public static float s(float points) {
+        float k = SCALE.get();
+        return points * k * k;
     }
 
     /** Text safe for the font: the fallback Helvetica has no minus sign, and null reads as empty. */
@@ -215,19 +232,80 @@ public final class PdfTheme {
     public static PdfPTable dayHeader(int number, String name, String right) {
         PdfPTable t = new PdfPTable(new float[]{3f, 1.4f});
         t.setWidthPercentage(100);
-        t.setSpacingBefore(4);
-        t.setSpacingAfter(8);
+        t.setSpacingBefore(s(4));
+        t.setSpacingAfter(s(8));
         Phrase p = new Phrase();
         p.add(pill("DÍA " + number, font(BOLD, 8, Color.WHITE), INVERSE));
         p.add(new Chunk("   ", font(REGULAR, 10, TEXT)));
         p.add(chunk(name != null && !name.isBlank() ? name : "Día " + number, font(HEADING, 16, TEXT)));
         PdfPCell l = cell(p, 0);
-        l.setPaddingBottom(4);
+        l.setPaddingBottom(s(4));
         t.addCell(l);
         PdfPCell r = cell(new Phrase(right != null ? right : "", font(MEDIUM, 8.5f, MUTED)), 0);
         r.setHorizontalAlignment(Element.ALIGN_RIGHT);
-        r.setPaddingBottom(4);
+        r.setPaddingBottom(s(4));
         t.addCell(r);
+        return t;
+    }
+
+    /** Scales tried, largest first, to fit a day on its page; below the last one it's no longer readable. */
+    private static final float[] FIT_SCALES = {1f, 0.94f, 0.88f, 0.82f, 0.76f, 0.7f, 0.64f};
+
+    /**
+     * Adds the tables of one day so that the day fits on one page: built at full size if it fits in the
+     * room left, otherwise again with smaller fonts and spacing until it does. If it doesn't fit even at
+     * the smallest size in the room left, it starts a new page and tries again; a day too long for a
+     * whole page is added at full size and runs on to the next.
+     *
+     * @param freshPage whether the day starts at the top of a page (the room is then the whole page)
+     * @param reserve   points to keep free below the day (e.g. for a closing note)
+     * @param build     builds the day's tables at the current scale (fonts via {@link #font}, spacing via {@link #s})
+     */
+    public static void fitOnPage(Document doc, PdfWriter writer, boolean freshPage, float reserve,
+                                 Supplier<List<PdfPTable>> build) throws DocumentException {
+        float width = doc.right() - doc.left();
+        float fullPage = PdfPageFrame.PAGE.getHeight() - PdfPageFrame.TOP - PdfPageFrame.BOTTOM - reserve;
+        float room = freshPage ? fullPage : writer.getVerticalPosition(true) - doc.bottom() - reserve;
+        List<PdfPTable> tables = fit(build, width, room);
+        if (tables == null && !freshPage) {
+            doc.newPage();
+            tables = fit(build, width, fullPage);
+        }
+        if (tables == null) {
+            tables = build.get();
+        }
+        for (PdfPTable t : tables) {
+            doc.add(t);
+        }
+    }
+
+    private static List<PdfPTable> fit(Supplier<List<PdfPTable>> build, float width, float room) {
+        for (float k : FIT_SCALES) {
+            List<PdfPTable> tables;
+            SCALE.set(k);
+            try {
+                tables = build.get();
+            } finally {
+                SCALE.remove();
+            }
+            float height = 4; // a little slack for rounding
+            for (PdfPTable t : tables) {
+                t.setTotalWidth(width);
+                height += t.getTotalHeight() + t.spacingBefore() + t.spacingAfter();
+            }
+            if (height <= room) return tables;
+        }
+        return null;
+    }
+
+    /** A paragraph as a full-width table without borders, so that it can be measured with the rest of a day. */
+    public static PdfPTable block(Paragraph p, float spacingAfter) {
+        PdfPTable t = new PdfPTable(1);
+        t.setWidthPercentage(100);
+        t.setSpacingAfter(spacingAfter);
+        PdfPCell c = cell(0);
+        c.addElement(p);
+        t.addCell(c);
         return t;
     }
 

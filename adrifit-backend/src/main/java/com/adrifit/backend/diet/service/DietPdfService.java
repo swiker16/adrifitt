@@ -31,6 +31,8 @@ import java.io.ByteArrayOutputStream;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
+import java.util.ArrayList;
+import java.util.List;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import org.slf4j.Logger;
@@ -104,7 +106,7 @@ public class DietPdfService {
             PdfPageFrame.afterOpen(doc);
 
             addIntro(doc, diet, cd);
-            addDietBody(doc, diet);
+            addDietBody(doc, writer, diet);
             addFooter(doc);
 
             doc.close();
@@ -157,25 +159,33 @@ public class DietPdfService {
         return p;
     }
 
-    private void addDietBody(Document doc, Diet diet) throws Exception {
+    private void addDietBody(Document doc, PdfWriter writer, Diet diet) throws Exception {
         if (diet.getDays() == null) return;
         boolean first = true;
-        for (DietDay day : diet.getDays()) {
+        for (int d = 0; d < diet.getDays().size(); d++) {
+            DietDay day = diet.getDays().get(d);
+            // One page per day (Iker, 2026-12-16): each day on its own page, shrunk if it's long.
             if (!first) doc.newPage();
+            boolean last = d == diet.getDays().size() - 1;
+            PdfTheme.fitOnPage(doc, writer, !first, last ? 30 : 0, () -> dayTables(day));
             first = false;
-            int number = day.getDayNumber() != null ? day.getDayNumber() : (day.getOrderIndex() + 1);
-            doc.add(PdfTheme.dayHeader(number, day.getName(), null));
-            if (day.getNotes() != null && !day.getNotes().isBlank()) {
-                Paragraph n = PdfTheme.para(day.getNotes(), font(ITALIC, 9, MUTED));
-                n.setSpacingAfter(6);
-                doc.add(n);
-            }
-            doc.add(dayTotals(day));
-            if (day.getMeals() == null) continue;
+        }
+    }
+
+    private List<PdfPTable> dayTables(DietDay day) {
+        List<PdfPTable> tables = new ArrayList<>();
+        int number = day.getDayNumber() != null ? day.getDayNumber() : (day.getOrderIndex() + 1);
+        tables.add(PdfTheme.dayHeader(number, day.getName(), null));
+        if (day.getNotes() != null && !day.getNotes().isBlank()) {
+            tables.add(PdfTheme.block(PdfTheme.para(day.getNotes(), font(ITALIC, 9, MUTED)), s(6)));
+        }
+        tables.add(dayTotals(day));
+        if (day.getMeals() != null) {
             for (DietMeal meal : day.getMeals()) {
-                doc.add(mealCard(meal));
+                tables.add(mealCard(meal));
             }
         }
+        return tables;
     }
 
     /** Four stat cards: the day's kcal and macros (summed from its foods), with the trainer's target. */
@@ -200,13 +210,13 @@ public class DietPdfService {
 
         PdfPTable row = new PdfPTable(new float[]{1, 1, 1, 1});
         row.setWidthPercentage(100);
-        row.setSpacingAfter(12);
+        row.setSpacingAfter(s(12));
         for (int i = 0; i < 4; i++) {
             boolean summed = sum[i] != null;
             String value = summed ? fmtInt(sum[i]) : target[i] != null ? PdfTheme.thousands(target[i]) : "—";
             PdfPTable card = PdfTheme.cardTable(new float[]{1f}, Color.WHITE, BORDER, null);
-            PdfPCell c = PdfTheme.cell(9);
-            c.setPaddingLeft(11);
+            PdfPCell c = PdfTheme.cell(s(9));
+            c.setPaddingLeft(s(11));
             Paragraph l = new Paragraph();
             l.add(PdfTheme.pill("", font(BOLD, 3, Color.WHITE), accents[i]));
             l.add(new Chunk(" ", font(REGULAR, 7, TEXT)));
@@ -215,15 +225,15 @@ public class DietPdfService {
             Paragraph v = new Paragraph();
             v.add(new Chunk(value, font(HEADING, 17, TEXT)));
             v.add(new Chunk(" " + units[i], font(MEDIUM, 8, MUTED)));
-            v.setSpacingBefore(1);
+            v.setSpacingBefore(s(1));
             c.addElement(v);
             String sub = summed && target[i] != null ? "Objetivo " + PdfTheme.thousands(target[i]) + " " + units[i]
                     : summed ? "Total del día" : target[i] != null ? "Objetivo" : "Sin datos";
             c.addElement(new Paragraph(sub, font(REGULAR, 7, SUBTLE)));
             card.addCell(c);
-            PdfPCell holder = PdfTheme.cell(0);
-            holder.setPaddingLeft(i == 0 ? 0 : 4);
-            holder.setPaddingRight(i == 3 ? 0 : 4);
+            PdfPCell holder = PdfTheme.cell(s(0));
+            holder.setPaddingLeft(s(i == 0 ? 0 : 4));
+            holder.setPaddingRight(s(i == 3 ? 0 : 4));
             holder.addElement(card);
             row.addCell(holder);
         }
@@ -235,7 +245,7 @@ public class DietPdfService {
     /** One meal as a card: time pill, name and its totals; one row per food, its alternatives under it. */
     private PdfPTable mealCard(DietMeal meal) {
         PdfPTable t = PdfTheme.cardTable(FOOD_COLUMNS, Color.WHITE, BORDER, null);
-        t.setSpacingAfter(10);
+        t.setSpacingAfter(s(10));
         t.setKeepTogether(true);
 
         BigDecimal kcal = null, p = null, c = null, g = null;
@@ -257,8 +267,8 @@ public class DietPdfService {
         head.add(PdfTheme.chunk(meal.getName(), font(HEADING_SEMI, 11.5f, TEXT)));
         PdfPCell hc = PdfTheme.cell(head, 0);
         hc.setColspan(3);
-        hc.setPadding(11);
-        hc.setPaddingBottom(meal.getNotes() != null && !meal.getNotes().isBlank() ? 2 : 9);
+        hc.setPadding(s(11));
+        hc.setPaddingBottom(s(meal.getNotes() != null && !meal.getNotes().isBlank() ? 2 : 9));
         t.addCell(hc);
         Phrase tot = new Phrase();
         if (kcal != null) {
@@ -269,7 +279,7 @@ public class DietPdfService {
         }
         PdfPCell tc = PdfTheme.cell(tot, 0);
         tc.setColspan(3);
-        tc.setPadding(11);
+        tc.setPadding(s(11));
         tc.setPaddingBottom(hc.getPaddingBottom());
         tc.setHorizontalAlignment(Element.ALIGN_RIGHT);
         t.addCell(tc);
@@ -277,9 +287,9 @@ public class DietPdfService {
         if (meal.getNotes() != null && !meal.getNotes().isBlank()) {
             PdfPCell n = PdfTheme.cell(new Phrase(PdfTheme.safe(meal.getNotes()), font(ITALIC, 8.5f, MUTED)), 0);
             n.setColspan(6);
-            n.setPaddingLeft(11);
-            n.setPaddingRight(11);
-            n.setPaddingBottom(9);
+            n.setPaddingLeft(s(11));
+            n.setPaddingRight(s(11));
+            n.setPaddingBottom(s(9));
             t.addCell(n);
         }
 
@@ -288,10 +298,10 @@ public class DietPdfService {
             for (int i = 0; i < headers.length; i++) {
                 PdfPCell h = PdfTheme.cell(new Phrase(PdfTheme.label(headers[i], font(SEMIBOLD, 6.5f, SUBTLE))), 0);
                 h.setBackgroundColor(INK_50);
-                h.setPaddingTop(5);
-                h.setPaddingBottom(5);
-                h.setPaddingLeft(i == 0 ? 11 : 4);
-                h.setPaddingRight(i == headers.length - 1 ? 11 : 4);
+                h.setPaddingTop(s(5));
+                h.setPaddingBottom(s(5));
+                h.setPaddingLeft(s(i == 0 ? 11 : 4));
+                h.setPaddingRight(s(i == headers.length - 1 ? 11 : 4));
                 h.setHorizontalAlignment(i == 0 ? Element.ALIGN_LEFT : Element.ALIGN_RIGHT);
                 t.addCell(h);
             }
@@ -311,11 +321,11 @@ public class DietPdfService {
                 r.add(PdfTheme.pill(mr.getRecipe().getName(), font(MEDIUM, 8, BRAND_FG), BRAND_50));
                 r.add(new Chunk("  ", font(REGULAR, 8, TEXT)));
             }
-            PdfPCell rc = PdfTheme.cell(0);
+            PdfPCell rc = PdfTheme.cell(s(0));
             rc.setColspan(6);
-            rc.setPadding(11);
-            rc.setPaddingTop(6);
-            rc.setPaddingBottom(9);
+            rc.setPadding(s(11));
+            rc.setPaddingTop(s(6));
+            rc.setPaddingBottom(s(9));
             rc.addElement(r);
             t.addCell(rc);
         }
@@ -325,7 +335,7 @@ public class DietPdfService {
     private void addFoodRows(PdfPTable t, DietFood food, boolean lastOfCard) {
         boolean hasAlts = food.getAlternatives() != null && !food.getAlternatives().isEmpty();
         // The client sees neither the brand nor the supermarket: the kcal are the same wherever it is bought.
-        Phrase name = new Phrase(11.5f);
+        Phrase name = new Phrase(s(11.5f));
         name.add(PdfTheme.chunk(food.getFoodName() != null ? food.getFoodName() : "—", font(MEDIUM, 9, TEXT)));
         if (food.getNotes() != null && !food.getNotes().isBlank()) {
             name.add(new Chunk("\n", font(REGULAR, 9, TEXT)));
@@ -353,7 +363,7 @@ public class DietPdfService {
         Color color = alternative ? MUTED : TEXT;
         float size = alternative ? 8.5f : 9;
         PdfPCell nc = PdfTheme.cell(name, 0);
-        nc.setPaddingLeft(alternative ? 19 : 11);
+        nc.setPaddingLeft(s(alternative ? 19 : 11));
         PdfPCell[] cells = {
                 nc,
                 PdfTheme.cell(new Phrase(qty, font(REGULAR, size, color)), 0),
@@ -363,16 +373,16 @@ public class DietPdfService {
                 PdfTheme.cell(new Phrase(fmtNum(g), font(REGULAR, size, color)), 0)};
         for (int i = 0; i < cells.length; i++) {
             PdfPCell cell = cells[i];
-            cell.setPaddingTop(alternative ? 2 : 7);
-            cell.setPaddingBottom(alternative ? 4 : 6);
+            cell.setPaddingTop(s(alternative ? 2 : 7));
+            cell.setPaddingBottom(s(alternative ? 4 : 6));
             if (i > 0) {
                 cell.setHorizontalAlignment(Element.ALIGN_RIGHT);
-                cell.setPaddingLeft(4);
-                cell.setPaddingRight(i == cells.length - 1 ? 11 : 4);
+                cell.setPaddingLeft(s(4));
+                cell.setPaddingRight(s(i == cells.length - 1 ? 11 : 4));
             }
             if (line) {
                 PdfTheme.lineBelow(cell);
-                cell.setPaddingBottom(cell.getPaddingBottom() + 2);
+                cell.setPaddingBottom(cell.getPaddingBottom() + s(2));
             }
             t.addCell(cell);
         }

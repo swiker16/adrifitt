@@ -78,11 +78,17 @@ public class WorkoutPdfService {
                 boolean first = true;
                 for (Map.Entry<Integer, List<WorkoutExercise>> day : days.entrySet()) {
                     List<WorkoutExercise> exs = day.getValue();
-                    // Each day after the first on a new page, so a printed day is one sheet to take to the gym.
+                    // One page per day (Iker, 2026-12-16): a printed day is one sheet to take to the gym,
+                    // shrunk if it's long.
                     if (!first) document.newPage();
+                    PdfTheme.fitOnPage(document, writer, !first, 0, () -> {
+                        List<PdfPTable> tables = new ArrayList<>();
+                        tables.add(PdfTheme.dayHeader(day.getKey(), exs.get(0).getDayName(), summary(exs)));
+                        int n = 0;
+                        for (WorkoutExercise ex : exs) tables.add(exerciseCard(ex, ++n));
+                        return tables;
+                    });
                     first = false;
-                    document.add(PdfTheme.dayHeader(day.getKey(), exs.get(0).getDayName(), summary(exs)));
-                    addExercises(document, exs);
                 }
             }
 
@@ -130,7 +136,7 @@ public class WorkoutPdfService {
     private PdfPTable exerciseCard(WorkoutExercise ex, int number) {
         PdfPTable t = PdfTheme.cardTable(new float[]{1.35f, 4f}, Color.WHITE, BORDER, null);
         t.setKeepTogether(true);
-        t.setSpacingAfter(9);
+        t.setSpacingAfter(s(9));
 
         Phrase head = new Phrase();
         head.add(PdfTheme.pill(String.valueOf(number), font(BOLD, 8.5f, Color.WHITE), BRAND));
@@ -142,8 +148,8 @@ public class WorkoutPdfService {
         }
         PdfPCell hc = PdfTheme.cell(head, 0);
         hc.setColspan(2);
-        hc.setPadding(11);
-        hc.setPaddingBottom(7);
+        hc.setPadding(s(11));
+        hc.setPaddingBottom(s(7));
         t.addCell(hc);
 
         Font rowFont = font(REGULAR, 9, TEXT);
@@ -152,20 +158,20 @@ public class WorkoutPdfService {
         for (int i = 0; i < blocks.size(); i++) {
             ExerciseBlock block = blocks.get(i);
             Color color = blockColor(block.type());
-            PdfPCell lc = PdfTheme.cell(0);
-            lc.setPaddingLeft(11);
-            lc.setPaddingTop(3);
-            lc.setPaddingBottom(3);
+            PdfPCell lc = PdfTheme.cell(s(0));
+            lc.setPaddingLeft(s(11));
+            lc.setPaddingTop(s(3));
+            lc.setPaddingBottom(s(3));
             Paragraph lp = new Paragraph();
             lp.setLeading(0, 1.6f);
             lp.add(PdfTheme.pill(BlockText.label(block), font(SEMIBOLD, 7.5f, color), PdfTheme.tint(color, 0.88f)));
             lc.addElement(lp);
             t.addCell(lc);
 
-            PdfPCell dc = PdfTheme.cell(0);
-            dc.setPaddingRight(11);
-            dc.setPaddingTop(3);
-            dc.setPaddingBottom(3);
+            PdfPCell dc = PdfTheme.cell(s(0));
+            dc.setPaddingRight(s(11));
+            dc.setPaddingTop(s(3));
+            dc.setPaddingBottom(s(3));
             // A chain prints its stretches on lines of their own (below), so its first line just sums it up.
             String details = block.type() == BlockType.CHAINED ? BlockText.chainHeader(block) : BlockText.details(block);
             Paragraph line = new Paragraph();
@@ -180,7 +186,7 @@ public class WorkoutPdfService {
                 for (int k = 0; k < block.segments().size(); k++) {
                     Paragraph seg = PdfTheme.para(BlockText.segment(block.segments().get(k), k + 1,
                             k == block.segments().size() - 1), font(REGULAR, 8.5f, MUTED));
-                    seg.setIndentationLeft(8);
+                    seg.setIndentationLeft(s(8));
                     dc.addElement(seg);
                 }
             }
@@ -188,12 +194,12 @@ public class WorkoutPdfService {
         }
 
         boolean hasNotes = ex.getNotes() != null && !ex.getNotes().isBlank();
-        PdfPCell nc = PdfTheme.cell(0);
+        PdfPCell nc = PdfTheme.cell(s(0));
         nc.setColspan(2);
-        nc.setPaddingLeft(11);
-        nc.setPaddingRight(11);
-        nc.setPaddingBottom(hasNotes ? 10 : 6);
-        nc.setPaddingTop(hasNotes ? 6 : 0);
+        nc.setPaddingLeft(s(11));
+        nc.setPaddingRight(s(11));
+        nc.setPaddingBottom(s(hasNotes ? 10 : 6));
+        nc.setPaddingTop(s(hasNotes ? 6 : 0));
         if (hasNotes) {
             Paragraph np = new Paragraph();
             np.setLeading(0, 1.4f);

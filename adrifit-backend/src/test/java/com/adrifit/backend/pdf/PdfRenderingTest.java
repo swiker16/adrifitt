@@ -55,7 +55,14 @@ class PdfRenderingTest {
         when(repo.findByClient_IdAndActiveTrue(7L)).thenReturn(Optional.of(cd));
         DietPdfService service = new DietPdfService(clients, repo, mock(SubscriptionService.class), mock(DietService.class), clock);
 
-        String text = save("dieta-cliente", service.generateForClient(7L));
+        byte[] pdf = service.generateForClient(7L);
+        String text = save("dieta-cliente", pdf);
+        // One page per day: the long first day doesn't fit under the cover, so it gets the next page whole.
+        java.util.List<String> pages = pages(pdf);
+        assertThat(pages).hasSize(3);
+        assertThat(pages.get(0)).contains("OBJETIVO").doesNotContain("Día de entreno");
+        assertThat(pages.get(1)).contains("Día de entreno", "Desayuno", "Cena").doesNotContain("Día de descanso");
+        assertThat(pages.get(2)).contains("Día de descanso", "Merluza");
         assertThat(text).contains("Definición 1.900 kcal", "Laura", "Pechuga de pollo", "Merluza", "Bowl de pollo teriyaki",
                 "Open Food Facts");
     }
@@ -81,8 +88,27 @@ class PdfRenderingTest {
         when(clients.getEntityById(7L)).thenReturn(PdfSamples.client());
         WorkoutPdfService service = new WorkoutPdfService(workouts, clients, new WorkoutMapper(new ObjectMapper(), null), clock);
 
-        String text = save("rutina", service.generateWorkoutPdf(21L, 7L));
+        byte[] pdf = service.generateWorkoutPdf(21L, 7L);
+        String text = save("rutina", pdf);
+        // One page per day, the long third day included.
+        java.util.List<String> pages = pages(pdf);
+        assertThat(pages).hasSize(3);
+        assertThat(pages.get(0)).contains("Torso A", "Curl bíceps").doesNotContain("Pierna A");
+        assertThat(pages.get(1)).contains("Pierna A", "Elevación de gemelos").doesNotContain("Pierna B");
+        assertThat(pages.get(2)).contains("Pierna B", "Hip thrust", "Rueda abdominal");
         assertThat(text).contains("Torso / Pierna", "Press banca", "Sentadilla trasera", "Laura", "Rest-pause");
+    }
+
+    private static java.util.List<String> pages(byte[] pdf) throws Exception {
+        PdfReader reader = new PdfReader(pdf);
+        try {
+            PdfTextExtractor extractor = new PdfTextExtractor(reader);
+            java.util.List<String> pages = new java.util.ArrayList<>();
+            for (int i = 1; i <= reader.getNumberOfPages(); i++) pages.add(extractor.getTextFromPage(i));
+            return pages;
+        } finally {
+            reader.close();
+        }
     }
 
     private static String save(String name, byte[] pdf) throws Exception {

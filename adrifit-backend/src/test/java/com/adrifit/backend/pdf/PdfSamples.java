@@ -151,6 +151,16 @@ final class PdfSamples {
                 "[{\"type\":\"ISOMETRIC\",\"sets\":3,\"holdSeconds\":45,\"restSeconds\":45}]", null));
         w.getExercises().add(ex(w, i++, 2, "Pierna A", "Elevación de gemelos", "Gemelos",
                 "[{\"type\":\"AMRAP\",\"sets\":2,\"durationSeconds\":60,\"restSeconds\":60}]", "Pausa de 1″ arriba."));
+        // A long day (9 exercises): it has to be shrunk to fit its page.
+        String[][] legs = {{"Hip thrust", "Glúteo"}, {"Zancadas búlgaras", "Cuádriceps"}, {"Curl femoral tumbado", "Isquiotibiales"},
+                {"Extensión de cuádriceps", "Cuádriceps"}, {"Abducción en máquina", "Glúteo"}, {"Peso muerto con mancuernas", "Isquiotibiales"},
+                {"Sentadilla goblet", "Cuádriceps"}, {"Gemelo sentado", "Gemelos"}, {"Rueda abdominal", "Core"}};
+        for (String[] l : legs) {
+            w.getExercises().add(ex(w, i++, 3, "Pierna B (glúteo)", l[0], l[1],
+                    "[{\"type\":\"WARMUP\",\"sets\":1,\"reps\":\"15\",\"rir\":4,\"restSeconds\":60},"
+                            + "{\"type\":\"NORMAL\",\"sets\":3,\"reps\":\"10-12\",\"rir\":2,\"restSeconds\":90}]",
+                    "Controla la bajada en 3 segundos y aprieta arriba."));
+        }
         return w;
     }
 
