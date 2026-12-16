@@ -1,23 +1,21 @@
 package com.adrifit.backend.workout.service;
 
-import com.adrifit.backend.common.branding.BrandLogo;
+import static com.adrifit.backend.common.pdf.PdfTheme.*;
+
 import com.adrifit.backend.client.domain.Client;
 import com.adrifit.backend.client.service.ClientService;
+import com.adrifit.backend.common.pdf.PdfPageFrame;
+import com.adrifit.backend.common.pdf.PdfTheme;
 import com.adrifit.backend.workout.domain.Workout;
 import com.adrifit.backend.workout.domain.WorkoutExercise;
 import com.adrifit.backend.workout.dto.BlockType;
 import com.adrifit.backend.workout.dto.ExerciseBlock;
 import com.adrifit.backend.workout.mapper.WorkoutMapper;
+import com.lowagie.text.Chunk;
 import com.lowagie.text.Document;
-import com.lowagie.text.Element;
 import com.lowagie.text.Font;
-import com.lowagie.text.FontFactory;
-import com.lowagie.text.PageSize;
 import com.lowagie.text.Paragraph;
 import com.lowagie.text.Phrase;
-import com.lowagie.text.Rectangle;
-import com.lowagie.text.pdf.BaseFont;
-import com.lowagie.text.pdf.FontSelector;
 import com.lowagie.text.pdf.PdfPCell;
 import com.lowagie.text.pdf.PdfPTable;
 import com.lowagie.text.pdf.PdfWriter;
@@ -26,7 +24,10 @@ import java.io.ByteArrayOutputStream;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -36,14 +37,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class WorkoutPdfService {
 
     private static final Logger log = LoggerFactory.getLogger(WorkoutPdfService.class);
-
-    private static final Color ORANGE = new Color(0xF9, 0x73, 0x16);
-    private static final Color DARK   = new Color(0x1E, 0x29, 0x3B);
-    private static final Color GRAY   = new Color(0x64, 0x74, 0x8B);
-    private static final Color LIGHT  = new Color(0xF8, 0xFA, 0xFC);
-
-    /** Symbol font (standard, not embedded) for ″ ↑ ↓; null if it can't be loaded (they're skipped). */
-    private static final BaseFont SYMBOL = symbolFont();
 
     private final WorkoutService workoutService;
     private final ClientService clientService;
@@ -57,29 +50,41 @@ public class WorkoutPdfService {
         this.workoutMapper = workoutMapper;
     }
 
-    private static BaseFont symbolFont() {
-        try {
-            return BaseFont.createFont(BaseFont.SYMBOL, "Symbol", BaseFont.NOT_EMBEDDED);
-        } catch (Exception e) {
-            LoggerFactory.getLogger(WorkoutPdfService.class).warn("Symbol font not available: {}", e.getMessage());
-            return null;
-        }
-    }
-
     @Transactional(readOnly = true)
     public byte[] generateWorkoutPdf(Long workoutId, Long clientId) {
         try {
             Workout workout = workoutService.getEntityById(workoutId);
             Client client = clientService.getEntityById(clientId);
+            Map<Integer, List<WorkoutExercise>> days = byDay(workout.getExercises());
 
             ByteArrayOutputStream baos = new ByteArrayOutputStream();
-            Document document = new Document(PageSize.A4, 40, 40, 60, 40);
-            PdfWriter.getInstance(document, baos);
+            Document document = PdfPageFrame.newDocument();
+            PdfWriter writer = PdfWriter.getInstance(document, baos);
+            String name = (client.getFirstName() + " " + client.getLastName()).trim();
+            String date = LocalDate.now(clock).format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+            StringBuilder meta = new StringBuilder("Para ").append(name);
+            if (days != null) meta.append("   ·   ").append(days.size()).append(days.size() == 1 ? " día" : " días");
+            meta.append("   ·   Generado el ").append(date);
+            writer.setPageEvent(new PdfPageFrame("Rutina de entrenamiento", workout.getName(), meta.toString(), name));
             document.open();
+            PdfPageFrame.afterOpen(document);
 
-            addHeader(document, client, workout);
-            addExerciseTable(document, workout);
-            addFooter(document);
+            if (workout.getObjective() != null && !workout.getObjective().isBlank()) {
+                document.add(PdfTheme.callout("Objetivo", workout.getObjective(), BRAND_50, BRAND_100, BRAND, BRAND_FG));
+            }
+            if (days == null) {
+                addExercises(document, workout.getExercises());
+            } else {
+                boolean first = true;
+                for (Map.Entry<Integer, List<WorkoutExercise>> day : days.entrySet()) {
+                    List<WorkoutExercise> exs = day.getValue();
+                    // Each day after the first on a new page, so a printed day is one sheet to take to the gym.
+                    if (!first) document.newPage();
+                    first = false;
+                    document.add(PdfTheme.dayHeader(day.getKey(), exs.get(0).getDayName(), summary(exs)));
+                    addExercises(document, exs);
+                }
+            }
 
             document.close();
             return baos.toByteArray();
@@ -89,176 +94,118 @@ public class WorkoutPdfService {
         }
     }
 
-    private void addHeader(Document doc, Client client, Workout workout) {
-        try {
-            BrandLogo.addTo(doc, 64);
-            Font brandFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 22, ORANGE);
-            Paragraph brand = new Paragraph("AdriFitt", brandFont);
-            brand.setAlignment(Element.ALIGN_CENTER);
-            brand.setSpacingAfter(4);
-            doc.add(brand);
-
-            Font subFont = FontFactory.getFont(FontFactory.HELVETICA, 10, GRAY);
-            Paragraph sub = new Paragraph("Plataforma de entrenamiento personal", subFont);
-            sub.setAlignment(Element.ALIGN_CENTER);
-            sub.setSpacingAfter(20);
-            doc.add(sub);
-
-            Font titleFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 16, DARK);
-            Paragraph title = new Paragraph(workout.getName(), titleFont);
-            title.setAlignment(Element.ALIGN_LEFT);
-            title.setSpacingAfter(4);
-            doc.add(title);
-
-            Font metaFont = FontFactory.getFont(FontFactory.HELVETICA, 10, GRAY);
-            String date = LocalDate.now(clock).format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
-            Paragraph meta = new Paragraph(
-                    "Cliente: " + client.getFirstName() + " " + client.getLastName()
-                    + "   ·   Generado: " + date, metaFont);
-            meta.setSpacingAfter(6);
-            doc.add(meta);
-
-            if (workout.getObjective() != null && !workout.getObjective().isBlank()) {
-                Font objFont = FontFactory.getFont(FontFactory.HELVETICA_OBLIQUE, 10, GRAY);
-                Paragraph obj = new Paragraph("Objetivo: " + workout.getObjective(), objFont);
-                obj.setSpacingAfter(20);
-                doc.add(obj);
-            } else {
-                Paragraph sp = new Paragraph(" ");
-                sp.setSpacingAfter(12);
-                doc.add(sp);
-            }
-        } catch (Exception e) {
-            throw new RuntimeException("Error building PDF header", e);
-        }
-    }
-
-    private void addExerciseTable(Document doc, Workout workout) {
-        try {
-            List<WorkoutExercise> exercises = workout.getExercises();
-            boolean hasDays = exercises.stream().anyMatch(e -> e.getDayNumber() != null);
-
-            if (hasDays) {
-                // Group by dayNumber
-                java.util.Map<Integer, List<WorkoutExercise>> grouped = new java.util.LinkedHashMap<>();
-                for (WorkoutExercise ex : exercises) {
-                    int day = ex.getDayNumber() != null ? ex.getDayNumber() : 1;
-                    grouped.computeIfAbsent(day, k -> new java.util.ArrayList<>()).add(ex);
-                }
-                for (java.util.Map.Entry<Integer, List<WorkoutExercise>> entry : grouped.entrySet()) {
-                    int dayNum = entry.getKey();
-                    List<WorkoutExercise> dayExs = entry.getValue();
-                    String dayName = dayExs.get(0).getDayName() != null ? dayExs.get(0).getDayName() : "Día " + dayNum;
-
-                    Font dayFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 11, DARK);
-                    Paragraph dayTitle = new Paragraph("DÍA " + dayNum + " — " + dayName, dayFont);
-                    dayTitle.setSpacingBefore(16);
-                    dayTitle.setSpacingAfter(6);
-                    doc.add(dayTitle);
-
-                    addDayTable(doc, dayExs);
-                }
-            } else {
-                addDayTable(doc, exercises);
-            }
-        } catch (Exception e) {
-            throw new RuntimeException("Error building PDF table", e);
-        }
-    }
-
-    /** One row per exercise: name (+ muscle group) | one line per block | notes. */
-    private void addDayTable(Document doc, java.util.List<WorkoutExercise> exercises) throws Exception {
-        PdfPTable table = new PdfPTable(new float[]{3f, 5.2f, 3.3f});
-        table.setWidthPercentage(100);
-        table.setSpacingBefore(4);
-        table.setHeaderRows(1);
-
-        String[] headers = {"Ejercicio", "Series", "Notas"};
-        Font hFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 8, Color.WHITE);
-        for (String h : headers) {
-            PdfPCell cell = new PdfPCell(new Phrase(h, hFont));
-            cell.setBackgroundColor(ORANGE);
-            cell.setPadding(6);
-            cell.setBorder(Rectangle.NO_BORDER);
-            table.addCell(cell);
-        }
-
-        Font nameFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 9, DARK);
-        Font muscleFont = FontFactory.getFont(FontFactory.HELVETICA, 7.5f, GRAY);
-        Font rowFont = FontFactory.getFont(FontFactory.HELVETICA, 8.5f, DARK);
-        Font noteFont = FontFactory.getFont(FontFactory.HELVETICA_OBLIQUE, 7.5f, GRAY);
-        boolean alt = false;
+    /** The exercises grouped by day, in order; null if none has a day. */
+    private static Map<Integer, List<WorkoutExercise>> byDay(List<WorkoutExercise> exercises) {
+        if (exercises.stream().noneMatch(e -> e.getDayNumber() != null)) return null;
+        Map<Integer, List<WorkoutExercise>> grouped = new LinkedHashMap<>();
         for (WorkoutExercise ex : exercises) {
-            Color bg = alt ? LIGHT : Color.WHITE;
-
-            PdfPCell name = cell(bg);
-            name.addElement(paragraph(text(ex.getExerciseName(), nameFont)));
-            if (ex.getMuscleGroup() != null && !ex.getMuscleGroup().isBlank()) {
-                name.addElement(paragraph(text(ex.getMuscleGroup(), muscleFont)));
-            }
-            table.addCell(name);
-
-            PdfPCell series = cell(bg);
-            for (ExerciseBlock block : workoutMapper.blocks(ex)) {
-                Font labelFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 8.5f, blockColor(block.type()));
-                // A chain prints its stretches on lines of their own (below), so its first line just sums it up.
-                String details = block.type() == BlockType.CHAINED ? BlockText.chainHeader(block) : BlockText.details(block);
-                Paragraph line = paragraph(text(BlockText.label(block) + (details.isEmpty() ? "" : ": "), labelFont));
-                line.add(text(details, rowFont));
-                if (block.note() != null && !block.note().isBlank()) {
-                    line.add(text(" — " + block.note().trim(), noteFont));
-                }
-                line.setSpacingAfter(2);
-                series.addElement(line);
-                if (block.type() == BlockType.CHAINED && block.segments() != null) {
-                    // Each stretch on its own line, so its rest (or "último tramo") reads at a glance.
-                    for (int i = 0; i < block.segments().size(); i++) {
-                        Paragraph seg = paragraph(text(BlockText.segment(block.segments().get(i), i + 1,
-                                i == block.segments().size() - 1), rowFont));
-                        seg.setIndentationLeft(8);
-                        seg.setSpacingAfter(1);
-                        series.addElement(seg);
-                    }
-                }
-            }
-            table.addCell(series);
-
-            PdfPCell notes = cell(bg);
-            notes.addElement(paragraph(text(ex.getNotes() != null && !ex.getNotes().isBlank() ? ex.getNotes() : "—", rowFont)));
-            table.addCell(notes);
-            alt = !alt;
+            grouped.computeIfAbsent(ex.getDayNumber() != null ? ex.getDayNumber() : 1, k -> new ArrayList<>()).add(ex);
         }
-
-        doc.add(table);
+        return grouped;
     }
 
-    private static PdfPCell cell(Color bg) {
-        PdfPCell cell = new PdfPCell();
-        cell.setBackgroundColor(bg);
-        cell.setPadding(6);
-        cell.setPaddingTop(3);
-        cell.setBorder(Rectangle.NO_BORDER);
-        return cell;
+    /** "5 ejercicios · 18 series" (the series of every block, warm-ups included). */
+    private String summary(List<WorkoutExercise> exercises) {
+        int sets = 0;
+        for (WorkoutExercise ex : exercises) {
+            for (ExerciseBlock b : workoutMapper.blocks(ex)) {
+                sets += b.sets() != null ? b.sets() : 1;
+            }
+        }
+        return exercises.size() + (exercises.size() == 1 ? " ejercicio" : " ejercicios")
+                + "  ·  " + sets + (sets == 1 ? " serie" : " series");
     }
 
-    private static Paragraph paragraph(Phrase phrase) {
-        Paragraph p = new Paragraph();
-        p.setLeading(0, 1.25f);
-        p.add(phrase);
-        return p;
+    private void addExercises(Document doc, List<WorkoutExercise> exercises) throws Exception {
+        int n = 0;
+        for (WorkoutExercise ex : exercises) {
+            doc.add(exerciseCard(ex, ++n));
+        }
     }
 
     /**
-     * Text in the given font, with the symbols Helvetica lacks (tempo ″ ↑ ↓ of the blocks and the
-     * notes) taken from the Symbol font.
+     * One exercise as a card: number, name and muscle group; one row per block (its type as a coloured
+     * pill, as in the app, and its details); the trainer's notes at the bottom.
      */
-    private static Phrase text(String s, Font font) {
-        FontSelector selector = new FontSelector();
-        selector.addFont(font);
-        if (SYMBOL != null) {
-            selector.addFont(new Font(SYMBOL, font.getSize(), Font.NORMAL, font.getColor()));
+    private PdfPTable exerciseCard(WorkoutExercise ex, int number) {
+        PdfPTable t = PdfTheme.cardTable(new float[]{1.35f, 4f}, Color.WHITE, BORDER, null);
+        t.setKeepTogether(true);
+        t.setSpacingAfter(9);
+
+        Phrase head = new Phrase();
+        head.add(PdfTheme.pill(String.valueOf(number), font(BOLD, 8.5f, Color.WHITE), BRAND));
+        head.add(new Chunk("  ", font(REGULAR, 10, TEXT)));
+        head.add(PdfTheme.chunk(ex.getExerciseName(), font(HEADING_SEMI, 11.5f, TEXT)));
+        if (ex.getMuscleGroup() != null && !ex.getMuscleGroup().isBlank()) {
+            head.add(new Chunk("   ", font(REGULAR, 10, TEXT)));
+            head.add(PdfTheme.pill(ex.getMuscleGroup(), font(MEDIUM, 7.5f, MUTED), INK_100));
         }
-        return selector.process(s.replace('−', '-'));
+        PdfPCell hc = PdfTheme.cell(head, 0);
+        hc.setColspan(2);
+        hc.setPadding(11);
+        hc.setPaddingBottom(7);
+        t.addCell(hc);
+
+        Font rowFont = font(REGULAR, 9, TEXT);
+        Font noteFont = font(ITALIC, 8, MUTED);
+        List<ExerciseBlock> blocks = workoutMapper.blocks(ex);
+        for (int i = 0; i < blocks.size(); i++) {
+            ExerciseBlock block = blocks.get(i);
+            Color color = blockColor(block.type());
+            PdfPCell lc = PdfTheme.cell(0);
+            lc.setPaddingLeft(11);
+            lc.setPaddingTop(3);
+            lc.setPaddingBottom(3);
+            Paragraph lp = new Paragraph();
+            lp.setLeading(0, 1.6f);
+            lp.add(PdfTheme.pill(BlockText.label(block), font(SEMIBOLD, 7.5f, color), PdfTheme.tint(color, 0.88f)));
+            lc.addElement(lp);
+            t.addCell(lc);
+
+            PdfPCell dc = PdfTheme.cell(0);
+            dc.setPaddingRight(11);
+            dc.setPaddingTop(3);
+            dc.setPaddingBottom(3);
+            // A chain prints its stretches on lines of their own (below), so its first line just sums it up.
+            String details = block.type() == BlockType.CHAINED ? BlockText.chainHeader(block) : BlockText.details(block);
+            Paragraph line = new Paragraph();
+            line.setLeading(0, 1.45f);
+            line.add(PdfTheme.chunk(details.isEmpty() ? "—" : details, rowFont));
+            if (block.note() != null && !block.note().isBlank()) {
+                line.add(PdfTheme.chunk("  ·  " + block.note().trim(), noteFont));
+            }
+            dc.addElement(line);
+            if (block.type() == BlockType.CHAINED && block.segments() != null) {
+                // Each stretch on its own line, so its rest (or "último tramo") reads at a glance.
+                for (int k = 0; k < block.segments().size(); k++) {
+                    Paragraph seg = PdfTheme.para(BlockText.segment(block.segments().get(k), k + 1,
+                            k == block.segments().size() - 1), font(REGULAR, 8.5f, MUTED));
+                    seg.setIndentationLeft(8);
+                    dc.addElement(seg);
+                }
+            }
+            t.addCell(dc);
+        }
+
+        boolean hasNotes = ex.getNotes() != null && !ex.getNotes().isBlank();
+        PdfPCell nc = PdfTheme.cell(0);
+        nc.setColspan(2);
+        nc.setPaddingLeft(11);
+        nc.setPaddingRight(11);
+        nc.setPaddingBottom(hasNotes ? 10 : 6);
+        nc.setPaddingTop(hasNotes ? 6 : 0);
+        if (hasNotes) {
+            Paragraph np = new Paragraph();
+            np.setLeading(0, 1.4f);
+            np.add(PdfTheme.label("Notas  ", font(SEMIBOLD, 6.5f, SUBTLE)));
+            np.add(PdfTheme.chunk(ex.getNotes(), font(REGULAR, 8.5f, MUTED)));
+            nc.addElement(np);
+            nc.setBorder(com.lowagie.text.Rectangle.TOP);
+            nc.setBorderColorTop(INK_100);
+            nc.setBorderWidthTop(0.7f);
+        }
+        t.addCell(nc);
+        return t;
     }
 
     private static Color blockColor(BlockType type) {
@@ -277,17 +224,5 @@ public class WorkoutPdfService {
             case CHAINED -> new Color(0x4D, 0x7C, 0x0F);
             case OTHER -> new Color(0x47, 0x55, 0x69);
         };
-    }
-
-    private void addFooter(Document doc) {
-        try {
-            Font footFont = FontFactory.getFont(FontFactory.HELVETICA, 8, GRAY);
-            Paragraph footer = new Paragraph("Generado por AdriFitt · adrifitt.app", footFont);
-            footer.setAlignment(Element.ALIGN_CENTER);
-            footer.setSpacingBefore(24);
-            doc.add(footer);
-        } catch (Exception e) {
-            throw new RuntimeException("Error building PDF footer", e);
-        }
     }
 }

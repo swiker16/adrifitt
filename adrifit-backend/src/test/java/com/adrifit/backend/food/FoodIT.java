@@ -330,12 +330,12 @@ class FoodIT extends AbstractIntegrationTest {
                 new HttpEntity<>(bearer(trainer)), byte[].class);
         assertThat(pdf.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(new String(pdf.getBody(), 0, 4, StandardCharsets.ISO_8859_1)).isEqualTo("%PDF");
-        // Table cells wrap: compare with the line breaks as spaces.
-        String text = new PdfTextExtractor(new PdfReader(pdf.getBody())).getTextFromPage(1).replaceAll("\\s+", " ");
+        // Table cells wrap: compare with the line breaks as spaces (the cells of a row come out joined).
+        String text = new PdfTextExtractor(new PdfReader(pdf.getBody())).getTextFromPage(1).replaceAll("[\\s\\u2002]+", " ");
         // The client sees neither the brand nor the supermarket.
         assertThat(text).contains("Arroz largo").doesNotContain("Hacendado").doesNotContain("Mercadona")
-                .contains("Patata 300 g · 231 kcal · P 6 · HC 51 · G 0.3")
-                .contains("Contiene información de Open Food Facts (ODbL). Valores orientativos.");
+                .contains("o bien Patata300 g2316510,3")
+                .contains("Valores orientativos. Contiene información de Open Food Facts (ODbL).");
     }
 
     // ── Public dataset (ODbL) ────────────────────────────────────────────
