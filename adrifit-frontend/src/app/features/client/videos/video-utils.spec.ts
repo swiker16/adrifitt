@@ -1,5 +1,5 @@
 import { TechniqueVideo } from '../../../shared/models/video.model';
-import { dayLabel, duration, matchesFilter, rowMeta, summary, uploadedLabel, videoStatus, whenLabel } from './video-utils';
+import { dayLabel, routineDemos, duration, matchesFilter, rowMeta, summary, uploadedLabel, videoStatus, whenLabel } from './video-utils';
 
 const video = (id: number, over: Partial<TechniqueVideo> = {}): TechniqueVideo => ({
   id, clientId: 1, clientName: null, source: 'CLIENT', exerciseName: 'Sentadilla', note: null,
@@ -46,5 +46,27 @@ describe('Técnica · labels', () => {
     expect(summary([video(1), video(2), video(3, { reviewedAt: 'x' })])).toBe('2 pendientes de corregir');
     expect(summary([video(1, { reviewedAt: 'x' })])).toBe('1 vídeo');
     expect(summary([])).toBe('Vídeos de técnica');
+  });
+});
+
+describe('routineDemos', () => {
+  const ex = (exerciseName: string, dayNumber: number, orderIndex: number, demo: number | null) => ({
+    exerciseName, dayNumber, orderIndex, muscleGroup: 'Pierna', demoVideo: demo === null ? null : { id: demo, durationSeconds: 30 },
+  });
+
+  it('keeps only the exercises with a video, in routine order, once each', () => {
+    const list = routineDemos([
+      ex('Prensa', 2, 0, 3),
+      ex('Sentadilla', 1, 1, 1),
+      ex('Curl femoral', 1, 0, null),
+      ex('sentadilla ', 2, 1, 1),
+      ex('Peso muerto', 1, 2, 2),
+    ]);
+    expect(list.map((d) => d.exerciseName)).toEqual(['Sentadilla', 'Peso muerto', 'Prensa']);
+    expect(list[0].video.id).toBe(1);
+  });
+
+  it('is empty when no exercise has a video', () => {
+    expect(routineDemos([ex('Remo', 1, 0, null)])).toEqual([]);
   });
 });

@@ -25,6 +25,23 @@
         <mat-icon class="chev" aria-hidden="true">chevron_right</mat-icon>
       </button>
 
+      <!-- ── How each exercise of the routine is done (the trainer's demonstrations) ── -->
+      @if (demos().length) {
+        <section class="card demos" aria-labelledby="vd-demos">
+          <h2 id="vd-demos">Vídeos de tu rutina</h2>
+          <p class="demos-sub">Cómo se hace cada ejercicio, grabado por Adri</p>
+          <ul>
+            @for (d of demos(); track d.exerciseName) {
+              <li>
+                <span class="d-ic" aria-hidden="true"><mat-icon>play_lesson</mat-icon></span>
+                <span class="d-tx"><b>{{ d.exerciseName }}</b>@if (d.muscleGroup) { <small>{{ d.muscleGroup }}</small> }</span>
+                <app-demo-video-button [video]="d.video" [exercise]="d.exerciseName" text="Ver" />
+              </li>
+            }
+          </ul>
+        </section>
+      }
+
       @if (loading()) {
         <div class="skeleton sk-seg"></div>
         <div class="skeleton sk-feat"></div>

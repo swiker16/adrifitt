@@ -7,10 +7,10 @@
       <span>Adri<span class="dot">Fitt</span></span>
     </div>
     @if (quickNav.enabled()) {
-      <!-- With the bottom bar, the rest of the menu lives in Perfil (tap the avatar) -->
+      <!-- With the bottom bar, the rest of the menu lives in «Más» (the profile page) -->
       <a class="me-btn" routerLink="/client/profile" routerLinkActive="active"
-        [attr.aria-label]="profileNews() ? 'Perfil y más opciones (tienes avisos)' : 'Perfil y más opciones'">
-        <span class="me-av" aria-hidden="true">{{ initials() }}</span>
+        [attr.aria-label]="profileNews() ? 'Más opciones y perfil (tienes avisos)' : 'Más opciones y perfil'">
+        <mat-icon aria-hidden="true">menu</mat-icon><span aria-hidden="true">Más</span>
         @if (profileNews()) { <span class="hamburger-dot" aria-hidden="true"></span> }
       </a>
     } @else {
