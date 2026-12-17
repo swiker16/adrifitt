@@ -2,17 +2,16 @@
 
 /* ── Phone header avatar: opens Perfil, the secondary menu when the bottom bar is on (44 px target) ── */
 .me-btn {
-  position: relative; width: 44px; height: 44px; margin-right: -2px; border-radius: 14px;
-  display: grid; place-items: center; flex-shrink: 0;
-}
-.me-av {
-  width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center;
+  position: relative; height: 40px; padding: 0 14px 0 10px; margin-right: -2px; border-radius: 13px;
+  display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; text-decoration: none;
   background: var(--brand-gradient); color: #fff;
-  font-family: 'Sora', sans-serif; font-weight: 700; font-size: 0.84rem; letter-spacing: -0.01em;
+  font-family: 'Sora', sans-serif; font-weight: 700; font-size: 0.9rem; letter-spacing: -0.01em;
   transition: box-shadow 0.2s var(--ease);
+  mat-icon { font-size: 21px; width: 21px; height: 21px; }
 }
-.me-btn.active .me-av { box-shadow: 0 0 0 2px var(--ink-900), 0 0 0 4px var(--brand-400); }
-.me-btn .hamburger-dot { top: 2px; right: 2px; }
+.me-btn:focus-visible { outline: none; box-shadow: var(--ring); }
+.me-btn.active { box-shadow: 0 0 0 2px var(--ink-900), 0 0 0 4px var(--brand-400); }
+.me-btn .hamburger-dot { top: -3px; right: -3px; }
 
 /* ── Floating glass bottom navigation (phones / installed PWA) ── */
 .bottom-nav { display: none; }

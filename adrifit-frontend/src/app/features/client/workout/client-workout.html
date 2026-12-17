@@ -88,10 +88,10 @@
                 [id]="'day-tab-' + c.day.dayNumber" aria-controls="day-panel"
                 [attr.aria-selected]="on" [tabIndex]="on ? 0 : -1" [attr.aria-label]="chipAria(c)" [title]="c.day.dayName"
                 (click)="pickDay(c.day.dayNumber)" (keydown)="onChipKey($event, i)">
-                <span class="dc-num">Día {{ c.day.dayNumber }}</span>
+                <span class="dc-num">Día {{ c.day.dayNumber }}@if (c.due) { · {{ restToday() || trainedToday() ? 'próximo' : 'hoy' }}}</span>
                 <span class="dc-val">
                   @if (c.due) {
-                    {{ restToday() || trainedToday() ? 'Próximo' : 'Hoy' }}
+                    {{ c.day.dayName }}
                   } @else if (c.done) {
                     <mat-icon>check</mat-icon>
                   } @else if (weekdaysOf(c.day.dayNumber); as wd) {
@@ -186,14 +186,14 @@
                   @if (ex.muscleGroup) {
                     <span class="mus"><mat-icon aria-hidden="true">accessibility_new</mat-icon>{{ ex.muscleGroup }}</span>
                   }
-                  @if (ex.demoVideo) {
-                    <span class="demo-row"><app-demo-video-button [video]="ex.demoVideo" [exercise]="ex.exerciseName" /></span>
-                  }
+                  <span class="ex-videos">
+                    <app-demo-video-button [video]="ex.demoVideo" [exercise]="ex.exerciseName" text="Ver cómo se hace" />
+                    <a class="tech" routerLink="/client/videos" [queryParams]="{ exercise: ex.exerciseName }"
+                      [attr.aria-label]="'Enviar mi vídeo de ' + ex.exerciseName">
+                      <mat-icon aria-hidden="true">videocam</mat-icon><span>Enviar mi vídeo</span>
+                    </a>
+                  </span>
                 </div>
-                <a class="tech" routerLink="/client/videos" [queryParams]="{ exercise: ex.exerciseName }"
-                  [attr.aria-label]="'Enviar vídeo de técnica de ' + ex.exerciseName" title="Enviar vídeo de técnica">
-                  <mat-icon aria-hidden="true">videocam</mat-icon>
-                </a>
               </header>
 
               @if (ex.blocks?.length) {

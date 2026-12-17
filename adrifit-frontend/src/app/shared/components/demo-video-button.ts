@@ -16,7 +16,7 @@ import { VideoPlayer } from './video-player';
       <button #trigger type="button" class="dv" [class.compact]="compact()" (click)="open($event)"
               [attr.aria-label]="'Ver vídeo de cómo se hace ' + exercise()" title="Ver vídeo demostrativo">
         <mat-icon aria-hidden="true">play_circle</mat-icon>
-        @if (!compact()) { <span>Ver vídeo</span> }
+        @if (!compact()) { <span>{{ text() }}</span> }
         @if (!compact() && v.durationSeconds) { <span class="len">{{ length(v.durationSeconds) }}</span> }
       </button>
       @if (opened()) {
@@ -61,6 +61,8 @@ import { VideoPlayer } from './video-player';
 export class DemoVideoButton {
   readonly video = input<DemoVideoRef | null | undefined>(null);
   readonly exercise = input('');
+  /** Button text (the client's screens say «Ver cómo se hace»). */
+  readonly text = input('Ver vídeo');
   /** Just the play icon (tight rows). */
   readonly compact = input(false, { transform: booleanAttribute });
 

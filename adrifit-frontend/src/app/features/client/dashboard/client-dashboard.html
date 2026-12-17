@@ -102,6 +102,64 @@
         <a class="stretch" routerLink="/client/workout" aria-label="Tu semana: ver mi rutina"></a>
       </section>
 
+      <!-- ── Quick actions ── -->
+      <section class="quick" aria-labelledby="quickTitle">
+        <h2 id="quickTitle" class="section-title">Accesos rápidos</h2>
+        <div class="tiles">
+          <a routerLink="/client/workout" class="qa">
+            <span class="tile orange"><mat-icon>fitness_center</mat-icon></span>
+            <div class="qa-text">
+              <div class="qa-title">Mi rutina</div>
+              <div class="qa-sub">{{ d.activeWorkoutName || 'Aún sin rutina asignada' }}</div>
+            </div>
+            <mat-icon class="chev">chevron_right</mat-icon>
+          </a>
+          <a routerLink="/client/workout-log" class="qa">
+            <span class="tile green"><mat-icon>edit_note</mat-icon></span>
+            <div class="qa-text">
+              <div class="qa-title">Registrar entreno</div>
+              <div class="qa-sub">Series, pesos y sensaciones</div>
+            </div>
+            <mat-icon class="chev">chevron_right</mat-icon>
+          </a>
+          <a routerLink="/client/diet" class="qa">
+            <span class="tile blue"><mat-icon>restaurant</mat-icon></span>
+            <div class="qa-text">
+              <div class="qa-title">Mi dieta</div>
+              <div class="qa-sub">{{ d.activeDietName || 'Aún sin dieta asignada' }}</div>
+            </div>
+            <mat-icon class="chev">chevron_right</mat-icon>
+          </a>
+          <a routerLink="/client/videos" class="qa">
+            <span class="tile violet"><mat-icon>videocam</mat-icon></span>
+            <div class="qa-text">
+              <div class="qa-title">Técnica @if (d.newVideos > 0) { <span class="new-dot">{{ d.newVideos }}</span> }</div>
+              <div class="qa-sub">{{ d.newVideos > 0 ? 'Tienes novedades de tu entrenador' : 'Envía un vídeo y te corrige' }}</div>
+            </div>
+            <mat-icon class="chev">chevron_right</mat-icon>
+          </a>
+          <a routerLink="/client/supplements" class="qa">
+            <span class="tile violet"><mat-icon>medication</mat-icon></span>
+            <div class="qa-text">
+              <div class="qa-title">Suplementos</div>
+              <div class="qa-sub">Lo que te ha pautado tu entrenador</div>
+            </div>
+            <mat-icon class="chev">chevron_right</mat-icon>
+          </a>
+          <a routerLink="/client/report" class="qa">
+            <span class="tile orange"><mat-icon>assignment</mat-icon></span>
+            <div class="qa-text">
+              <div class="qa-title">Seguimiento</div>
+              <div class="qa-sub">Fotos + tu peso</div>
+            </div>
+            <mat-icon class="chev">chevron_right</mat-icon>
+          </a>
+        </div>
+      </section>
+
+      <!-- ── Supplements of today (nothing when there are none) ── -->
+      <app-today-supplements class="supps" />
+
       <!-- ── Próxima revisión ── -->
       <a routerLink="/client/report" class="card review" [class.late]="(reviewInDays() ?? 0) < 0">
         <span class="rv-ic"><mat-icon>{{ (reviewInDays() ?? 0) < 0 ? 'event_busy' : 'event' }}</mat-icon></span>
@@ -200,45 +258,6 @@
           <p class="dt-empty">Tu entrenador aún no te ha asignado una dieta.</p>
         </section>
       }
-
-      <!-- ── Quick actions ── -->
-      <section class="quick" aria-labelledby="quickTitle">
-        <h2 id="quickTitle" class="section-title">Accesos rápidos</h2>
-        <div class="tiles">
-          <a routerLink="/client/workout" class="qa">
-            <span class="tile orange"><mat-icon>fitness_center</mat-icon></span>
-            <div class="qa-text">
-              <div class="qa-title">Mi rutina</div>
-              <div class="qa-sub">{{ d.activeWorkoutName || 'Aún sin rutina asignada' }}</div>
-            </div>
-            <mat-icon class="chev">chevron_right</mat-icon>
-          </a>
-          <a routerLink="/client/workout-log" class="qa">
-            <span class="tile green"><mat-icon>edit_note</mat-icon></span>
-            <div class="qa-text">
-              <div class="qa-title">Registrar entreno</div>
-              <div class="qa-sub">Series, pesos y sensaciones</div>
-            </div>
-            <mat-icon class="chev">chevron_right</mat-icon>
-          </a>
-          <a routerLink="/client/diet" class="qa">
-            <span class="tile blue"><mat-icon>restaurant</mat-icon></span>
-            <div class="qa-text">
-              <div class="qa-title">Mi dieta</div>
-              <div class="qa-sub">{{ d.activeDietName || 'Aún sin dieta asignada' }}</div>
-            </div>
-            <mat-icon class="chev">chevron_right</mat-icon>
-          </a>
-          <a routerLink="/client/videos" class="qa">
-            <span class="tile violet"><mat-icon>videocam</mat-icon></span>
-            <div class="qa-text">
-              <div class="qa-title">Técnica @if (d.newVideos > 0) { <span class="new-dot">{{ d.newVideos }}</span> }</div>
-              <div class="qa-sub">{{ d.newVideos > 0 ? 'Tienes novedades de tu entrenador' : 'Envía un vídeo y te corrige' }}</div>
-            </div>
-            <mat-icon class="chev">chevron_right</mat-icon>
-          </a>
-        </div>
-      </section>
 
       <!-- ── Stats (only the figures that are not zero) ── -->
       @if (hasStats()) {

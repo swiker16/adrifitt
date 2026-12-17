@@ -1,4 +1,28 @@
 import { TechniqueVideo } from '../../../shared/models/video.model';
+import { DemoVideoRef, WorkoutExercise } from '../../../shared/models/workout.model';
+
+/** An exercise of the routine with the trainer's demonstration video. */
+export interface RoutineDemo {
+  exerciseName: string;
+  muscleGroup: string | null;
+  video: DemoVideoRef;
+}
+
+/** Demonstrations of the routine, in routine order, once per exercise (the same exercise can be on several days). */
+export function routineDemos(
+  exercises: Pick<WorkoutExercise, 'exerciseName' | 'muscleGroup' | 'demoVideo' | 'dayNumber' | 'orderIndex'>[],
+): RoutineDemo[] {
+  const seen = new Set<string>();
+  const out: RoutineDemo[] = [];
+  const ordered = [...exercises].sort((a, b) => (a.dayNumber ?? 0) - (b.dayNumber ?? 0) || a.orderIndex - b.orderIndex);
+  for (const e of ordered) {
+    const key = e.exerciseName.trim().toLowerCase();
+    if (!e.demoVideo || seen.has(key)) continue;
+    seen.add(key);
+    out.push({ exerciseName: e.exerciseName, muscleGroup: e.muscleGroup ?? null, video: e.demoVideo });
+  }
+  return out;
+}
 
 export type VideoFilter = 'ALL' | 'MINE' | 'TRAINER';
 

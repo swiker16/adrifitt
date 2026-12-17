@@ -134,7 +134,11 @@ button.it { width: 100%; border: 0; background: transparent; font: inherit; font
 
 /* ── Wide screens: the sidebar has the links, so only the details card; no "back" ── */
 @media (min-width: 861px) {
-  .pf-menu, .pf-back { display: none; }
+  .pf-menu, .pf-back, .pf-data-title, .t-phone { display: none; }
+}
+/* Phones reach this page from the «Más» button: the shortcuts come first, then your details */
+@media (max-width: 860px) {
+  .t-wide { display: none; }
 }
 @media (min-width: 641px) {
   /* The gear lines up with the right edge of the 560 px card (the header background stays full width) */

@@ -12,11 +12,12 @@ import { NotifyService } from '../../../core/services/notify.service';
 import { VideoService } from '../../../core/services/video.service';
 import { WorkoutService } from '../../../core/services/workout.service';
 import { VideoPlayer } from '../../../shared/components/video-player';
+import { DemoVideoButton } from '../../../shared/components/demo-video-button';
 import { MAX_VIDEO_MB, QueuedVideoUpload, VideoUploadDialog } from '../../../shared/components/video-upload-dialog';
 import { TechniqueVideo, VideoUpload } from '../../../shared/models/video.model';
 import { apiErrorMessage } from '../../../shared/utils/download';
 import { optimizeVideo } from '../../../shared/utils/video-compress';
-import { VideoFilter, duration, matchesFilter, rowMeta, summary, uploadedLabel, videoStatus, whenLabel } from './video-utils';
+import { RoutineDemo, VideoFilter, duration, routineDemos, matchesFilter, rowMeta, summary, uploadedLabel, videoStatus, whenLabel } from './video-utils';
 import { ConfirmService } from '../../../core/services/confirm.service';
 
 /** A video being sent in the background: shown in the list with its progress. */
@@ -40,7 +41,7 @@ const LONG_PRESS_MS = 500;
 /** Technique videos: send your execution for correction and watch the trainer's demonstrations. */
 @Component({
   selector: 'app-client-videos',
-  imports: [MatIconModule, VideoPlayer, VideoUploadDialog],
+  imports: [MatIconModule, VideoPlayer, VideoUploadDialog, DemoVideoButton],
   templateUrl: './client-videos.html',
   styleUrl: './client-videos.scss',
 })
@@ -64,6 +65,8 @@ export class ClientVideos implements OnInit, OnDestroy {
   readonly loadError = signal<string | null>(null);
   readonly filter = signal<VideoFilter>('ALL');
   readonly exercises = signal<string[]>([]);
+  /** The trainer's demonstration of each exercise of the routine (those that have one), to watch them all here. */
+  readonly demos = signal<RoutineDemo[]>([]);
   readonly showUpload = signal(false);
   readonly initialExercise = signal<string | null>(null);
   readonly deletingId = signal<number | null>(null);
@@ -114,7 +117,11 @@ export class ClientVideos implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.load();
     this.workoutService.getMyWorkout().subscribe({
-      next: (cw) => this.exercises.set([...new Set((cw?.workout?.exercises ?? []).map((e) => e.exerciseName))]),
+      next: (cw) => {
+        const list = cw?.workout?.exercises ?? [];
+        this.exercises.set([...new Set(list.map((e) => e.exerciseName))]);
+        this.demos.set(routineDemos(list));
+      },
       error: () => undefined,
     });
     // Deep link from "Mi rutina": /client/videos?exercise=Sentadilla opens the form prefilled.

@@ -535,7 +535,16 @@ select.in option { color: var(--text); background: var(--surface); }
 }
 
 /* "Ver vídeo": the trainer's demonstration, while training */
-.xdemo { display: flex; margin-top: 8px; }
+.xdemo { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+/* "Grábate": send a video of this exercise for a correction (the form stays saved as a draft) */
+.rec {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px 0 9px; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--violet) 30%, transparent); background: var(--violet-bg); color: var(--violet);
+  font-size: 0.82rem; font-weight: 700; text-decoration: none; white-space: nowrap;
+  mat-icon { font-size: 19px; width: 19px; height: 19px; }
+  &:hover { background: color-mix(in srgb, var(--violet) 22%, var(--surface)); }
+  &:focus-visible { outline: none; box-shadow: var(--ring); }
+}
 .pending-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; }
 .pending-item { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border: 1px dashed var(--ink-200); }
 .pending-item > mat-icon { color: var(--text-muted); flex: none; margin-top: 2px; }

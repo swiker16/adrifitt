@@ -15,6 +15,7 @@ import { REPORT_MAX_PHOTOS, REPORT_MIN_PHOTOS } from '../../../shared/models/rep
 import { ProgressPhoto } from '../../../shared/models/photo.model';
 import { SecureImg } from '../../../shared/components/secure-img';
 import { PhotoLightbox } from '../report/photo-lightbox';
+import { TodaySupplements } from './today-supplements';
 import { WeekMessage, weekMessage } from './week-message';
 
 const DAY_LETTERS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
@@ -75,7 +76,7 @@ const CONFETTI: Confetti[] = [
 
 @Component({
   selector: 'app-client-dashboard',
-  imports: [RouterLink, DatePipe, DecimalPipe, MatIconModule, SecureImg, PhotoLightbox],
+  imports: [RouterLink, DatePipe, DecimalPipe, MatIconModule, SecureImg, PhotoLightbox, TodaySupplements],
   templateUrl: './client-dashboard.html',
   styleUrl: './client-dashboard.scss',
 })
