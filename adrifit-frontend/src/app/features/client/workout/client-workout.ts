@@ -33,6 +33,19 @@ export interface DayChip {
   due: boolean;
 }
 
+/** A weekday in the chips when the client set "Mi semana": the routine day planned for it, or rest (day null). */
+export interface WeekChip {
+  weekday: number;
+  /** "Lun", "Mar"… or "Hoy". */
+  label: string;
+  day: DayGroup | null;
+  today: boolean;
+  /** A session was logged on that date this week. */
+  done: boolean;
+}
+
+const WEEKDAY_SHORT = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+
 /** Exercises ticked today, per day of the routine: adrifit_workout_done_<user>_<yyyy-mm-dd>_<day>. */
 const DONE_PREFIX = 'adrifit_workout_done_';
 
@@ -133,13 +146,13 @@ export class ClientWorkoutView {
   });
   readonly restToday = computed(() => this.weekToday() === 'REST');
   /** The next training day of the week after today (for "Hoy descansas"). */
-  readonly nextTraining = computed((): { weekday: string; day: DayGroup } | null => {
+  readonly nextTraining = computed((): { weekday: string; wd: number; day: DayGroup } | null => {
     const today = weekdayOf();
     for (let k = 1; k <= 7; k++) {
       const wd = ((today - 1 + k) % 7) + 1;
       const n = dayForWeekday(this.weekSection(), wd);
       const day = typeof n === 'number' ? this.groupedByDay().find((d) => d.dayNumber === n) : undefined;
-      if (day) return { weekday: k === 1 ? 'mañana' : 'el ' + WEEKDAYS[wd - 1].long.toLowerCase(), day };
+      if (day) return { weekday: k === 1 ? 'mañana' : 'el ' + WEEKDAYS[wd - 1].long.toLowerCase(), wd, day };
     }
     return null;
   });
@@ -155,6 +168,63 @@ export class ClientWorkoutView {
     this.week.set(plan);
     this.editingWeek.set(false);
     this.pickedDay.set(null);
+    this.pickedWeekday.set(null);
+  }
+
+  // ── Chips by weekday (when "Mi semana" is set): Lun … Dom in order, rest days included ──
+  private readonly todayWeekday = weekdayOf();
+  /** Weekday picked in the chips (null: today, or the next training day when resting). */
+  readonly pickedWeekday = signal<number | null>(null);
+
+  readonly weekChips = computed((): WeekChip[] => {
+    const s = this.weekSection();
+    if (!s?.configured) return [];
+    const monday = new Date(this.weekStart + 'T00:00:00');
+    const logged = new Set(this.routineLogs().map((l) => l.performedOn));
+    return [1, 2, 3, 4, 5, 6, 7].map((wd) => {
+      const n = dayForWeekday(s, wd);
+      const day = typeof n === 'number' ? (this.groupedByDay().find((d) => d.dayNumber === n) ?? null) : null;
+      const date = new Date(monday);
+      date.setDate(monday.getDate() + wd - 1);
+      const today = wd === this.todayWeekday;
+      return { weekday: wd, label: today ? 'Hoy' : WEEKDAY_SHORT[wd - 1], day, today, done: !!day && logged.has(isoDate(date)) };
+    });
+  });
+
+  /** The weekday shown as selected: the one picked, else today (training) or the next training day (resting). */
+  readonly selectedWeekday = computed((): number | null => {
+    const picked = this.pickedWeekday();
+    if (picked != null) return picked;
+    if (typeof this.weekToday() === 'number') return this.todayWeekday;
+    return this.nextTraining()?.wd ?? null;
+  });
+
+  pickWeekday(c: WeekChip): void {
+    if (!c.day) return;
+    this.pickedWeekday.set(c.weekday);
+    this.pickDay(c.day.dayNumber);
+  }
+
+  onWeekKey(event: KeyboardEvent, index: number): void {
+    const chips = this.weekChips();
+    const step = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 0;
+    if (!step) return;
+    event.preventDefault();
+    for (let k = 1; k <= chips.length; k++) {
+      const c = chips[(index + step * k + chips.length * 7) % chips.length];
+      if (c.day) {
+        this.pickWeekday(c);
+        this.focusAfterRender(`week-tab-${c.weekday}`);
+        return;
+      }
+    }
+  }
+
+  weekChipAria(c: WeekChip): string {
+    const parts = [WEEKDAYS[c.weekday - 1].long + (c.today ? ', hoy' : '')];
+    parts.push(c.day ? `día ${c.day.dayNumber}: ${c.day.dayName}` : 'descanso');
+    if (c.done) parts.push('hecho');
+    return parts.join(', ');
   }
 
   /** Today's day: the client's week when set; otherwise the day after the last one logged (the first one if none). */

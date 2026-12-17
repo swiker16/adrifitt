@@ -69,7 +69,7 @@
         @if (hasDays()) {
           <div class="week-bar">
             @if (restToday()) {
-              <span class="rest"><mat-icon aria-hidden="true">self_improvement</mat-icon><span>Hoy descansas@if (nextTraining(); as nt) {<span class="rest-next"> · {{ nt.weekday }}: {{ nt.day.dayName }}</span>}</span></span>
+              <span class="rest"><mat-icon aria-hidden="true">self_improvement</mat-icon><span>Hoy descansas@if (nextTraining(); as nt) {<span class="rest-next"> · Siguiente: {{ nt.day.dayName }}, {{ nt.weekday }}</span>}</span></span>
             } @else if (weekConfigured()) {
               <span class="wk-note"><mat-icon aria-hidden="true">event</mat-icon><span>Siguiendo tu semana</span></span>
             } @else {
@@ -81,6 +81,30 @@
               </button>
             }
           </div>
+          @if (weekChips().length) {
+            <!-- "Mi semana" set: the week in order, Monday to Sunday, rest days included -->
+            <div class="days week" role="tablist" aria-label="Tu semana">
+              @for (c of weekChips(); track c.weekday; let i = $index) {
+                @let on = c.weekday === selectedWeekday();
+                <button type="button" role="tab" class="dchip wchip" [class.on]="on" [class.done]="c.done" [class.today]="c.today"
+                  [class.rest-day]="!c.day" [disabled]="!c.day"
+                  [id]="'week-tab-' + c.weekday" aria-controls="day-panel"
+                  [attr.aria-selected]="on" [tabIndex]="on ? 0 : -1" [attr.aria-label]="weekChipAria(c)" [title]="c.day?.dayName ?? 'Descanso'"
+                  (click)="pickWeekday(c)" (keydown)="onWeekKey($event, i)">
+                  <span class="dc-num">{{ c.label }}</span>
+                  <span class="dc-val">
+                    @if (!c.day) {
+                      <mat-icon>self_improvement</mat-icon>
+                    } @else if (c.done) {
+                      <mat-icon>check</mat-icon>
+                    } @else {
+                      {{ c.day.dayName }}
+                    }
+                  </span>
+                </button>
+              }
+            </div>
+          } @else {
           <div class="days" role="tablist" aria-label="Días de la rutina">
             @for (c of chips(); track c.day.dayNumber; let i = $index) {
               @let on = c.day.dayNumber === day.dayNumber;
@@ -103,6 +127,7 @@
               </button>
             }
           </div>
+          }
         }
 
         <section class="dh" aria-labelledby="dh-title">
