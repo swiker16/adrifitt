@@ -5,7 +5,7 @@ import {
 import { DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { PlannerService } from '../../../core/services/planner.service';
-import { WeekPlan, dayForWeekday, weekdayOf } from '../../../shared/models/planner.model';
+import { WEEKDAYS, WeekPlan, dayForWeekday, weekdayOf } from '../../../shared/models/planner.model';
 import { WeekEditor } from '../week/week-editor';
 import { RecipeSheet } from '../../../shared/components/recipe-sheet';
 import { SecureImg } from '../../../shared/components/secure-img';
@@ -50,6 +50,29 @@ function readFlag(key: string): boolean {
   } catch {
     return false;
   }
+}
+
+/** A weekday in the chips when the client set "Mi semana": the diet day planned for it (null: none). */
+export interface DietWeekChip {
+  weekday: number;
+  /** "Lun", "Mar"… or "Hoy". */
+  label: string;
+  index: number | null;
+  today: boolean;
+}
+
+const WEEKDAY_SHORT = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+
+/** Long words that don't fit a weekday chip, in their usual short form. */
+const SHORT_WORDS: Record<string, string> = { entrenamiento: 'entreno', entrenamientos: 'entreno', competición: 'compe' };
+
+/** A diet day's name made short for a narrow chip: "Días de entrenamiento" → "Entreno". The full name is shown below. */
+export function shortDayName(name: string): string {
+  const short = name
+    .trim()
+    .replace(/^d[ií]as?\s+de\s+/i, '')
+    .replace(/\p{L}+/gu, (w) => SHORT_WORDS[w.toLowerCase()] ?? w);
+  return short ? short[0].toUpperCase() + short.slice(1) : name.trim();
 }
 
 @Component({
@@ -119,6 +142,64 @@ export class ClientDietView {
     this.week.set(plan);
     this.editingWeek.set(false);
     this.pickedDayId.set(null);
+    this.pickedWeekday.set(null);
+  }
+
+  // ── Chips by weekday (when "Mi semana" is set): Lun … Dom in order ──
+  readonly todayWeekday = computed(() => weekdayOf(new Date(this.today() + 'T12:00:00')));
+  /** Weekday picked in the chips (null: today if it shows today's day, else the first weekday with the shown day). */
+  readonly pickedWeekday = signal<number | null>(null);
+
+  readonly weekChips = computed((): DietWeekChip[] => {
+    const s = this.weekSection();
+    if (!s?.configured || this.days().length < 2) return [];
+    const today = this.todayWeekday();
+    return [1, 2, 3, 4, 5, 6, 7].map((wd) => {
+      const n = dayForWeekday(s, wd);
+      const i = typeof n === 'number' ? this.days().findIndex((d, k) => this.dayNumber(d, k) === n) : -1;
+      return { weekday: wd, label: wd === today ? 'Hoy' : WEEKDAY_SHORT[wd - 1], index: i >= 0 ? i : null, today: wd === today };
+    });
+  });
+
+  readonly selectedWeekday = computed((): number | null => {
+    const chips = this.weekChips();
+    const sel = this.selectedIndex();
+    const picked = this.pickedWeekday();
+    if (picked != null && chips[picked - 1]?.index === sel) return picked;
+    if (chips[this.todayWeekday() - 1]?.index === sel) return this.todayWeekday();
+    return chips.find((c) => c.index === sel)?.weekday ?? null;
+  });
+
+  pickWeekday(c: DietWeekChip): void {
+    if (c.index == null) return;
+    this.pickedWeekday.set(c.weekday);
+    this.pickDay(c.index);
+  }
+
+  onWeekKey(event: KeyboardEvent, index: number): void {
+    const chips = this.weekChips();
+    const step = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 0;
+    if (!step) return;
+    event.preventDefault();
+    for (let k = 1; k <= chips.length; k++) {
+      const c = chips[(index + step * k + chips.length * 7) % chips.length];
+      if (c.index != null) {
+        this.pickWeekday(c);
+        this.focusAfterRender(`diet-week-${c.weekday}`);
+        return;
+      }
+    }
+  }
+
+  readonly shortDayName = shortDayName;
+
+  weekdayLong(wd: number): string {
+    return WEEKDAYS[wd - 1].long;
+  }
+
+  weekChipAria(c: DietWeekChip): string {
+    const day = c.index != null ? this.days()[c.index] : null;
+    return [WEEKDAYS[c.weekday - 1].long + (c.today ? ', hoy' : ''), day ? this.dayLabel(day) : 'sin día asignado'].join(', ');
   }
 
   /** Today's day: the client's week when set ("los lunes, día de entreno"), else by the diet's start date. */

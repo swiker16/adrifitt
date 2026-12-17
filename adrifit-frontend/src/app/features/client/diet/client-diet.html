@@ -74,7 +74,26 @@
             <a class="tool-btn" routerLink="/client/reminders"><mat-icon aria-hidden="true">notifications_active</mat-icon>Recordatorios</a>
             <a class="tool-btn" routerLink="/client/supplements"><mat-icon aria-hidden="true">medication</mat-icon>Suplementos</a>
           </div>
-          @if (days().length > 1) {
+          @if (weekChips().length) {
+            <!-- "Mi semana" set: the week in order, Monday to Sunday, with each weekday's diet day -->
+            <div class="days week" role="tablist" aria-label="Tu semana">
+              @for (c of weekChips(); track c.weekday; let i = $index) {
+                @let on = c.weekday === selectedWeekday();
+                @let wdDay = c.index != null ? days()[c.index] : null;
+                <button type="button" role="tab" class="dchip wchip" [class.on]="on" [class.today]="c.today"
+                  [class.empty-day]="!wdDay" [disabled]="!wdDay"
+                  [id]="'diet-week-' + c.weekday" aria-controls="diet-day-panel"
+                  [attr.aria-selected]="on" [tabIndex]="on ? 0 : -1" [attr.aria-label]="weekChipAria(c)" [title]="wdDay?.name ?? ''"
+                  (click)="pickWeekday(c)" (keydown)="onWeekKey($event, i)">
+                  <span class="dc-num">{{ c.label }}</span>
+                  <span class="dc-val">{{ wdDay ? shortDayName(dayLabel(wdDay)) : '—' }}</span>
+                </button>
+              }
+            </div>
+            @if (selectedWeekday(); as wd) {
+              <p class="day-cap">{{ weekdayLong(wd) }}@if (wd === todayWeekday()) { (hoy)} · <b>{{ dayLabel(d) }}</b></p>
+            }
+          } @else if (days().length > 1) {
             <div class="days" role="tablist" aria-label="Días de la dieta">
               @for (dd of days(); track dd.id; let i = $index) {
                 @let on = i === sel;
