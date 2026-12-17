@@ -63,7 +63,7 @@ class DietUnitsIT extends AbstractIntegrationTest {
 
         // PDF: "2 ud (250 g)".
         ResponseEntity<byte[]> pdf = rest.exchange("/api/trainer/diets/" + dietId + "/pdf", HttpMethod.GET, auth(trainer), byte[].class);
-        String text = new PdfTextExtractor(new PdfReader(pdf.getBody())).getTextFromPage(1).replaceAll("\\s+", " ");
+        String text = new PdfTextExtractor(new PdfReader(pdf.getBody())).getTextFromPage(1).replaceAll("[\\s\\u2002]+", " ");
         assertThat(text).contains("2 ud (250 g)").contains("2 ud (116 g)").contains("50 g");
     }
 

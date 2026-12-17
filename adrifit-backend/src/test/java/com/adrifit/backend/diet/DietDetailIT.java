@@ -196,14 +196,14 @@ class DietDetailIT extends AbstractIntegrationTest {
         assertThat(response.getHeaders().getFirst(HttpHeaders.CONTENT_DISPOSITION))
                 .isEqualTo("attachment; filename=\"dieta-" + dietId + ".pdf\"");
         assertThat(new String(response.getBody(), 0, 4, StandardCharsets.ISO_8859_1)).isEqualTo("%PDF");
-        String text = new PdfTextExtractor(new PdfReader(response.getBody())).getTextFromPage(1).replaceAll("\\s+", " ");
-        assertThat(text).contains("Definición 1.950 kcal").contains("Plan de nutrición").contains("1 día")
-                .contains("Déficit moderado con 2 días tipo.").contains("Objetivo: Pérdida de grasa")
-                .contains("DÍA 1 — Entreno").contains("08:00 — Desayuno")
+        String text = new PdfTextExtractor(new PdfReader(response.getBody())).getTextFromPage(1).replaceAll("[\\s\\u2002]+", " ");
+        assertThat(text).contains("Definición 1.950 kcal").contains("PLAN DE NUTRICIÓN").contains("1 día")
+                .contains("DESCRIPCIÓN Déficit moderado con 2 días tipo.").contains("OBJETIVO Pérdida de grasa")
+                .contains("DÍA 1 Entreno").contains("08:00 Desayuno").contains("224 kcal")
                 .contains("Copos de avena integral").doesNotContain("Hacendado").doesNotContain("Mercadona")
-                .contains("Pan integral de centeno 70 g")
-                .contains("Contiene información de Open Food Facts (ODbL). Valores orientativos.")
-                .doesNotContain("Cliente:").doesNotContain("personalizado");
+                .contains("o bien Pan integral de centeno70 g")
+                .contains("Valores orientativos. Contiene información de Open Food Facts (ODbL).")
+                .doesNotContain("Para ").doesNotContain("PERSONALIZADO");
     }
 
     @Test
@@ -220,8 +220,8 @@ class DietDetailIT extends AbstractIntegrationTest {
 
         ResponseEntity<byte[]> client = pdf("/api/clients/" + laura + "/diets/active/pdf", trainer);
         assertThat(client.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(text(client.getBody())).contains("Plan de nutrición personalizado").contains("Cliente: Laura Martín")
-                .contains("Notas del entrenador: Trae la báscula");
+        assertThat(text(client.getBody())).contains("PLAN DE NUTRICIÓN PERSONALIZADO").contains("Para Laura Martín")
+                .contains("NOTAS DE TU ENTRENADOR Trae la báscula");
     }
 
     // ── helpers ────────────────────────────────────────────────────────────
@@ -260,6 +260,6 @@ class DietDetailIT extends AbstractIntegrationTest {
     }
 
     private static String text(byte[] pdf) throws IOException {
-        return new PdfTextExtractor(new PdfReader(pdf)).getTextFromPage(1).replaceAll("\\s+", " ");
+        return new PdfTextExtractor(new PdfReader(pdf)).getTextFromPage(1).replaceAll("[\\s\\u2002]+", " ");
     }
 }

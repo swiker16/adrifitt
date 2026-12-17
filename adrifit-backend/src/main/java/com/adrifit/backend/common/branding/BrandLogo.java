@@ -1,7 +1,5 @@
 package com.adrifit.backend.common.branding;
 
-import com.lowagie.text.Document;
-import com.lowagie.text.Element;
 import com.lowagie.text.Image;
 import java.io.InputStream;
 import org.slf4j.Logger;
@@ -16,15 +14,13 @@ public final class BrandLogo {
     private BrandLogo() {
     }
 
-    /** Adds the centred logo at {@code size} points; a missing logo never breaks the PDF. */
-    public static void addTo(Document doc, float size) {
+    /** A new image of the logo, or null if it can't be read (a missing logo never breaks the PDF). */
+    public static Image image() {
         try {
-            Image logo = Image.getInstance(load());
-            logo.scaleToFit(size, size);
-            logo.setAlignment(Element.ALIGN_CENTER);
-            doc.add(logo);
+            return Image.getInstance(load());
         } catch (Exception e) {
-            log.warn("Could not add the logo to the PDF: {}", e.getMessage());
+            log.warn("Could not read the logo for the PDF: {}", e.getMessage());
+            return null;
         }
     }
 

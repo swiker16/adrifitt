@@ -294,9 +294,9 @@ class WorkoutBlocksIT extends AbstractIntegrationTest {
         ResponseEntity<byte[]> pdf = rest.exchange("/api/workouts/" + workoutId + "/pdf/" + clientId, HttpMethod.GET, auth(trainer), byte[].class);
         assertThat(pdf.getStatusCode()).isEqualTo(HttpStatus.OK);
         PdfReader reader = new PdfReader(pdf.getBody());
-        String text = new PdfTextExtractor(reader).getTextFromPage(1).replaceAll("\\s+", "");
+        String text = new PdfTextExtractor(reader).getTextFromPage(1).replaceAll("[\\s\\u2002]+", "");
         reader.close();
-        assertThat(text).contains(noSpaces("Series encadenadas: 6 tramos · misma carga · 120 s al terminar"))
+        assertThat(text).contains(noSpaces("Series encadenadas 6 tramos · misma carga · 120 s al terminar"))
                 .contains(noSpaces("Tramo 1: 10 reps · 60 kg · descanso 10 s"))
                 .contains(noSpaces("Tramo 5: 6 reps · RIR 1"))
                 .contains(noSpaces("descanso 30 s · Controla la bajada"))
@@ -371,12 +371,12 @@ class WorkoutBlocksIT extends AbstractIntegrationTest {
         assertThat(pdf.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(pdf.getHeaders().getContentType()).isEqualTo(MediaType.APPLICATION_PDF);
         PdfReader reader = new PdfReader(pdf.getBody());
-        // Lines wrap inside the table cells: compare without whitespace.
-        String text = new PdfTextExtractor(reader).getTextFromPage(1).replaceAll("\\s+", "");
+        // Lines wrap inside the cards and the block type is a pill of its own: compare without whitespace.
+        String text = new PdfTextExtractor(reader).getTextFromPage(1).replaceAll("[\\s\\u2002]+", "");
         reader.close();
-        assertThat(text).contains(noSpaces("Aproximaciones: 1 × 12 · RIR 1 · 90 s"))
-                .contains(noSpaces("Rest-pause: 2 series · 5+5+5 reps · 15 s entre mini-series · mismo peso · RIR final 0 · 120 s"))
-                .contains(noSpaces("Superset con Curl martillo: 3 × 10 + 12 · 90 s"))
+        assertThat(text).contains(noSpaces("Aproximaciones 1 × 12 · RIR 1 · 90 s"))
+                .contains(noSpaces("Rest-pause 2 series · 5+5+5 reps · 15 s entre mini-series · mismo peso · RIR final 0 · 120 s"))
+                .contains(noSpaces("Superset con Curl martillo 3 × 10 + 12 · 90 s"))
                 .contains("Espalda");
     }
 
