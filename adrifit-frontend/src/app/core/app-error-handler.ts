@@ -4,6 +4,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { apiErrorMessage } from '../shared/utils/download';
 import { AuthService } from './auth/auth.service';
 import { BugReportService } from './services/bug-report.service';
+import { safePath } from './safe-path';
 
 /**
  * Last line of defence: errors no screen handled still tell the user something.
@@ -80,7 +81,7 @@ function isOurs(stack: string): boolean {
  * instead of guessed; the last one is also kept for the diagnostics panel (5 taps on the logo).
  */
 function report(message: string, stack: string): void {
-  const entry = { message: message.slice(0, 500), stack: stack.slice(0, 2000), url: location.pathname, at: new Date().toISOString() };
+  const entry = { message: message.slice(0, 500), stack: stack.slice(0, 2000), url: safePath(), at: new Date().toISOString() };
   try {
     localStorage.setItem('adrifit_last_error', JSON.stringify(entry));
   } catch {
