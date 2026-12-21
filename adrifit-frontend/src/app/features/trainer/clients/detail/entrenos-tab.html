@@ -1,0 +1,230 @@
+<!-- ── Entrenos registrados: por rutina, cargas, progresión y sesiones ── -->
+<section class="card" id="sec-entrenos" aria-labelledby="entrenos-title">
+  <div class="card-head card-pad train-head">
+    <div>
+      <h2 id="entrenos-title">Entrenos registrados</h2>
+      <p class="card-sub">{{ s.workoutLogs().length }} {{ s.workoutLogs().length === 1 ? 'sesión' : 'sesiones' }}@if (s.workoutLogs()[0]; as last) { · la última el {{ last.performedOn | date: "d 'de' MMMM" }}}</p>
+    </div>
+    <div class="seg-wrap">
+      <div class="segmented" role="group" aria-label="Qué ver de los entrenos">
+        @for (v of views; track v.key) {
+          <button type="button" [class.active]="s.trainingView() === v.key" [attr.aria-pressed]="s.trainingView() === v.key"
+                  (click)="s.trainingView.set(v.key)">{{ v.label }}</button>
+        }
+      </div>
+    </div>
+  </div>
+
+  <div class="train-body">
+    @if (s.logsLoading()) {
+      <div class="sk-rows"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
+    } @else if (s.logsError()) {
+      <div class="empty">
+        <mat-icon>cloud_off</mat-icon><p>No se pudieron cargar los entrenos.</p>
+        <button type="button" class="sbtn" (click)="s.loadWorkoutLogs()">Reintentar</button>
+      </div>
+    } @else if (s.workoutLogs().length === 0) {
+      <div class="empty"><mat-icon>sports_gymnastics</mat-icon><p>Todavía no ha registrado ningún entreno: aquí verás el peso, las repeticiones y el RIR de cada serie.</p></div>
+    } @else {
+      @switch (s.trainingView()) {
+        @case ('rutina') {
+          @if (s.routineShown(); as cw) {
+            <div class="rt-top">
+              @if (s.routineOptions().length > 1) {
+                <label class="ex-label" for="routine-shown">Rutina</label>
+                <select id="routine-shown" class="select" [ngModel]="cw.workout.id" (ngModelChange)="pickRoutine($event)">
+                  @for (o of s.routineOptions(); track o.workout.id) {
+                    <option [ngValue]="o.workout.id">{{ o.workout.name }}{{ o.active ? ' (actual)' : ' · hasta ' + ((o.endDate ?? o.assignedAt) | date: 'd MMM yyyy') }}</option>
+                  }
+                </select>
+              } @else {
+                <p class="rt-name"><mat-icon aria-hidden="true">fitness_center</mat-icon><b>{{ cw.workout.name }}</b>@if (cw.active) { <span class="pill success">Actual</span> }</p>
+              }
+            </div>
+
+            <div class="day-chips" role="group" aria-label="Día de la rutina">
+              @for (d of s.routineDays(); track d.dayNumber) {
+                <button type="button" class="day-chip" [class.on]="s.routineDay()?.dayNumber === d.dayNumber"
+                        [attr.aria-pressed]="s.routineDay()?.dayNumber === d.dayNumber" (click)="s.routineDayNumber.set(d.dayNumber)">
+                  <span class="dc-name">{{ d.dayName }}</span>
+                  <span class="dc-meta">@if (d.sessions) {{{ d.sessions }} {{ d.sessions === 1 ? 'vez' : 'veces' }} · última {{ d.lastOn | date: 'd MMM' }}} @else {sin registrar}</span>
+                </button>
+              }
+            </div>
+
+            @if (s.routineDay(); as day) {
+              @for (e of day.exercises; track e.key) {
+                <article class="rx">
+                  <div class="rx-head">
+                    <div class="grow">
+                      <h3 class="rx-name">{{ e.name }}</h3>
+                      @if (e.prescription) { <span class="rx-plan">Pautado: {{ e.prescription }}</span> }
+                    </div>
+                    @if (e.totalDeltaKg !== null) {
+                      <span class="rx-trend" [class.up]="e.totalDeltaKg > 0" [class.down]="e.totalDeltaKg < 0">
+                        <mat-icon aria-hidden="true">{{ e.totalDeltaKg > 0 ? 'trending_up' : e.totalDeltaKg < 0 ? 'trending_down' : 'trending_flat' }}</mat-icon>
+                        {{ e.totalDeltaKg > 0 ? '+' : e.totalDeltaKg < 0 ? '−' : '' }}{{ (e.totalDeltaKg < 0 ? -e.totalDeltaKg : e.totalDeltaKg) | number: '1.0-2' }} kg
+                        <small>desde el {{ e.firstDate | date: 'd MMM' }}</small>
+                      </span>
+                    }
+                    @if (e.sessions.length > 1) {
+                      <button type="button" class="sbtn ghost" (click)="s.showExercise(e.name)" [attr.aria-label]="'Ver la gráfica de ' + e.name">
+                        <mat-icon aria-hidden="true">show_chart</mat-icon>Gráfica
+                      </button>
+                    }
+                  </div>
+                  @if (e.sessions.length) {
+                    <div class="table-wrap">
+                      <table class="rx-table">
+                        <caption class="sr-only">{{ e.name }}: series de cada sesión, de la más reciente a la más antigua</caption>
+                        <thead>
+                          <tr>
+                            <th scope="col">Sesión</th>
+                            @for (n of cols(e.maxSets); track n) { <th scope="col">Serie {{ n }}</th> }
+                            <th scope="col" class="top">Máx.</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          @for (ss of shown(e); track ss.logId) {
+                            <tr>
+                              <th scope="row" class="rx-date">{{ ss.date | date: 'EEE d MMM' }}</th>
+                              @for (n of cols(e.maxSets); track n) {
+                                @if (ss.sets[n - 1]; as st) {
+                                  <td [class.short]="isShort(e, st)" [attr.title]="isShort(e, st) ? 'Menos repeticiones de las pautadas (' + e.minReps + ')' : null">
+                                    <b>{{ st.weightKg | number: '1.0-2' }}</b> × {{ st.reps ?? '–' }} <i>RIR {{ st.rir }}</i>
+                                  </td>
+                                } @else {
+                                  <td class="none">—</td>
+                                }
+                              }
+                              <td class="top">
+                                <b>{{ ss.topKg | number: '1.0-2' }} kg</b>
+                                @if (ss.deltaKg) {
+                                  <em [class.up]="ss.deltaKg > 0" [class.down]="ss.deltaKg < 0">{{ ss.deltaKg > 0 ? '+' : '−' }}{{ (ss.deltaKg < 0 ? -ss.deltaKg : ss.deltaKg) | number: '1.0-2' }}</em>
+                                }
+                              </td>
+                            </tr>
+                          }
+                        </tbody>
+                      </table>
+                    </div>
+                    @if (e.sessions.length > rowsShown) {
+                      <button type="button" class="link rx-more" [attr.aria-expanded]="open().has(e.key)" (click)="toggleRows(e.key)">
+                        {{ open().has(e.key) ? 'Ver menos' : 'Ver las ' + e.sessions.length + ' sesiones' }}
+                        <mat-icon aria-hidden="true">{{ open().has(e.key) ? 'expand_less' : 'expand_more' }}</mat-icon>
+                      </button>
+                    }
+                  } @else {
+                    <p class="rx-none">Todavía no lo ha registrado.</p>
+                  }
+                </article>
+              }
+              @if (hasShort()) {
+                <p class="rx-legend"><span class="sw"></span>Series con menos repeticiones de las pautadas.</p>
+              }
+            }
+            @if (s.otherRoutineLogs() && s.routineOptions().length === 1) {
+              <p class="rx-legend">{{ s.otherRoutineLogs() }} {{ s.otherRoutineLogs() === 1 ? 'sesión es' : 'sesiones son' }} de otras rutinas: las verás en «Sesiones».</p>
+            }
+          } @else {
+            <div class="empty">
+              <mat-icon>fitness_center</mat-icon>
+              <p>{{ s.client()?.firstName }} no tiene rutina asignada. Cuando le asignes una, aquí verás lo que hace en cada ejercicio frente a lo pautado.</p>
+              <button type="button" class="sbtn" (click)="s.go('plan', 'rutina')">Ir a Plan</button>
+            </div>
+          }
+        }
+        @case ('cargas') {
+          <app-loads-dashboard [logs]="s.workoutLogs()" [progress]="s.exerciseProgress()" (pick)="s.showExercise($event)" />
+          <h3 class="sub-title">Última sesión de cada ejercicio</h3>
+          @for (e of s.exerciseLoads(); track e.name) {
+            <div class="load-row">
+              <div class="load-head">
+                <strong>{{ e.name }}</strong>
+                <span class="load-meta">{{ e.date | date: 'd MMM' }} · {{ e.sessions }} {{ e.sessions === 1 ? 'sesión' : 'sesiones' }} · mejor {{ e.best | number: '1.0-2' }} kg</span>
+                @if (e.delta !== null && e.delta !== 0) {
+                  <em class="load-delta" [class.up]="e.delta > 0" [class.down]="e.delta < 0">{{ e.delta > 0 ? '+' : '−' }}{{ (e.delta < 0 ? -e.delta : e.delta) | number: '1.0-2' }} kg</em>
+                }
+              </div>
+              <div class="load-sets">
+                @for (st of e.sets; track st.setNumber) {
+                  <span class="load-set"><b>{{ st.weightKg | number: '1.0-2' }} kg</b> × {{ st.reps ?? '–' }} <i>RIR {{ st.rir }}</i></span>
+                }
+              </div>
+            </div>
+          }
+        }
+        @case ('progresion') {
+          @if (s.exerciseProgress().length === 0) {
+            <div class="empty-sm"><mat-icon>insights</mat-icon><p>Aún no hay datos de progresión.</p></div>
+          } @else {
+            <label class="ex-label" for="exercise-pick">Ejercicio</label>
+            <select id="exercise-pick" class="select" [ngModel]="s.selectedExercise()" (ngModelChange)="s.selectedExercise.set($event)">
+              @for (e of s.exerciseProgress(); track e.exerciseName) {
+                <option [ngValue]="e.exerciseName">{{ e.exerciseName }} ({{ e.points.length }})</option>
+              }
+            </select>
+            <div class="charts">
+              <div class="chart-box">
+                <h3>Peso máximo (kg)</h3>
+                <app-line-chart [points]="s.maxWeightPoints()" unit="kg" color="var(--brand)" />
+              </div>
+              <div class="chart-box">
+                <h3>1RM estimado (kg)</h3>
+                <app-line-chart [points]="s.oneRmPoints()" unit="kg" color="var(--info)" />
+              </div>
+            </div>
+          }
+        }
+        @case ('sesiones') {
+          @for (log of s.workoutLogs(); track log.id) {
+            <div class="log-card" [class.open]="s.expandedLogId() === log.id">
+              <button type="button" class="log-head" (click)="toggleLog(log.id)" [attr.aria-expanded]="s.expandedLogId() === log.id">
+                <span class="log-date">
+                  <span class="log-day">{{ log.performedOn | date: 'd' }}</span>
+                  <span class="log-month">{{ log.performedOn | date: 'MMM' }}</span>
+                </span>
+                <span class="grow">
+                  <span class="log-title">{{ log.dayName }}</span>
+                  <span class="log-sub">{{ log.workoutName }} · {{ log.performedOn | date: 'EEEE dd/MM/yyyy' }}</span>
+                </span>
+                <span class="log-stats">
+                  <span><strong>{{ log.totalSets }}</strong> series</span>
+                  <span><strong>{{ log.totalVolumeKg | number: '1.0-0' }}</strong> kg vol.</span>
+                </span>
+                <mat-icon class="log-chevron" aria-hidden="true">{{ s.expandedLogId() === log.id ? 'expand_less' : 'expand_more' }}</mat-icon>
+              </button>
+              @if (s.expandedLogId() === log.id) {
+                <div class="log-body">
+                  @if (log.notes) {
+                    <p class="log-note"><mat-icon aria-hidden="true">chat_bubble_outline</mat-icon> <em>{{ log.notes }}</em></p>
+                  }
+                  @for (ex of log.exercises; track $index) {
+                    <div class="log-ex">
+                      <div class="log-ex-name">{{ ex.exerciseName }}</div>
+                      <div class="table-wrap">
+                        <table class="sets-table">
+                          <thead><tr><th>Serie</th><th>Kg</th><th>Reps</th><th>RIR</th></tr></thead>
+                          <tbody>
+                            @for (st of ex.sets; track st.setNumber) {
+                              <tr>
+                                <td>{{ st.setNumber }}</td>
+                                <td>{{ st.weightKg | number: '1.0-2' }}</td>
+                                <td>{{ st.reps ?? '—' }}</td>
+                                <td>{{ st.rir }}</td>
+                              </tr>
+                            }
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          }
+        }
+      }
+    }
+  </div>
+</section>

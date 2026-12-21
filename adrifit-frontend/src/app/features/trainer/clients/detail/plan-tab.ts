@@ -1,23 +1,21 @@
 import { Component, ElementRef, inject, signal } from '@angular/core';
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { WorkoutService } from '../../../../core/services/workout.service';
 import { DietService } from '../../../../core/services/diet.service';
 import { NotifyService } from '../../../../core/services/notify.service';
-import { LineChart } from '../../../../shared/components/line-chart';
-import { LoadsDashboard } from '../../../../shared/components/loads-dashboard';
 import { saveBlob } from '../../../../shared/utils/download';
-import { ClientDetailStore, TrainingView } from './client-detail.store';
+import { ClientDetailStore } from './client-detail.store';
 import { revealOnRequest } from './reveal';
 import { shortDay } from './client-file.utils';
 import { PlanExtras } from './plan-extras';
 
-/** "Plan" tab of the client's file: routine, diet and the logged workouts. */
+/** "Plan" tab of the client's file: routine and diet (the logged workouts are in "Entrenos"). */
 @Component({
   selector: 'app-client-plan-tab',
-  imports: [DatePipe, DecimalPipe, RouterLink, FormsModule, MatIconModule, LineChart, LoadsDashboard, PlanExtras],
+  imports: [DatePipe, RouterLink, FormsModule, MatIconModule, PlanExtras],
   templateUrl: './plan-tab.html',
   styleUrl: './plan-tab.scss',
 })
@@ -27,11 +25,6 @@ export class PlanTab {
   private readonly dietService = inject(DietService);
   private readonly notify = inject(NotifyService);
 
-  readonly views: { key: TrainingView; label: string }[] = [
-    { key: 'cargas', label: 'Cargas' },
-    { key: 'progresion', label: 'Progresión' },
-    { key: 'sesiones', label: 'Sesiones' },
-  ];
   readonly showWorkoutHistory = signal(false);
   readonly showDietHistory = signal(false);
 
@@ -91,7 +84,4 @@ export class PlanTab {
     });
   }
 
-  toggleLog(id: number): void {
-    this.s.expandedLogId.set(this.s.expandedLogId() === id ? null : id);
-  }
 }

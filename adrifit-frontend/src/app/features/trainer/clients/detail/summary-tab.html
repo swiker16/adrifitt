@@ -148,7 +148,11 @@
           <li>
             <span class="tico" [class]="'tico ' + a.tone"><mat-icon aria-hidden="true">{{ a.icon }}</mat-icon></span>
             <div class="grow">
-              <div class="item-t">{{ a.title }}</div>
+              @if (a.logId) {
+                <button type="button" class="item-t item-link" (click)="s.openLog(a.logId)">{{ a.title }}</button>
+              } @else {
+                <div class="item-t">{{ a.title }}</div>
+              }
               <div class="item-s">{{ a.sub }}</div>
             </div>
             <span class="when">{{ shortDay(a.at) }}</span>

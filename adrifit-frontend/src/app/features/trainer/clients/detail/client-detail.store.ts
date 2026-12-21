@@ -33,23 +33,24 @@ import { drafts } from '../../../../shared/utils/drafts';
 import { measureDeltas, weightDeltas } from '../../../client/report/report-utils';
 import { avatarTone, fullName, initials, riskReason, Tone } from '../../dashboard/today-inbox';
 import { Adherence, adherence, ageOn, ascending, dayOf } from './client-file.utils';
+import { RoutineDay, routineProgress } from './routine-progress';
 
-/** The 5 tabs of the file (mockup 06). */
-export type DetailTab = 'resumen' | 'plan' | 'progreso' | 'pagos' | 'notas';
+/** The 6 tabs of the file (mockup 06 + «Entrenos»). */
+export type DetailTab = 'resumen' | 'plan' | 'entrenos' | 'progreso' | 'pagos' | 'notas';
 /** The two parts of "Progreso": the check-ins (review and history) and the blood tests. */
 export type ProgressSection = 'seguimiento' | 'analiticas';
-export const TABS: DetailTab[] = ['resumen', 'plan', 'progreso', 'pagos', 'notas'];
+export const TABS: DetailTab[] = ['resumen', 'plan', 'entrenos', 'progreso', 'pagos', 'notas'];
 
 /** Views under the check-in review of "Progreso". */
 export type ProgressView = 'evolucion' | 'seguimientos' | 'fotos';
-/** Views of "Entrenos registrados" in "Plan". */
-export type TrainingView = 'cargas' | 'progresion' | 'sesiones';
+/** Views of the "Entrenos" tab: by routine day, loads, one exercise's progression, every session. */
+export type TrainingView = 'rutina' | 'cargas' | 'progresion' | 'sesiones';
 
 /** Part of a tab to scroll to when it opens (links of the old tabs, header buttons). */
 export type DetailSection = 'rutina' | 'dieta' | 'entrenos' | 'revision' | 'progreso-mas' | 'suscripcion' | 'pagos' | 'notas' | 'cuestionario';
 
 /**
- * ?tab= of the links: the 5 tabs and the 12 of before (links from "Hoy", other pages and bookmarks),
+ * ?tab= of the links: the 6 tabs and the 12 of before (links from "Hoy", other pages and bookmarks),
  * each to its tab and the part of it where that content is now.
  */
 const LINKS: Record<string, { tab: DetailTab; section?: DetailSection; progress?: ProgressView; training?: TrainingView; part?: ProgressSection }> = {
@@ -57,7 +58,9 @@ const LINKS: Record<string, { tab: DetailTab; section?: DetailSection; progress?
   plan: { tab: 'plan' },
   rutinas: { tab: 'plan', section: 'rutina' },
   dietas: { tab: 'plan', section: 'dieta' },
-  entrenos: { tab: 'plan', section: 'entrenos', training: 'sesiones' },
+  entrenos: { tab: 'entrenos', training: 'rutina' },
+  sesiones: { tab: 'entrenos', training: 'sesiones' },
+  cargas: { tab: 'entrenos', training: 'cargas' },
   progreso: { tab: 'progreso' },
   reportes: { tab: 'progreso', section: 'progreso-mas', progress: 'seguimientos' },
   seguimientos: { tab: 'progreso', section: 'progreso-mas', progress: 'seguimientos' },
@@ -128,7 +131,7 @@ export class ClientDetailStore {
   readonly focusSection = signal<DetailSection | null>(null);
   readonly progressView = signal<ProgressView>('evolucion');
   readonly progressSection = signal<ProgressSection>('seguimiento');
-  readonly trainingView = signal<TrainingView>('cargas');
+  readonly trainingView = signal<TrainingView>('rutina');
 
   // ── From the trainer's panel: the next check-in to review and the client's risk ──
   readonly pendingFeedback = signal<ReportWithoutFeedback[]>([]);
@@ -241,6 +244,39 @@ export class ClientDetailStore {
         best: Math.max(...e.sessions.map((s) => top(s.sets))),
       };
     });
+  });
+
+  /** Routine shown in "Entrenos › Por rutina" (null = the active one, else the last one logged). */
+  readonly routineId = signal<number | null>(null);
+  /** Day of that routine shown (null = the one logged last). */
+  readonly routineDayNumber = signal<number | null>(null);
+  /** Routines of the client that have logged workouts, the active one first, then newest. */
+  readonly routineOptions = computed(() => {
+    const logged = new Set(this.workoutLogs().map((l) => l.workoutId));
+    return [...this.workoutHistory()]
+      .filter((cw) => cw.active || logged.has(cw.workout.id))
+      .sort((a, b) => Number(b.active) - Number(a.active) || b.assignedAt.localeCompare(a.assignedAt))
+      .filter((cw, i, all) => all.findIndex((x) => x.workout.id === cw.workout.id) === i);
+  });
+  readonly routineShown = computed(() => {
+    const options = this.routineOptions();
+    return options.find((cw) => cw.workout.id === this.routineId()) ?? options[0] ?? null;
+  });
+  readonly routineDays = computed(() => {
+    const cw = this.routineShown();
+    return cw ? routineProgress(cw.workout, this.workoutLogs()) : [];
+  });
+  readonly routineDay = computed<RoutineDay | null>(() => {
+    const days = this.routineDays();
+    const chosen = days.find((d) => d.dayNumber === this.routineDayNumber());
+    if (chosen) return chosen;
+    const last = [...days].filter((d) => d.lastOn).sort((a, b) => b.lastOn!.localeCompare(a.lastOn!))[0];
+    return last ?? days[0] ?? null;
+  });
+  /** Logged workouts of other routines (said under "Por rutina"). */
+  readonly otherRoutineLogs = computed(() => {
+    const id = this.routineShown()?.workout.id;
+    return this.workoutLogs().filter((l) => l.workoutId !== id).length;
   });
 
   // ── Progress photos ──
@@ -376,7 +412,7 @@ export class ClientDetailStore {
   // ── Loading ───────────────────────────────────────────────────────────
 
   /**
-   * ?tab= opens a tab: the 5 of the file or the 12 of before (see LINKS). ?asignar=rutina opens the
+   * ?tab= opens a tab: the 6 of the file or the 12 of before (see LINKS). ?asignar=rutina opens the
    * routine picker in "Plan".
    */
   openTabFromLink(tab: string | undefined, asignar: string | undefined): void {
@@ -630,11 +666,19 @@ export class ClientDetailStore {
     this.lightbox.set({ ...lb, index: (lb.index + delta + n) % n });
   }
 
-  /** A card of the loads panel: open that exercise's charts. */
+  /** A card of the loads panel (or an exercise of the routine): open that exercise's charts. */
   showExercise(name: string): void {
-    this.selectedExercise.set(name);
+    const found = this.exerciseProgress().find((e) => e.exerciseName.trim().toLowerCase() === name.trim().toLowerCase());
+    this.selectedExercise.set(found?.exerciseName ?? name);
     this.trainingView.set('progresion');
-    this.go('plan', 'entrenos');
+    this.go('entrenos', 'entrenos');
+  }
+
+  /** A logged workout (recent activity of "Resumen"): open it in "Entrenos › Sesiones". */
+  openLog(id: number): void {
+    this.trainingView.set('sesiones');
+    this.expandedLogId.set(id);
+    this.go('entrenos', 'entrenos');
   }
 
   /** Review another check-in (list of check-ins → review at the top of "Progreso"). */

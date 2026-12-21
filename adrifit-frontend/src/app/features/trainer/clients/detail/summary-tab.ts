@@ -16,6 +16,8 @@ interface Activity {
   /** yyyy-MM-dd or an instant (sorting and the date shown). */
   at: string;
   pending?: boolean;
+  /** A logged workout: the item opens it in "Entrenos". */
+  logId?: number;
 }
 
 /** "Resumen" tab of the client's file: last check-in, routine, diet, weight and recent activity. */
@@ -66,6 +68,7 @@ export class SummaryTab {
         key: 'l' + l.id, icon: 'fitness_center', tone: 'success', at: l.performedOn,
         title: `Entreno: ${l.dayName || l.workoutName}`,
         sub: `${l.totalSets} series · ${num(l.totalVolumeKg, 0)} kg de volumen`,
+        logId: l.id,
       });
     }
     for (const p of this.s.payments().filter((x) => x.status === 'PAID' && x.paidAt).slice(0, 4)) {
