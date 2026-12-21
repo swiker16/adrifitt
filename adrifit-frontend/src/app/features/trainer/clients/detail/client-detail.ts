@@ -16,22 +16,23 @@ import { dayOf, longDay, num, reviewDayLabel, shortDay, signed } from './client-
 import { SummaryTab } from './summary-tab';
 import { PlanTab } from './plan-tab';
 import { ProgressTab } from './progress-tab';
+import { EntrenosTab } from './entrenos-tab';
 import { PaymentsTab } from './payments-tab';
 import { NotesTab } from './notes-tab';
 import { ConfirmService } from '../../../../core/services/confirm.service';
 
 const TAB_LABEL: Record<DetailTab, string> = {
-  resumen: 'Resumen', plan: 'Plan', progreso: 'Progreso', pagos: 'Pagos', notas: 'Notas',
+  resumen: 'Resumen', plan: 'Plan', entrenos: 'Entrenos', progreso: 'Progreso', pagos: 'Pagos', notas: 'Notas',
 };
 
 /**
  * Client's file (trainer, mockup 06): breadcrumb, header that stays on top while scrolling (status,
- * actions and the 4 facts: plan, adherence, weight, next review), 5 tabs and one component per tab.
+ * actions and the 4 facts: plan, adherence, weight, next review), 6 tabs and one component per tab.
  * The state lives in {@link ClientDetailStore}, one per client shown.
  */
 @Component({
   selector: 'app-client-detail',
-  imports: [DatePipe, RouterLink, FormsModule, MatIconModule, A11yModule, SecureImg, LibraryMenu, SummaryTab, PlanTab, ProgressTab, PaymentsTab, NotesTab],
+  imports: [DatePipe, RouterLink, FormsModule, MatIconModule, A11yModule, SecureImg, LibraryMenu, SummaryTab, PlanTab, EntrenosTab, ProgressTab, PaymentsTab, NotesTab],
   providers: [ClientDetailStore],
   templateUrl: './client-detail.html',
   styleUrl: './client-detail.scss',
