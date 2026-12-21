@@ -12,6 +12,9 @@ RUN --mount=type=cache,target=/root/.m2 chmod +x mvnw \
     && cp target/adrifit-backend-*-SNAPSHOT.jar /app.jar
 
 FROM eclipse-temurin:21-jre
+# Links the image in GitHub's registry (GHCR) to the repository: without it the CI token can't publish it.
+LABEL org.opencontainers.image.source="https://github.com/swiker16/adrifitt" \
+      org.opencontainers.image.description="AdriFitt backend"
 # UTF-8 locale: without it Java misreads accents in environment variables (LEGAL_OWNER_NAME, LEGAL_ADDRESS...).
 ENV LANG=C.UTF-8 \
     TZ=Europe/Madrid \
