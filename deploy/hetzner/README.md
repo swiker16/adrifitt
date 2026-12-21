@@ -13,14 +13,15 @@ Internet ─▶ Caddy (web + HTTPS automático) ─┬─▶ app Angular (archiv
 
 | Pieza | Qué es | Precio aprox. (sin IVA) |
 |---|---|---|
-| Servidor | CPX12: 1 vCPU AMD, 2 GB RAM, 40 GB disco, Ubuntu 24.04, Falkenstein (`fsn1`) | ~6,50 €/mes |
-| IPv4 pública | Necesaria para los clientes sin IPv6 | ~0,60 €/mes |
-| Backups de Hetzner | Imagen diaria del disco entero, guarda 7 (20 % del servidor) | ~1,30 €/mes |
-| Object Storage | Incluye 1 TB de espacio y 1 TB de tráfico de salida | ~5–6 €/mes |
+| Servidor | CPX12: 1 vCPU AMD, 2 GB RAM, 40 GB disco, Ubuntu 24.04, Falkenstein (`fsn1`) | 11,49 €/mes |
+| IPv4 pública | Necesaria para los clientes sin IPv6 | 0,50 €/mes |
+| Backups de Hetzner | Imagen diaria del disco entero, guarda 7 (20 % del servidor) | 2,30 €/mes |
+| Object Storage | Precio fijo por todos los buckets; incluye 1 TB de espacio y 1 TB de tráfico | 6,49 €/mes |
 | Emails | Brevo, plan gratuito (ver «Emails») | 0 €/mes |
-| **Total** | | **~13–14 €/mes + IVA** (más el dominio) |
+| **Total** | | **~20,80 €/mes + IVA ≈ 25 €** (más el dominio) |
 
-Comprueba los precios exactos en la consola al crear cada cosa: Hetzner los cambió en 2026.
+Precios de la consola de Hetzner en diciembre de 2026 (Falkenstein/Núremberg). Hetzner los cambió en 2026: la página
+**Usage** de la consola muestra lo que se lleva gastado cada mes.
 
 Por qué así:
 
