@@ -165,41 +165,27 @@ Comprueba:
 ## Traer los datos de una instalación anterior (p. ej. un PC)
 
 Base de datos y archivos se trasladan tal cual: los usuarios entran con sus mismas contraseñas (tendrán que volver a
-iniciar sesión, e instalar la app otra vez si cambia el dominio). Antes, **para la app antigua** para que nadie cambie
-datos durante el traslado.
+iniciar sesión, e instalar la app otra vez si cambia el dominio). **Sustituye** lo que haya en el servidor, así que
+hazlo antes de que nadie use la app nueva. Antes, **para la app antigua** para que nadie cambie datos durante el traslado.
 
-1. **Exportar la base de datos** en el PC (PowerShell, PostgreSQL instalado):
+**Con el script (Windows).** En el PC, desde la carpeta del repositorio, en PowerShell:
 
-   ```
-   pg_dump -h localhost -U adrifit -d adrifit -Fc -f adrifit.dump
-   ```
+```
+powershell -ExecutionPolicy Bypass -File deploy\hetzner\migrar-desde-pc.ps1
+```
 
-   El `pg_restore` del servidor es de PostgreSQL 17: lee copias de pg_dump 17 o anteriores. Si el PC tiene PostgreSQL 18,
-   cambia `postgres:17-alpine` por `postgres:18-alpine` en `docker-compose.yml` **antes del primer arranque**.
-2. **Copiar al servidor** la copia y la carpeta de archivos (`adrifit-backend\uploads`, o la de `STORAGE_BASE_DIR`):
+Lee la configuración de `adrifit-backend\.env` (como `run.ps1`), exporta la base de datos con `pg_dump`, empaqueta la
+carpeta de archivos (`adrifit-backend\uploads`), lo sube por SSH y lanza en el servidor `importar-datos.sh`, que:
+guarda una copia de la base de datos actual (`backup.sh`), la sustituye por la del PC, sube los archivos al bucket (o al
+disco sin el perfil `s3`) y arranca el backend, que aplica las migraciones que falten. Necesita que el PC entre por SSH
+al servidor (su clave pública en `~/.ssh/authorized_keys` de `adrifitt`) y PostgreSQL 18 o anterior en el PC.
 
-   ```
-   scp adrifit.dump adrifitt@IP:/tmp/
-   scp -r adrifit-backend\uploads adrifitt@IP:/tmp/uploads
-   ```
-3. **En el servidor**, cargar la base de datos (sustituye lo que hubiera) y subir los archivos al bucket. La clave de
-   cada archivo en el bucket es su ruta dentro de `uploads`, igual que en disco:
+**A mano**, desde cualquier sistema:
 
-   ```bash
-   cd ~/adrifitt/deploy/hetzner
-   docker compose stop api
-   docker compose exec -T db pg_restore -U adrifit -d adrifit --clean --if-exists --no-owner < /tmp/adrifit.dump
-   set -a; . <(grep -E '^(AWS_|STORAGE_S3_)' .env); set +a
-   docker run --rm -v /tmp/uploads:/uploads:ro -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY \
-     -e AWS_REQUEST_CHECKSUM_CALCULATION=when_required \
-     amazon/aws-cli --endpoint-url "$STORAGE_S3_ENDPOINT" --region "$STORAGE_S3_REGION" \
-     s3 sync /uploads "s3://$STORAGE_S3_BUCKET/"
-   docker compose start api
-   rm -rf /tmp/adrifit.dump /tmp/uploads
-   ```
-
-   Si la app antigua tenía una versión más vieja, el backend aplica las migraciones que falten al arrancar.
-4. Comprueba que salen los clientes, sus fotos y sus vídeos.
+1. `pg_dump -h localhost -U adrifit -d adrifit -Fc -f adrifit.dump` y `tar -cf uploads.tar -C adrifit-backend/uploads .`
+2. `scp adrifit.dump uploads.tar adrifitt@IP:/tmp/`
+3. En el servidor: `~/adrifitt/deploy/hetzner/importar-datos.sh /tmp/adrifit.dump /tmp/uploads.tar`
+4. Comprueba que salen los clientes, sus fotos y sus vídeos, y borra los datos del PC.
 
 ## Actualizar a una versión nueva
 
