@@ -8,4 +8,7 @@ COPY . .
 RUN npx ng build
 
 FROM caddy:2-alpine
+# Links the image in GitHub's registry (GHCR) to the repository: without it the CI token can't publish it.
+LABEL org.opencontainers.image.source="https://github.com/swiker16/adrifitt" \
+      org.opencontainers.image.description="AdriFitt web (Caddy + Angular)"
 COPY --from=build /src/dist/adrifit-frontend/browser /srv
