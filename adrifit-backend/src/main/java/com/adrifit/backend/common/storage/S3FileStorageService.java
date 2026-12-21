@@ -43,7 +43,7 @@ public class S3FileStorageService implements FileStorageService {
             s3.headBucket(b -> b.bucket(this.bucket));
         } catch (SdkException e) {
             throw new IllegalStateException("Cannot reach S3 bucket '" + this.bucket
-                    + "' (check STORAGE_S3_BUCKET, the region and the instance role): " + e.getMessage(), e);
+                    + "' (check STORAGE_S3_BUCKET, the region, the endpoint and the credentials): " + e.getMessage(), e);
         }
     }
 

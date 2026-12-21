@@ -6,8 +6,8 @@ aceptadas) con las cláusulas del art. 28.3. Si cambia alguno, actualiza esta li
 
 | Proveedor | Qué hace | Datos | Ubicación | Contrato |
 |---|---|---|---|---|
-| Amazon Web Services EMEA SARL | Servidores (EC2), base de datos (RDS), archivos (S3), logs (CloudWatch) | Todos los de la app | Región UE elegida | AWS GDPR DPA, incluido en los AWS Service Terms. Descargable en AWS Artifact |
-| Amazon Web Services EMEA SARL (SES) | Envío de emails | Email, nombre, contenido del email | Región UE elegida | El mismo DPA de AWS |
+| Hetzner Online GmbH | Servidor (Hetzner Cloud), base de datos, logs y copias en el servidor; archivos y copias en Object Storage | Todos los de la app | Alemania (Falkenstein), UE | Contrato de encargo (DPA / *Auftragsverarbeitungsvertrag*) que se acepta en la cuenta de Hetzner: accounts.hetzner.com/account/dpa (se indican los tipos de datos, incluidos datos de salud, y los interesados) |
+| Amazon Web Services EMEA SARL (SES), o el proveedor SMTP elegido | Envío de emails | Email, nombre, contenido del email | Región UE elegida | AWS GDPR DPA, incluido en los AWS Service Terms (AWS Artifact); o el DPA del proveedor elegido |
 | Servicios push del navegador (Google FCM, Apple Push, Microsoft WNS, Mozilla autopush) | Entregar las notificaciones si el cliente las activa | Identificador del dispositivo; el contenido va cifrado (Web Push, RFC 8291) | Puede ser fuera de la UE | Condiciones del navegador del usuario; DPF / cláusulas tipo |
 | [Nombre del soporte técnico: Iker Francos] | Desarrollo, despliegue y mantenimiento de la app | Acceso técnico a todos los datos cuando hace falta | España | Contrato de encargo (abajo) |
 | Proveedor del buzón de correo del entrenador [p. ej. Google, si es Gmail] | Recibe los avisos internos de la app | Solo el nombre del cliente o solicitante (sin contacto ni salud) | Según el proveedor | Condiciones del proveedor; mejor un correo profesional con DPA (Google Workspace, Microsoft 365) |
@@ -41,7 +41,7 @@ de terminar este contrato.
 **4. Seguridad.** El Encargado aplicará las medidas del art. 32 RGPD descritas en el registro de actividades (cifrado, control de
 accesos, copias de seguridad, actualizaciones de seguridad, mínimo acceso necesario).
 
-**5. Subencargados.** El Responsable autoriza a Amazon Web Services EMEA SARL como proveedor de infraestructura en la UE. El
+**5. Subencargados.** El Responsable autoriza a Hetzner Online GmbH como proveedor de infraestructura en la UE. El
 Encargado informará antes de añadir o cambiar otros subencargados, para que el Responsable pueda oponerse.
 
 **6. Derechos de los interesados.** El Encargado ayudará al Responsable a atender las solicitudes de acceso, rectificación,

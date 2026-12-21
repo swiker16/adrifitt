@@ -1,0 +1,75 @@
+# AdriFitt on one server (Hetzner Cloud): PostgreSQL + Spring Boot backend + Caddy (web, HTTPS, /api proxy).
+# Everything is configured in .env next to this file (copy .env.example). Usage: see README.md.
+#   docker compose up -d --build      start or update
+#   docker compose logs -f api        backend logs
+name: adrifitt
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 20m
+    max-file: "10"
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: adrifit
+      POSTGRES_USER: adrifit
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Falta DB_PASSWORD en .env}
+      TZ: Europe/Madrid
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U adrifit -d adrifit"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    logging: *logging
+    # No published port: only the backend reaches it, through the internal network.
+
+  api:
+    build: ../../adrifit-backend
+    image: adrifitt-api
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/adrifit
+      DB_USERNAME: adrifit
+      SERVER_PORT: "8080"
+      STORAGE_BASE_DIR: /app/uploads
+    # One instance only: the daily job, the reminders and the login limiters live in this process.
+    mem_limit: 2g
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      # Only used without the s3 profile (files on the server's disk).
+      - uploads:/app/uploads
+    logging: *logging
+
+  web:
+    build: ../../adrifit-frontend
+    image: adrifitt-web
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:?Falta DOMAIN en .env}
+      ACME_EMAIL: ${ACME_EMAIL:?Falta ACME_EMAIL en .env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api
+    logging: *logging
+
+volumes:
+  pgdata:
+  uploads:
+  caddy_data:
+  caddy_config:

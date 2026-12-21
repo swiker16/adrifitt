@@ -54,3 +54,19 @@ jobs:
       - run: npm ci
       - name: Production build
         run: npx ng build
+
+  docker:
+    name: Docker images (deploy/hetzner)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the production images
+        working-directory: deploy/hetzner
+        run: |
+          cp .env.example .env
+          sed -i -e 's/^DB_PASSWORD=$/DB_PASSWORD=ci/' -e 's/^ACME_EMAIL=$/ACME_EMAIL=ci@example.com/' .env
+          docker compose config --quiet
+          docker compose build
+          docker run --rm -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" -e DOMAIN=example.com -e ACME_EMAIL=ci@example.com \
+            adrifitt-web caddy validate --config /etc/caddy/Caddyfile

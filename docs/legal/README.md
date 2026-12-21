@@ -36,11 +36,13 @@ clientes reales. **No es asesoramiento jurídico**: conviene que un abogado o ge
 
 - [ ] `LEGAL_OWNER_NAME`, `LEGAL_TAX_ID`, `LEGAL_ADDRESS`, `LEGAL_EMAIL` (y `LEGAL_PHONE` si se quiere): mientras falten, las páginas
       legales muestran un aviso y el backend escribe un *warning* al arrancar.
-- [ ] `LEGAL_HOSTING_PROVIDER` y `LEGAL_EMAIL_PROVIDER` si no se usa AWS (valores por defecto: AWS en la UE y Amazon SES).
-- [ ] Desplegar en una **región de AWS de la UE** (p. ej. `eu-south-2` España o `eu-west-3` París): base de datos, S3, SES y logs.
-- [ ] Bucket S3 privado, con *Block Public Access* y cifrado por defecto (SSE-S3 o SSE-KMS). RDS con cifrado en reposo activado.
-- [ ] **Retención de logs** de CloudWatch a 90 días como máximo (la política de privacidad dice 3 meses).
-- [ ] Copias de seguridad de RDS cifradas y con retención limitada (p. ej. 7–35 días). Un cliente borrado desaparece de las copias al caducar.
+- [ ] `LEGAL_HOSTING_PROVIDER` y `LEGAL_EMAIL_PROVIDER` según dónde se despliegue (valores por defecto: AWS en la UE y Amazon SES;
+      `deploy/hetzner/.env.example` ya trae Hetzner).
+- [ ] Desplegar en la UE: en Hetzner, servidor y Object Storage en Alemania (`deploy/hetzner/README.md`); en AWS, una región de la UE.
+- [ ] Bucket de archivos **privado** (en AWS además *Block Public Access* y cifrado por defecto; RDS con cifrado en reposo).
+- [ ] **Retención de logs** de 90 días como máximo (la política de privacidad dice 3 meses). En Hetzner Docker rota los logs por tamaño.
+- [ ] Copias de seguridad con retención limitada (p. ej. 7–35 días; en Hetzner, `backup.sh` + regla de 30 días en el bucket de copias).
+      Un cliente borrado desaparece de las copias al caducar.
 - [ ] `LANG=C.UTF-8` (o `es_ES.UTF-8`) en el entorno del servicio o del contenedor: sin un locale UTF-8, Java lee mal las
       tildes de las variables de entorno y el nombre o la dirección del responsable saldrían con caracteres raros.
 - [ ] `MAIL_MODE=smtp` y `PAYMENTS_MODE=transfer` (el modo `test` de emails escribe enlaces en el log).
@@ -49,8 +51,8 @@ clientes reales. **No es asesoramiento jurídico**: conviene que un abogado o ge
 **Papeleo del responsable (Adri)**
 
 - [ ] Completar y firmar el [registro de actividades de tratamiento](registro-actividades-tratamiento.md) y guardarlo.
-- [ ] Descargar y guardar el DPA (Data Processing Addendum) de AWS, que se aplica automáticamente con los AWS Service Terms
-      (está en AWS Artifact), y el del proveedor de email si es otro.
+- [ ] Aceptar y guardar el contrato de encargo del proveedor de servidores (Hetzner: accounts.hetzner.com/account/dpa;
+      AWS: DPA en AWS Artifact) y el del proveedor de email.
 - [ ] Firmar el contrato de encargado con quien mantiene la app (Iker), plantilla en
       [encargados-del-tratamiento.md](encargados-del-tratamiento.md#contrato-de-encargo-de-tratamiento-soporte-técnico).
 - [ ] Revisar con el gestor o un abogado el apartado de contratación del aviso legal: que los precios de la web incluyan IVA, y

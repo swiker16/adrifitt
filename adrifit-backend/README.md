@@ -124,6 +124,10 @@ Los clientes de demo usan `DEMO_PASSWORD` (o una aleatoria que aparece en el log
 
 ### Producción: variables obligatorias
 
+Guía completa para desplegar en un servidor de Hetzner con Docker Compose (PostgreSQL, backend y Caddy):
+[`deploy/hetzner/README.md`](../deploy/hetzner/README.md).
+
+
 - `JWT_SECRET`: clave propia (`openssl rand -base64 64`). Sin ella las sesiones se invalidan en cada reinicio.
 - `DB_PASSWORD` y el resto de datos de la base de datos.
 - `TRAINER_PASSWORD` antes del **primer** arranque (o usa la del log y cámbiala en *Ajustes*).
@@ -315,6 +319,8 @@ la zona horaria del servidor: los servicios usan el `Clock` de `ClockConfig`.
 | `STORAGE_BASE_DIR` | `uploads` | Carpeta de los ficheros subidos (fotos, analíticas, vídeos) cuando no se usa S3 |
 | `STORAGE_S3_BUCKET` | — | Con el perfil `s3` (`SPRING_PROFILES_ACTIVE=s3`), bucket privado de S3 donde van los ficheros. Las credenciales salen del rol de la instancia EC2 (o de `AWS_*` / `~/.aws`) |
 | `STORAGE_S3_REGION` | región por defecto de AWS | Región del bucket, si no es la de `AWS_REGION` o la de la instancia |
+| `STORAGE_S3_ENDPOINT` | — (AWS) | Servicio compatible con S3 en vez de AWS, p. ej. Hetzner Object Storage `https://fsn1.your-objectstorage.com` (con `STORAGE_S3_REGION=fsn1` y las claves en `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`) |
+| `STORAGE_S3_PATH_STYLE` | `false` | `true` si el servicio quiere el bucket en la ruta (`https://host/bucket/clave`) en vez de en el nombre del host |
 | `MAIL_MODE` | `test` | `test` o `smtp` |
 | `MAIL_FROM`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` | | SMTP |
 | `PAYMENTS_MODE` | `transfer` (`test` en perfil `local`) | `transfer`: solo transferencia (sin pasarela). `test`: tarjeta y Bizum simulados, solo en los perfiles `local` y `test` (en otro perfil la app no arranca) |
