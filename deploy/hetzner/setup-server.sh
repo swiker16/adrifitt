@@ -11,6 +11,17 @@ if [[ ! -s /root/.ssh/authorized_keys ]]; then
   exit 1
 fi
 
+# If this very session logged in with a password, the SSH key doesn't work yet: closing password access
+# would lock you out. (sshd logs how each login was accepted.)
+if journalctl -u ssh -u sshd --since "-15 min" 2>/dev/null | grep -q "Accepted password for root"; then
+  if ! journalctl -u ssh -u sshd --since "-15 min" 2>/dev/null | grep -q "Accepted publickey for root"; then
+    echo "Has entrado con contraseña, no con tu clave SSH: si cerrase el acceso con contraseña te quedarías fuera." >&2
+    echo "Sube tu clave pública a /root/.ssh/authorized_keys, comprueba que 'ssh root@IP' entra sin contraseña" >&2
+    echo "y vuelve a lanzar el script." >&2
+    exit 1
+  fi
+fi
+
 export DEBIAN_FRONTEND=noninteractive
 timedatectl set-timezone Europe/Madrid
 apt-get update -q

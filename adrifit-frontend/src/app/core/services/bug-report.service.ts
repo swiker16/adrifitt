@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable, signal } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_BASE_URL } from '../config/api.config';
+import { safePath } from '../safe-path';
 
 /** The last crash the app recorded (see AppErrorHandler), sent with a report while it is recent. */
 const LAST_ERROR_KEY = 'adrifit_last_error';
@@ -30,7 +31,7 @@ export class BugReportService {
   send(description: string, screenshot: File | null): Observable<void> {
     const fd = new FormData();
     fd.append('description', description);
-    fd.append('page', location.pathname);
+    fd.append('page', safePath());
     fd.append('userAgent', navigator.userAgent.slice(0, 400));
     fd.append('screen', `${window.innerWidth}x${window.innerHeight} @${window.devicePixelRatio || 1}x`);
     fd.append('standalone', String(matchMedia('(display-mode: standalone)').matches

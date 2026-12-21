@@ -66,15 +66,19 @@ Por qué así:
    Los nombres son únicos en todo Hetzner: si uno está cogido, añade algo detrás.
 2. **Security › S3 credentials › Generate credentials**. Guarda el *Access key* y el *Secret key* (el secreto solo se
    ve una vez). Van en `.env` como `AWS_ACCESS_KEY_ID` y `AWS_SECRET_ACCESS_KEY`.
-3. Opcional pero recomendable: que el bucket de copias borre solo las de más de 30 días. Ya en el servidor (paso 5),
-   con la herramienta S3 estándar en un contenedor (cambia las dos claves):
+3. **Necesario para el RGPD** (la política de privacidad dice que las copias se borran a los 30 días como máximo): que el
+   bucket de copias borre solo las de más de 30 días. Ya en el servidor, con el `.env` rellenado (paso 5), desde
+   `~/adrifitt/deploy/hetzner` (usa el bucket, la región y las claves del `.env`):
 
    ```bash
-   docker run --rm -e AWS_ACCESS_KEY_ID=... -e AWS_SECRET_ACCESS_KEY=... amazon/aws-cli \
-     --endpoint-url https://fsn1.your-objectstorage.com --region fsn1 \
-     s3api put-bucket-lifecycle-configuration --bucket adrifitt-copias --lifecycle-configuration \
+   set -a; . <(grep -E '^(AWS_|STORAGE_S3_|BACKUP_S3_BUCKET)' .env); set +a
+   docker run --rm -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY amazon/aws-cli \
+     --endpoint-url "$STORAGE_S3_ENDPOINT" --region "$STORAGE_S3_REGION" \
+     s3api put-bucket-lifecycle-configuration --bucket "$BACKUP_S3_BUCKET" --lifecycle-configuration \
      '{"Rules":[{"ID":"30-dias","Status":"Enabled","Filter":{"Prefix":"db/"},"Expiration":{"Days":30}}]}'
    ```
+
+   El bucket de copias tiene que estar en la misma ubicación que el de archivos (`backup.sh` usa el mismo endpoint).
 
 ## 3. Dominio
 
@@ -185,9 +189,11 @@ datos durante el traslado.
    cd ~/adrifitt/deploy/hetzner
    docker compose stop api
    docker compose exec -T db pg_restore -U adrifit -d adrifit --clean --if-exists --no-owner < /tmp/adrifit.dump
-   docker run --rm -v /tmp/uploads:/uploads:ro --env-file .env -e AWS_REQUEST_CHECKSUM_CALCULATION=when_required \
-     amazon/aws-cli --endpoint-url https://fsn1.your-objectstorage.com --region fsn1 \
-     s3 sync /uploads s3://adrifitt-prod/
+   set -a; . <(grep -E '^(AWS_|STORAGE_S3_)' .env); set +a
+   docker run --rm -v /tmp/uploads:/uploads:ro -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY \
+     -e AWS_REQUEST_CHECKSUM_CALCULATION=when_required \
+     amazon/aws-cli --endpoint-url "$STORAGE_S3_ENDPOINT" --region "$STORAGE_S3_REGION" \
+     s3 sync /uploads "s3://$STORAGE_S3_BUCKET/"
    docker compose start api
    rm -rf /tmp/adrifit.dump /tmp/uploads
    ```
