@@ -47,7 +47,7 @@ class PrivacyIT extends AbstractIntegrationTest {
         Map<String, Object> info = get("/api/public/legal", null).getBody();
         assertThat(info).containsEntry("configured", false).containsEntry("privacyVersion", "2026-11")
                 .containsEntry("minimumAge", 18).containsEntry("leadsRetentionMonths", 12);
-        assertThat((String) info.get("hostingProvider")).contains("Amazon Web Services");
+        assertThat((String) info.get("hostingProvider")).contains("Hetzner");
     }
 
     @Test

@@ -1,7 +1,10 @@
 # AdriFitt on one server (Hetzner Cloud): PostgreSQL + Spring Boot backend + Caddy (web, HTTPS, /api proxy).
 # Everything is configured in .env next to this file (copy .env.example). Usage: see README.md.
-#   docker compose up -d --build      start or update
+# The images are built by GitHub Actions on every push to main and published to GitHub's registry (GHCR):
+# the server only downloads them (a 2 GB server can't comfortably compile Java and Angular).
+#   ./deploy.sh                       download the latest images and restart what changed
 #   docker compose logs -f api        backend logs
+# Without access to GHCR, `docker compose up -d --build` builds them on the server instead.
 name: adrifitt
 
 x-logging: &logging
@@ -30,8 +33,8 @@ services:
     # No published port: only the backend reaches it, through the internal network.
 
   api:
+    image: ghcr.io/swiker16/adrifitt-api:${IMAGE_TAG:-latest}
     build: ../../adrifit-backend
-    image: adrifitt-api
     restart: unless-stopped
     env_file: .env
     environment:
@@ -40,7 +43,8 @@ services:
       SERVER_PORT: "8080"
       STORAGE_BASE_DIR: /app/uploads
     # One instance only: the daily job, the reminders and the login limiters live in this process.
-    mem_limit: 2g
+    # Sized for a 2 GB server (CPX12): ~450 MB in use with an empty database, heap up to 75 % of this.
+    mem_limit: 1200m
     depends_on:
       db:
         condition: service_healthy
@@ -50,8 +54,8 @@ services:
     logging: *logging
 
   web:
+    image: ghcr.io/swiker16/adrifitt-web:${IMAGE_TAG:-latest}
     build: ../../adrifit-frontend
-    image: adrifitt-web
     restart: unless-stopped
     environment:
       DOMAIN: ${DOMAIN:?Falta DOMAIN en .env}

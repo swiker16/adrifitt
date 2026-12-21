@@ -36,8 +36,7 @@ clientes reales. **No es asesoramiento jurídico**: conviene que un abogado o ge
 
 - [ ] `LEGAL_OWNER_NAME`, `LEGAL_TAX_ID`, `LEGAL_ADDRESS`, `LEGAL_EMAIL` (y `LEGAL_PHONE` si se quiere): mientras falten, las páginas
       legales muestran un aviso y el backend escribe un *warning* al arrancar.
-- [ ] `LEGAL_HOSTING_PROVIDER` y `LEGAL_EMAIL_PROVIDER` según dónde se despliegue (valores por defecto: AWS en la UE y Amazon SES;
-      `deploy/hetzner/.env.example` ya trae Hetzner).
+- [ ] `LEGAL_HOSTING_PROVIDER` y `LEGAL_EMAIL_PROVIDER` según dónde se despliegue (valores por defecto: Hetzner y Brevo).
 - [ ] Desplegar en la UE: en Hetzner, servidor y Object Storage en Alemania (`deploy/hetzner/README.md`); en AWS, una región de la UE.
 - [ ] Bucket de archivos **privado** (en AWS además *Block Public Access* y cifrado por defecto; RDS con cifrado en reposo).
 - [ ] **Retención de logs** de 90 días como máximo (la política de privacidad dice 3 meses). En Hetzner Docker rota los logs por tamaño.

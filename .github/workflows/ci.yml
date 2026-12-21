@@ -55,10 +55,16 @@ jobs:
       - name: Production build
         run: npx ng build
 
+  # Builds the production images on every push and PR; on main it also publishes them to GHCR
+  # (ghcr.io/swiker16/adrifitt-api and adrifitt-web, tags "latest" and the commit sha), where the server
+  # downloads them with deploy/hetzner/deploy.sh.
   docker:
     name: Docker images (deploy/hetzner)
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
     steps:
       - uses: actions/checkout@v7
       - name: Build the production images
@@ -69,4 +75,17 @@ jobs:
           docker compose config --quiet
           docker compose build
           docker run --rm -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" -e DOMAIN=example.com -e ACME_EMAIL=ci@example.com \
-            adrifitt-web caddy validate --config /etc/caddy/Caddyfile
+            ghcr.io/swiker16/adrifitt-web:latest caddy validate --config /etc/caddy/Caddyfile
+      - name: Publish to GHCR (main only)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        working-directory: deploy/hetzner
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          for app in api web; do
+            image=ghcr.io/swiker16/adrifitt-$app
+            docker tag "$image:latest" "$image:${{ github.sha }}"
+            docker push "$image:latest"
+            docker push "$image:${{ github.sha }}"
+          done

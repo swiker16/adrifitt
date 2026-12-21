@@ -19,8 +19,8 @@ public record LegalProperties(
         String email,
         String phone,
         @DefaultValue("2026-11") String privacyVersion,
-        @DefaultValue("Amazon Web Services EMEA SARL (servidores en la Unión Europea)") String hostingProvider,
-        @DefaultValue("Amazon Web Services EMEA SARL (Amazon SES, Unión Europea)") String emailProvider,
+        @DefaultValue("Hetzner Online GmbH (servidores y almacenamiento en Alemania, Unión Europea)") String hostingProvider,
+        @DefaultValue("Brevo (Sendinblue SAS, Francia, Unión Europea)") String emailProvider,
         @DefaultValue("18") int minimumAge
 ) {
 

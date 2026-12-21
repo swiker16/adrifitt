@@ -340,7 +340,7 @@ la zona horaria del servidor: los servicios usan el `Clock` de `ClockConfig`.
 | `FOODS_DATA_DATE` | `2026-10-07` | Fecha del extracto de Open Food Facts (se muestra en `/datos-alimentos`) |
 | `LEGAL_OWNER_NAME` / `LEGAL_TAX_ID` / `LEGAL_ADDRESS` / `LEGAL_EMAIL` / `LEGAL_PHONE` | (vacío) | **Obligatorias en producción**: responsable del tratamiento en las páginas legales |
 | `LEGAL_PRIVACY_VERSION` | `2026-11` | Versión de los textos legales. Súbela al cambiarlos: todos los clientes deberán aceptar la nueva |
-| `LEGAL_HOSTING_PROVIDER` / `LEGAL_EMAIL_PROVIDER` | AWS (UE) / Amazon SES (UE) | Encargados del tratamiento que cita la política de privacidad |
+| `LEGAL_HOSTING_PROVIDER` / `LEGAL_EMAIL_PROVIDER` | Hetzner (Alemania, UE) / Brevo (Francia, UE) | Encargados del tratamiento que cita la política de privacidad |
 | `LEGAL_MINIMUM_AGE` | `18` | Edad mínima para enviar el cuestionario |
 | `RETENTION_LEADS_MONTHS` | `12` | Meses tras los que se borran las solicitudes que no llegaron a ser clientes (0 = nunca) |
 | `RETENTION_EMAILS_MONTHS` | `12` | Meses tras los que se borran las copias de los emails enviados (0 = nunca) |
