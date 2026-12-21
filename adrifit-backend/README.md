@@ -124,6 +124,10 @@ Los clientes de demo usan `DEMO_PASSWORD` (o una aleatoria que aparece en el log
 
 ### Producción: variables obligatorias
 
+Guía completa para desplegar en un servidor de Hetzner con Docker Compose (PostgreSQL, backend y Caddy):
+[`deploy/hetzner/README.md`](../deploy/hetzner/README.md).
+
+
 - `JWT_SECRET`: clave propia (`openssl rand -base64 64`). Sin ella las sesiones se invalidan en cada reinicio.
 - `DB_PASSWORD` y el resto de datos de la base de datos.
 - `TRAINER_PASSWORD` antes del **primer** arranque (o usa la del log y cámbiala en *Ajustes*).
@@ -315,6 +319,8 @@ la zona horaria del servidor: los servicios usan el `Clock` de `ClockConfig`.
 | `STORAGE_BASE_DIR` | `uploads` | Carpeta de los ficheros subidos (fotos, analíticas, vídeos) cuando no se usa S3 |
 | `STORAGE_S3_BUCKET` | — | Con el perfil `s3` (`SPRING_PROFILES_ACTIVE=s3`), bucket privado de S3 donde van los ficheros. Las credenciales salen del rol de la instancia EC2 (o de `AWS_*` / `~/.aws`) |
 | `STORAGE_S3_REGION` | región por defecto de AWS | Región del bucket, si no es la de `AWS_REGION` o la de la instancia |
+| `STORAGE_S3_ENDPOINT` | — (AWS) | Servicio compatible con S3 en vez de AWS, p. ej. Hetzner Object Storage `https://fsn1.your-objectstorage.com` (con `STORAGE_S3_REGION=fsn1` y las claves en `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`) |
+| `STORAGE_S3_PATH_STYLE` | `false` | `true` si el servicio quiere el bucket en la ruta (`https://host/bucket/clave`) en vez de en el nombre del host |
 | `MAIL_MODE` | `test` | `test` o `smtp` |
 | `MAIL_FROM`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` | | SMTP |
 | `PAYMENTS_MODE` | `transfer` (`test` en perfil `local`) | `transfer`: solo transferencia (sin pasarela). `test`: tarjeta y Bizum simulados, solo en los perfiles `local` y `test` (en otro perfil la app no arranca) |
@@ -334,7 +340,7 @@ la zona horaria del servidor: los servicios usan el `Clock` de `ClockConfig`.
 | `FOODS_DATA_DATE` | `2026-10-07` | Fecha del extracto de Open Food Facts (se muestra en `/datos-alimentos`) |
 | `LEGAL_OWNER_NAME` / `LEGAL_TAX_ID` / `LEGAL_ADDRESS` / `LEGAL_EMAIL` / `LEGAL_PHONE` | (vacío) | **Obligatorias en producción**: responsable del tratamiento en las páginas legales |
 | `LEGAL_PRIVACY_VERSION` | `2026-11` | Versión de los textos legales. Súbela al cambiarlos: todos los clientes deberán aceptar la nueva |
-| `LEGAL_HOSTING_PROVIDER` / `LEGAL_EMAIL_PROVIDER` | AWS (UE) / Amazon SES (UE) | Encargados del tratamiento que cita la política de privacidad |
+| `LEGAL_HOSTING_PROVIDER` / `LEGAL_EMAIL_PROVIDER` | Hetzner (Alemania, UE) / Brevo (Francia, UE) | Encargados del tratamiento que cita la política de privacidad |
 | `LEGAL_MINIMUM_AGE` | `18` | Edad mínima para enviar el cuestionario |
 | `RETENTION_LEADS_MONTHS` | `12` | Meses tras los que se borran las solicitudes que no llegaron a ser clientes (0 = nunca) |
 | `RETENTION_EMAILS_MONTHS` | `12` | Meses tras los que se borran las copias de los emails enviados (0 = nunca) |

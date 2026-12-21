@@ -90,13 +90,18 @@ adrifit:
   storage:
     # Disk by default; with the Spring profile "s3" (SPRING_PROFILES_ACTIVE=s3) files go to a private
     # S3 bucket instead (S3FileStorageService). Credentials come from the AWS default chain (the EC2
-    # instance role), never from here.
+    # instance role, or AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY), never from here.
     local:
       base-dir: ${STORAGE_BASE_DIR:uploads}
     s3:
       bucket: ${STORAGE_S3_BUCKET:}
       # Empty = the AWS default (AWS_REGION, or the EC2 instance's region).
       region: ${STORAGE_S3_REGION:}
+      # S3-compatible service instead of AWS, e.g. Hetzner Object Storage https://fsn1.your-objectstorage.com
+      # (with STORAGE_S3_REGION=fsn1 and the keys in AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY). Empty = AWS.
+      endpoint: ${STORAGE_S3_ENDPOINT:}
+      # Bucket in the path (https://host/bucket/key) instead of the host name; only for services that need it.
+      path-style: ${STORAGE_S3_PATH_STYLE:false}
   security:
     jwt:
       # Base64 HMAC key (256+ bits). Never hardcoded: without JWT_SECRET a random key is used
@@ -140,8 +145,8 @@ adrifit:
     # with any substantial change of the texts: every client is asked to accept the new one.
     privacy-version: ${LEGAL_PRIVACY_VERSION:2026-11}
     # Processors (encargados del tratamiento) listed in the privacy policy.
-    hosting-provider: ${LEGAL_HOSTING_PROVIDER:Amazon Web Services EMEA SARL (servidores en la Unión Europea)}
-    email-provider: ${LEGAL_EMAIL_PROVIDER:Amazon Web Services EMEA SARL (Amazon SES, Unión Europea)}
+    hosting-provider: ${LEGAL_HOSTING_PROVIDER:Hetzner Online GmbH (servidores y almacenamiento en Alemania, Unión Europea)}
+    email-provider: ${LEGAL_EMAIL_PROVIDER:Brevo (Sendinblue SAS, Francia, Unión Europea)}
     # Minimum age to send the questionnaire (health data + a contract): 18.
     minimum-age: ${LEGAL_MINIMUM_AGE:18}
   retention:
