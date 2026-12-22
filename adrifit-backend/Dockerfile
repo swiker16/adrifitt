@@ -1,14 +1,16 @@
 # Backend image for production (deploy/hetzner/docker-compose.yml). Multi-arch base images: it builds the
 # same on x86 (Hetzner CX) and Arm (Hetzner CAX).
-FROM eclipse-temurin:21-jdk AS build
+# Maven comes in the image (same version as mvnw): the wrapper downloading it from Maven Central on every
+# CI build got HTTP 429 (rate limited) and broke the image build.
+FROM maven:3.9.9-eclipse-temurin-21 AS build
 WORKDIR /src
-COPY .mvn .mvn
-COPY mvnw pom.xml ./
+COPY pom.xml ./
 COPY src src
 # The Maven repository lives in a BuildKit cache, so the next builds don't download the dependencies again.
 # (dependency:go-offline doesn't work here: it tries to resolve snapshot versions that don't exist.)
-RUN --mount=type=cache,target=/root/.m2 chmod +x mvnw \
-    && ./mvnw -B -ntp -q -DskipTests package \
+# Maven Central may rate-limit a burst of downloads (429): retried up to 3 times, a bit later each time.
+RUN --mount=type=cache,target=/root/.m2 \
+    for i in 1 2 3; do mvn -B -ntp -q -DskipTests package && break; [ "$i" = 3 ] && exit 1; sleep $((i * 20)); done \
     && cp target/adrifit-backend-*-SNAPSHOT.jar /app.jar
 
 FROM eclipse-temurin:21-jre

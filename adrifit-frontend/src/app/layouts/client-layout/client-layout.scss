@@ -13,6 +13,23 @@
 .me-btn.active { box-shadow: 0 0 0 2px var(--ink-900), 0 0 0 4px var(--brand-400); }
 .me-btn .hamburger-dot { top: -3px; right: -3px; }
 
+/* ── Videos uploading in the background (shown on every screen but «Técnica») ── */
+.upload-pill {
+  position: fixed; z-index: 119; right: 16px;
+  top: calc(var(--app-height) - 64px - env(safe-area-inset-bottom, 0px));
+  display: inline-flex; align-items: center; gap: 8px; overflow: hidden;
+  max-width: calc(100vw - 32px); height: 44px; padding: 0 16px 0 12px; border-radius: 22px;
+  background: rgba(12, 15, 20, 0.92); color: #fff; text-decoration: none;
+  font-size: 0.82rem; font-weight: 600; white-space: nowrap;
+  border: 1px solid rgba(255, 255, 255, 0.1); box-shadow: 0 14px 30px -10px rgba(7, 9, 13, 0.6);
+  mat-icon { font-size: 20px; width: 20px; height: 20px; color: var(--brand-400); flex-shrink: 0; }
+  span { overflow: hidden; text-overflow: ellipsis; }
+}
+.upload-pill.failed mat-icon { color: #ff8a80; }
+.upload-pill:focus-visible { outline: none; box-shadow: var(--ring); }
+.pill-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(255, 255, 255, 0.08); }
+.pill-bar b { display: block; height: 100%; background: var(--brand-gradient); transition: width 0.3s; }
+
 /* ── Floating glass bottom navigation (phones / installed PWA) ── */
 .bottom-nav { display: none; }
 
@@ -56,10 +73,13 @@
      one tab bar down to the edge of the screen. The home indicator sits in the band. */
   /* Bar hidden in Ajustes: the content goes down to the bottom */
   .main.no-quick-nav { padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
+  /* Above the bottom bar */
+  .upload-pill.lifted { right: 50%; transform: translateX(50%); top: calc(var(--app-height) - 124px - env(safe-area-inset-bottom, 0px)); }
 
   :host-context(html.ios-band) {
     .main { padding-bottom: 72px; }
     .main.no-quick-nav { padding-bottom: 24px; }
+    .upload-pill.lifted { top: auto; bottom: 62px; }
     .bottom-nav {
       top: auto; bottom: 0; left: 0; right: 0;
       height: 52px; padding: 3px 8px 0;

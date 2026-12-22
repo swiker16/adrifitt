@@ -121,6 +121,20 @@
     <router-outlet />
   </section>
 
+  @if (showUploadPill()) {
+    <!-- Videos still uploading (they keep going while using the rest of the app): tap to see them -->
+    <a class="upload-pill" routerLink="/client/videos" [class.failed]="videoUploads.active().length === 0"
+      [class.lifted]="quickNav.enabled()" aria-live="polite">
+      <mat-icon aria-hidden="true">{{ videoUploads.active().length ? 'cloud_upload' : 'cloud_off' }}</mat-icon>
+      @if (videoUploads.active().length) {
+        <span>{{ videoUploads.active().length === 1 ? 'Subiendo vídeo' : 'Subiendo ' + videoUploads.active().length + ' vídeos' }} · {{ videoUploads.percent() }} %</span>
+        <i class="pill-bar" aria-hidden="true"><b [style.width.%]="videoUploads.percent()"></b></i>
+      } @else {
+        <span>{{ uploadsFailed() === 1 ? 'No se pudo subir el vídeo' : 'No se pudieron subir ' + uploadsFailed() + ' vídeos' }} · Ver</span>
+      }
+    </a>
+  }
+
   <app-device-setup-prompt />
   <app-bug-report-dialog />
   <app-install-button #installer variant="none" />

@@ -9,8 +9,6 @@
 </header>
 
 <p class="sr-only" aria-live="polite">{{ announce() }}</p>
-<!-- Pickers of the videos still uploading (see QueuedVideoUpload) -->
-<div #pickerHold hidden></div>
 
 <div class="content">
   <div class="vd" [class.has-feat]="!loading() && !loadError() && !!featured()">

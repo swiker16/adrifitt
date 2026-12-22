@@ -42,6 +42,8 @@ import {
 } from '../../../shared/utils/blocks';
 import { REST_RING, clockText, exerciseIcon, fmtKg, miniRestSecondsOf, restSecondsOf } from './workout-log.utils';
 import { DemoVideoButton } from '../../../shared/components/demo-video-button';
+import { QueuedVideoUpload, VideoUploadDialog } from '../../../shared/components/video-upload-dialog';
+import { VideoUploadQueueService } from '../../../core/services/video-upload-queue.service';
 import { ConfirmService } from '../../../core/services/confirm.service';
 
 /** Editable state of one set row. Inputs are kept as raw strings and parsed on validation. */
@@ -136,7 +138,12 @@ interface WorkoutDraft {
   savedAt: number;
   /** When the session started (session clock). Missing in drafts saved before it existed. */
   startedAt?: number;
+  /** Exercise on screen (index), to come back to it. Missing in older drafts. */
+  current?: number;
 }
+
+/** A draft saved this recently is the same session going on: restored without the notice. */
+const QUIET_RESTORE_MS = 15 * 60_000;
 
 /** Drafts older than this are ignored (a forgotten half-filled form shouldn't come back weeks later). */
 const DRAFT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
@@ -144,7 +151,7 @@ const DRAFT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const REST_DONE_MS = 6000;
 @Component({
   selector: 'app-client-workout-log',
-  imports: [MatIconModule, DatePipe, DecimalPipe, RouterLink, DemoVideoButton],
+  imports: [MatIconModule, DatePipe, DecimalPipe, RouterLink, DemoVideoButton, VideoUploadDialog],
   templateUrl: './client-workout-log.html',
   styleUrl: './client-workout-log.scss',
 })
@@ -229,6 +236,17 @@ export class ClientWorkoutLog {
   readonly doneRows = computed(() => this.exercises().reduce((n, e) => n + e.rows.filter((r) => r.done).length, 0));
 
   readonly currentExercise = computed(() => this.exercises()[this.current()] ?? null);
+
+  /** «Grábate»: exercise whose video is being picked (the upload dialog opens over the workout). */
+  readonly recordFor = signal<string | null>(null);
+  readonly dayExerciseNames = computed(() => [...new Set(this.exercises().map((e) => e.ex.exerciseName))]);
+  private readonly videoUploads = inject(VideoUploadQueueService);
+
+  /** The video uploads in the background (VideoUploadQueueService) while the workout stays as it was. */
+  onVideoQueued({ upload, picker }: QueuedVideoUpload): void {
+    this.videoUploads.enqueue(upload, picker);
+    this.recordFor.set(null);
+  }
   readonly nextExercise = computed(() => this.exercises()[this.current() + 1] ?? null);
   readonly prevExercise = computed(() => (this.current() > 0 ? this.exercises()[this.current() - 1] ?? null : null));
   readonly isLast = computed(() => this.current() >= this.exercises().length - 1);
@@ -337,6 +355,7 @@ export class ClientWorkoutLog {
       const performedOn = this.performedOn();
       const editingId = this.editingId();
       const startedAt = this.startedAt() ?? undefined;
+      const current = this.current();
       if (day === null || !this.template() || this.pendingDraft) return;
       const rows: WorkoutDraft['rows'] = {};
       let hasInput = notes.trim() !== '';
@@ -349,7 +368,7 @@ export class ClientWorkoutLog {
         }
       }
       if (!hasInput) return;
-      this.writeDraft({ v: 1, dayNumber: day, performedOn, notes, editingId, rows, savedAt: Date.now(), startedAt });
+      this.writeDraft({ v: 1, dayNumber: day, performedOn, notes, editingId, rows, savedAt: Date.now(), startedAt, current });
     });
 
     // One tick a second, outside Angular's zone (a running interval would keep the app "unstable"); the
@@ -447,9 +466,11 @@ export class ClientWorkoutLog {
         if (draft) this.applyDraft(draft);
         if (this.editingId() === null) this.startedAt.set(draft?.startedAt ?? this.startedAt() ?? Date.now());
         this.now.set(Date.now());
-        // Restored or half-done: back on the first exercise with sets to do.
+        // Restored: back on the exercise that was on screen; otherwise the first one with sets to do.
         const firstPending = this.exercises().findIndex((e) => e.rows.some((r) => !r.done));
-        this.current.set(fill || firstPending < 0 ? 0 : firstPending);
+        const onScreen = draft?.current;
+        const resume = onScreen != null && onScreen >= 0 && onScreen < this.exercises().length ? onScreen : firstPending;
+        this.current.set(fill || resume < 0 ? 0 : resume);
         this.loadingTemplate.set(false);
         this.scrollTop();
       },
@@ -1155,7 +1176,9 @@ export class ClientWorkoutLog {
     this.notes.set(draft.notes ?? '');
     this.performedOn.set(draft.performedOn || isoDate());
     this.editingId.set(draft.editingId ?? null);
-    this.restoredAt.set(draft.savedAt);
+    // Just came back from another screen (e.g. sending a technique video): it simply goes on, with no
+    // "recovered" notice that would make it look as if it had been lost.
+    this.restoredAt.set(Date.now() - draft.savedAt < QUIET_RESTORE_MS ? null : draft.savedAt);
   }
 
   restoredText(): string {

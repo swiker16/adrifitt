@@ -18,6 +18,8 @@ import { WEEKDAYS, WeekPlan, dayForWeekday, weekdayOf } from '../../../shared/mo
 import { WeekEditor } from '../week/week-editor';
 import { blockCodeChip, blockMeta } from '../../../shared/utils/blocks';
 import { DemoVideoButton } from '../../../shared/components/demo-video-button';
+import { QueuedVideoUpload, VideoUploadDialog } from '../../../shared/components/video-upload-dialog';
+import { VideoUploadQueueService } from '../../../core/services/video-upload-queue.service';
 
 export interface DayGroup {
   /** 0 = routine without days (a single list of exercises; the server logs it as day 1). */
@@ -58,7 +60,7 @@ function weekStartIso(d: Date = new Date()): string {
 
 @Component({
   selector: 'app-client-workout',
-  imports: [MatIconModule, DatePipe, RouterLink, ExerciseBlocks, WeekEditor, DemoVideoButton],
+  imports: [MatIconModule, DatePipe, RouterLink, ExerciseBlocks, WeekEditor, DemoVideoButton, VideoUploadDialog],
   templateUrl: './client-workout.html',
   styleUrl: './client-workout.scss',
 })
@@ -72,6 +74,17 @@ export class ClientWorkoutView {
   private readonly injector = inject(Injector);
 
   readonly clientWorkout = signal<ClientWorkout | null>(null);
+
+  /** «Enviar mi vídeo»: exercise whose video is being picked (the upload dialog opens over the routine). */
+  readonly recordFor = signal<string | null>(null);
+  readonly videoExercises = computed(() => [...new Set((this.clientWorkout()?.workout?.exercises ?? []).map((e) => e.exerciseName))]);
+  private readonly videoUploads = inject(VideoUploadQueueService);
+
+  /** The video uploads in the background (VideoUploadQueueService) while the routine stays on screen. */
+  onVideoQueued({ upload, picker }: QueuedVideoUpload): void {
+    this.videoUploads.enqueue(upload, picker);
+    this.recordFor.set(null);
+  }
   /** Logged sessions of the client (newest first): days done this week and the day that is due. */
   readonly logs = signal<WorkoutLog[]>([]);
   readonly loading = signal(true);

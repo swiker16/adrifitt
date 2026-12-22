@@ -168,10 +168,10 @@
                     </div>
                     <div class="xdemo">
                       <app-demo-video-button [video]="e.ex.demoVideo" [exercise]="e.ex.exerciseName" text="Ver cómo se hace" />
-                      <a class="rec" routerLink="/client/videos" [queryParams]="{ exercise: e.ex.exerciseName }"
+                      <button type="button" class="rec" (click)="recordFor.set(e.ex.exerciseName)"
                         [attr.aria-label]="'Grábate haciendo ' + e.ex.exerciseName + ' y envía el vídeo a tu entrenador'">
                         <mat-icon aria-hidden="true">videocam</mat-icon><span>Grábate</span>
-                      </a>
+                      </button>
                     </div>
                   </div>
                   @if (e.ex.previous.length > 0) {
@@ -509,3 +509,9 @@
   </div>
 }
 <div class="sr-only" aria-live="polite">{{ announce() }}</div>
+
+<!-- "Grábate": the video is sent from here, in the background, without leaving the workout -->
+@if (recordFor(); as ex) {
+  <app-video-upload-dialog mode="client" [background]="true" [exercises]="dayExerciseNames()" [initialExercise]="ex"
+    (closed)="recordFor.set(null)" (queued)="onVideoQueued($event)" />
+}
