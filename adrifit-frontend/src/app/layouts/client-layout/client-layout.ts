@@ -1,6 +1,8 @@
 import { QuickNavService } from '../../core/services/quick-nav.service';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { filter, map } from 'rxjs';
 import { MatIconModule } from '@angular/material/icon';
 import { AuthService } from '../../core/auth/auth.service';
 import { ClientBadgesService } from '../../core/services/client-badges.service';
@@ -11,6 +13,7 @@ import { ThemeToggle } from '../../shared/components/theme-toggle';
 import { InstallButton } from '../../shared/components/install-button';
 import { InstallService } from '../../core/services/install.service';
 import { MessageStreamService } from '../../core/services/message-stream.service';
+import { VideoUploadQueueService } from '../../core/services/video-upload-queue.service';
 
 @Component({
   selector: 'app-client-layout',
@@ -26,6 +29,15 @@ export class ClientLayout {
   readonly bugReports = inject(BugReportService);
   readonly quickNav = inject(QuickNavService);
   private readonly badges = inject(ClientBadgesService);
+  /** Technique videos uploading in the background: a small indicator on the other screens. */
+  readonly videoUploads = inject(VideoUploadQueueService);
+  private readonly router = inject(Router);
+  private readonly url = toSignal(
+    this.router.events.pipe(filter((e) => e instanceof NavigationEnd), map(() => this.router.url)),
+    { initialValue: this.router.url },
+  );
+  readonly showUploadPill = computed(() => this.videoUploads.uploads().length > 0 && !this.url().startsWith('/client/videos'));
+  readonly uploadsFailed = computed(() => this.videoUploads.uploads().length - this.videoUploads.active().length);
 
   readonly username = computed(() => this.auth.user()?.username ?? 'Cliente');
   /** Name initials once the summary arrives; until then, the first letters of the username. */
