@@ -17,7 +17,7 @@ import { PlannerService } from '../../../core/services/planner.service';
 import { WEEKDAYS, WeekPlan, dayForWeekday, weekdayOf } from '../../../shared/models/planner.model';
 import { WeekEditor } from '../week/week-editor';
 import { blockCodeChip, blockMeta } from '../../../shared/utils/blocks';
-import { DemoVideoButton } from '../../../shared/components/demo-video-button';
+import { TechniqueButton } from '../../../shared/components/technique-button';
 import { QueuedVideoUpload, VideoUploadDialog } from '../../../shared/components/video-upload-dialog';
 import { VideoUploadQueueService } from '../../../core/services/video-upload-queue.service';
 
@@ -60,7 +60,7 @@ function weekStartIso(d: Date = new Date()): string {
 
 @Component({
   selector: 'app-client-workout',
-  imports: [MatIconModule, DatePipe, RouterLink, ExerciseBlocks, WeekEditor, DemoVideoButton, VideoUploadDialog],
+  imports: [MatIconModule, DatePipe, RouterLink, ExerciseBlocks, WeekEditor, TechniqueButton, VideoUploadDialog],
   templateUrl: './client-workout.html',
   styleUrl: './client-workout.scss',
 })

@@ -14,10 +14,13 @@ import { InstallButton } from '../../shared/components/install-button';
 import { InstallService } from '../../core/services/install.service';
 import { MessageStreamService } from '../../core/services/message-stream.service';
 import { VideoUploadQueueService } from '../../core/services/video-upload-queue.service';
+import { TechniqueVideosService } from '../../core/services/technique-videos.service';
+import { TechniqueViewer } from '../../shared/components/technique-viewer';
+import { QueuedVideoUpload, VideoUploadDialog } from '../../shared/components/video-upload-dialog';
 
 @Component({
   selector: 'app-client-layout',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, MatIconModule, DeviceSetupPrompt, BugReportDialog, ThemeToggle, InstallButton],
+  imports: [RouterLink, RouterLinkActive, RouterOutlet, MatIconModule, DeviceSetupPrompt, BugReportDialog, ThemeToggle, InstallButton, TechniqueViewer, VideoUploadDialog],
   templateUrl: './client-layout.html',
   styleUrl: './client-layout.scss',
 })
@@ -31,6 +34,8 @@ export class ClientLayout {
   private readonly badges = inject(ClientBadgesService);
   /** Technique videos uploading in the background: a small indicator on the other screens. */
   readonly videoUploads = inject(VideoUploadQueueService);
+  /** «Ver técnica» of an exercise (opened from the workout, its rest card or Mi rutina) and its «Grábate». */
+  readonly technique = inject(TechniqueVideosService);
   private readonly router = inject(Router);
   private readonly url = toSignal(
     this.router.events.pipe(filter((e) => e instanceof NavigationEnd), map(() => this.router.url)),
@@ -53,6 +58,12 @@ export class ClientLayout {
   readonly newVideos = this.badges.newVideos;
   /** Something waiting in Perfil (the secondary menu on phones): payments or new technique videos. */
   readonly profileNews = computed(() => this.pendingPayments() > 0 || this.newVideos() > 0);
+
+  /** «Grábate» from the technique viewer: the video goes up in the background, the screen behind stays as it was. */
+  onTechniqueVideoQueued({ upload, picker }: QueuedVideoUpload): void {
+    this.videoUploads.enqueue(upload, picker);
+    this.technique.recording.set(null);
+  }
 
   constructor() {
     // Badges: refreshed every minute and after each navigation (see ClientBadgesService).
