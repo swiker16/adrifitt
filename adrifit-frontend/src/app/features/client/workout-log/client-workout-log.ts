@@ -41,7 +41,7 @@ import {
   setSlots,
 } from '../../../shared/utils/blocks';
 import { REST_RING, clockText, exerciseIcon, fmtKg, miniRestSecondsOf, restSecondsOf } from './workout-log.utils';
-import { DemoVideoButton } from '../../../shared/components/demo-video-button';
+import { TechniqueButton } from '../../../shared/components/technique-button';
 import { QueuedVideoUpload, VideoUploadDialog } from '../../../shared/components/video-upload-dialog';
 import { VideoUploadQueueService } from '../../../core/services/video-upload-queue.service';
 import { ConfirmService } from '../../../core/services/confirm.service';
@@ -151,7 +151,7 @@ const DRAFT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const REST_DONE_MS = 6000;
 @Component({
   selector: 'app-client-workout-log',
-  imports: [MatIconModule, DatePipe, DecimalPipe, RouterLink, DemoVideoButton, VideoUploadDialog],
+  imports: [MatIconModule, DatePipe, DecimalPipe, RouterLink, TechniqueButton, VideoUploadDialog],
   templateUrl: './client-workout-log.html',
   styleUrl: './client-workout-log.scss',
 })
@@ -248,6 +248,11 @@ export class ClientWorkoutLog {
     this.recordFor.set(null);
   }
   readonly nextExercise = computed(() => this.exercises()[this.current() + 1] ?? null);
+  /** Exercise of the rest card's «Técnica»: the one that comes next (another exercise or the same). */
+  readonly restExercise = computed(() => {
+    const r = this.rest();
+    return r ? this.exercises()[r.next?.ei ?? this.current()] ?? null : null;
+  });
   readonly prevExercise = computed(() => (this.current() > 0 ? this.exercises()[this.current() - 1] ?? null : null));
   readonly isLast = computed(() => this.current() >= this.exercises().length - 1);
 

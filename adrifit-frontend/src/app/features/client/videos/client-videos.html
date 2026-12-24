@@ -33,7 +33,7 @@
               <li>
                 <span class="d-ic" aria-hidden="true"><mat-icon>play_lesson</mat-icon></span>
                 <span class="d-tx"><b>{{ d.exerciseName }}</b>@if (d.muscleGroup) { <small>{{ d.muscleGroup }}</small> }</span>
-                <app-demo-video-button [video]="d.video" [exercise]="d.exerciseName" text="Ver" />
+                <app-technique-button [exercise]="d.exerciseName" [demo]="d.video" [exercises]="exercises()" text="Ver" />
               </li>
             }
           </ul>

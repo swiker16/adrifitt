@@ -135,6 +135,14 @@
     </a>
   }
 
+  @if (technique.viewing(); as req) {
+    <app-technique-viewer [request]="req" />
+  }
+  @if (technique.recording(); as req) {
+    <app-video-upload-dialog mode="client" [background]="true" [exercises]="req.exercises" [initialExercise]="req.exercise"
+      (closed)="technique.recording.set(null)" (queued)="onTechniqueVideoQueued($event)" />
+  }
+
   <app-device-setup-prompt />
   <app-bug-report-dialog />
   <app-install-button #installer variant="none" />

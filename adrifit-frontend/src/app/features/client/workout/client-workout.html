@@ -212,7 +212,7 @@
                     <span class="mus"><mat-icon aria-hidden="true">accessibility_new</mat-icon>{{ ex.muscleGroup }}</span>
                   }
                   <span class="ex-videos">
-                    <app-demo-video-button [video]="ex.demoVideo" [exercise]="ex.exerciseName" text="Ver cómo se hace" />
+                    <app-technique-button [exercise]="ex.exerciseName" [demo]="ex.demoVideo" [exercises]="videoExercises()" />
                     <button type="button" class="tech" (click)="recordFor.set(ex.exerciseName)"
                       [attr.aria-label]="'Enviar mi vídeo de ' + ex.exerciseName">
                       <mat-icon aria-hidden="true">videocam</mat-icon><span>Enviar mi vídeo</span>

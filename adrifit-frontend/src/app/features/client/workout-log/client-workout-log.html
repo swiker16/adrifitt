@@ -167,7 +167,7 @@
                       <span class="xsets">{{ setsText(e.ex.sets) }}</span>
                     </div>
                     <div class="xdemo">
-                      <app-demo-video-button [video]="e.ex.demoVideo" [exercise]="e.ex.exerciseName" text="Ver cómo se hace" />
+                      <app-technique-button [exercise]="e.ex.exerciseName" [demo]="e.ex.demoVideo" [exercises]="dayExerciseNames()" />
                       <button type="button" class="rec" (click)="recordFor.set(e.ex.exerciseName)"
                         [attr.aria-label]="'Grábate haciendo ' + e.ex.exerciseName + ' y envía el vídeo a tu entrenador'">
                         <mat-icon aria-hidden="true">videocam</mat-icon><span>Grábate</span>
@@ -502,6 +502,10 @@
       <div class="rest-sub">{{ rs.open ? 'Sin descanso fijado en tu rutina' : rs.finished ? (rs.mini ? 'A por la siguiente mini-serie' : 'A por la siguiente serie') : rs.mini ? 'Entre mini-series' : canVibrate ? 'Vibrará al terminar' : 'Te avisará al terminar' }}</div>
       <span class="sr-only" role="timer">{{ rs.open ? 'Llevas ' : 'Quedan ' }}{{ restClock() }}</span>
     </div>
+    @if (restExercise(); as rx) {
+      <!-- La pausa es buen momento para repasar la técnica de lo que viene -->
+      <app-technique-button variant="dark" text="Técnica" [exercise]="rx.ex.exerciseName" [demo]="rx.ex.demoVideo" [exercises]="dayExerciseNames()" />
+    }
     @if (!rs.open) {
       <button type="button" class="tb" (click)="addRest(15)" aria-label="Añadir 15 segundos de descanso">+15 s</button>
     }

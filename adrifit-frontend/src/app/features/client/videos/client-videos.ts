@@ -12,7 +12,7 @@ import { PendingUpload, VideoUploadQueueService, percentOf } from '../../../core
 import { VideoService } from '../../../core/services/video.service';
 import { WorkoutService } from '../../../core/services/workout.service';
 import { VideoPlayer } from '../../../shared/components/video-player';
-import { DemoVideoButton } from '../../../shared/components/demo-video-button';
+import { TechniqueButton } from '../../../shared/components/technique-button';
 import { QueuedVideoUpload, VideoUploadDialog } from '../../../shared/components/video-upload-dialog';
 import { TechniqueVideo, VideoUpload } from '../../../shared/models/video.model';
 import { apiErrorMessage } from '../../../shared/utils/download';
@@ -26,7 +26,7 @@ const LONG_PRESS_MS = 500;
 /** Technique videos: send your execution for correction and watch the trainer's demonstrations. */
 @Component({
   selector: 'app-client-videos',
-  imports: [MatIconModule, VideoPlayer, VideoUploadDialog, DemoVideoButton],
+  imports: [MatIconModule, VideoPlayer, VideoUploadDialog, TechniqueButton],
   templateUrl: './client-videos.html',
   styleUrl: './client-videos.scss',
 })
