@@ -712,20 +712,23 @@ export class ClientWorkoutLog {
     const slot = e.slots[ri];
     const targetReps = slot.reps && /^\d{1,3}$/.test(slot.reps.trim()) ? slot.reps.trim() : '';
     return {
-      weight: prev ? fmtKg(prev.weightKg) : '',
+      weight: prev ? fmtKg(prev.weightKg) : slot.targetKg != null ? fmtKg(slot.targetKg) : '',
       reps: prev?.reps != null ? String(prev.reps) : targetReps,
       rir: prev ? String(prev.rir) : slot.rir != null ? String(slot.rir) : '',
     };
   }
 
-  /** Grey hint of the weight field ("62,5"): last time's weight. */
+  /**
+   * Grey hint of the weight field ("62,5"): what the client lifted last time, so the weight they logged
+   * stays from one session to the next. The trainer's target weight (Top Set / Back Off) only until there
+   * is a previous session; it is still shown in the exercise's prescription above the table.
+   */
   weightHint(e: ExerciseForm, ri: number): string {
     if (e.rows[ri].done) return '';
-    // Top Set / Back Off: the trainer's target weight comes first; else what was lifted last time.
-    const target = e.slots[ri]?.targetKg;
-    if (target != null) return fmtKg(target);
     const prev = this.previousFor(e.ex, e.rows[ri].setNumber);
-    return prev ? fmtKg(prev.weightKg) : '–';
+    if (prev) return fmtKg(prev.weightKg);
+    const target = e.slots[ri]?.targetKg;
+    return target != null ? fmtKg(target) : '–';
   }
 
   repsHint(e: ExerciseForm, ri: number): string {
